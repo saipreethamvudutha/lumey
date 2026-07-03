@@ -2,7 +2,8 @@
  * The agent-run lifecycle state machine.
  *
  *   QUEUED ──► RUNNING ──► SUCCEEDED        (happy path)
- *      │          │  ├────► PAUSED          ─► RUNNING   (human suspend ↔ resume)
+ *      │  ▲       │  ├────► PAUSED          ─► RUNNING   (human suspend ↔ resume)
+ *      │  └───────┼───────  PAUSED          ─► QUEUED    (durable resume: re-enqueue → rehydrate)
  *      │          │  ├────► AWAITING_REVIEW ─► RUNNING | SUCCEEDED
  *      │          │  ├────► AWAITING_INPUT  ─► RUNNING
  *      │          │  └────► BLOCKED         ─► RUNNING
@@ -36,9 +37,11 @@ const LEGAL: Readonly<Record<RunStatus, readonly RunStatus[]>> = {
     RunStatus.FAILED,
     RunStatus.CANCELLED,
   ],
-  // PAUSED is a human-held suspend: resume back to RUNNING, or tear down
-  // (CANCELLED by a human, FAILED if the holding process restarts — see reaper).
-  [RunStatus.PAUSED]: [RunStatus.RUNNING, RunStatus.CANCELLED, RunStatus.FAILED],
+  // PAUSED is a human-held suspend: resume back to RUNNING (in-process), or tear
+  // down (CANCELLED by a human, FAILED on an unrecoverable interruption). QUEUED
+  // is the *durable* resume path — a run parked by a now-dead process goes back on
+  // the queue for a worker to rehydrate from its stored transcript and continue.
+  [RunStatus.PAUSED]: [RunStatus.RUNNING, RunStatus.QUEUED, RunStatus.CANCELLED, RunStatus.FAILED],
   [RunStatus.AWAITING_REVIEW]: [RunStatus.RUNNING, RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED],
   [RunStatus.AWAITING_INPUT]: [RunStatus.RUNNING, RunStatus.CANCELLED, RunStatus.FAILED],
   [RunStatus.BLOCKED]: [RunStatus.RUNNING, RunStatus.CANCELLED, RunStatus.FAILED],

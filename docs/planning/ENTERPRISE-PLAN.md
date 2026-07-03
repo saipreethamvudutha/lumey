@@ -236,8 +236,13 @@
   conversation as it runs (per turn + at park points); read API + a Conversation
   panel. Slice 1 of run resume + a standalone audit record.
   See [`docs/modules/RUN-TRANSCRIPT.md`](../modules/RUN-TRANSCRIPT.md).
-  **Remaining resume slice:** rehydrate-and-continue a parked run from its
-  transcript (re-drive via the queue on wake).
+  **Resume a PAUSED run ✅ done** — a paused run survives a restart: boot recovery
+  leaves it, resume re-enqueues (`PAUSED→QUEUED`), a worker rehydrates the loop
+  from its transcript and continues.
+  See [`docs/modules/RUN-RESUME.md`](../modules/RUN-RESUME.md).
+  **Remaining resume slices:** AWAITING_INPUT resume (inject the human's answer at
+  the pending call), then git-worktree persistence (uncommitted work across a
+  restart).
 - **Goal:** make it buyable.
 - **Backend/devex:** **audit export** (NDJSON of Activity+receipts), **SBOM +
   dependency scan** in CI (extend `ci.yml`; gitleaks already there), security

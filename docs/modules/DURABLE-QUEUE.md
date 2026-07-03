@@ -59,10 +59,11 @@ from other workers) until the adapter itself transitions it to RUNNING. The
   no persisted state can resume yet, so they are failed and their open human
   questions cancelled. The trace never lies about a run that can't continue.
 
-> **Known limit (honest):** resuming a *parked* run (PAUSED / AWAITING_INPUT) mid-
-> loop across a restart needs the loop transcript + sandbox persisted. The
-> transcript half is now built (see [Durable Run Transcript](RUN-TRANSCRIPT.md));
-> re-driving a parked run from it (rehydrate-and-continue) is the remaining slice.
+> **Known limit (honest):** a **PAUSED** run now survives a restart and resumes —
+> re-enqueued and rehydrated from its [durable transcript](RUN-TRANSCRIPT.md); see
+> [Resuming a Parked Run](RUN-RESUME.md). Still open: resuming an **AWAITING_INPUT**
+> run (needs the human's answer injected at the pending call), and persisting the
+> **git worktree** (committed work survives; uncommitted edits don't yet).
 
 ## Configuration
 

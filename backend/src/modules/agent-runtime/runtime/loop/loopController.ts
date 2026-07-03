@@ -115,6 +115,14 @@ export interface LoopDeps {
    * correctness precondition). Optional — the reference adapter + units omit it.
    */
   readonly snapshot?: (state: LoopSnapshot) => Promise<void>;
+  /**
+   * Resume state — when set, the loop *continues* a prior run instead of starting
+   * fresh: it seeds its transcript + counters from this checkpoint (the durable
+   * transcript a `snapshot` wrote earlier) and picks up the agentic loop from
+   * there. Used to rehydrate a run a restart interrupted. Shares the `LoopSnapshot`
+   * shape so a stored transcript passes straight through.
+   */
+  readonly resume?: LoopSnapshot;
 }
 
 export interface LoopOutcome {
@@ -194,10 +202,16 @@ export class LoopController {
 
   async run(): Promise<LoopOutcome> {
     await this.d.recorder.transition(RunStatus.RUNNING);
-    const transcript: ChatMessage[] = [];
-    const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
-    let turns = 0;
-    let revisions = 0;
+    // Fresh run → empty state; resumed run → seed from the stored checkpoint and
+    // continue the loop from there (the transcript is a complete conversation up
+    // to a turn boundary, so the next model call is well-formed).
+    const resume = this.d.resume;
+    const transcript: ChatMessage[] = resume ? [...resume.messages] : [];
+    const usage = resume
+      ? { ...resume.usage }
+      : { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+    let turns = resume?.turns ?? 0;
+    let revisions = resume?.revisions ?? 0;
 
     while (turns < this.maxSteps) {
       if (this.aborted()) return this.finishCancelled(turns, usage);

@@ -44,9 +44,15 @@ export interface ClaimedRun {
   };
 }
 
-/** States a previous process left mid-flight that cannot be resumed (no persisted
- *  transcript / sandbox), so on boot they are failed rather than left lying. */
-const UNRESUMABLE = [RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.AWAITING_INPUT];
+/**
+ * States a previous process left mid-flight that boot recovery fails, because we
+ * cannot yet safely continue them. Note **PAUSED is not here**: a paused run has a
+ * durable transcript, so it survives the restart and stays paused — a human
+ * resume re-enqueues it to be rehydrated (see runOrchestrator.resumeRun). RUNNING
+ * was executing (no clean checkpoint); AWAITING_INPUT is waiting on a human answer
+ * whose injection-on-resume is a later slice — both are failed for now.
+ */
+const UNRESUMABLE = [RunStatus.RUNNING, RunStatus.AWAITING_INPUT];
 
 /**
  * Atomically claim the oldest QUEUED run whose lease is free or expired, take a
@@ -141,11 +147,13 @@ export async function releaseRun(runId: string, workerId: string): Promise<void>
 }
 
 /**
- * Boot recovery — make runs a dead process abandoned honest. Fails the states
- * that carried in-memory-only work (RUNNING / PAUSED / AWAITING_INPUT can't
- * resume without a persisted transcript) and cancels any human questions still
- * open on them; clears stale leases off QUEUED runs so a worker re-claims them
- * cleanly. Call once at startup, before the pool starts. Returns the counts.
+ * Boot recovery — make runs a dead process abandoned honest. Fails the states we
+ * can't yet continue ({@link UNRESUMABLE}: RUNNING was mid-execution;
+ * AWAITING_INPUT is mid-question) and cancels any human questions open on them.
+ * **PAUSED runs are left as-is** — they have a durable transcript, so they survive
+ * the restart and a human resume re-enqueues them to be rehydrated. QUEUED runs
+ * just have any stale lease cleared so a worker re-claims them cleanly. Call once
+ * at startup, before the pool starts. Returns the counts.
  */
 export async function recoverInterruptedRuns(): Promise<{ failed: number; requeued: number }> {
   // QUEUED survivors: just drop any orphaned lease — a worker will drain them.

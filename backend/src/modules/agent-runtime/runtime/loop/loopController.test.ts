@@ -286,6 +286,47 @@ describe('LoopController transcript snapshots', () => {
   });
 });
 
+// ── resume (rehydration) ─────────────────────────────────────────────────────
+
+describe('LoopController resume', () => {
+  it('continues from a prior transcript: picks up turn + token count and finishes', async () => {
+    await sandbox.writeFile('README.md', 'hi');
+    // A checkpoint from an earlier, interrupted run: one completed turn.
+    const prior = [
+      { role: 'user' as const, content: 'Add an output file' },
+      { role: 'assistant' as const, content: '', toolCalls: [{ id: 'c1', name: 'read_file', arguments: '{"path":"README.md"}' }] },
+      { role: 'tool' as const, content: 'hi', toolCallId: 'c1', name: 'read_file' },
+    ];
+    const model = new ScriptedModel([say('Continuing from the checkpoint; please review.')]);
+    const recorder = new FakeRecorder();
+    const snaps: LoopSnapshot[] = [];
+
+    const outcome = await new LoopController({
+      model, tools, context: engine(), sandbox, recorder,
+      resume: { messages: prior, turns: 1, revisions: 0, usage: { inputTokens: 50, outputTokens: 20, totalTokens: 70 } },
+      snapshot: async (s) => { snaps.push({ ...s, messages: s.messages.map((m) => ({ ...m })) }); },
+    }).run();
+
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(outcome.summary).toContain('Continuing from the checkpoint');
+    // Resumed at turn 1 → this run took turn 2 (not restarted from 0).
+    expect(outcome.turns).toBe(2);
+    // Tokens accumulate on top of the resumed baseline (70 + this turn's 10).
+    expect(outcome.tokensUsed).toBe(80);
+    // The persisted transcript kept the prior conversation and appended the new turn.
+    const last = snaps.at(-1)!;
+    expect(last.messages[0]).toMatchObject({ role: 'user', content: 'Add an output file' });
+    expect(last.messages.some((m) => m.role === 'assistant' && m.content.includes('Continuing'))).toBe(true);
+  });
+
+  it('starts fresh (turn 0) when no resume state is given', async () => {
+    const model = new ScriptedModel([say('Fresh run; review please.')]);
+    const outcome = await new LoopController({ model, tools, context: engine(), sandbox, recorder: new FakeRecorder() }).run();
+    expect(outcome.turns).toBe(1);
+    expect(outcome.tokensUsed).toBe(10);
+  });
+});
+
 // ── the full agent flow over a real git repo ─────────────────────────────────
 
 function git(cwd: string, args: string[]): Promise<{ code: number | null; out: string }> {

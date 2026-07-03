@@ -43,7 +43,7 @@ import type { GitProvider } from '../runtime/git/gitProvider';
 import { logger } from '../../../lib/logger';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
-import { saveTranscript } from '../../../services/runTranscript.service';
+import { saveTranscript, getTranscript } from '../../../services/runTranscript.service';
 import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { resolveRunRepoConfig } from '../../../services/runRepoConfig.service';
 import { recallMemories, recordMemory, projectIdForTask } from '../../../services/agentMemory.service';
@@ -348,6 +348,25 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
         const preamble = projectId ? await memoryPreamble(projectId, queryText) : [];
         const context = new ContextEngine(buildSystemPrompt(ctx, tools.list()), { summarize: modelSummarizer(model), preamble });
+
+        // Durable resume: if this run already has a stored transcript — a prior,
+        // interrupted execution that a human re-queued (e.g. it was paused, then
+        // the holding process died) — rehydrate the loop from it so it *continues*
+        // rather than restarting from scratch. A fresh run has none → turn 0.
+        const priorTranscript = await getTranscript(ctx.runId);
+        const resume = priorTranscript && priorTranscript.messages.length
+          ? {
+              messages: priorTranscript.messages,
+              turns: priorTranscript.turns,
+              revisions: priorTranscript.revisions,
+              usage: {
+                inputTokens: priorTranscript.inputTokens,
+                outputTokens: priorTranscript.outputTokens,
+                totalTokens: priorTranscript.totalTokens,
+              },
+            }
+          : undefined;
+
         const loop = new LoopController({
           model,
           tools,
@@ -386,6 +405,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           // from, and an auditable raw record. `LoopSnapshot` matches the store's
           // input, so it passes straight through.
           snapshot: (state) => saveTranscript(ctx.runId, state),
+          resume,
         });
         const outcome = await loop.run();
         // Persist what this run learned (with its embedding) so future runs recall it.

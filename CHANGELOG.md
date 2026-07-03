@@ -375,7 +375,30 @@ Slice 1 of run resume, and a governance win on its own.
   [`docs/modules/RUN-TRANSCRIPT.md`](docs/modules/RUN-TRANSCRIPT.md).
   *Next: re-drive a parked run from it (rehydrate-and-continue).*
 
+## Hardening — resume a parked run (slice 1)
+
+The payoff of the queue + transcript slices: a paused run survives a restart.
+
+- **Durable resume of a PAUSED run** ✅ — a run a human paused now **survives a
+  server restart** and resumes, instead of being failed by the boot reaper.
+  `resumeRun` picks the path transparently: **in-process** (still executing here →
+  lift the in-memory pause, unchanged) or **durable** (orphaned by a restart → if
+  it has a stored transcript, re-enqueue `PAUSED→QUEUED` with the stale lease
+  cleared, so a worker rehydrates it). The loop gained an optional `resume`
+  (`LoopSnapshot`): `run()` seeds its transcript + counters from the checkpoint and
+  **continues** the agentic loop rather than restarting; the native adapter loads
+  the stored transcript on every execution. Boot recovery now **leaves PAUSED runs
+  alone** (they're durable); lifecycle gained the `PAUSED→QUEUED` edge. Verified by
+  5 new units (loop resume-from-transcript + fresh-start, the lifecycle edge, boot
+  recovery leaves PAUSED, resumeRun durable re-enqueue + refusal) + **live** (an
+  orphaned PAUSED run survived a restart — still PAUSED, not failed — then a resume
+  re-enqueued it and the worker pool reclaimed and completed it).
+  Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
+  *Honest limits: PAUSED only (AWAITING_INPUT resume needs answer-injection — next
+  slice); rehydration restores the conversation, not the git worktree (committed
+  work persists; uncommitted worktree edits don't).*
+
 ## Health (current)
 
-1250 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1255 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

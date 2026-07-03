@@ -81,11 +81,9 @@ The full **store → API → UI** path, end to end against the running server:
 *(The loop → snapshot half is covered by unit tests, since it needs a model to
 drive the loop and we don't run a live LLM in CI.)*
 
-## Next: resuming a parked run
+## Resuming from it
 
-With the transcript durable, the remaining resume slice is to **re-drive** a
-parked run from it: on wake (resume / answer / approve), re-enqueue the run so a
-worker rehydrates the loop from the stored transcript and continues — turning
-today's in-memory park into a queue operation that survives a restart. That also
-routes the HITL wake signals through the durable queue instead of an in-process
-rendezvous.
+The transcript is what a **resume** rehydrates from. A PAUSED run now survives a
+restart and continues from its stored transcript — see
+[Resuming a Parked Run](RUN-RESUME.md). Resuming an AWAITING_INPUT run (injecting
+the human's answer at the pending call) is the next slice.

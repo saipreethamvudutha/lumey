@@ -11,6 +11,7 @@ import { createRun, transitionRun } from '../../services/agentRun.service';
 import { recordClarificationAnswer } from '../../services/runClarification.service';
 import { recordApprovalDecision } from '../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
+import { getTranscript } from '../../services/runTranscript.service';
 import { isTerminal } from '../../lib/runLifecycle';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { isRunInflight } from './runExecutor';
@@ -99,10 +100,15 @@ export async function pauseRun(runId: string) {
 }
 
 /**
- * Resume a paused run. We move the DB back to RUNNING **before** unblocking the
- * loop: if we unparked it first it could finish (→ AWAITING_REVIEW) while the DB
- * still said PAUSED, an illegal transition. RUNNING first keeps every subsequent
- * loop transition legal.
+ * Resume a paused run — two ways, transparently:
+ *   1. **In-process** (the run is still executing here): lift the in-memory pause
+ *      and continue in place. We move the DB to RUNNING *before* unblocking the
+ *      loop, so it can't finish (→ AWAITING_REVIEW) while the DB still says PAUSED
+ *      (an illegal transition).
+ *   2. **Durable** (the holding process is gone — e.g. a restart): if the run has
+ *      a stored transcript, re-enqueue it (PAUSED→QUEUED) so a worker rehydrates
+ *      the loop from that checkpoint and continues. This is what lets a paused run
+ *      survive a restart instead of being stranded.
  */
 export async function resumeRun(runId: string) {
   const run = await prisma.agentRun.findUnique({
@@ -114,12 +120,31 @@ export async function resumeRun(runId: string) {
     throw new ValidationError(`Only a paused run can be resumed (run is ${run.status}).`);
   }
   const adapter = getAdapter(run.adapterId);
-  if (!adapter.resume || !isRunInflight(runId)) {
-    throw new ValidationError('This run cannot be resumed — its runtime does not support resuming, or it is no longer executing on this server.');
+
+  // Fast path — the run is still executing in *this* process: lift the in-memory
+  // pause and continue in place (transcript + sandbox are live). RUNNING first, so
+  // the loop can't finish while the DB still says PAUSED (an illegal transition).
+  if (adapter.resume && isRunInflight(runId)) {
+    await transitionRun(runId, RunStatus.RUNNING, { summary: 'Run resumed by a human.' });
+    await adapter.resume(runId);
+    return null;
   }
-  await transitionRun(runId, RunStatus.RUNNING, { summary: 'Run resumed by a human.' });
-  await adapter.resume(runId);
-  return null;
+
+  // Durable path — the run was parked by a process that is no longer executing it
+  // (e.g. a server restart). If it has a stored transcript, re-enqueue it so a
+  // worker claims it and rehydrates the loop from that checkpoint. Clearing the
+  // (now-stale) lease makes it immediately claimable.
+  const transcript = await getTranscript(runId);
+  if (transcript && transcript.messages.length > 0) {
+    await transitionRun(runId, RunStatus.QUEUED, { summary: 'Run re-queued to resume from its saved transcript.' });
+    await prisma.agentRun.update({
+      where: { id: runId },
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    });
+    return null;
+  }
+
+  throw new ValidationError('This run cannot be resumed — it is not executing on this server and has no saved transcript to rehydrate from.');
 }
 
 /**

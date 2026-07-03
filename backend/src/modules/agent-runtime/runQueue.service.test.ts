@@ -108,9 +108,11 @@ describe('recoverInterruptedRuns', () => {
     const requeueWhere = (prismaMock.agentRun.updateMany.mock.calls[0][0] as any).where;
     expect(requeueWhere.status).toBe(RunStatus.QUEUED);
 
-    // The interrupted, in-memory-only states are the ones failed.
+    // Only the states we can't continue are failed — PAUSED is NOT among them
+    // (it has a durable transcript and survives the restart to be resumed).
     const failedWhere = (prismaMock.agentRun.findMany.mock.calls[0][0] as any).where;
-    expect(failedWhere.status.in).toEqual([RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.AWAITING_INPUT]);
+    expect(failedWhere.status.in).toEqual([RunStatus.RUNNING, RunStatus.AWAITING_INPUT]);
+    expect(failedWhere.status.in).not.toContain(RunStatus.PAUSED);
 
     expect(transitionSpy).toHaveBeenCalledTimes(2);
     expect(transitionSpy).toHaveBeenCalledWith('r1', RunStatus.FAILED, expect.objectContaining({ error: expect.stringMatching(/restart/i) }));

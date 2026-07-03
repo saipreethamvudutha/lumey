@@ -40,6 +40,14 @@ vi.mock('../../services/runApproval.service', async (orig) => ({
   recordApprovalDecision: recordDecisionSpy,
 }));
 
+// The durable resume path reads the stored transcript to decide whether an
+// orphaned paused run can be rehydrated.
+const { getTranscriptSpy } = vi.hoisted(() => ({ getTranscriptSpy: vi.fn().mockResolvedValue(null) }));
+vi.mock('../../services/runTranscript.service', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  getTranscript: getTranscriptSpy,
+}));
+
 import { startRun, cancelRun, pauseRun, resumeRun, answerClarification, decideApproval, resolveRunnerAgentId } from './runOrchestrator';
 import { referenceAdapter } from './adapters/reference';
 import { nativeAdapter } from './adapters/native';
@@ -176,6 +184,32 @@ describe('resumeRun', () => {
 
   it('refuses to resume a run that is not PAUSED', async () => {
     prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'RUNNING', adapterId: 'native' } as never);
+    await expect(resumeRun('r1')).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('durably re-enqueues an orphaned paused run that has a stored transcript', async () => {
+    // Not executing here (a restart orphaned it), but it has a checkpoint.
+    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'PAUSED', adapterId: 'native' } as never);
+    isRunInflightSpy.mockReturnValue(false);
+    getTranscriptSpy.mockResolvedValue({ messages: [{ role: 'user', content: 'x' }] } as never);
+    const resumeSpy = vi.spyOn(native, 'resume');
+
+    expect(await resumeRun('r1')).toBeNull();
+
+    // Re-queued (not resumed in place) and the stale lease cleared so a worker claims it.
+    expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.objectContaining({ summary: expect.any(String) }));
+    expect(prismaMock.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'r1' },
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    }));
+    expect(resumeSpy).not.toHaveBeenCalled(); // no in-memory resume
+    resumeSpy.mockRestore();
+  });
+
+  it('refuses an orphaned paused run with no transcript to rehydrate from', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'PAUSED', adapterId: 'native' } as never);
+    isRunInflightSpy.mockReturnValue(false);
+    getTranscriptSpy.mockResolvedValue(null as never);
     await expect(resumeRun('r1')).rejects.toBeInstanceOf(ValidationError);
   });
 });

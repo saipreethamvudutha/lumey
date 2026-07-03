@@ -51,6 +51,13 @@ describe('runLifecycle', () => {
     expect(canTransition(RunStatus.PAUSED, RunStatus.AWAITING_REVIEW)).toBe(false);
   });
 
+  it('allows the durable resume path (PAUSED → QUEUED) for re-enqueue + rehydrate', () => {
+    // A run parked by a dead process goes back on the queue to be rehydrated from
+    // its stored transcript — but must still not skip straight to a live/done state.
+    expect(canTransition(RunStatus.PAUSED, RunStatus.QUEUED)).toBe(true);
+    expect(canTransition(RunStatus.PAUSED, RunStatus.AWAITING_INPUT)).toBe(false);
+  });
+
   it('allows cancellation from any non-terminal state', () => {
     for (const s of [
       RunStatus.QUEUED,
