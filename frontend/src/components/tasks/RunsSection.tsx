@@ -33,6 +33,7 @@ import {
 import { useRunStream } from '@/hooks/useRunStream';
 import { SdlcPipeline } from '@/components/tasks/SdlcPipeline';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
+import { RunTranscriptPanel } from '@/components/tasks/RunTranscriptPanel';
 import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
 import type { RunStatus, AgentRunSummary } from '@/api/agentRuns';
 import { formatRelative } from '@/lib/formatters';
@@ -247,6 +248,7 @@ function RunRow({
               <RunPolicyPanel agentId={run.agentId} enabled={open} />
               <SdlcPipeline taskId={taskId} runId={run.id} enabled={open} />
               <RunReceiptPanel taskId={taskId} runId={run.id} enabled={open} />
+              <RunTranscriptPanel taskId={taskId} runId={run.id} enabled={open} />
               {shownStatus === 'AWAITING_INPUT' && (
                 <>
                   <ClarificationPanel taskId={taskId} runId={run.id} />

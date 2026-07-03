@@ -4,6 +4,7 @@ import { listClarificationsForRun } from '../../services/runClarification.servic
 import { listApprovalsForRun } from '../../services/runApproval.service';
 import { getRunSdlc } from '../../services/runSdlc.service';
 import { getRunReceipt } from '../../services/runReceipt.service';
+import { getTranscript } from '../../services/runTranscript.service';
 import { startRun, cancelRun, pauseRun, resumeRun, answerClarification, decideApproval, resolveRunnerAgentId } from './runOrchestrator';
 import { NotFoundError, ValidationError } from '../../utils/errors';
 
@@ -175,6 +176,20 @@ export async function getRunReceiptHandler(req: Request, res: Response, next: Ne
     if (run.taskId !== req.params.id) throw new NotFoundError('Run');
     const receipt = await getRunReceipt(req.params.runId);
     res.json({ success: true, data: receipt });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/tasks/:id/runs/:runId/transcript — the run's durable, ground-truth
+// model conversation (the raw messages the loop accumulated). Null until the loop
+// first writes one. The state a resume rehydrates from; here, read-only for audit.
+export async function getRunTranscriptHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const run = await service.getRun(req.params.runId);
+    if (run.taskId !== req.params.id) throw new NotFoundError('Run');
+    const transcript = await getTranscript(req.params.runId);
+    res.json({ success: true, data: transcript });
   } catch (err) {
     next(err);
   }

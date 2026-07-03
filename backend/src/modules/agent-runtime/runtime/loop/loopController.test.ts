@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import { RunStatus, RunStepType } from '@prisma/client';
-import { LoopController, type RunRecorder } from './loopController';
+import { LoopController, type RunRecorder, type LoopSnapshot } from './loopController';
 import { PauseController } from './pauseController';
 import { ContextEngine } from '../context/contextEngine';
 import { buildSystemPrompt } from '../context/systemPrompt';
@@ -236,6 +236,53 @@ describe('LoopController Outcomes (grade → revise)', () => {
     expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
     expect(outcome.summary).toMatch(/handed to human/);
     expect(grader).toHaveBeenCalledTimes(2); // initial grade + 1 revision
+  });
+});
+
+// ── durable transcript snapshots ─────────────────────────────────────────────
+
+describe('LoopController transcript snapshots', () => {
+  it('writes through the growing conversation (per turn + at park), ending with the full transcript', async () => {
+    await sandbox.writeFile('README.md', 'hi');
+    const model = new ScriptedModel([
+      callTool('c1', 'read_file', '{"path":"README.md"}'),
+      say('Reviewed; please take a look.'),
+    ]);
+    const recorder = new FakeRecorder();
+    // Snapshot the transcript by value — the loop mutates one array in place, so a
+    // stored reference would show the final state on every entry.
+    const snaps: LoopSnapshot[] = [];
+    const loop = new LoopController({
+      model, tools, context: engine(), sandbox, recorder,
+      snapshot: async (s) => { snaps.push({ ...s, messages: s.messages.map((m) => ({ ...m })) }); },
+    });
+
+    await loop.run();
+
+    // Persisted more than once (the conversation grew across turns).
+    expect(snaps.length).toBeGreaterThan(1);
+    // The transcript is monotonically non-shrinking.
+    for (let i = 1; i < snaps.length; i++) {
+      expect(snaps[i].messages.length).toBeGreaterThanOrEqual(snaps[i - 1].messages.length);
+    }
+    // The last snapshot is the full conversation ending in the assistant's answer.
+    const last = snaps.at(-1)!;
+    expect(last.turns).toBe(2);
+    expect(last.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Reviewed; please take a look.' });
+    // And it captured the tool exchange from turn 1 (assistant tool call + tool result).
+    expect(last.messages.some((m) => m.role === 'tool' && m.name === 'read_file')).toBe(true);
+  });
+
+  it('is best-effort: a failing snapshot never fails the run', async () => {
+    const model = new ScriptedModel([say('Done; please review.')]);
+    const recorder = new FakeRecorder();
+    const outcome = await new LoopController({
+      model, tools, context: engine(), sandbox, recorder,
+      snapshot: async () => { throw new Error('db down'); },
+    }).run();
+
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(recorder.transitions.at(-1)?.to).toBe(RunStatus.AWAITING_REVIEW);
   });
 });
 

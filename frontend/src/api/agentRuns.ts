@@ -238,6 +238,34 @@ export async function getRunReceipt(taskId: string, runId: string): Promise<RunR
   return data.data;
 }
 
+// ─── Run transcript (durable conversation) ───
+
+/** One message in the run's ground-truth model conversation. */
+export interface TranscriptMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string;
+  toolCalls?: { id: string; name: string; arguments: string }[];
+  toolCallId?: string;
+  name?: string;
+}
+
+export interface RunTranscript {
+  runId: string;
+  messages: TranscriptMessage[];
+  turns: number;
+  revisions: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  updatedAt: string;
+}
+
+/** The run's durable conversation (raw model messages), or null until the loop writes one. */
+export async function getRunTranscript(taskId: string, runId: string): Promise<RunTranscript | null> {
+  const { data } = await api.get(`/tasks/${taskId}/runs/${runId}/transcript`);
+  return data.data;
+}
+
 /**
  * Mint a single-use ticket to open the live SSE trace. A browser `EventSource`
  * can't send the Bearer header, so we authenticate here (via the axios client)

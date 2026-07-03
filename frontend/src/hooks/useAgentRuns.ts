@@ -104,6 +104,14 @@ export function useRunReceipt(taskId: string, runId: string | null, opts: { enab
   });
 }
 
+export function useRunTranscript(taskId: string, runId: string | null, opts: { enabled: boolean }) {
+  return useQuery({
+    queryKey: ['run-transcript', taskId, runId],
+    queryFn: () => runApi.getRunTranscript(taskId, runId as string),
+    enabled: opts.enabled && !!taskId && !!runId,
+  });
+}
+
 export function useAgentPolicy(agentId: string | null, opts: { enabled: boolean }) {
   return useQuery({
     queryKey: ['agent-policy', agentId],

@@ -106,6 +106,15 @@ export interface LoopDeps {
   readonly grader?: Grader;
   /** Max grade→revise cycles before handing off to a human. Default 2. */
   readonly maxRevisions?: number;
+  /**
+   * When set, persist the loop's transcript + counters as it runs — after each
+   * turn and (implicitly) at every park point, since a park always follows an
+   * assistant turn. This is the durable state a future resume rehydrates from,
+   * and an auditable record of the raw model conversation. Best-effort: a failed
+   * write is swallowed, never failing the run (durability is a bonus here, not a
+   * correctness precondition). Optional — the reference adapter + units omit it.
+   */
+  readonly snapshot?: (state: LoopSnapshot) => Promise<void>;
 }
 
 export interface LoopOutcome {
@@ -113,6 +122,19 @@ export interface LoopOutcome {
   readonly turns: number;
   readonly tokensUsed: number;
   readonly summary?: string;
+}
+
+/**
+ * A point-in-time snapshot of the loop's resumable state, handed to the optional
+ * {@link LoopDeps.snapshot} sink. `messages` is the ground-truth model
+ * conversation; the counters mirror the loop's progress. Structurally matches the
+ * transcript store's input so the adapter can pass it straight through.
+ */
+export interface LoopSnapshot {
+  readonly messages: readonly ChatMessage[];
+  readonly turns: number;
+  readonly revisions: number;
+  readonly usage: RunUsage;
 }
 
 const DEFAULT_BUDGET = { maxSteps: 20, maxTokens: 200_000 } as const;
@@ -203,6 +225,10 @@ export class LoopController {
         content: response.content,
         ...(response.toolCalls.length ? { toolCalls: response.toolCalls } : {}),
       });
+      // Persist now: this assistant turn is the exact state a clarification- or
+      // approval-park would resume from (the park await follows below, in the same
+      // turn, once the pending call is known).
+      await this.persist(transcript, turns, revisions, usage);
 
       // No tool calls ⇒ the model has produced its final answer / review request.
       if (response.toolCalls.length === 0) {
@@ -250,6 +276,9 @@ export class LoopController {
       results.forEach((r, i) => {
         transcript.push({ role: 'tool', content: r.content, toolCallId: response.toolCalls[i].id, name: r.name });
       });
+      // Persist the completed turn (assistant + tool results). This is the state a
+      // pause-park at the next turn boundary would resume from.
+      await this.persist(transcript, turns, revisions, usage);
 
       if (usage.totalTokens >= this.maxTokens) {
         return this.finishAwaitingReview(turns, usage, `Reached the token budget (${this.maxTokens}) after ${turns} turn(s); handing to human for review.`);
@@ -380,6 +409,20 @@ export class LoopController {
 
   private aborted(): boolean {
     return this.d.signal?.aborted ?? false;
+  }
+
+  /**
+   * Write through the loop's current state to the durable transcript sink, if one
+   * is wired. Best-effort: a failed persist is swallowed so transcript durability
+   * never fails the run itself.
+   */
+  private async persist(messages: readonly ChatMessage[], turns: number, revisions: number, usage: RunUsage): Promise<void> {
+    if (!this.d.snapshot) return;
+    try {
+      await this.d.snapshot({ messages, turns, revisions, usage });
+    } catch {
+      // durability is a bonus, not a run-correctness precondition — swallow.
+    }
   }
 
   private async finishAwaitingReview(turns: number, usage: RunUsage, summary: string): Promise<LoopOutcome> {

@@ -1283,6 +1283,7 @@ model AgentRun {
   commits        RunCommit[]
   pullRequests   RunPullRequest[]
   receipt        RunReceipt?
+  transcript     RunTranscript?
 
   @@index([taskId])
   @@index([agentId])
@@ -1519,6 +1520,29 @@ model RunReceipt {
   run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@map("run_receipts")
+}
+
+// The run's durable transcript — the literal ChatMessage[] the agent loop
+// accumulated (assistant turns, tool calls, tool results). This is the
+// ground-truth *machine* conversation, distinct from the human-facing RunStep
+// trace: it is written through as the loop runs and at every park point, so the
+// exact state a resume would rehydrate from survives a restart (and is auditable
+// on its own). One row per run; the counters mirror the loop's progress.
+model RunTranscript {
+  id           String   @id @default(uuid())
+  runId        String   @unique
+  messages     Json // ChatMessage[] as the model saw them
+  turns        Int      @default(0) // model turns taken so far
+  revisions    Int      @default(0) // Outcomes grade→revise cycles used
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  totalTokens  Int      @default(0)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@map("run_transcripts")
 }
 
 // A CI check on a run's PR (one GitHub check_run). Idempotent on `externalId` so

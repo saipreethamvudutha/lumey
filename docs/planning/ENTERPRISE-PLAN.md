@@ -232,6 +232,12 @@
   worker pool drains via a lease protocol (`FOR UPDATE SKIP LOCKED`); QUEUED runs
   survive a restart; boot recovery + graceful drain.
   See [`docs/modules/DURABLE-QUEUE.md`](../modules/DURABLE-QUEUE.md).
+  **Durable run transcript ✅ done** — the loop persists its ground-truth
+  conversation as it runs (per turn + at park points); read API + a Conversation
+  panel. Slice 1 of run resume + a standalone audit record.
+  See [`docs/modules/RUN-TRANSCRIPT.md`](../modules/RUN-TRANSCRIPT.md).
+  **Remaining resume slice:** rehydrate-and-continue a parked run from its
+  transcript (re-drive via the queue on wake).
 - **Goal:** make it buyable.
 - **Backend/devex:** **audit export** (NDJSON of Activity+receipts), **SBOM +
   dependency scan** in CI (extend `ci.yml`; gitleaks already there), security

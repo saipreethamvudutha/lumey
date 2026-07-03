@@ -60,9 +60,9 @@ from other workers) until the adapter itself transitions it to RUNNING. The
   questions cancelled. The trace never lies about a run that can't continue.
 
 > **Known limit (honest):** resuming a *parked* run (PAUSED / AWAITING_INPUT) mid-
-> loop across a restart needs the loop transcript + sandbox persisted — not built
-> yet. The queue is the backbone that unblocks it; transcript persistence is the
-> next pairing.
+> loop across a restart needs the loop transcript + sandbox persisted. The
+> transcript half is now built (see [Durable Run Transcript](RUN-TRANSCRIPT.md));
+> re-driving a parked run from it (rehydrate-and-continue) is the remaining slice.
 
 ## Configuration
 

@@ -43,6 +43,7 @@ import type { GitProvider } from '../runtime/git/gitProvider';
 import { logger } from '../../../lib/logger';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
+import { saveTranscript } from '../../../services/runTranscript.service';
 import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { resolveRunRepoConfig } from '../../../services/runRepoConfig.service';
 import { recallMemories, recordMemory, projectIdForTask } from '../../../services/agentMemory.service';
@@ -380,6 +381,11 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
 
           // Outcomes: grade the result vs acceptance criteria and revise on fail.
           grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx) : undefined,
+          // Durable transcript: write through the loop's conversation as it runs
+          // (per turn + at park points) — the state a future resume rehydrates
+          // from, and an auditable raw record. `LoopSnapshot` matches the store's
+          // input, so it passes straight through.
+          snapshot: (state) => saveTranscript(ctx.runId, state),
         });
         const outcome = await loop.run();
         // Persist what this run learned (with its embedding) so future runs recall it.

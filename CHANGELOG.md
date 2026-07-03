@@ -355,7 +355,27 @@ no backpressure.
   ~0.6s). Docs: [`docs/modules/DURABLE-QUEUE.md`](docs/modules/DURABLE-QUEUE.md).
   *Backbone for resuming parked runs once the loop transcript is persisted.*
 
+## Hardening — durable run transcript
+
+Slice 1 of run resume, and a governance win on its own.
+
+- **Durable transcript** ✅ — the agent loop now persists its ground-truth
+  conversation (the literal `ChatMessage[]` — assistant turns, tool calls, tool
+  results) as it runs: once per turn and at every park point, via an optional
+  `snapshot` seam on `LoopController` → `saveTranscript` (native adapter only;
+  best-effort, a failed write never fails the run). Stored 1:1 on `RunTranscript`
+  (messages JSONB + turns/revisions/usage), read via
+  `GET …/runs/:runId/transcript` (task-access-scoped), surfaced as a collapsible
+  **Conversation** panel on the run card. This is the exact state a future resume
+  rehydrates from — and, standalone, the raw audit record behind the step trace
+  (distinct from it, not redundant). Verified by 6 new units (service round-trip +
+  the loop snapshot seam, incl. best-effort-on-throw) + **live** (store → API →
+  UI: a 6-message conversation round-tripped, served, and rendered — *"6 messages
+  · 3 turns · 2,160 tokens"*). Docs:
+  [`docs/modules/RUN-TRANSCRIPT.md`](docs/modules/RUN-TRANSCRIPT.md).
+  *Next: re-drive a parked run from it (rehydrate-and-continue).*
+
 ## Health (current)
 
-1244 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1250 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.
