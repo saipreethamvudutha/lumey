@@ -9,7 +9,7 @@ vi.mock('../../services/agentRun.service', async (orig) => ({
   transitionRun: transitionRunSpy,
 }));
 
-import { dispatchRun, failInterruptedRuns, isRunInflight, inflightRunCount } from './runExecutor';
+import { dispatchRun, isRunInflight, inflightRunCount } from './runExecutor';
 import type { RuntimeAdapter, RunContext } from './runtimeAdapter';
 
 const ctx: RunContext = { runId: 'r1', taskId: 't1', agentId: 'a1', task: { title: 't', description: null, acceptanceCriteria: [] } };
@@ -53,30 +53,5 @@ describe('dispatchRun', () => {
     release();
     await promise;
     expect(isRunInflight('r1')).toBe(false);
-  });
-});
-
-describe('failInterruptedRuns', () => {
-  it('fails every RUNNING run and reports the count', async () => {
-    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }] as never);
-    expect(await failInterruptedRuns()).toBe(2);
-    expect(transitionRunSpy).toHaveBeenCalledWith('a', RunStatus.FAILED, { error: expect.stringContaining('restart') });
-    expect(transitionRunSpy).toHaveBeenCalledWith('b', RunStatus.FAILED, expect.anything());
-  });
-
-  it('also reaps PAUSED and AWAITING_INPUT runs (their in-memory state is lost on restart)', async () => {
-    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'p' }] as never);
-    await failInterruptedRuns();
-    // the query must target every in-memory-held live state, not RUNNING alone
-    expect(prismaMock.agentRun.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { status: { in: [RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.AWAITING_INPUT] } },
-      }),
-    );
-  });
-
-  it('returns 0 when nothing is stale', async () => {
-    prismaMock.agentRun.findMany.mockResolvedValue([] as never);
-    expect(await failInterruptedRuns()).toBe(0);
   });
 });

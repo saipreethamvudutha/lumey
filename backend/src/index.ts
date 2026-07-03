@@ -49,7 +49,8 @@ import { ModuleRegistry, ConfigEntitlements } from './kernel';
 import { commentsModule } from './modules/comments';
 import { notificationsModule } from './modules/notifications';
 import { agentRuntimeModule } from './modules/agent-runtime';
-import { failInterruptedRuns } from './modules/agent-runtime/runExecutor';
+import { recoverInterruptedRuns } from './modules/agent-runtime/runQueue.service';
+import { runWorkerPool } from './modules/agent-runtime/runWorker';
 import { warmLocalModel } from './modules/agent-runtime/runtime/model/warmup';
 
 const app = express();
@@ -242,6 +243,13 @@ const shutdown = async (signal?: string) => {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'shutting down gracefully');
+  // Stop the worker pool from claiming new runs and let in-flight ones drain,
+  // bounded to 5s so a long run can't block the deploy. Anything still executing
+  // when we exit is recovered (failed) on the next boot — no lie left behind.
+  await Promise.race([
+    runWorkerPool.stop(),
+    new Promise<void>((resolve) => { const t = setTimeout(resolve, 5_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
+  ]);
   // 2026-06-01 hardening — DRAIN in-flight requests before tearing down
   // the DB. Previously `server.close()` was fire-and-forget and
   // `prisma.$disconnect()` + `process.exit(0)` ran immediately, killing
@@ -286,13 +294,23 @@ async function bootstrap() {
   await registry.boot();
   logger.info({ modules: registry.enabledModuleIds() }, 'kernel modules enabled');
 
-  // Agent runs execute in-process and don't survive a restart — fail any left
-  // RUNNING by a previous process so the trace never lies. Non-fatal.
+  // Durable run queue recovery: a QUEUED run a previous process didn't get to is
+  // left for a worker to drain (it survives the restart); a run cut off mid-
+  // execution (RUNNING/PAUSED/AWAITING_INPUT — no persisted transcript) is failed
+  // so the trace never lies. Non-fatal.
   try {
-    await failInterruptedRuns();
+    await recoverInterruptedRuns();
   } catch (err) {
-    logger.warn({ err }, 'interrupted-run reaper failed (non-fatal)');
+    logger.warn({ err }, 'interrupted-run recovery failed (non-fatal)');
   }
+
+  // Start the worker pool that drains the durable run queue. Concurrency bounds
+  // how many runs execute at once (backpressure); the lease is renewed at half
+  // its interval while a run runs. Tunable via env, sane defaults otherwise.
+  const workerConcurrency = Math.max(1, Number(process.env.LUMEY_RUN_WORKERS ?? 2) || 2);
+  const leaseMs = Math.max(5_000, Number(process.env.LUMEY_RUN_LEASE_MS ?? 60_000) || 60_000);
+  const pollIntervalMs = Math.max(100, Number(process.env.LUMEY_RUN_POLL_MS ?? 1_000) || 1_000);
+  runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs });
 
   // Warm the local model in the background so the first agent run isn't cold.
   // Fire-and-forget — never blocks the listener; no-op without a local model.

@@ -13,8 +13,7 @@ import { recordApprovalDecision } from '../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
 import { isTerminal } from '../../lib/runLifecycle';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
-import { dispatchRun, isRunInflight } from './runExecutor';
-import type { RunContext } from './runtimeAdapter';
+import { isRunInflight } from './runExecutor';
 
 export async function startRun(input: {
   taskId: string;
@@ -46,22 +45,14 @@ export async function startRun(input: {
   // Resolve the runtime up front so an unknown adapter fails before we create a
   // run that nothing will execute.
   const adapterId = input.adapterId ?? DEFAULT_ADAPTER_ID;
-  const adapter = getAdapter(adapterId);
+  getAdapter(adapterId);
 
+  // Enqueue only: persist the run QUEUED and return immediately. A background
+  // worker (see runWorker.ts) claims it from the durable queue and drives the
+  // lifecycle — so the run no longer dies with this request, and a burst of
+  // starts is bounded by worker concurrency instead of stampeding the box. The
+  // trace UI / SDK poll for progress exactly as before.
   const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId });
-  const ctx: RunContext = {
-    runId: run.id,
-    taskId: task.id,
-    agentId: input.agentId,
-    task: {
-      title: task.title,
-      description: task.description,
-      acceptanceCriteria: task.acceptanceCriteria,
-    },
-  };
-  // Execute in the background — return the QUEUED run immediately; the adapter
-  // drives the lifecycle from here and the trace UI / SDK poll for progress.
-  dispatchRun(adapter, ctx);
   return run;
 }
 

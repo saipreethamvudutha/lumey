@@ -334,7 +334,28 @@ Module guide: [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md).
   model providers, secrets/logging, and the CI security gates). Linked from the
   README. **Phase 6 complete — the enterprise plan's six phases are done.**
 
+## Hardening — durable run queue
+
+The plan's one flagged *infrastructure* gap: runs executed in-process on the
+request thread, so a submitted run died with its request and a burst of starts had
+no backpressure.
+
+- **Durable job queue** ✅ — `startRun` now **enqueues** a QUEUED run and returns;
+  a background **worker pool** (`runWorker.ts`) drains it via a lease protocol
+  (`runQueue.service.ts`). A worker atomically claims the oldest eligible run with
+  Postgres `FOR UPDATE SKIP LOCKED` (concurrency-safe across workers *and*
+  processes), heartbeats its lease while executing, and releases it after. Boot
+  recovery leaves QUEUED runs for a worker (**they survive a restart and still
+  execute** — the durability win) and fails only the states that can't resume
+  (RUNNING / PAUSED / AWAITING_INPUT — no persisted transcript yet). Lease columns
+  on `AgentRun` (no side table); tunable via `LUMEY_RUN_WORKERS` / `_LEASE_MS` /
+  `_POLL_MS`; graceful shutdown drains in-flight runs (bounded 5s). Verified by 11
+  new units + **live cross-process** (a separate client saw only QUEUED; the
+  backend worker claimed it — `attempts=1` — and drove it to AWAITING_REVIEW in
+  ~0.6s). Docs: [`docs/modules/DURABLE-QUEUE.md`](docs/modules/DURABLE-QUEUE.md).
+  *Backbone for resuming parked runs once the loop transcript is persisted.*
+
 ## Health (current)
 
-1236 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1244 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

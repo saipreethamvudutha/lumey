@@ -63,15 +63,15 @@ beforeEach(() => {
 });
 
 describe('startRun', () => {
-  it('creates a run and hands it to the adapter with task context', async () => {
+  it('enqueues a QUEUED run (does not execute inline — a worker drains it)', async () => {
+    // startRun is now submission-only: it persists the run and returns; the
+    // durable queue's worker pool executes it. It must NOT call the adapter.
     const exec = vi.spyOn(referenceAdapter, 'execute').mockResolvedValue();
 
     const run = await startRun({ taskId: 't1', agentId: 'a1' });
 
     expect(createRunSpy).toHaveBeenCalledWith({ taskId: 't1', agentId: 'a1', adapterId: 'reference' });
-    expect(exec).toHaveBeenCalledWith(
-      expect.objectContaining({ runId: 'r1', taskId: 't1', agentId: 'a1' }),
-    );
+    expect(exec).not.toHaveBeenCalled();
     expect(run.id).toBe('r1');
     exec.mockRestore();
   });

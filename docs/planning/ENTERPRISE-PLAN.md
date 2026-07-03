@@ -227,8 +227,11 @@
   (dependency scan via `npm audit` + gitleaks already present) · P6.4 `SECURITY.md`
   (security-posture + responsible disclosure). **All six phases of this plan are
   complete.** Optional stretch left: richer audit export (receipts/NDJSON),
-  per-project model-route config, health-probed auto-fallback, and — for true fleet
-  scale — a durable job queue to replace in-process `runExecutor`.
+  per-project model-route config, health-probed auto-fallback.
+  **Durable job queue ✅ done** (post-plan hardening) — `startRun` enqueues; a
+  worker pool drains via a lease protocol (`FOR UPDATE SKIP LOCKED`); QUEUED runs
+  survive a restart; boot recovery + graceful drain.
+  See [`docs/modules/DURABLE-QUEUE.md`](../modules/DURABLE-QUEUE.md).
 - **Goal:** make it buyable.
 - **Backend/devex:** **audit export** (NDJSON of Activity+receipts), **SBOM +
   dependency scan** in CI (extend `ci.yml`; gitleaks already there), security
@@ -388,7 +391,7 @@ approval-required actions, budgets.
 | Provenance receipts + `actorType` | ✅ Phase 4 (light) | ✅ + signed/exportable |
 | AgentPolicy + Budget | ✅ minimal (tools+budget) | ✅ full policy + breakers |
 | Model routing (3 options) | ✅ per-project config | ✅ governed fallback + audit |
-| Fleet dashboard | basic read | ✅ + durable queue at scale |
+| Fleet dashboard | basic read | ✅ + durable queue at scale (queue ✅ done) |
 | Redaction / client-safe | ✅ (single boundary) | ✅ + per-deliverable rules |
 | **Defer for team:** | SSO/SCIM, multi-tenant, audit export UI, SOC2, job-queue scale | required |
 

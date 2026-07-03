@@ -1259,6 +1259,18 @@ model AgentRun {
   totalTokens  Int       @default(0)
   startedAt    DateTime? // first transition into RUNNING
   endedAt      DateTime? // transition into a terminal state
+
+  // --- Durable queue lease ---
+  // A QUEUED run is drained by a background worker pool, not by the request that
+  // created it — so submission survives a restart and execution has backpressure.
+  // A worker *claims* a run under a bounded lease and renews it while executing;
+  // a lease that lapses without renewal means the worker died, so the run is
+  // reclaimable. `claimedBy`/`leaseExpiresAt` null = unclaimed and free to take.
+  claimedBy      String? // id of the worker currently holding this run
+  claimedAt      DateTime? // when the current lease was taken
+  leaseExpiresAt DateTime? // lease deadline; a time in the past = reclaimable
+  attempts       Int       @default(0) // times a worker has claimed this run
+
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -1275,6 +1287,8 @@ model AgentRun {
   @@index([taskId])
   @@index([agentId])
   @@index([status])
+  // The worker's claim scan: oldest QUEUED run with a free/expired lease.
+  @@index([status, leaseExpiresAt])
   @@map("agent_runs")
 }
 
