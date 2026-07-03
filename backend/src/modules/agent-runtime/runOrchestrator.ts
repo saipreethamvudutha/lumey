@@ -11,7 +11,7 @@ import { createRun, transitionRun } from '../../services/agentRun.service';
 import { recordClarificationAnswer } from '../../services/runClarification.service';
 import { recordApprovalDecision } from '../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
-import { getTranscript, appendClarificationAnswer } from '../../services/runTranscript.service';
+import { getTranscript, appendClarificationAnswer, pendingParkCalls } from '../../services/runTranscript.service';
 import { isTerminal } from '../../lib/runLifecycle';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { isRunInflight } from './runExecutor';
@@ -202,15 +202,18 @@ export async function answerClarification(input: { clarificationId: string; answ
 
 /**
  * Decide a human approval the agent is waiting on (approve or reject a gated
- * action). Same shape as {@link answerClarification}: wake the parked loop
- * first — on approve it runs the action, on reject it refuses and continues —
- * then persist the decision, so a raced/dead run is rejected before being marked
- * decided.
+ * action) — two ways, like {@link answerClarification}:
+ *   1. **In-process** (still executing here): wake the in-memory gate — on approve
+ *      the loop runs the action, on reject it refuses and continues.
+ *   2. **Durable** (orphaned by a restart): if the run parked on exactly this one
+ *      gated call, record the decision and re-enqueue; the rehydrated loop then
+ *      runs (or refuses) the call. A multi-tool-call turn can't be safely resumed,
+ *      so it's refused (cancel to clear).
  */
 export async function decideApproval(input: { approvalId: string; approved: boolean; reason?: string; userId: string }) {
   const approval = await prisma.runApprovalRequest.findUnique({
     where: { id: input.approvalId },
-    select: { status: true, runId: true, run: { select: { status: true, adapterId: true } } },
+    select: { status: true, runId: true, action: true, run: { select: { status: true, adapterId: true } } },
   });
   if (!approval) throw new NotFoundError('Approval');
   if (approval.status !== ApprovalStatus.PENDING) {
@@ -219,22 +222,38 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   if (approval.run.status !== RunStatus.AWAITING_INPUT) {
     throw new ValidationError(`This run is not awaiting a decision (it is ${approval.run.status}).`);
   }
-
+  const runId = approval.runId;
   const adapter = getAdapter(approval.run.adapterId);
-  // Approvals resume in-process only. Unlike a clarification (whose answer can be
-  // folded into the transcript), approving a gated action means *running the tool*
-  // — which needs the run's live sandbox, so a durable rehydrate-and-run is a
-  // later slice. An approval-parked run orphaned by a restart is failed by boot
-  // recovery rather than left danging, so this branch means a genuine race.
-  if (!adapter.resolveApproval || !isRunInflight(approval.runId)) {
-    throw new ValidationError('This run is no longer waiting for a decision on this server.');
-  }
-  const woke = await adapter.resolveApproval(approval.runId, { approved: input.approved, reason: input.reason });
-  if (!woke) {
-    throw new ValidationError('This run is not currently waiting for a decision.');
+
+  // Fast path — the run is still executing here: wake the in-memory gate. On
+  // approve the loop runs the action; on reject it refuses and continues.
+  if (adapter.resolveApproval && isRunInflight(runId)) {
+    const woke = await adapter.resolveApproval(runId, { approved: input.approved, reason: input.reason });
+    if (!woke) {
+      throw new ValidationError('This run is not currently waiting for a decision.');
+    }
+    return recordApprovalDecision(input);
   }
 
-  return recordApprovalDecision(input);
+  // Durable path — the run was orphaned by a restart. We can only resume it if the
+  // transcript is parked on exactly this single gated call: unlike a clarification
+  // (pure data), applying the decision means *running the gated tool* on approve,
+  // and a turn with other tool calls alongside it can't be safely re-driven (their
+  // results weren't persisted). Record the decision, then re-enqueue — the adapter
+  // hands the verdict to the rehydrated loop, which runs (or refuses) the call.
+  const calls = pendingParkCalls((await getTranscript(runId))?.messages ?? []);
+  if (!calls || calls.length !== 1 || calls[0].name !== approval.action) {
+    throw new ValidationError('This run cannot be resumed for approval after a restart (it did not pause on a single gated action). Cancel it to clear.');
+  }
+  const result = await recordApprovalDecision(input);
+  await transitionRun(runId, RunStatus.QUEUED, {
+    summary: input.approved ? 'Action approved — re-queued to resume.' : 'Action rejected — re-queued to resume.',
+  });
+  await prisma.agentRun.update({
+    where: { id: runId },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+  });
+  return result;
 }
 
 /**

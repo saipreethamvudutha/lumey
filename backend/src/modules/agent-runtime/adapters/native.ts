@@ -23,7 +23,7 @@ import prisma from '../../../config/database';
 import { appendStep, transitionRun, recordUsage } from '../../../services/agentRun.service';
 import { isTerminal } from '../../../lib/runLifecycle';
 import type { RuntimeAdapter, RunContext } from '../runtimeAdapter';
-import { LoopController, type LoopBudget, type RunRecorder, type Grader, type ApprovalDecision } from '../runtime/loop/loopController';
+import { LoopController, type LoopBudget, type RunRecorder, type Grader, type ApprovalDecision, type LoopResume } from '../runtime/loop/loopController';
 import { PauseController } from '../runtime/loop/pauseController';
 import { ClarificationController } from '../runtime/loop/clarificationController';
 import { Rendezvous } from '../runtime/loop/rendezvous';
@@ -43,7 +43,8 @@ import type { GitProvider } from '../runtime/git/gitProvider';
 import { logger } from '../../../lib/logger';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
-import { saveTranscript, getTranscript } from '../../../services/runTranscript.service';
+import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
+import { getResumableApproval } from '../../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { resolveRunRepoConfig } from '../../../services/runRepoConfig.service';
 import { recallMemories, recordMemory, projectIdForTask } from '../../../services/agentMemory.service';
@@ -354,18 +355,34 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // the holding process died) — rehydrate the loop from it so it *continues*
         // rather than restarting from scratch. A fresh run has none → turn 0.
         const priorTranscript = await getTranscript(ctx.runId);
-        const resume = priorTranscript && priorTranscript.messages.length
-          ? {
-              messages: priorTranscript.messages,
-              turns: priorTranscript.turns,
-              revisions: priorTranscript.revisions,
-              usage: {
-                inputTokens: priorTranscript.inputTokens,
-                outputTokens: priorTranscript.outputTokens,
-                totalTokens: priorTranscript.totalTokens,
-              },
+        let resume: LoopResume | undefined;
+        if (priorTranscript && priorTranscript.messages.length) {
+          resume = {
+            messages: priorTranscript.messages,
+            turns: priorTranscript.turns,
+            revisions: priorTranscript.revisions,
+            usage: {
+              inputTokens: priorTranscript.inputTokens,
+              outputTokens: priorTranscript.outputTokens,
+              totalTokens: priorTranscript.totalTokens,
+            },
+          };
+          // If the transcript is parked on a single gated call and that approval
+          // has since been decided, hand the verdict to the loop so it resolves the
+          // call (runs it on approve / refuses on reject) before continuing. Guard
+          // on the park + matching action so a stale decision from an earlier turn
+          // is never re-applied.
+          const parkCalls = pendingParkCalls(priorTranscript.messages);
+          if (parkCalls && parkCalls.length === 1) {
+            const decided = await getResumableApproval(ctx.runId);
+            if (decided && decided.action === parkCalls[0].name) {
+              resume = {
+                ...resume,
+                pendingApproval: { approved: decided.status === 'APPROVED', reason: decided.reason ?? undefined },
+              };
             }
-          : undefined;
+          }
+        }
 
         const loop = new LoopController({
           model,

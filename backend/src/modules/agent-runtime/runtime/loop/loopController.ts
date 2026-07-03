@@ -120,9 +120,10 @@ export interface LoopDeps {
    * fresh: it seeds its transcript + counters from this checkpoint (the durable
    * transcript a `snapshot` wrote earlier) and picks up the agentic loop from
    * there. Used to rehydrate a run a restart interrupted. Shares the `LoopSnapshot`
-   * shape so a stored transcript passes straight through.
+   * shape so a stored transcript passes straight through. May also carry a pending
+   * approval decision to resolve the gated call the run parked on.
    */
-  readonly resume?: LoopSnapshot;
+  readonly resume?: LoopResume;
 }
 
 export interface LoopOutcome {
@@ -143,6 +144,18 @@ export interface LoopSnapshot {
   readonly turns: number;
   readonly revisions: number;
   readonly usage: RunUsage;
+}
+
+/**
+ * State to resume a run from. Extends a {@link LoopSnapshot} (the checkpoint to
+ * continue from) with an optional **pending approval decision**: when the run
+ * parked on a gated tool call awaiting a human, this carries the human's verdict
+ * so the loop can resolve that call before continuing — running the gated tool on
+ * approve, or injecting the rejection on reject. (A clarification answer needs no
+ * such field: it is folded into the transcript before the run is re-queued.)
+ */
+export interface LoopResume extends LoopSnapshot {
+  readonly pendingApproval?: { readonly approved: boolean; readonly reason?: string };
 }
 
 const DEFAULT_BUDGET = { maxSteps: 20, maxTokens: 200_000 } as const;
@@ -187,6 +200,15 @@ function approvalSummary(call: ModelToolCall): string {
   return `${call.name} ${firstLine(call.arguments || '', 120)}`.trim();
 }
 
+/**
+ * The tool result fed back to the agent when a human rejects a gated action.
+ * Shared between the in-process reject (runTools) and the durable reject applied
+ * on resume, so the transcript is identical either way.
+ */
+function rejectionResult(reason?: string): string {
+  return `Human rejected this action${reason ? `: ${reason}` : ''}. Do not retry it; choose another approach or stop and request review.`;
+}
+
 export class LoopController {
   private readonly d: LoopDeps;
   private readonly maxSteps: number;
@@ -212,6 +234,16 @@ export class LoopController {
       : { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
     let turns = resume?.turns ?? 0;
     let revisions = resume?.revisions ?? 0;
+
+    // Resuming a run that parked on a human approval: resolve the gated call the
+    // transcript ends on before the loop proceeds — run it on approve, inject the
+    // rejection on reject — so the conversation is complete and the next model
+    // call is well-formed. (Only reached on a durable resume; the caller guarantees
+    // the transcript ends with the single gated call.)
+    if (resume?.pendingApproval) {
+      await this.applyPendingApproval(transcript, resume.pendingApproval);
+      await this.persist(transcript, turns, revisions, usage);
+    }
 
     while (turns < this.maxSteps) {
       if (this.aborted()) return this.finishCancelled(turns, usage);
@@ -372,7 +404,7 @@ export class LoopController {
             callId: call.id,
             name: call.name,
             ok: false,
-            content: `Human rejected this action${decision.reason ? `: ${decision.reason}` : ''}. Do not retry it; choose another approach or stop and request review.`,
+            content: rejectionResult(decision.reason),
             durationMs: 0,
           });
           continue;
@@ -382,6 +414,37 @@ export class LoopController {
       results.push(await this.d.tools.run(call, ctx));
     }
     return results;
+  }
+
+  /**
+   * Apply a human's approval decision to a *resumed* run — the durable equivalent
+   * of the in-process wake in {@link runTools}. The transcript ends with the
+   * assistant turn that made the single gated call; here we resolve it and append
+   * the tool result: on approve, run the gated tool (it needs this run's live
+   * sandbox — the reason approvals can't be resolved at decide-time like a
+   * clarification); on reject, inject the same refusal an in-process reject would.
+   */
+  private async applyPendingApproval(transcript: ChatMessage[], decision: { approved: boolean; reason?: string }): Promise<void> {
+    const last = transcript[transcript.length - 1];
+    const call = last?.role === 'assistant' ? last.toolCalls?.[0] : undefined;
+    if (!call) return; // defensive: caller guarantees a single gated call
+
+    if (decision.approved) {
+      const result = await this.d.tools.run(call, { sandbox: this.d.sandbox, signal: this.d.signal });
+      await this.d.recorder.step({
+        type: stepTypeForTool(call.name, call.arguments),
+        title: `${call.name}${result.ok ? '' : ' (failed)'} (approved on resume)`,
+        detail: firstLine(result.content, 200),
+      });
+      transcript.push({ role: 'tool', content: result.content, toolCallId: call.id, name: call.name });
+    } else {
+      await this.d.recorder.step({
+        type: RunStepType.PLAN,
+        title: 'Rejected (on resume)',
+        ...(decision.reason ? { detail: firstLine(decision.reason, 200) } : {}),
+      });
+      transcript.push({ role: 'tool', content: rejectionResult(decision.reason), toolCallId: call.id, name: call.name });
+    }
   }
 
   /**

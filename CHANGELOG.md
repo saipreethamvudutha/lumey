@@ -417,7 +417,29 @@ The payoff of the queue + transcript slices: a paused run survives a restart.
   re-enqueued it, and the worker reclaimed and completed it).
   Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
 
+## Hardening — resume a parked run (slice 3: approvals)
+
+- **Durable resume of an AWAITING_INPUT approval** ✅ — a run parked on a gated
+  tool (e.g. `open_pr`) now also survives a restart and resumes; **all three park
+  types (PAUSED, clarification, approval) are now durable.** Unlike a clarification
+  (folded into the transcript as data), approving means *running the gated tool* —
+  which needs the run's live sandbox — so `decideApproval` records the verdict and
+  re-enqueues (`AWAITING_INPUT→QUEUED`), and the rehydrated loop resolves the call
+  via a new `applyPendingApproval`: runs the tool on approve, injects the shared
+  rejection on reject, then continues. The loop's `resume` gained an optional
+  `pendingApproval`; the native adapter attaches it when the transcript is parked
+  on a single decided gated call (`getResumableApproval` + `pendingParkCalls`).
+  Restricted to a **single-gated-call** park (a multi-call turn can't be safely
+  re-driven — `decideApproval` refuses it). **Boot recovery simplified to fail only
+  RUNNING** — every parked state now survives. Verified by 9 new units (loop
+  run/refuse-on-resume, `pendingParkCalls`, `getResumableApproval`, durable
+  `decideApproval` + multi-call refusal, recovery) + **live** (an orphaned
+  approval-park run survived a restart — still AWAITING_INPUT — then approving
+  flipped it APPROVED, re-enqueued it, and the worker reclaimed and completed it).
+  Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
+  *Last resume gap: git-worktree (uncommitted) state across a restart.*
+
 ## Health (current)
 
-1260 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1269 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

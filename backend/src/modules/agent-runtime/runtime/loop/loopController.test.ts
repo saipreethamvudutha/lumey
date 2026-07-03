@@ -325,6 +325,55 @@ describe('LoopController resume', () => {
     expect(outcome.turns).toBe(1);
     expect(outcome.tokensUsed).toBe(10);
   });
+
+  it('resumes an approval park: runs the approved gated tool, then continues', async () => {
+    // Parked transcript: the assistant called write_file (the gated action) and awaits approval.
+    const prior = [
+      { role: 'user' as const, content: 'Create out.txt' },
+      { role: 'assistant' as const, content: 'Writing the file.', toolCalls: [{ id: 'g1', name: 'write_file', arguments: '{"path":"out.txt","content":"done"}' }] },
+    ];
+    const model = new ScriptedModel([say('Done — the file is written; please review.')]);
+    const recorder = new FakeRecorder();
+
+    const outcome = await new LoopController({
+      model, tools, context: engine(), sandbox, recorder,
+      resume: {
+        messages: prior, turns: 1, revisions: 0,
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        pendingApproval: { approved: true },
+      },
+    }).run();
+
+    // The approved gated tool actually ran against the sandbox.
+    expect(await sandbox.readFile('out.txt')).toBe('done');
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(recorder.steps.some((s) => s.title.includes('approved on resume'))).toBe(true);
+  });
+
+  it('resumes a rejected approval: injects the refusal (no tool run), then continues', async () => {
+    const prior = [
+      { role: 'user' as const, content: 'Delete everything' },
+      { role: 'assistant' as const, content: 'Removing files.', toolCalls: [{ id: 'g1', name: 'write_file', arguments: '{"path":"danger.txt","content":"x"}' }] },
+    ];
+    const snaps: LoopSnapshot[] = [];
+    const model = new ScriptedModel([say('Understood — I will not do that. Please review.')]);
+    const outcome = await new LoopController({
+      model, tools, context: engine(), sandbox, recorder: new FakeRecorder(),
+      snapshot: async (s) => { snaps.push({ ...s, messages: s.messages.map((m) => ({ ...m })) }); },
+      resume: {
+        messages: prior, turns: 1, revisions: 0,
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        pendingApproval: { approved: false, reason: 'Too risky' },
+      },
+    }).run();
+
+    // The gated tool did NOT run — no file written.
+    await expect(sandbox.readFile('danger.txt')).rejects.toBeTruthy();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    // The rejection was folded in as the gated call's tool result.
+    const rejected = snaps.flatMap((s) => s.messages).find((m) => m.role === 'tool' && m.toolCallId === 'g1');
+    expect(rejected?.content).toMatch(/rejected this action: Too risky/);
+  });
 });
 
 // ── the full agent flow over a real git repo ─────────────────────────────────

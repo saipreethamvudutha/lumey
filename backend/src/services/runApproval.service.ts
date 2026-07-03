@@ -77,6 +77,21 @@ export async function recordApprovalDecision(input: {
   return { runId: existing.runId, taskId: existing.run.taskId, approval: updated };
 }
 
+/**
+ * The most recently *decided* (approved/rejected) approval on a run — the one a
+ * durable resume applies to the parked gated call. Newest-first so that if a run
+ * has parked on more than one approval over its life, we get the current decision.
+ * Returns just what the loop needs (the gated action, the verdict, the reason),
+ * or null if none has been decided.
+ */
+export async function getResumableApproval(runId: string) {
+  return prisma.runApprovalRequest.findFirst({
+    where: { runId, status: { in: [ApprovalStatus.APPROVED, ApprovalStatus.REJECTED] } },
+    orderBy: { decidedAt: 'desc' },
+    select: { action: true, status: true, reason: true },
+  });
+}
+
 /** A run's approvals, oldest first (for the run trace / decision UI). */
 export async function listApprovalsForRun(runId: string) {
   return prisma.runApprovalRequest.findMany({

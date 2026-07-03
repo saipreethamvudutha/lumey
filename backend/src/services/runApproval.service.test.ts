@@ -7,9 +7,25 @@ import {
   createApproval,
   recordApprovalDecision,
   cancelOpenApprovalsForRun,
+  getResumableApproval,
 } from './runApproval.service';
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('getResumableApproval', () => {
+  it('returns the most recently decided approval (action + verdict + reason)', async () => {
+    prismaMock.runApprovalRequest.findFirst.mockResolvedValue({ action: 'open_pr', status: ApprovalStatus.APPROVED, reason: null } as never);
+    const appr = await getResumableApproval('r1');
+    expect(appr).toEqual({ action: 'open_pr', status: ApprovalStatus.APPROVED, reason: null });
+    const where = (prismaMock.runApprovalRequest.findFirst.mock.calls[0][0] as any).where;
+    expect(where.status.in).toEqual([ApprovalStatus.APPROVED, ApprovalStatus.REJECTED]);
+  });
+
+  it('returns null when nothing has been decided', async () => {
+    prismaMock.runApprovalRequest.findFirst.mockResolvedValue(null as never);
+    expect(await getResumableApproval('r1')).toBeNull();
+  });
+});
 
 describe('createApproval', () => {
   it('opens a PENDING approval on the run', async () => {

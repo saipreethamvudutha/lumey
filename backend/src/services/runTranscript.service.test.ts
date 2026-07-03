@@ -1,7 +1,7 @@
 import './../test/prismaMock';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { prismaMock } from '../test/prismaMock';
-import { saveTranscript, getTranscript, appendClarificationAnswer } from './runTranscript.service';
+import { saveTranscript, getTranscript, appendClarificationAnswer, pendingParkCalls } from './runTranscript.service';
 import type { ChatMessage } from '../modules/agent-runtime/runtime/model/types';
 
 const messages: ChatMessage[] = [
@@ -63,6 +63,29 @@ describe('getTranscript', () => {
       inputTokens: 0, outputTokens: 0, totalTokens: 0, updatedAt: new Date(),
     } as never);
     expect((await getTranscript('r1'))?.messages).toEqual([]);
+  });
+});
+
+describe('pendingParkCalls', () => {
+  it('returns the last assistant turn\'s tool calls when parked', () => {
+    const calls = [{ id: 'g1', name: 'open_pr', arguments: '{}' }];
+    const parked = pendingParkCalls([
+      { role: 'user', content: 'ship it' },
+      { role: 'assistant', content: 'Opening the PR.', toolCalls: calls } as never,
+    ]);
+    expect(parked).toEqual(calls);
+  });
+
+  it('returns null when the last turn already has its tool results (not parked)', () => {
+    expect(pendingParkCalls([
+      { role: 'assistant', content: '', toolCalls: [{ id: 'g1', name: 'open_pr', arguments: '{}' }] } as never,
+      { role: 'tool', content: 'PR #1', toolCallId: 'g1', name: 'open_pr' },
+    ])).toBeNull();
+  });
+
+  it('returns null for an empty transcript or a plain assistant answer', () => {
+    expect(pendingParkCalls([])).toBeNull();
+    expect(pendingParkCalls([{ role: 'assistant', content: 'done' }])).toBeNull();
   });
 });
 

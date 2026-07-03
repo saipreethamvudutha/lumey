@@ -23,7 +23,7 @@
  *     a worker to pick up. **That last part is the durability win: a submitted
  *     run survives a restart and still executes.**
  */
-import { ClarificationStatus, Prisma, RunStatus } from '@prisma/client';
+import { Prisma, RunStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
 import { transitionRun } from '../../services/agentRun.service';
@@ -138,15 +138,16 @@ export async function releaseRun(runId: string, workerId: string): Promise<void>
 }
 
 /**
- * Boot recovery — make runs a dead process abandoned honest. What survives:
- *   - **PAUSED** — durable transcript; stays paused, a human resume re-enqueues it.
- *   - **AWAITING_INPUT on a clarification** (a PENDING clarification) — the human's
- *     answer folds into the transcript and re-enqueues it (durable resume).
+ * Boot recovery — make runs a dead process abandoned honest. What survives the
+ * restart (all have a durable transcript, so a human action re-enqueues them):
+ *   - **PAUSED** — a human resume re-enqueues it.
+ *   - **AWAITING_INPUT** — answering a clarification, or deciding an approval,
+ *     re-enqueues it (the answer/verdict applied by the transcript / the loop).
  *   - **QUEUED** — just drop any orphaned lease so a worker re-claims it.
- * What's failed (we can't continue it): **RUNNING** (mid-execution, no clean
- * checkpoint) and **AWAITING_INPUT without a pending clarification** (an approval
- * park — resuming that means re-running a gated tool, which needs the live
- * sandbox: a later slice). Open questions on failed runs are cancelled. Call once
+ * What's failed: only **RUNNING** — it was mid-execution with no clean checkpoint,
+ * so it can't be safely continued. Open questions on it are cancelled. (A rare
+ * AWAITING_INPUT park we can't resume — e.g. an approval on a multi-tool-call turn
+ * — is left for a human to cancel; the decide path refuses it clearly.) Call once
  * at startup, before the pool starts. Returns the counts.
  */
 export async function recoverInterruptedRuns(): Promise<{ failed: number; requeued: number }> {
@@ -157,14 +158,7 @@ export async function recoverInterruptedRuns(): Promise<{ failed: number; requeu
   });
 
   const stale = await prisma.agentRun.findMany({
-    where: {
-      OR: [
-        { status: RunStatus.RUNNING },
-        // AWAITING_INPUT is resumable only as a clarification (a pending one);
-        // without one it's an approval park we can't yet continue → fail it.
-        { status: RunStatus.AWAITING_INPUT, clarifications: { none: { status: ClarificationStatus.PENDING } } },
-      ],
-    },
+    where: { status: RunStatus.RUNNING },
     select: { id: true },
   });
   let failed = 0;

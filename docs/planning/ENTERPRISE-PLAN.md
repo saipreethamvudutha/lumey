@@ -236,14 +236,14 @@
   conversation as it runs (per turn + at park points); read API + a Conversation
   panel. Slice 1 of run resume + a standalone audit record.
   See [`docs/modules/RUN-TRANSCRIPT.md`](../modules/RUN-TRANSCRIPT.md).
-  **Resume a parked run ✅ done (PAUSED + clarifications)** — a run parked on PAUSE,
-  or on an `ask_human` clarification, survives a restart: boot recovery leaves it,
-  the human action (resume / answer) re-enqueues it (`→QUEUED`, the answer folded
-  into the transcript), a worker rehydrates the loop and continues.
+  **Resume a parked run ✅ done (all park types)** — a run parked on PAUSE, an
+  `ask_human` clarification, or an approval survives a restart: boot recovery fails
+  only RUNNING, the human action (resume / answer / decide) re-enqueues it
+  (`→QUEUED`), and a worker rehydrates the loop and continues — running the gated
+  tool on an approved action.
   See [`docs/modules/RUN-RESUME.md`](../modules/RUN-RESUME.md).
-  **Remaining resume slices:** durable **approval** resume (rehydrate + run the
-  gated tool — needs the live sandbox), then git-worktree persistence (uncommitted
-  work across a restart).
+  **Last resume slice:** git-worktree persistence (uncommitted work across a
+  restart — committed work already survives on the run branch).
 - **Goal:** make it buyable.
 - **Backend/devex:** **audit export** (NDJSON of Activity+receipts), **SBOM +
   dependency scan** in CI (extend `ci.yml`; gitleaks already there), security

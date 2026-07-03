@@ -18,8 +18,22 @@
  */
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
-import type { ChatMessage } from '../modules/agent-runtime/runtime/model/types';
+import type { ChatMessage, ModelToolCall } from '../modules/agent-runtime/runtime/model/types';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../modules/agent-runtime/runtime/tools/askHuman';
+
+/**
+ * The tool calls a transcript is *parked* on, or null if it isn't parked. A park
+ * is an assistant turn whose tool calls have no results yet — i.e. the last
+ * message is an `assistant` with `toolCalls`. Both a clarification park (an
+ * `ask_human` call) and an approval park (a gated tool call) look like this. Pure
+ * — no I/O — so callers that already hold the transcript reuse it without a query.
+ */
+export function pendingParkCalls(messages: readonly ChatMessage[]): readonly ModelToolCall[] | null {
+  if (messages.length === 0) return null;
+  const last = messages[messages.length - 1];
+  if (last.role !== 'assistant' || !last.toolCalls || last.toolCalls.length === 0) return null;
+  return last.toolCalls;
+}
 
 /** A point-in-time snapshot of the loop's resumable state. */
 export interface TranscriptSnapshot {
@@ -79,11 +93,9 @@ export async function saveTranscript(runId: string, snapshot: TranscriptSnapshot
  */
 export async function appendClarificationAnswer(runId: string, answer: string): Promise<boolean> {
   const stored = await getTranscript(runId);
-  if (!stored || stored.messages.length === 0) return false;
-  const last = stored.messages[stored.messages.length - 1];
-  const calls = last.toolCalls ?? [];
-  if (last.role !== 'assistant' || calls.length === 0) return false;
-  if (!calls.some((c) => c.name === ASK_HUMAN_TOOL)) return false;
+  if (!stored) return false;
+  const calls = pendingParkCalls(stored.messages);
+  if (!calls || !calls.some((c) => c.name === ASK_HUMAN_TOOL)) return false;
 
   const messages: ChatMessage[] = [
     ...stored.messages,

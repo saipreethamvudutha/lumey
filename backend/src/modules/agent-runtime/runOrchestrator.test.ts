@@ -302,8 +302,16 @@ describe('decideApproval', () => {
   const pendingOnAwaitingInput = {
     status: 'PENDING',
     runId: 'r1',
+    action: 'open_pr',
     run: { status: 'AWAITING_INPUT', adapterId: 'native' },
   };
+  // A transcript parked on exactly one gated call (open_pr) — the resumable shape.
+  const parkOn = (calls: { id: string; name: string; arguments: string }[]) => ({
+    messages: [
+      { role: 'user', content: 'ship it' },
+      { role: 'assistant', content: 'Opening the PR.', toolCalls: calls },
+    ],
+  });
 
   it('wakes the parked loop then persists the decision', async () => {
     prismaMock.runApprovalRequest.findUnique.mockResolvedValue(pendingOnAwaitingInput as never);
@@ -314,6 +322,35 @@ describe('decideApproval', () => {
     expect(resolveSpy).toHaveBeenCalledWith('r1', { approved: true, reason: undefined });
     expect(recordDecisionSpy).toHaveBeenCalledWith({ approvalId: 'a1', approved: true, userId: 'u1' });
     resolveSpy.mockRestore();
+  });
+
+  it('durably re-enqueues an orphaned single-action approval park', async () => {
+    prismaMock.runApprovalRequest.findUnique.mockResolvedValue(pendingOnAwaitingInput as never);
+    isRunInflightSpy.mockReturnValue(false); // orphaned by a restart
+    getTranscriptSpy.mockResolvedValue(parkOn([{ id: 'g1', name: 'open_pr', arguments: '{}' }]) as never);
+    const resolveSpy = vi.spyOn(native, 'resolveApproval');
+
+    await decideApproval({ approvalId: 'a1', approved: true, userId: 'u1' });
+
+    expect(recordDecisionSpy).toHaveBeenCalled();
+    expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.objectContaining({ summary: expect.stringMatching(/approved/i) }));
+    expect(prismaMock.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    }));
+    expect(resolveSpy).not.toHaveBeenCalled(); // no in-memory wake
+    resolveSpy.mockRestore();
+  });
+
+  it('refuses a durable decision when the park had multiple tool calls (unsafe to re-drive)', async () => {
+    prismaMock.runApprovalRequest.findUnique.mockResolvedValue(pendingOnAwaitingInput as never);
+    isRunInflightSpy.mockReturnValue(false);
+    getTranscriptSpy.mockResolvedValue(parkOn([
+      { id: 'w1', name: 'write_file', arguments: '{}' },
+      { id: 'g1', name: 'open_pr', arguments: '{}' },
+    ]) as never);
+    await expect(decideApproval({ approvalId: 'a1', approved: true, userId: 'u1' }))
+      .rejects.toBeInstanceOf(ValidationError);
+    expect(recordDecisionSpy).not.toHaveBeenCalled();
   });
 
   it('rejects (and does not persist) when no live loop is waiting', async () => {
