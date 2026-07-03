@@ -287,6 +287,17 @@ Module guide: [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md).
   agents table, runs table) that polls to stay roughly live. Verified by service
   units (visibility gate, project scoping, aggregation math) + **live in the
   browser** (14 runs · 12 active · 2 failed · 39,401 tokens).
+- **P5.3 — model connectivity check** ✅ — a "Test connection" probe per tier, so
+  you can verify a new endpoint + key *before* committing a run to it (exactly
+  what you do after pasting a GLM key). `probeProvider` does the cheapest request
+  (a GET on the OpenAI-compatible `/models`, no tokens generated) against the real
+  configured endpoint and classifies the result: **healthy / reachable / auth_failed
+  / unreachable** + latency. `POST /models/providers/:id/check` (admin) — no SSRF
+  surface: only server-configured tiers are probed, by id, never a caller URL.
+  FE: a "Test connection" button + status chip on each Models card. Verified by
+  units (2xx/401/403/404/timeout/not-configured, correct URL + bearer) + **live**
+  (Ollama → unreachable; GLM @ z.ai with a bad key → auth_failed · HTTP 401 · ~0.8s).
+  Also the foundation for a health-probed router fallback.
 - **Docs: screenshots are now committed assets, not prose.** Added a reproducible
   Playwright capture script (`docs/scripts/capture-screenshots.mjs`) that drives
   the running app and saves real PNGs into `docs/modules/images/`, embedded with
@@ -325,5 +336,5 @@ Module guide: [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md).
 
 ## Health (current)
 
-1230 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1236 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

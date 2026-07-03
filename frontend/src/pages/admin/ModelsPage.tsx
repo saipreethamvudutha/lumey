@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { Cpu, Server, Cloud, CheckCircle2, CircleDashed, KeyRound, Star } from 'lucide-react';
-import { listModelProviders, type ModelProvider, type ModelProviderKind } from '@/api/models';
+import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { Cpu, Server, Cloud, CheckCircle2, CircleDashed, KeyRound, Star, Loader2, XCircle, ShieldAlert, Wifi } from 'lucide-react';
+import { Button } from '@/components/ui';
+import { listModelProviders, checkProvider, type ModelProvider, type ModelProviderKind, type ProviderHealth } from '@/api/models';
 import { cn } from '@/lib/cn';
 
 /**
@@ -37,8 +39,20 @@ export function ModelsPage() {
 
 const KIND_ICON: Record<ModelProviderKind, typeof Cpu> = { LOCAL: Cpu, SELF_HOSTED: Server, FRONTIER: Cloud };
 
+const HEALTH: Record<ProviderHealth['status'], { label: string; cls: string; Icon: typeof Wifi }> = {
+  healthy: { label: 'Reachable', cls: 'text-emerald-600 dark:text-emerald-400', Icon: CheckCircle2 },
+  reachable: { label: 'Reached (unexpected response)', cls: 'text-amber-600 dark:text-amber-400', Icon: Wifi },
+  auth_failed: { label: 'Auth failed — check the API key', cls: 'text-rose-600 dark:text-rose-400', Icon: ShieldAlert },
+  unreachable: { label: 'Unreachable', cls: 'text-rose-600 dark:text-rose-400', Icon: XCircle },
+};
+
 function ProviderCard({ provider }: { provider: ModelProvider }) {
   const Icon = KIND_ICON[provider.kind];
+  const [health, setHealth] = useState<ProviderHealth | null>(null);
+  const test = useMutation({
+    mutationFn: () => checkProvider(provider.id),
+    onSuccess: setHealth,
+  });
   return (
     <div
       className={cn(
@@ -84,6 +98,23 @@ function ProviderCard({ provider }: { provider: ModelProvider }) {
             <dt className="text-gray-400 dark:text-obsidian-muted">Endpoint</dt>
             <dd className="truncate font-mono text-gray-600 dark:text-obsidian-muted">{provider.endpoint ?? '—'}</dd>
           </dl>
+
+          {provider.configured && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <Button size="xs" variant="secondary" leadingIcon={<Wifi size={12} />} loading={test.isPending} onClick={() => test.mutate()}>
+                Test connection
+              </Button>
+              {health && (
+                <span className={cn('inline-flex items-center gap-1 text-[11px] font-medium', HEALTH[health.status].cls)}>
+                  {(() => { const H = HEALTH[health.status].Icon; return <H size={12} />; })()}
+                  {HEALTH[health.status].label}
+                  {health.latencyMs != null && <span className="text-gray-400 dark:text-obsidian-muted">· {health.latencyMs}ms</span>}
+                  {health.detail && health.status === 'unreachable' && <span className="text-gray-400 dark:text-obsidian-muted">· {health.detail}</span>}
+                </span>
+              )}
+              {test.isError && <span className="text-[11px] text-rose-500">check failed</span>}
+            </div>
+          )}
         </div>
       </div>
     </div>

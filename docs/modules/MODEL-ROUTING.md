@@ -42,12 +42,37 @@ configured.
 the tier descriptors. **Redacted**: model id, label, and a credential-stripped
 endpoint host only — never an API key or a `user:pass@` URL.
 
+`POST /api/v1/models/providers/:id/check` (same auth) → a live **connectivity
+probe** of one configured tier. It never accepts a caller-supplied URL — only a
+server-configured tier is probed, selected by id — so there is no SSRF surface.
+
+## Connectivity check
+
+Before you commit a run to a freshly-pasted endpoint + key, you want to know it
+actually works. `probeProvider` does the **cheapest possible request** — a `GET`
+on the OpenAI-compatible `/models` list (no tokens generated, no completion) —
+against the tier's *real* configured endpoint, with an 8s timeout, and classifies
+the outcome:
+
+| Status | Meaning |
+| --- | --- |
+| **healthy** | 2xx — the endpoint answered and the key (if any) was accepted. |
+| **auth_failed** | 401 / 403 — reachable, but the API key is wrong or missing. |
+| **reachable** | some other non-2xx — the host answered but not as expected. |
+| **unreachable** | the request threw (DNS/connection refused) or timed out. |
+
+Latency is reported alongside. The local tier is probed **without** an auth
+header (Ollama needs none); key-gated tiers send `Authorization: Bearer …`.
+
 ## UI
 
 The **Models** admin page: each tier as a card with its kind icon, model,
 endpoint, a configured/not-configured badge, a "key" chip for key-gated tiers, and
 a "default" star on the routed-by-default tier — the sovereign strategy at a
-glance.
+glance. A configured tier also carries a **"Test connection"** button that fires
+the probe above and shows the result inline (a green "Reachable · 120ms" chip, an
+amber "Auth failed — check the API key", etc.) — so verifying a GLM key is one
+click, no run required.
 
 ![Models page](images/models.png)
 
@@ -65,11 +90,14 @@ default detection, the `LUMEY_MODEL_BACKEND` hint (honoured only when that tier 
 configured, else first-configured wins), `selectProvider` (preferred-model match →
 default → first-configured → null), and **credential redaction** of the endpoint.
 Factory units confirm a preferred model routes to the right tier and falls back.
-Verified live (all three tiers configured, local default, no key in the payload).
+The connectivity probe has its own units — 2xx→healthy (asserting it hits
+`<baseUrl>/models` with the bearer key), 401/403→auth_failed, other non-2xx→
+reachable, throw/timeout→unreachable, not-configured→unreachable (no fetch), and
+the local tier probing Ollama with no auth header. Verified live: Ollama →
+*unreachable*, a GLM endpoint with a bad key → *auth_failed · HTTP 401 · ~0.8s*.
 
 ## Not yet built (Phase 5 remainder)
 
-A **Fleet dashboard** (live runs across the system, queue depth, per-agent
-cost/error rollups); per-project / per-task-type routing policy (today routing is
-per-agent + default); health-checked **automatic** fallback (today fallback is
-config-order, not liveness-probed).
+Per-project / per-task-type routing policy (today routing is per-agent + default);
+health-checked **automatic** fallback (today fallback is config-order, not
+liveness-probed — though `probeProvider` is now the primitive that unblocks it).

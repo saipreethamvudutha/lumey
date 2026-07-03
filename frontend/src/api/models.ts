@@ -19,3 +19,18 @@ export async function listModelProviders(): Promise<ModelProvider[]> {
   const { data } = await api.get('/models/providers');
   return data.data;
 }
+
+export type ProviderHealthStatus = 'healthy' | 'reachable' | 'auth_failed' | 'unreachable';
+
+export interface ProviderHealth {
+  status: ProviderHealthStatus;
+  httpStatus?: number;
+  latencyMs?: number;
+  detail?: string;
+}
+
+/** Probe a tier's endpoint — is it reachable, and does the key work? */
+export async function checkProvider(id: string): Promise<ProviderHealth> {
+  const { data } = await api.post(`/models/providers/${id}/check`, {});
+  return data.data;
+}

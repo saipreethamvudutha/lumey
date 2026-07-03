@@ -8,5 +8,6 @@ const router = Router();
 // Model provider config is deployment infra — admin-only (portfolio view). The
 // payload carries no secrets, so a read is safe for any admin.
 router.get('/models/providers', authenticate, authorize('analytics.view_portfolio'), handler.listModelProvidersHandler);
+router.post('/models/providers/:id/check', authenticate, authorize('analytics.view_portfolio'), handler.checkModelProviderHandler);
 
 export default router;
