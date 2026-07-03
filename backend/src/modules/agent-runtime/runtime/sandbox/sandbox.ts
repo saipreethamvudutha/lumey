@@ -50,6 +50,16 @@ export interface Sandbox {
   exec(command: string, args: string[], opts?: ExecOptions): Promise<ExecResult>;
   /** Tear down the workspace (remove the worktree / temp dir we created). Idempotent. */
   dispose(): Promise<void>;
+  /**
+   * Persist the workspace's current *uncommitted* state durably, so a run that
+   * parks (and may be resumed in a different process after a restart) doesn't lose
+   * its working-tree edits. Optional: implementations without durable storage
+   * (e.g. a plain temp dir) omit it, and the runtime simply skips the snapshot.
+   * Called by the loop at each park point.
+   */
+  snapshot?(): Promise<void>;
+  /** Discard a persisted snapshot once the run is finished. Idempotent. Optional. */
+  clearSnapshot?(): Promise<void>;
 }
 
 /** A tool tried to touch a path outside the sandbox root. */

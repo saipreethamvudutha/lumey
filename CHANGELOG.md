@@ -439,7 +439,28 @@ The payoff of the queue + transcript slices: a paused run survives a restart.
   Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
   *Last resume gap: git-worktree (uncommitted) state across a restart.*
 
+## Hardening — worktree persistence (resume epic complete)
+
+- **The run's git worktree survives a restart** ✅ — the last resume gap. A parked
+  run's **uncommitted** working-tree edits (committed work already survived on the
+  run branch) are now snapshotted at each park and restored on resume, so a run
+  continues with its **workspace**, not just its conversation, intact.
+  `WorktreeSandbox` gained `snapshot()` — captures the full working-tree state
+  (edits, new files, deletions) into a git ref `refs/lumey-wip/<runId>` in the
+  persistent project clone (`add -A` → `write-tree` → `commit-tree` → `update-ref`,
+  non-destructive), `restoreWip` (fresh worktree at the run-branch tip + overlay
+  via `read-tree -u --reset`, so committed reads as committed and uncommitted as
+  uncommitted), and `clearSnapshot` (dropped when the run finishes). The loop calls
+  `sandbox.snapshot()` before each park (pause / clarification / approval); the
+  native adapter threads the wip ref + run branch. No schema change — git is the
+  store. Verified by 5 new units (real-git round-trips: new/modified/deleted,
+  run-branch + overlay, clearSnapshot; loop snapshots at a park, not on a normal
+  turn) + **live** (real-git: a worktree was thrown away and a fresh one restored
+  the committed file *and* the uncommitted edits, `git status` showing exactly the
+  delta). **The resume epic is complete** — every park type resumes conversation +
+  workspace across a restart. Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
+
 ## Health (current)
 
-1269 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1274 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

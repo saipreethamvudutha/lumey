@@ -2,14 +2,16 @@
 
 **What it is:** a run parked by a human — **PAUSED**, or **AWAITING_INPUT** on a
 clarification (`ask_human`) or an approval (a gated tool) — now **survives a server
-restart** and can be resumed. The loop is rehydrated from its [durable
-transcript](RUN-TRANSCRIPT.md) and continues from where it left off, instead of
-being stranded and failed. **Boot recovery now fails only RUNNING runs** (mid-
-execution, no clean checkpoint); every parked state survives.
+restart** and can be resumed, **conversation *and* workspace intact**. The loop is
+rehydrated from its [durable transcript](RUN-TRANSCRIPT.md) and its git worktree
+(committed *and* uncommitted edits) is restored, so it continues from exactly where
+it left off instead of being stranded and failed. **Boot recovery now fails only
+RUNNING runs** (mid-execution, no clean checkpoint); every parked state survives.
 
 This is the payoff of the queue + transcript slices: the [durable
 queue](DURABLE-QUEUE.md) keeps the run alive across the restart; the durable
-transcript is the state to continue from; these slices wire them together.
+transcript is the *conversation* to continue from; a git-ref worktree snapshot is
+the *filesystem* to continue from; these slices wire them together.
 
 ---
 
@@ -73,6 +75,16 @@ The signal that distinguishes them is simply whether the run is executing *here*
   one exists (a re-enqueued run), it passes it as `resume` — and, when the
   transcript is parked on a single gated call that has since been decided, attaches
   the verdict. A fresh run has none and starts clean.
+- **The worktree is snapshotted at each park and restored on resume.** The loop
+  calls `sandbox.snapshot()` before it parks; `WorktreeSandbox` captures the full
+  working-tree state (edits, new files, deletions) into a git ref
+  `refs/lumey-wip/<runId>` living in the *persistent* project clone (`git add -A` →
+  `write-tree` → `commit-tree` → `update-ref`; non-destructive — the index is reset
+  back after). On resume, a fresh worktree is created at the run branch tip (so
+  committed history continues) and the snapshot is overlaid (`read-tree -u --reset`
+  then reset the index to HEAD), so committed work reads as committed and
+  uncommitted as uncommitted — exactly the park-time state. The ref is dropped when
+  the run finishes.
 
 ## Honest limits
 
@@ -80,12 +92,9 @@ The signal that distinguishes them is simply whether the run is executing *here*
   exactly one gated call (the common case). A turn that called other tools
   alongside the gated one can't be safely re-driven, so `decideApproval` refuses it
   after a restart (cancel to clear). In-process approve/reject is unaffected.
-- **Conversation, not sandbox.** Rehydration restores the *conversation* (the
-  transcript), not the run's **git worktree**. Work the agent **committed** to its
-  run branch persists in the repo; **uncommitted** edits in the ephemeral worktree
-  are lost — a rehydrated run gets a fresh worktree. (For approve, this is why the
-  gated tool must operate on committed state — `open_pr` / `git_commit` do.)
-  Persisting the sandbox is the last resume slice.
+- **Git-backed workspaces only.** Worktree snapshot/restore is a `WorktreeSandbox`
+  feature (a real git repo). A repo-less run (the simulator's temp dir) has no
+  durable workspace snapshot — but those runs don't produce a deliverable anyway.
 
 ## Verified
 
@@ -97,17 +106,26 @@ The signal that distinguishes them is simply whether the run is executing *here*
   fails only RUNNING; `resumeRun` / `answerClarification` / `decideApproval` take
   the durable re-enqueue path when orphaned (with `decideApproval` refusing a
   multi-call park), the in-process path when live.
-- **Live** — all three parks: an orphaned **PAUSED**, **clarification**, and
-  **approval** run were each seeded (durable transcript, stale lease), the backend
-  **restarted**, and each was **left parked** (the old reaper would have failed
-  them). The human action then re-enqueued each (`→ QUEUED`, lease cleared) — the
-  clarification answer visibly folded into the transcript, the approval flipped to
-  APPROVED — and the worker pool, a separate process, reclaimed and completed each.
+  Also verified: `WorktreeSandbox` snapshot/restore round-trips over **real git** —
+  new / modified / deleted files, plus committed run-branch work overlaid with the
+  uncommitted delta, and `clearSnapshot` dropping the ref.
+- **Live** — two things. (1) All three parks: an orphaned **PAUSED**,
+  **clarification**, and **approval** run were each seeded (durable transcript,
+  stale lease), the backend **restarted**, and each was **left parked** (the old
+  reaper would have failed them); the human action then re-enqueued each
+  (`→ QUEUED`, lease cleared) — the clarification answer visibly folded into the
+  transcript, the approval flipped to APPROVED — and the worker pool, a separate
+  process, reclaimed and completed each. (2) **Worktree persistence** end to end
+  over real git: a run committed work to its branch and left uncommitted edits, the
+  worktree was **thrown away** (as a restart discards it), and a brand-new worktree
+  restored the committed file *and* the uncommitted edits — with `git status`
+  showing exactly the uncommitted delta (`M README.md`, `?? src/wip.ts`).
   *(The native loop's continue-from-transcript + run-the-approved-tool is
   unit-proven, since it needs a live model.)*
 
-## Next
+## Status
 
-- **Sandbox persistence** — carry the git worktree (uncommitted edits) across a
-  restart, closing the last resume gap. All park types now resume the
-  *conversation*; this would resume the *filesystem* too.
+**The resume epic is complete.** Every human-in-the-loop park (PAUSED,
+clarification, approval) survives a restart and resumes with both its conversation
+and its workspace — committed *and* uncommitted — intact. The only residual bound
+is the multi-tool-call approval park noted above.

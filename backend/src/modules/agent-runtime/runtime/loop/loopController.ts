@@ -250,6 +250,9 @@ export class LoopController {
       // Turn boundary: if a human has paused this run, park here (transcript and
       // sandbox stay live) until resumed — or until a cancel aborts the wait,
       // which the abort re-check below then turns into a clean CANCELLED.
+      // About to park on a pause → snapshot the workspace so the working-tree
+      // edits survive if this process dies before the human resumes.
+      if (this.d.pause?.isPaused()) await this.snapshotSandbox();
       await this.d.pause?.waitWhilePaused(this.d.signal);
       if (this.aborted()) return this.finishCancelled(turns, usage);
       turns++;
@@ -356,6 +359,7 @@ export class LoopController {
     await this.d.recorder.step({ type: RunStepType.TOOL_CALL, title: 'ask_human', detail: firstLine(question, 200) });
     await this.d.recorder.transition(RunStatus.AWAITING_INPUT, { summary: firstLine(question, 200) });
 
+    await this.snapshotSandbox(); // preserve working-tree edits across a possible restart while parked
     const answer = await this.d.clarify!(question, this.d.signal);
     if (answer === null) return this.finishCancelled(turns, usage); // cancelled while waiting
 
@@ -458,6 +462,7 @@ export class LoopController {
     await this.d.recorder.step({ type: RunStepType.REVIEW_REQUEST, title: `Approval requested: ${call.name}`, detail: firstLine(summary, 200) });
     await this.d.recorder.transition(RunStatus.AWAITING_INPUT, { summary: `Approval requested — ${firstLine(summary, 160)}` });
 
+    await this.snapshotSandbox(); // preserve working-tree edits across a possible restart while parked
     const decision = await this.d.approve!({ action: call.name, summary, detail: call.arguments }, this.d.signal);
     if (decision === null) return null; // cancelled while waiting
 
@@ -499,6 +504,19 @@ export class LoopController {
       await this.d.snapshot({ messages, turns, revisions, usage });
     } catch {
       // durability is a bonus, not a run-correctness precondition — swallow.
+    }
+  }
+
+  /**
+   * Persist the sandbox's uncommitted working-tree state at a park point, so a
+   * restart while parked doesn't lose the agent's in-progress edits. Best-effort
+   * and optional (a non-git sandbox has no `snapshot`) — never fails the run.
+   */
+  private async snapshotSandbox(): Promise<void> {
+    try {
+      await this.d.sandbox.snapshot?.();
+    } catch {
+      // best-effort — a snapshot failure must not break the park.
     }
   }
 

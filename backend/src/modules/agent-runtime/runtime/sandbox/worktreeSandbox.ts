@@ -32,6 +32,13 @@ export interface WorktreeSandboxOptions {
   readonly isWorktree?: boolean;
   /** Whether `dispose` may delete `root` (we created the directory). */
   readonly owned?: boolean;
+  /**
+   * A git ref that holds this run's uncommitted working-tree snapshot, living in
+   * the shared clone so it survives the worktree being thrown away (and a
+   * restart). `snapshot()` writes it; `create()` restores from it. Undefined = no
+   * durable snapshot (snapshot/restore become no-ops).
+   */
+  readonly wipRef?: string;
 }
 
 export class WorktreeSandbox implements Sandbox {
@@ -39,6 +46,7 @@ export class WorktreeSandbox implements Sandbox {
   private readonly repoPath?: string;
   private readonly isWorktree: boolean;
   private readonly owned: boolean;
+  private readonly wipRef?: string;
   private disposed = false;
 
   constructor(root: string, opts: WorktreeSandboxOptions = {}) {
@@ -46,20 +54,36 @@ export class WorktreeSandbox implements Sandbox {
     this.repoPath = opts.repoPath;
     this.isWorktree = opts.isWorktree ?? false;
     this.owned = opts.owned ?? false;
+    this.wipRef = opts.wipRef;
   }
 
-  /** Add a detached git worktree for `ref` under a fresh temp dir and wrap it. */
-  static async create(opts: { repoPath: string; ref?: string; baseDir?: string }): Promise<WorktreeSandbox> {
+  /**
+   * Add a detached git worktree under a fresh temp dir and wrap it. Normally it
+   * checks out `ref` (the base branch). But when resuming — `wipRef` exists —
+   * it starts from `resumeBranch`'s tip if that branch exists (so the run's
+   * *committed* work is present and its history continues), then overlays the
+   * *uncommitted* snapshot from `wipRef`. A fresh run has neither and starts clean.
+   */
+  static async create(opts: { repoPath: string; ref?: string; baseDir?: string; wipRef?: string; resumeBranch?: string }): Promise<WorktreeSandbox> {
     const base = opts.baseDir ?? path.join(os.tmpdir(), 'lumey-sandboxes');
     await fs.mkdir(base, { recursive: true });
     const dir = await fs.mkdtemp(path.join(base, 'run-'));
-    const ref = opts.ref ?? 'HEAD';
-    const res = await runGit(opts.repoPath, ['worktree', 'add', '--detach', dir, ref]);
+
+    const wipExists = opts.wipRef ? await refExists(opts.repoPath, opts.wipRef) : false;
+    // Resuming with committed work → check out the run branch tip; else the base.
+    let checkoutRef = opts.ref ?? 'HEAD';
+    if (wipExists && opts.resumeBranch && (await refExists(opts.repoPath, opts.resumeBranch))) {
+      checkoutRef = opts.resumeBranch;
+    }
+
+    const res = await runGit(opts.repoPath, ['worktree', 'add', '--detach', dir, checkoutRef]);
     if (res.exitCode !== 0) {
       await fs.rm(dir, { recursive: true, force: true });
       throw new Error(`git worktree add failed: ${res.stderr.trim() || res.stdout.trim()}`);
     }
-    return new WorktreeSandbox(dir, { repoPath: opts.repoPath, isWorktree: true, owned: true });
+    const sandbox = new WorktreeSandbox(dir, { repoPath: opts.repoPath, isWorktree: true, owned: true, wipRef: opts.wipRef });
+    if (wipExists) await sandbox.restoreWip();
+    return sandbox;
   }
 
   /** Wrap an existing plain directory (no git) with the same guarantees. */
@@ -150,6 +174,50 @@ export class WorktreeSandbox implements Sandbox {
     });
   }
 
+  /**
+   * Capture the worktree's full current state (tracked edits, new files, and
+   * deletions) into `wipRef` — a commit in the shared object store, kept reachable
+   * by the ref so git won't prune it. Non-destructive: the index is reset back to
+   * HEAD afterward, so staging state and the working files are untouched. No-op for
+   * a non-git / ref-less sandbox.
+   */
+  async snapshot(): Promise<void> {
+    if (!this.isWorktree || !this.wipRef) return;
+    if ((await this.git(['add', '-A'])).exitCode !== 0) return;
+    const tree = (await this.git(['write-tree'])).stdout.trim();
+    if (!tree) return;
+    const head = (await this.git(['rev-parse', 'HEAD'])).stdout.trim();
+    const commit = (await this.git(['commit-tree', tree, '-p', head, '-m', 'lumey-wip'])).stdout.trim();
+    if (commit) await this.git(['update-ref', this.wipRef, commit]);
+    // Un-stage everything so the snapshot never leaves the index dirty.
+    await this.git(['reset', '-q', 'HEAD']);
+  }
+
+  /** Delete the snapshot ref once the run is done. Idempotent. */
+  async clearSnapshot(): Promise<void> {
+    if (!this.wipRef || !this.repoPath) return;
+    await runGit(this.repoPath, ['update-ref', '-d', this.wipRef]).catch(() => undefined);
+  }
+
+  /**
+   * Overlay the `wipRef` snapshot onto this (freshly created) worktree: make the
+   * working tree exactly match the snapshot's tree — restoring edits, new files,
+   * and deletions — then reset the index back to HEAD so the restored changes read
+   * as *uncommitted* again, exactly as they were when the run parked.
+   */
+  private async restoreWip(): Promise<void> {
+    if (!this.wipRef) return;
+    const tree = (await this.git(['rev-parse', '--verify', '--quiet', `${this.wipRef}^{tree}`])).stdout.trim();
+    if (!tree) return;
+    await this.git(['read-tree', '-u', '--reset', tree]);
+    await this.git(['reset', '-q', 'HEAD']);
+  }
+
+  /** Run git inside this worktree (shares the clone's object store + refs). */
+  private git(args: string[]): Promise<ExecResult> {
+    return runGit(this.root, args);
+  }
+
   async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
@@ -159,6 +227,11 @@ export class WorktreeSandbox implements Sandbox {
       await fs.rm(this.root, { recursive: true, force: true }).catch(() => undefined);
     }
   }
+}
+
+/** True if `ref` resolves in the repo (a branch, tag, or our WIP ref). */
+async function refExists(repoPath: string, ref: string): Promise<boolean> {
+  return (await runGit(repoPath, ['rev-parse', '--verify', '--quiet', ref])).exitCode === 0;
 }
 
 function runGit(repoPath: string, args: string[]): Promise<ExecResult> {

@@ -376,6 +376,36 @@ describe('LoopController resume', () => {
   });
 });
 
+// ── sandbox snapshot at park points ──────────────────────────────────────────
+
+describe('LoopController park snapshots', () => {
+  it('snapshots the sandbox when it parks on an approval', async () => {
+    const model = new ScriptedModel([
+      callTool('g1', 'write_file', '{"path":"out.txt","content":"y"}'),
+      say('Done; please review.'),
+    ]);
+    const snap = vi.spyOn(sandbox as Required<Sandbox>, 'snapshot').mockResolvedValue();
+
+    await new LoopController({
+      model, tools, context: engine(), sandbox, recorder: new FakeRecorder(),
+      requiresApproval: (n) => n === 'write_file',
+      approve: async () => ({ approved: true }),
+    }).run();
+
+    // The workspace was snapshotted before the run parked awaiting the decision.
+    expect(snap).toHaveBeenCalled();
+    snap.mockRestore();
+  });
+
+  it('does not snapshot on a normal turn (no park)', async () => {
+    const model = new ScriptedModel([say('Nothing to gate; review please.')]);
+    const snap = vi.spyOn(sandbox as Required<Sandbox>, 'snapshot').mockResolvedValue();
+    await new LoopController({ model, tools, context: engine(), sandbox, recorder: new FakeRecorder() }).run();
+    expect(snap).not.toHaveBeenCalled();
+    snap.mockRestore();
+  });
+});
+
 // ── the full agent flow over a real git repo ─────────────────────────────────
 
 function git(cwd: string, args: string[]): Promise<{ code: number | null; out: string }> {

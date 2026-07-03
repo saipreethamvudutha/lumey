@@ -95,7 +95,16 @@ async function tempDirSandbox(): Promise<Sandbox> {
  *   2. a `LUMEY_RUN_REPO_PATH` local repo (single-repo override);
  *   3. a fresh temp dir (no repo configured — the simulator path).
  */
+/** The per-run branch `git_commit` commits onto — the run's committed work. */
+function runBranch(runId: string): string {
+  return `lumey/run-${runId}`;
+}
+
 async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {
+  // Durable worktree state: the run's uncommitted edits are snapshotted to
+  // `wipRef` at park points and restored here on resume; `resumeBranch` is the
+  // run's commit branch, checked out first so committed history continues.
+  const wip = { wipRef: `refs/lumey-wip/${ctx.runId}`, resumeBranch: runBranch(ctx.runId) };
   const cfg = await resolveRunRepoConfig(ctx.taskId);
   if (cfg) {
     const token = await resolveGitHubToken(cfg.owner, cfg.repo);
@@ -105,11 +114,11 @@ async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {
         cacheKey: `${cfg.owner}/${cfg.repo}`,
         authHeader: `Authorization: Bearer ${token}`,
       });
-      return WorktreeSandbox.create({ repoPath, ref: `origin/${cfg.baseBranch}` });
+      return WorktreeSandbox.create({ repoPath, ref: `origin/${cfg.baseBranch}`, ...wip });
     }
   }
   const repoPath = process.env.LUMEY_RUN_REPO_PATH;
-  if (repoPath) return WorktreeSandbox.create({ repoPath, ref: process.env.LUMEY_RUN_REF });
+  if (repoPath) return WorktreeSandbox.create({ repoPath, ref: process.env.LUMEY_RUN_REF, ...wip });
   return tempDirSandbox();
 }
 
@@ -169,7 +178,7 @@ async function resolveGitProviderAndBase(ctx: RunContext, sandbox: Sandbox): Pro
  * (no finalize, no `delegate`), so they can't open PRs or recurse.
  */
 async function defaultRunTools(ctx: RunContext, sandbox: Sandbox, model: ModelClient, allowedTools: string[] | null): Promise<ToolRunner> {
-  const branch = `lumey/run-${ctx.runId}`;
+  const branch = runBranch(ctx.runId);
   const { provider, base } = await resolveGitProviderAndBase(ctx, sandbox);
   const tools = [
     ...defaultTools(),
@@ -442,7 +451,12 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // checkpoint on a dead run.
         await cancelOpenClarificationsForRun(ctx.runId).catch(() => undefined);
         await cancelOpenApprovalsForRun(ctx.runId).catch(() => undefined);
-        if (sandbox) await sandbox.dispose();
+        // The run has finished (this block runs only when the loop returns, not
+        // while parked) — drop its uncommitted-state snapshot before tearing down.
+        if (sandbox) {
+          await sandbox.clearSnapshot?.().catch(() => undefined);
+          await sandbox.dispose();
+        }
       }
     },
 

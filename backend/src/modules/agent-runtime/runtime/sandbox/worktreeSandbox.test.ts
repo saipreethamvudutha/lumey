@@ -102,3 +102,80 @@ describe('WorktreeSandbox (git worktree lifecycle)', () => {
     }
   });
 });
+
+describe('WorktreeSandbox (uncommitted-state snapshot / restore)', () => {
+  async function initRepo(): Promise<string> {
+    const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-wiprepo-'));
+    await git(repo, ['init', '-q']);
+    await git(repo, ['config', 'user.email', 't@t.t']);
+    await git(repo, ['config', 'user.name', 'T']);
+    await fs.writeFile(path.join(repo, 'README.md'), 'base\n');
+    await fs.writeFile(path.join(repo, 'old.txt'), 'remove me\n');
+    await git(repo, ['add', '.']);
+    await git(repo, ['commit', '-qm', 'init']);
+    return repo;
+  }
+
+  it('restores uncommitted edits — new, modified, and deleted files — into a fresh worktree', async () => {
+    const repo = await initRepo();
+    const WIP = 'refs/lumey-wip/run-x';
+    try {
+      const a = await WorktreeSandbox.create({ repoPath: repo, wipRef: WIP });
+      await a.writeFile('new.txt', 'hello'); // new (untracked)
+      await a.writeFile('README.md', 'edited\n'); // modified
+      await fs.rm(a.resolve('old.txt')); // deleted
+      await a.snapshot();
+      await a.dispose(); // the worktree (and its uncommitted files) is gone
+
+      // A brand-new worktree — as a resumed run would get — restores the state.
+      const b = await WorktreeSandbox.create({ repoPath: repo, wipRef: WIP });
+      expect(await b.readFile('new.txt')).toBe('hello');
+      expect(await b.readFile('README.md')).toBe('edited\n');
+      await expect(b.readFile('old.txt')).rejects.toThrow(); // deletion carried over
+      await b.dispose();
+    } finally {
+      await fs.rm(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('resumes committed work from the run branch plus the uncommitted overlay', async () => {
+    const repo = await initRepo();
+    const WIP = 'refs/lumey-wip/run-y';
+    const BRANCH = 'lumey/run-y';
+    try {
+      const a = await WorktreeSandbox.create({ repoPath: repo, wipRef: WIP, resumeBranch: BRANCH });
+      await a.writeFile('committed.txt', 'done');
+      await a.exec('git', ['checkout', '-B', BRANCH]);
+      await a.exec('git', ['add', '-A']);
+      await a.exec('git', ['commit', '-qm', 'work']);
+      await a.writeFile('wip.txt', 'in progress'); // uncommitted
+      await a.snapshot();
+      await a.dispose();
+
+      const b = await WorktreeSandbox.create({ repoPath: repo, wipRef: WIP, resumeBranch: BRANCH });
+      expect(await b.readFile('committed.txt')).toBe('done'); // committed work restored (from the branch)
+      expect(await b.readFile('wip.txt')).toBe('in progress'); // uncommitted overlay restored
+      await b.dispose();
+    } finally {
+      await fs.rm(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('clearSnapshot drops the ref so a later worktree does not restore', async () => {
+    const repo = await initRepo();
+    const WIP = 'refs/lumey-wip/run-z';
+    try {
+      const a = await WorktreeSandbox.create({ repoPath: repo, wipRef: WIP });
+      await a.writeFile('wip.txt', 'x');
+      await a.snapshot();
+      await a.clearSnapshot();
+      await a.dispose();
+
+      const b = await WorktreeSandbox.create({ repoPath: repo, wipRef: WIP });
+      expect(await b.list('.')).not.toContain('wip.txt');
+      await b.dispose();
+    } finally {
+      await fs.rm(repo, { recursive: true, force: true });
+    }
+  });
+});
