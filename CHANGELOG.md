@@ -398,7 +398,26 @@ The payoff of the queue + transcript slices: a paused run survives a restart.
   slice); rehydration restores the conversation, not the git worktree (committed
   work persists; uncommitted worktree edits don't).*
 
+## Hardening — resume a parked run (slice 2: clarifications)
+
+- **Durable resume of an AWAITING_INPUT clarification** ✅ — a run parked on
+  `ask_human` now also survives a restart and resumes. `answerClarification` gained
+  a durable path: when the run is orphaned (not executing here), it **folds the
+  answer into the stored transcript** as the `ask_human` tool result (a shared
+  deferral string for sibling calls, so the resumed transcript is byte-identical to
+  an in-process one) and re-enqueues it (`AWAITING_INPUT→QUEUED`) — the loop's
+  existing resume path then continues it, no loop changes. Boot recovery now
+  **leaves clarification-park runs** (a pending clarification) and **fails
+  approval-park runs** (no pending clarification — durable approval resume needs
+  the live sandbox, a later slice). Lifecycle gained `AWAITING_INPUT→QUEUED`.
+  Verified by 6 new units (`appendClarificationAnswer` fold + no-op cases, the
+  lifecycle edge, `answerClarification` durable re-enqueue + refusal, recovery
+  selection) + **live** (an orphaned clarification-park run survived a restart —
+  still AWAITING_INPUT — then answering folded the reply into the transcript,
+  re-enqueued it, and the worker reclaimed and completed it).
+  Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
+
 ## Health (current)
 
-1255 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1260 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

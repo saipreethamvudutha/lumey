@@ -11,7 +11,7 @@ import { createRun, transitionRun } from '../../services/agentRun.service';
 import { recordClarificationAnswer } from '../../services/runClarification.service';
 import { recordApprovalDecision } from '../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
-import { getTranscript } from '../../services/runTranscript.service';
+import { getTranscript, appendClarificationAnswer } from '../../services/runTranscript.service';
 import { isTerminal } from '../../lib/runLifecycle';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { isRunInflight } from './runExecutor';
@@ -148,11 +148,16 @@ export async function resumeRun(runId: string) {
 }
 
 /**
- * Answer a clarification the agent raised mid-run. We wake the parked loop
- * **first** (so it transitions AWAITING_INPUT→RUNNING and resumes with the
- * answer), then persist the answer — if the loop turns out not to be waiting
- * (a race, or the run isn't executing here) we reject *before* writing, leaving
- * the question PENDING for a retry rather than marking it answered on a dead run.
+ * Answer a clarification the agent raised mid-run — two ways, transparently:
+ *   1. **In-process** (the run is still executing here): wake the parked loop
+ *      first (so it transitions AWAITING_INPUT→RUNNING and resumes with the
+ *      answer injected as the tool result), then persist the answer. If the loop
+ *      turns out not to be waiting we reject *before* writing, leaving the
+ *      question PENDING for a retry rather than marking it answered on a dead run.
+ *   2. **Durable** (the holding process is gone — a restart): fold the answer into
+ *      the stored transcript (as the `ask_human` tool result) and re-enqueue the
+ *      run (AWAITING_INPUT→QUEUED), so a worker rehydrates the loop and continues
+ *      with the answer already in context.
  */
 export async function answerClarification(input: { clarificationId: string; answer: string; userId: string }) {
   const clarification = await prisma.runClarificationRequest.findUnique({
@@ -166,17 +171,33 @@ export async function answerClarification(input: { clarificationId: string; answ
   if (clarification.run.status !== RunStatus.AWAITING_INPUT) {
     throw new ValidationError(`This run is not awaiting input (it is ${clarification.run.status}).`);
   }
-
+  const runId = clarification.runId;
   const adapter = getAdapter(clarification.run.adapterId);
-  if (!adapter.answerClarification || !isRunInflight(clarification.runId)) {
-    throw new ValidationError('This run is no longer waiting for an answer on this server.');
-  }
-  const woke = await adapter.answerClarification(clarification.runId, input.answer);
-  if (!woke) {
-    throw new ValidationError('This run is not currently waiting for an answer.');
+
+  // Fast path — the run is still executing here: wake the in-memory gate.
+  if (adapter.answerClarification && isRunInflight(runId)) {
+    const woke = await adapter.answerClarification(runId, input.answer);
+    if (!woke) {
+      throw new ValidationError('This run is not currently waiting for an answer.');
+    }
+    return recordClarificationAnswer(input);
   }
 
-  return recordClarificationAnswer(input);
+  // Durable path — the run was orphaned by a restart. Fold the answer into the
+  // stored transcript, then re-enqueue for rehydration. `appendClarificationAnswer`
+  // returns false (no mutation) if the transcript isn't an `ask_human` park, in
+  // which case there's nothing to resume from and we refuse.
+  const applied = await appendClarificationAnswer(runId, input.answer);
+  if (!applied) {
+    throw new ValidationError('This run is not executing on this server and has no saved clarification to resume from.');
+  }
+  const result = await recordClarificationAnswer(input);
+  await transitionRun(runId, RunStatus.QUEUED, { summary: 'Clarification answered — re-queued to resume.' });
+  await prisma.agentRun.update({
+    where: { id: runId },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+  });
+  return result;
 }
 
 /**
@@ -200,6 +221,11 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   }
 
   const adapter = getAdapter(approval.run.adapterId);
+  // Approvals resume in-process only. Unlike a clarification (whose answer can be
+  // folded into the transcript), approving a gated action means *running the tool*
+  // — which needs the run's live sandbox, so a durable rehydrate-and-run is a
+  // later slice. An approval-parked run orphaned by a restart is failed by boot
+  // recovery rather than left danging, so this branch means a genuine race.
   if (!adapter.resolveApproval || !isRunInflight(approval.runId)) {
     throw new ValidationError('This run is no longer waiting for a decision on this server.');
   }

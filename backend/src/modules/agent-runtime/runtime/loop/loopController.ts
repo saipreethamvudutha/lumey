@@ -24,7 +24,7 @@ import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
-import { ASK_HUMAN_TOOL } from '../tools/askHuman';
+import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
 
 export interface RunUsage {
   readonly inputTokens: number;
@@ -333,7 +333,7 @@ export class LoopController {
     for (const call of calls) {
       transcript.push({
         role: 'tool',
-        content: call === askCall ? answer : 'Deferred: a human clarification was pending. Re-issue this call now that it is answered.',
+        content: call === askCall ? answer : CLARIFICATION_DEFERRAL,
         toolCallId: call.id,
         name: call.name,
       });

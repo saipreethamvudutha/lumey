@@ -1,9 +1,9 @@
 # Resuming a Parked Run
 
-**What it is:** a run parked by a human (PAUSED) now **survives a server restart**
-and can be resumed — the loop is rehydrated from its [durable
-transcript](RUN-TRANSCRIPT.md) and continues from where it left off, instead of
-being stranded and failed.
+**What it is:** a run parked by a human — **PAUSED**, or **AWAITING_INPUT on a
+clarification** (an `ask_human`) — now **survives a server restart** and can be
+resumed. The loop is rehydrated from its [durable transcript](RUN-TRANSCRIPT.md)
+and continues from where it left off, instead of being stranded and failed.
 
 This is the payoff of the previous two slices: the [durable queue](DURABLE-QUEUE.md)
 keeps the run alive across the restart; the durable transcript is the state to
@@ -27,6 +27,21 @@ continue from; this slice wires them together.
 The signal that distinguishes them is simply whether the run is executing *here*
 (`isRunInflight`) — no flags, no modes.
 
+## Two kinds of park
+
+- **PAUSED** — the transcript ends at a clean turn boundary. Durable resume just
+  re-enqueues; the loop continues from the next turn. No input to fold in.
+- **AWAITING_INPUT on a clarification** — the transcript ends with the assistant
+  turn that called `ask_human` (no tool result yet). Answering durably **folds the
+  answer into the stored transcript** as that call's tool result (a deferral for
+  any sibling calls, exactly as the in-process loop would — the deferral string is
+  shared, so the resumed transcript is byte-identical), then re-enqueues. The
+  rehydrated loop sees a complete conversation with the answer already in context
+  and continues — no special-casing in the loop.
+
+  The injection happens in `appendClarificationAnswer` at answer time, so the
+  loop's resume path (from PAUSED) is reused unchanged.
+
 ## How rehydration works
 
 - **Boot recovery leaves PAUSED alone.** `recoverInterruptedRuns` used to fail
@@ -44,12 +59,15 @@ The signal that distinguishes them is simply whether the run is executing *here*
   one exists (a re-enqueued run), it passes it as `resume`; a fresh run has none
   and starts clean.
 
-## Honest limits (this slice)
+## Honest limits
 
-- **PAUSED only.** A run parked on **AWAITING_INPUT** (a clarification or approval)
-  is not yet durably resumable — continuing it means re-injecting the human's
-  answer/decision at the exact pending tool call, which is the next slice. For now
-  those are still failed on restart.
+- **Approval parks aren't durably resumable yet.** A run parked on **AWAITING_INPUT
+  for an approval** (a gated tool awaiting a human OK) can't be resumed after a
+  restart: approving means *running the gated tool*, which needs the run's live
+  sandbox, so a durable rehydrate-and-run is a later slice. Boot recovery therefore
+  **fails** an orphaned approval park (an AWAITING_INPUT run with no pending
+  clarification) rather than leaving it stranded. In-process approve/reject is
+  unchanged.
 - **Conversation, not sandbox.** Rehydration restores the *conversation* (the
   transcript), not the run's **git worktree**. Work the agent **committed** to its
   run branch persists in the repo; **uncommitted** edits in the ephemeral worktree
@@ -60,19 +78,24 @@ The signal that distinguishes them is simply whether the run is executing *here*
 
 - **Units** — the loop resumes from a prior transcript and continues (turn 1 → 2,
   tokens accumulate 70 → 80) and starts fresh with no resume; the `PAUSED → QUEUED`
-  lifecycle edge; boot recovery leaves PAUSED (fails only RUNNING/AWAITING_INPUT);
-  `resumeRun` re-enqueues an orphaned paused run with a transcript and refuses one
-  without.
-- **Live** — an orphaned PAUSED run (durable transcript, stale lease) was seeded,
-  the backend **restarted**, and the run was **still PAUSED** (boot recovery left
-  it — the old reaper would have failed it). A human resume then re-enqueued it
-  (`PAUSED → QUEUED`, lease cleared) and the worker pool — a separate process —
-  reclaimed and completed it. *(The native loop's continue-from-transcript is
-  unit-proven, since it needs a live model.)*
+  and `AWAITING_INPUT → QUEUED` lifecycle edges; `appendClarificationAnswer` folds
+  the answer in as the `ask_human` tool result (deferrals for siblings) and is a
+  no-op when the transcript isn't a park; boot recovery leaves PAUSED +
+  clarification-park AWAITING_INPUT and fails RUNNING + approval-park
+  AWAITING_INPUT; `resumeRun` / `answerClarification` take the durable re-enqueue
+  path when orphaned, the in-process path when live.
+- **Live** — both parks: an orphaned **PAUSED** run and an orphaned
+  **clarification-park** run were each seeded (durable transcript, stale lease),
+  the backend **restarted**, and both were **left parked** (the old reaper would
+  have failed them). Resuming / answering then re-enqueued each (`→ QUEUED`, lease
+  cleared) — the clarification answer visibly folded into the transcript as the
+  `ask_human` tool result — and the worker pool, a separate process, reclaimed and
+  completed both. *(The native loop's continue-from-transcript is unit-proven,
+  since it needs a live model.)*
 
 ## Next
 
-Sub-slice 2 — **resume an AWAITING_INPUT run**: on the human's answer/approval,
-re-enqueue and rehydrate, then inject the answer at the pending `ask_human` /
-gated-tool call before continuing. After that, sandbox persistence closes the last
-gap (uncommitted worktree state across a restart).
+- **Durable approval resume** — rehydrate an approval-parked run and *run the gated
+  tool* on approve (needs the sandbox), so approvals survive a restart too.
+- **Sandbox persistence** — carry the git worktree (uncommitted edits) across a
+  restart, closing the last resume gap.

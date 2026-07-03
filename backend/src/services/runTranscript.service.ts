@@ -19,6 +19,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import type { ChatMessage } from '../modules/agent-runtime/runtime/model/types';
+import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../modules/agent-runtime/runtime/tools/askHuman';
 
 /** A point-in-time snapshot of the loop's resumable state. */
 export interface TranscriptSnapshot {
@@ -61,6 +62,45 @@ export async function saveTranscript(runId: string, snapshot: TranscriptSnapshot
     create: { runId, messages, ...counters },
     update: { messages, ...counters },
   });
+}
+
+/**
+ * Fold a human's clarification answer into the stored transcript, so a run parked
+ * on `ask_human` can be resumed durably: the persisted transcript ends with the
+ * assistant turn that made the call (no tool result yet), and this appends the
+ * tool results — the answer for the `ask_human` call, a deferral for any sibling
+ * calls — exactly as the in-process loop would. After this the transcript is a
+ * complete conversation the loop rehydrates and continues from, no special-casing.
+ *
+ * Returns false (a no-op) if the transcript isn't in a clarification-park state
+ * (no stored transcript, or its last message isn't an assistant `ask_human`
+ * turn) — the caller should then refuse the durable resume rather than corrupt
+ * the run.
+ */
+export async function appendClarificationAnswer(runId: string, answer: string): Promise<boolean> {
+  const stored = await getTranscript(runId);
+  if (!stored || stored.messages.length === 0) return false;
+  const last = stored.messages[stored.messages.length - 1];
+  const calls = last.toolCalls ?? [];
+  if (last.role !== 'assistant' || calls.length === 0) return false;
+  if (!calls.some((c) => c.name === ASK_HUMAN_TOOL)) return false;
+
+  const messages: ChatMessage[] = [
+    ...stored.messages,
+    ...calls.map((call) => ({
+      role: 'tool' as const,
+      content: call.name === ASK_HUMAN_TOOL ? answer : CLARIFICATION_DEFERRAL,
+      toolCallId: call.id,
+      name: call.name,
+    })),
+  ];
+  await saveTranscript(runId, {
+    messages,
+    turns: stored.turns,
+    revisions: stored.revisions,
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+  });
+  return true;
 }
 
 /** Read a run's stored transcript, or null if the loop never wrote one. */

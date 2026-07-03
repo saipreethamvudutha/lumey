@@ -23,7 +23,7 @@
  *     a worker to pick up. **That last part is the durability win: a submitted
  *     run survives a restart and still executes.**
  */
-import { Prisma, RunStatus } from '@prisma/client';
+import { ClarificationStatus, Prisma, RunStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
 import { transitionRun } from '../../services/agentRun.service';
@@ -44,15 +44,6 @@ export interface ClaimedRun {
   };
 }
 
-/**
- * States a previous process left mid-flight that boot recovery fails, because we
- * cannot yet safely continue them. Note **PAUSED is not here**: a paused run has a
- * durable transcript, so it survives the restart and stays paused — a human
- * resume re-enqueues it to be rehydrated (see runOrchestrator.resumeRun). RUNNING
- * was executing (no clean checkpoint); AWAITING_INPUT is waiting on a human answer
- * whose injection-on-resume is a later slice — both are failed for now.
- */
-const UNRESUMABLE = [RunStatus.RUNNING, RunStatus.AWAITING_INPUT];
 
 /**
  * Atomically claim the oldest QUEUED run whose lease is free or expired, take a
@@ -147,12 +138,15 @@ export async function releaseRun(runId: string, workerId: string): Promise<void>
 }
 
 /**
- * Boot recovery — make runs a dead process abandoned honest. Fails the states we
- * can't yet continue ({@link UNRESUMABLE}: RUNNING was mid-execution;
- * AWAITING_INPUT is mid-question) and cancels any human questions open on them.
- * **PAUSED runs are left as-is** — they have a durable transcript, so they survive
- * the restart and a human resume re-enqueues them to be rehydrated. QUEUED runs
- * just have any stale lease cleared so a worker re-claims them cleanly. Call once
+ * Boot recovery — make runs a dead process abandoned honest. What survives:
+ *   - **PAUSED** — durable transcript; stays paused, a human resume re-enqueues it.
+ *   - **AWAITING_INPUT on a clarification** (a PENDING clarification) — the human's
+ *     answer folds into the transcript and re-enqueues it (durable resume).
+ *   - **QUEUED** — just drop any orphaned lease so a worker re-claims it.
+ * What's failed (we can't continue it): **RUNNING** (mid-execution, no clean
+ * checkpoint) and **AWAITING_INPUT without a pending clarification** (an approval
+ * park — resuming that means re-running a gated tool, which needs the live
+ * sandbox: a later slice). Open questions on failed runs are cancelled. Call once
  * at startup, before the pool starts. Returns the counts.
  */
 export async function recoverInterruptedRuns(): Promise<{ failed: number; requeued: number }> {
@@ -163,7 +157,14 @@ export async function recoverInterruptedRuns(): Promise<{ failed: number; requeu
   });
 
   const stale = await prisma.agentRun.findMany({
-    where: { status: { in: UNRESUMABLE } },
+    where: {
+      OR: [
+        { status: RunStatus.RUNNING },
+        // AWAITING_INPUT is resumable only as a clarification (a pending one);
+        // without one it's an approval park we can't yet continue → fail it.
+        { status: RunStatus.AWAITING_INPUT, clarifications: { none: { status: ClarificationStatus.PENDING } } },
+      ],
+    },
     select: { id: true },
   });
   let failed = 0;

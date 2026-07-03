@@ -19,6 +19,15 @@ import type { ToolDefinition, ToolOutput } from './types';
 /** The tool name the loop watches for. Single source of truth. */
 export const ASK_HUMAN_TOOL = 'ask_human';
 
+/**
+ * The tool result given to any *sibling* call made alongside `ask_human` in the
+ * same turn — the model must re-issue it now that the question is answered.
+ * Shared so an in-process answer (the loop) and a durable answer (folded into the
+ * stored transcript on resume) produce identical transcripts.
+ */
+export const CLARIFICATION_DEFERRAL =
+  'Deferred: a human clarification was pending. Re-issue this call now that it is answered.';
+
 export const askHumanTool: ToolDefinition<{ question: string }> = {
   name: ASK_HUMAN_TOOL,
   description:

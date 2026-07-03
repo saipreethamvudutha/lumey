@@ -1,7 +1,7 @@
 import './../../test/prismaMock';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { prismaMock } from '../../test/prismaMock';
-import { RunStatus } from '@prisma/client';
+import { ClarificationStatus, RunStatus } from '@prisma/client';
 
 // The recovery path drives the run service + question-cancel helpers; spy them so
 // the test stays on the queue's own logic (which states get failed / requeued).
@@ -108,11 +108,14 @@ describe('recoverInterruptedRuns', () => {
     const requeueWhere = (prismaMock.agentRun.updateMany.mock.calls[0][0] as any).where;
     expect(requeueWhere.status).toBe(RunStatus.QUEUED);
 
-    // Only the states we can't continue are failed — PAUSED is NOT among them
-    // (it has a durable transcript and survives the restart to be resumed).
+    // Only the states we can't continue are failed: RUNNING, and AWAITING_INPUT
+    // *without* a pending clarification (an approval park). PAUSED and
+    // clarification-park AWAITING_INPUT are NOT selected — they survive to resume.
     const failedWhere = (prismaMock.agentRun.findMany.mock.calls[0][0] as any).where;
-    expect(failedWhere.status.in).toEqual([RunStatus.RUNNING, RunStatus.AWAITING_INPUT]);
-    expect(failedWhere.status.in).not.toContain(RunStatus.PAUSED);
+    expect(failedWhere.OR).toEqual([
+      { status: RunStatus.RUNNING },
+      { status: RunStatus.AWAITING_INPUT, clarifications: { none: { status: ClarificationStatus.PENDING } } },
+    ]);
 
     expect(transitionSpy).toHaveBeenCalledTimes(2);
     expect(transitionSpy).toHaveBeenCalledWith('r1', RunStatus.FAILED, expect.objectContaining({ error: expect.stringMatching(/restart/i) }));

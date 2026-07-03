@@ -42,10 +42,14 @@ vi.mock('../../services/runApproval.service', async (orig) => ({
 
 // The durable resume path reads the stored transcript to decide whether an
 // orphaned paused run can be rehydrated.
-const { getTranscriptSpy } = vi.hoisted(() => ({ getTranscriptSpy: vi.fn().mockResolvedValue(null) }));
+const { getTranscriptSpy, appendClarificationAnswerSpy } = vi.hoisted(() => ({
+  getTranscriptSpy: vi.fn().mockResolvedValue(null),
+  appendClarificationAnswerSpy: vi.fn().mockResolvedValue(true),
+}));
 vi.mock('../../services/runTranscript.service', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   getTranscript: getTranscriptSpy,
+  appendClarificationAnswer: appendClarificationAnswerSpy,
 }));
 
 import { startRun, cancelRun, pauseRun, resumeRun, answerClarification, decideApproval, resolveRunnerAgentId } from './runOrchestrator';
@@ -60,6 +64,8 @@ const native = nativeAdapter as Required<RuntimeAdapter>;
 beforeEach(() => {
   vi.clearAllMocks();
   isRunInflightSpy.mockReturnValue(true);
+  getTranscriptSpy.mockResolvedValue(null);
+  appendClarificationAnswerSpy.mockResolvedValue(true);
   prismaMock.task.findUnique.mockResolvedValue({
     id: 't1',
     title: 'Build login',
@@ -241,6 +247,33 @@ describe('answerClarification', () => {
     answerSpy.mockRestore();
   });
 
+  it('durably resumes an orphaned clarification: folds the answer into the transcript + re-enqueues', async () => {
+    prismaMock.runClarificationRequest.findUnique.mockResolvedValue(pendingOnAwaitingInput as never);
+    isRunInflightSpy.mockReturnValue(false); // orphaned by a restart
+    appendClarificationAnswerSpy.mockResolvedValue(true);
+    const answerSpy = vi.spyOn(native, 'answerClarification');
+
+    await answerClarification({ clarificationId: 'c1', answer: 'Postgres', userId: 'u1' });
+
+    expect(appendClarificationAnswerSpy).toHaveBeenCalledWith('r1', 'Postgres'); // answer folded in
+    expect(recordAnswerSpy).toHaveBeenCalled(); // marked ANSWERED
+    expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.objectContaining({ summary: expect.any(String) }));
+    expect(prismaMock.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    }));
+    expect(answerSpy).not.toHaveBeenCalled(); // no in-memory wake
+    answerSpy.mockRestore();
+  });
+
+  it('refuses a durable answer when the stored transcript is not a clarification park', async () => {
+    prismaMock.runClarificationRequest.findUnique.mockResolvedValue(pendingOnAwaitingInput as never);
+    isRunInflightSpy.mockReturnValue(false);
+    appendClarificationAnswerSpy.mockResolvedValue(false); // not an ask_human park
+    await expect(answerClarification({ clarificationId: 'c1', answer: 'x', userId: 'u1' }))
+      .rejects.toBeInstanceOf(ValidationError);
+    expect(recordAnswerSpy).not.toHaveBeenCalled();
+  });
+
   it('rejects a clarification that is not PENDING', async () => {
     prismaMock.runClarificationRequest.findUnique.mockResolvedValue({ ...pendingOnAwaitingInput, status: 'ANSWERED' } as never);
     await expect(answerClarification({ clarificationId: 'c1', answer: 'x', userId: 'u1' }))
@@ -255,12 +288,8 @@ describe('answerClarification', () => {
       .rejects.toBeInstanceOf(ValidationError);
   });
 
-  it('rejects when the run is not executing on this server', async () => {
-    prismaMock.runClarificationRequest.findUnique.mockResolvedValue(pendingOnAwaitingInput as never);
-    isRunInflightSpy.mockReturnValue(false);
-    await expect(answerClarification({ clarificationId: 'c1', answer: 'x', userId: 'u1' }))
-      .rejects.toBeInstanceOf(ValidationError);
-  });
+  // (An orphaned run no longer executing here now takes the durable-resume path —
+  // covered by the two "durably resumes …" / "refuses …" cases above.)
 
   it('throws NotFoundError for a missing clarification', async () => {
     prismaMock.runClarificationRequest.findUnique.mockResolvedValue(null as never);

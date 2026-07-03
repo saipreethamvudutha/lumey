@@ -58,6 +58,12 @@ describe('runLifecycle', () => {
     expect(canTransition(RunStatus.PAUSED, RunStatus.AWAITING_INPUT)).toBe(false);
   });
 
+  it('allows durable clarification resume (AWAITING_INPUT → QUEUED)', () => {
+    // A clarification parked by a dead process re-enqueues once answered.
+    expect(canTransition(RunStatus.AWAITING_INPUT, RunStatus.QUEUED)).toBe(true);
+    expect(canTransition(RunStatus.AWAITING_INPUT, RunStatus.RUNNING)).toBe(true);
+  });
+
   it('allows cancellation from any non-terminal state', () => {
     for (const s of [
       RunStatus.QUEUED,
