@@ -26,6 +26,7 @@ import { RBACPage } from '@/pages/admin/RBACPage';
 import { SystemSettingsPage } from '@/pages/admin/SystemSettingsPage';
 import { StandupViewPage } from '@/pages/admin/StandupViewPage';
 import { ModelsPage } from '@/pages/admin/ModelsPage';
+import { GatewayPage } from '@/pages/admin/GatewayPage';
 import { FleetPage } from '@/pages/admin/FleetPage';
 import { InboxPage } from '@/pages/InboxPage';
 
@@ -112,6 +113,8 @@ export function App() {
           <Route path="/agent-inbox" element={<InboxPage />} />
           {/* Model tiers (local / self-hosted / frontier) + routing. */}
           <Route path="/models" element={<ModelsPage />} />
+          {/* AI Gateway — sovereign routing order, tier health, served model mix. */}
+          <Route path="/gateway" element={<GatewayPage />} />
           {/* Fleet console — every agent run across the system. */}
           <Route path="/fleet" element={<FleetPage />} />
           <Route path="/timeline" element={<TimelinePage />} />

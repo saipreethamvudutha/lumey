@@ -161,6 +161,8 @@ export const SIDEBAR_NAV = {
     { label: 'Fleet', path: '/fleet', icon: 'Radio', permission: 'analytics.view_portfolio' },
     // Model tiers + routing (local / self-hosted / frontier).
     { label: 'Models', path: '/models', icon: 'Cpu', permission: 'analytics.view_portfolio' },
+    // AI Gateway — sovereign routing order, tier health, served model mix.
+    { label: 'Gateway', path: '/gateway', icon: 'Waypoints', permission: 'analytics.view_portfolio' },
     // Admins/super-admins also get assigned tasks (PR triage tasks etc.) and
     // need a place to find them. Team feedback #3.
     { label: 'My Tasks', path: '/my-tasks', icon: 'CheckSquare' },
