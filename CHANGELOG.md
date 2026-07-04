@@ -516,9 +516,11 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
 - **Brand identity** ✅ — `LumeyMark` (L folded-ribbon + spark), `LumeyWordmark`,
   `LumeyLockup` ("by Exargen" endorsement) + favicon; wired into the sidebar,
   a split brand login, and the app shell.
-- **Control plane** ✅ — platform-grade **Models & Routing** page (routing chain,
-  posture chips, connectivity test); **run detail** header (model + duration) over
-  cohesive trust panels; a global **fleet status pill** in the top bar.
+- **Control plane** ✅ `764d061` — platform-grade **Models & Routing** page (routing
+  chain, posture chips, connectivity test) + an **AI Gateway** ops view at
+  `/gateway` (sovereign routing order, live per-tier health, served model mix);
+  **run detail** header (model + duration) over cohesive trust panels; a global
+  **fleet status pill** + **"+ New"** create control in the top bar.
 - **Agentic board** ✅ `986bd49`, `f12263f` — the board card is an execution
   surface, not a task tracker: a **LIVE** badge while the run executes, an
   **acceptance-criteria progress bar**, run **status + duration** (live/elapsed),
