@@ -16,6 +16,8 @@ import {
   ShieldAlert,
   Check,
   X,
+  Cpu,
+  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import {
@@ -61,6 +63,15 @@ const STEP_ICON: Record<string, typeof ListChecks> = {
 };
 
 const TERMINAL: RunStatus[] = ['SUCCEEDED', 'FAILED', 'CANCELLED'];
+
+/** Human run duration from timestamps; "live" while a run is still going. */
+function runDuration(startedAt: string | null, endedAt: string | null, active: boolean): string {
+  if (!startedAt) return active ? 'starting…' : '—';
+  const end = endedAt ? new Date(endedAt).getTime() : Date.now();
+  const s = Math.max(0, Math.round((end - new Date(startedAt).getTime()) / 1000));
+  const body = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+  return endedAt ? body : `${body} · live`;
+}
 
 function StatusPill({ status }: { status: RunStatus }) {
   const s = STATUS[status];
@@ -222,6 +233,20 @@ function RunRow({
             <div className="h-4 mt-2 w-32 bg-gray-100 dark:bg-white/[0.04] rounded animate-pulse" />
           ) : detail ? (
             <>
+              {/* Run header — the control-plane summary line: model + duration.
+                  Status lives in the pill above; the panels below carry policy,
+                  SDLC, receipt, and the raw transcript. */}
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-gray-200 dark:border-obsidian-border bg-gray-50/70 dark:bg-white/[0.02] px-2.5 py-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-obsidian-muted">
+                  <Cpu size={12} className="text-gray-400 dark:text-obsidian-faded" />
+                  <span className="font-mono text-gray-800 dark:text-obsidian-fg">{detail.model ?? 'no model'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-obsidian-muted">
+                  <Clock size={12} className="text-gray-400 dark:text-obsidian-faded" />
+                  {runDuration(detail.startedAt, detail.endedAt, active)}
+                </span>
+              </div>
+
               <ol className="mt-2 space-y-1.5">
                 {detail.steps.map((step) => {
                   const Icon = STEP_ICON[step.type] ?? Wrench;
