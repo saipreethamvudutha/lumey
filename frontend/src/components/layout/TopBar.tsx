@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Moon, Sun, Search, LogOut, UserCircle, ChevronDown, Radio } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Moon, Sun, Search, LogOut, UserCircle, ChevronDown, Radio, Plus, SquarePen, FolderPlus } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useFleetOverview } from '@/hooks/useFleet';
@@ -44,10 +44,18 @@ export function TopBar() {
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const { darkMode, toggleDarkMode } = useUIStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const confirm = useConfirm();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const createRef = useRef<HTMLDivElement>(null);
+
+  // The project currently in view (if any) — lets "New task" land in the right
+  // board instead of dropping the user on a project picker.
+  const currentProjectId = location.pathname.match(/\/projects\/([^/]+)/)?.[1];
+  const canCreate = user && user.role !== UserRole.CLIENT;
 
   // Synthesize Cmd+K so the existing CommandPalette (which owns its own state
   // and listens for that shortcut) can stay untouched.
@@ -73,8 +81,28 @@ export function TopBar() {
     };
   }, [menuOpen]);
 
+  // Dismiss the create menu on outside-click + Escape.
+  useEffect(() => {
+    if (!createOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (!createRef.current?.contains(e.target as Node)) setCreateOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setCreateOpen(false);
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [createOpen]);
+
   const go = (path: string) => {
     setMenuOpen(false);
+    navigate(path);
+  };
+
+  const create = (path: string) => {
+    setCreateOpen(false);
     navigate(path);
   };
 
@@ -96,7 +124,7 @@ export function TopBar() {
 
   return (
     <header className="h-14 flex items-center justify-between gap-4 px-5 shrink-0 bg-surface backdrop-blur-xl border-b border-line transition-colors">
-      {/* Search trigger — Obsidian-style ⌘K affordance */}
+      {/* Search trigger — ⌘K command-palette affordance */}
       <button
         onClick={openCommandPalette}
         className="group flex items-center gap-2.5 h-8 px-3 max-w-md w-full rounded-md
@@ -115,6 +143,48 @@ export function TopBar() {
 
       {/* Right actions */}
       <div className="flex items-center gap-1 shrink-0">
+        {/* Global create — the always-available "start something" action. Staff
+            only; a context-aware New task lands in the board you're already in. */}
+        {canCreate && (
+          <div className="relative mr-1" ref={createRef}>
+            <button
+              onClick={() => setCreateOpen((o) => !o)}
+              className="inline-flex items-center gap-1 h-8 rounded-md bg-accent px-2.5 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-accent-strong"
+              aria-haspopup="menu"
+              aria-expanded={createOpen}
+            >
+              <Plus size={15} />
+              <span className="hidden sm:inline">New</span>
+              <ChevronDown size={13} className={cn('transition-transform', createOpen && 'rotate-180')} />
+            </button>
+
+            {createOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-2 w-56 rounded-xl overflow-hidden bg-surface border border-line shadow-pop dark:shadow-pop-dark animate-scale-in origin-top-right p-1.5"
+                style={{ zIndex: Z.popover }}
+              >
+                <button
+                  onClick={() => create(currentProjectId ? `/projects/${currentProjectId}/tasks/new` : '/projects')}
+                  className={cn(menuItem, 'text-content hover:bg-surface-muted')}
+                  role="menuitem"
+                >
+                  <SquarePen size={16} className="text-accent" />
+                  <span className="flex-1">New task</span>
+                  {!currentProjectId && <span className="text-[10px] text-content-muted">pick a project</span>}
+                </button>
+                <button
+                  onClick={() => create('/projects/new')}
+                  className={cn(menuItem, 'text-content hover:bg-surface-muted')}
+                  role="menuitem"
+                >
+                  <FolderPlus size={16} className="text-accent" />
+                  New project
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {user && user.role !== UserRole.CLIENT && <FleetStatusPill />}
         <Tooltip content={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} side="bottom">
           <button
