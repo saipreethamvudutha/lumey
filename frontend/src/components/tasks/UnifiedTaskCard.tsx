@@ -29,6 +29,26 @@ const PR_STATE: Record<string, { label: string; text: string }> = {
   CLOSED: { label: 'Closed', text: 'text-content-secondary' },
 };
 
+/** Runs parked on a human — the two states that should visually pull the eye. */
+const AWAITING = new Set(['AWAITING_REVIEW', 'AWAITING_INPUT']);
+
+/**
+ * Compact elapsed time for a run: live (startedAt → now) while it's still
+ * going, or fixed (startedAt → endedAt) once it's finished. `12m 04s`, `3h 8m`,
+ * `45s`. Returns null when the run never started (still QUEUED).
+ */
+function runElapsed(startedAt?: string | null, endedAt?: string | null): string | null {
+  if (!startedAt) return null;
+  const start = new Date(startedAt).getTime();
+  const end = endedAt ? new Date(endedAt).getTime() : Date.now();
+  const s = Math.max(0, Math.round((end - start) / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m${s % 60 ? ` ${String(s % 60).padStart(2, '0')}s` : ''}`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
+}
+
 /**
  * 2026-05-22 Pankaj policy: CLIENT viewers don't see the identity of
  * AGENT users (e.g. Manjari). Masking lives here, at the rendering
@@ -521,6 +541,17 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         </>
       )}
 
+      {/* LIVE badge — top-right, only while the latest run is actively executing.
+          A single lightweight "the agent is working this card right now" cue,
+          mirroring the reference board. Sits in the corner gutter above the ID
+          row, so it never collides with the (line-clamped) title. */}
+      {task.latestRun?.status === 'RUNNING' && (
+        <span className="absolute top-1.5 right-2 inline-flex items-center gap-1 rounded-full bg-brand-500/12 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-brand-600 dark:text-brand-300">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" />
+          Live
+        </span>
+      )}
+
       {/* Task ID + Epic — slightly tighter spacing for sticky now too. */}
       {(taskId || task.epic) && (
         <div className={cn('flex items-center gap-2 min-w-0', isSticky ? 'mb-1' : 'mb-1')}>
@@ -627,25 +658,36 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           ticked, the badge turns green — a positive "ready to ship"
           signal mirroring the Sigs N/N chip on the compliance page. */}
       {acTotal > 0 && (
-        <div className="mb-2 flex items-center gap-1.5">
-          <span
-            className={cn(
-              'inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-medium tabular-nums',
-              acAllChecked
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                : acGateBlocksDone
-                ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                : 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
-            )}
-            title={
-              acAllChecked
-                ? 'All acceptance criteria checked — ready for Done'
-                : `${acTotal - acDone} acceptance ${acTotal - acDone === 1 ? 'criterion is' : 'criteria are'} still unchecked. Open the task to tick them before moving to Done.`
-            }
-          >
-            AC {acDone}/{acTotal}
-            {acAllChecked && ' ✓'}
-          </span>
+        <div
+          className="mb-2"
+          title={
+            acAllChecked
+              ? 'All acceptance criteria checked — ready for Done'
+              : `${acTotal - acDone} acceptance ${acTotal - acDone === 1 ? 'criterion is' : 'criteria are'} still unchecked. Open the task to tick them before moving to Done.`
+          }
+        >
+          <div className="mb-1 flex items-center justify-between text-[9.5px] font-medium tabular-nums">
+            <span className={cn(
+              'inline-flex items-center gap-1',
+              acAllChecked ? 'text-emerald-600 dark:text-emerald-400'
+                : acGateBlocksDone ? 'text-amber-600 dark:text-amber-400'
+                : 'text-content-muted',
+            )}>
+              Acceptance {acAllChecked && '✓'}
+            </span>
+            <span className="text-content-muted">{acDone}/{acTotal}</span>
+          </div>
+          <div className="h-1 w-full overflow-hidden rounded-full bg-surface-muted">
+            <div
+              className={cn(
+                'h-full rounded-full transition-all duration-500',
+                acAllChecked ? 'bg-emerald-500'
+                  : acGateBlocksDone ? 'bg-amber-500'
+                  : 'bg-brand-500',
+              )}
+              style={{ width: `${Math.round((acDone / acTotal) * 100)}%` }}
+            />
+          </div>
         </div>
       )}
 
@@ -653,12 +695,24 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           for agent-visible viewers (backend nulls latestRun otherwise), so the
           board reads as an AI delivery surface, not just a task tracker. */}
       {task.latestRun && RUN_STATUS[task.latestRun.status] && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-gray-200/70 dark:border-line bg-gray-50/70 dark:bg-surface-raised px-2 py-1">
+        <div className={cn(
+          'mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-2 py-1',
+          // Runs parked on a human get an amber-tinted strip so the board reads
+          // "needs a decision" at a glance; everything else stays quiet neutral.
+          AWAITING.has(task.latestRun.status)
+            ? 'border-amber-300/70 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/[0.06]'
+            : 'border-gray-200/70 dark:border-line bg-gray-50/70 dark:bg-surface-raised',
+        )}>
           <Bot size={11} className="shrink-0 text-content-muted" />
           <span className={cn('inline-flex items-center gap-1 text-[10px] font-medium', RUN_STATUS[task.latestRun.status].text)}>
             <span className={cn('h-1.5 w-1.5 rounded-full', RUN_STATUS[task.latestRun.status].dot)} />
             {RUN_STATUS[task.latestRun.status].label}
           </span>
+          {runElapsed(task.latestRun.startedAt, task.latestRun.endedAt) && (
+            <span className="text-[10px] tabular-nums text-content-muted" title="Run duration">
+              {runElapsed(task.latestRun.startedAt, task.latestRun.endedAt)}
+            </span>
+          )}
           {task.latestRun.pullRequest && PR_STATE[task.latestRun.pullRequest.state] && (
             <a
               href={task.latestRun.pullRequest.url}

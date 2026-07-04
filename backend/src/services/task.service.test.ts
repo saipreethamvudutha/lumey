@@ -523,6 +523,7 @@ describe('listTasks', () => {
       assignee: null, creator: null, reviewer: null, reviewRequester: null, acceptanceCriteria: [],
       agentRuns: [{
         id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8',
+        startedAt: new Date('2026-07-04T10:00:00Z'), endedAt: null,
         pullRequests: [{ number: 473, url: 'https://gh/pr/473', state: 'OPEN' }],
       }],
     };
@@ -531,6 +532,7 @@ describe('listTasks', () => {
     const visible = await listTasks('proj-1', { role: UserRole.ADMIN, canViewAgents: true });
     expect((visible[0] as any).latestRun).toEqual({
       id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8',
+      startedAt: new Date('2026-07-04T10:00:00Z'), endedAt: null,
       pullRequest: { number: 473, url: 'https://gh/pr/473', state: 'OPEN' },
     });
 

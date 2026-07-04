@@ -290,6 +290,8 @@ export async function listTasks(
           id: true,
           status: true,
           model: true,
+          startedAt: true, // first RUNNING transition — for live/elapsed duration
+          endedAt: true,   // terminal transition — for a finished run's duration
           // The run's most recent pull request (delivery signal on the card).
           pullRequests: {
             orderBy: { openedAt: 'desc' },
@@ -331,6 +333,8 @@ export async function listTasks(
             id: agentRuns[0].id,
             status: agentRuns[0].status,
             model: agentRuns[0].model,
+            startedAt: agentRuns[0].startedAt,
+            endedAt: agentRuns[0].endedAt,
             pullRequest: agentRuns[0].pullRequests?.[0] ?? null,
           }
         : null,
