@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui';
-import { LumeyMark } from '@/components/brand';
+import { LumeyMark, LumeyLockup } from '@/components/brand';
 import { cn } from '@/lib/cn';
 
 export function LoginPage() {
@@ -33,13 +33,7 @@ export function LoginPage() {
 
       {/* ── Left: brand narrative (desktop) ─────────────────────────────── */}
       <div className="relative hidden lg:flex flex-col justify-between px-14 py-12 border-r border-line/70">
-        <div className="flex items-center gap-2.5">
-          <LumeyMark size={34} />
-          <span className="flex flex-col leading-none">
-            <span className="text-[19px] font-semibold tracking-[-0.01em] text-content">Lumey</span>
-            <span className="text-[11px] font-medium text-content-muted">by <span className="text-accent">Exargen</span></span>
-          </span>
-        </div>
+        <LumeyLockup markSize={34} endorsed />
 
         <div className="max-w-md">
           <h2 className="font-display text-[46px] leading-[1.05] text-content">
