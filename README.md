@@ -1,10 +1,10 @@
 # Lumey by Exargen
 
-**A kanban-native, agentic software-engineering platform.** Humans and AI agents
-work from one board: an agent picks up a task, works in an isolated git workspace,
-writes and tests code, opens a pull request, and hands it to a human for review —
-while you watch it happen live, stay in control, and keep a tamper-evident record
-of everything it did.
+**An enterprise agent runtime and control plane.** Humans and AI agents work from
+one kanban-native surface: an agent picks up a task, works in an isolated git
+workspace, writes and tests code, opens a pull request, and hands it to a human
+for review — while you watch it happen live, stay in control, and keep a
+tamper-evident record of everything it did.
 
 Built **in-house, from scratch — no external agent SDK** — to be useful for a small
 internal team *today* and sellable to an enterprise tomorrow.
@@ -16,22 +16,29 @@ internal team *today* and sellable to an enterprise tomorrow.
 
 ---
 
-## Why Lumey
+## Why Lumey is different
 
-Three things set it apart, and every design decision protects them:
+Four things set it apart, and every design decision protects them:
 
-1. **Kanban-native agent execution.** Agents and humans share one board. Agents
+1. **Local-first, sovereign routing.** Every run goes through one OpenAI-compatible
+   `ModelClient` seam, routed **sovereign-first across three tiers — local
+   (Ollama/llama.cpp) → self-hosted OSS (vLLM/TGI) → frontier (controlled)**. Your
+   hardware, your data, your choice. Any OpenAI-compatible model drops in with
+   zero code — including GLM-4.6.
+2. **Self-hosted and edge-ready.** The whole platform is a plain
+   Express + Postgres + Vite deployment with no external agent SDK and no vendor
+   control plane — it runs on your laptop, your rack, or your edge box the same way.
+3. **Frontier only where needed.** The frontier tier is an opt-in, controlled
+   fallback — never a dependency. Health-probed fall-through uses it last, and
+   agent policy can pin any agent to a sovereign tier.
+4. **Governance and SDLC traceability.** An in-house runtime with an immutable
+   trace: live SSE steps, per-agent least-privilege policy, tamper-evident run
+   receipts, human/agent audit attribution, and the run's `commits → PR → CI
+   checks` graph — so you can always answer *what did the agent do, under what
+   policy, on which model, and what shipped?*
+5. **Kanban-native agent execution.** Agents and humans share one board. Agents
    are real users with roles; the **done-gate keeps a human accountable** for what
    ships.
-2. **Sovereign, local-first models.** Every run goes through one OpenAI-compatible
-   `ModelClient` seam, routed across **three tiers — local (Ollama/llama.cpp) →
-   self-hosted OSS (vLLM/TGI) → frontier (controlled)**. Your hardware, your data,
-   your choice; frontier is the opt-in last resort. Any OpenAI-compatible model
-   drops in with zero code — including GLM-4.6.
-3. **An in-house runtime with an immutable trace.** No vendor agent framework. The
-   loop, tools, sandbox, context engine, memory, and multi-agent delegation are
-   all ours — which is what makes the live trace, the governance receipts, and the
-   policy engine possible.
 
 ---
 
@@ -50,8 +57,9 @@ A run is **observable, controllable, collaborative, and auditable** end to end:
 | **Run receipt** | a tamper-evident record of exactly what each run did |
 | **Agent policy** | per-agent least-privilege: allowed tools, token/step budgets, kill-switch |
 | **Audit attribution** | every activity logged as human- or agent-driven (immutable) |
-| **Fleet console** | the cross-system view: active runs, lifecycle, per-agent rollups |
+| **Fleet console** | the cross-system view: active runs, lifecycle, per-agent rollups, activity charts |
 | **Model routing** | the 3-tier provider registry + per-agent model selection |
+| **AI Gateway** | the ops view of the serving plane: sovereign routing order, live tier health, served model mix |
 
 Each is documented — with screenshots — in [`docs/modules/`](docs/modules/):
 [Human-in-the-loop](docs/modules/HUMAN-IN-THE-LOOP.md) ·
@@ -148,10 +156,11 @@ npm run lint          # eslint
 npm run dead-code     # ts-prune — no unused exports
 ```
 
-**1225 backend + 126 frontend + 39 SDK tests** green; typecheck + lint clean; zero
-dead exports. **Phases 1–5 of the [enterprise plan](docs/planning/ENTERPRISE-PLAN.md)
+**1296 backend + 126 frontend + 39 SDK tests** green; typecheck + lint clean; zero
+dead exports. **All six phases of the [enterprise plan](docs/planning/ENTERPRISE-PLAN.md)
 are complete** — Glass Cockpit (live trace + controls), Human-in-the-Loop, SDLC
-graph, Governance, and Fleet & Model Routing. The full, dated build log is
+graph, Governance, Fleet & Model Routing, and Packaging — plus the durable run
+queue, run resume, and the Lumey brand revamp. The full, dated build log is
 [`CHANGELOG.md`](CHANGELOG.md); the current product state is
 [`PRODUCT.md`](PRODUCT.md).
 

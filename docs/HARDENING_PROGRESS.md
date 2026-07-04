@@ -1,11 +1,22 @@
-# Baseline Hardening — Live Progress
+# Baseline Hardening — Historical Archive
 
-> **Single source of truth for where we are in the hardening plan.**
-> Updated at the end of every phase (and any major mid-phase milestone).
-> If session context is lost, read this file first — it tells you exactly
-> what shipped, what's open, what to do next, and how to verify state.
+> **⚠️ ARCHIVED (2026-07-04).** This is the historical log of the baseline
+> hardening program run on the platform's **predecessor repo**
+> (`exargen-command-center`, spring 2026) — the PR links below point at that
+> repo's history and are preserved as-is for the audit trail. It is **not** the
+> live status of Lumey.
+>
+> For current state, read instead:
+> - [`CHANGELOG.md`](../CHANGELOG.md) — the dated build log (single source of truth)
+> - [`SECURITY.md`](../SECURITY.md) — the security model + disclosure policy
+> - `.github/workflows/ci.yml` — the gates every PR runs (lint, audit, typecheck,
+>   unit, build, Docker parity, real-DB integration, gitleaks, CycloneDX SBOM)
+>
+> The work below (auth/RBAC/task-service test coverage, IDOR sweeps, lifecycle
+> audits) all carried forward into Lumey — its results live in the current test
+> suite, not in this file.
 
-**Last updated:** 2026-05-15 · Pivoted to bug-hunt-first **security sweep** after low critical-bug rate on coverage-first PRs. Sweep #1 (Tasks cross-tenant + IDOR) found 3 real bugs including a cross-project IDOR on `DELETE /links/:linkId`.
+**Last updated:** 2026-05-15 (final update before archive) · Pivoted to bug-hunt-first **security sweep** after low critical-bug rate on coverage-first PRs. Sweep #1 (Tasks cross-tenant + IDOR) found 3 real bugs including a cross-project IDOR on `DELETE /links/:linkId`.
 **Plan document:** [`.gstack/qa-reports/BASELINE_HARDENING_PLAN.md`](../.gstack/qa-reports/BASELINE_HARDENING_PLAN.md)
 **Commit conventions:** [`COMMIT_CONVENTIONS.md`](./COMMIT_CONVENTIONS.md)
 

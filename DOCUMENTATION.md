@@ -29,7 +29,7 @@ Lumey by Exargen is an enterprise-grade internal project management and producti
 ## Architecture
 
 ```
-exargen-command-center/
+lumey/
 ├── backend/           # Express API server
 │   ├── prisma/        # Schema + migrations
 │   ├── src/
@@ -470,11 +470,14 @@ npm run dev:frontend           # Terminal 2
 
 ## Commit History
 
+Early platform history (from the pre-Lumey codebase); the live, dated build log
+is [`CHANGELOG.md`](CHANGELOG.md).
+
 | Commit | Description |
 |--------|-------------|
 | `cd18fda` | Sprint frontend — board UI, unified task card, task detail enhancements |
 | `005e28a` | Sprint/Epic system — schema, backend APIs, human-readable task IDs |
-| `f315eeb` | Dark mode + PM command center dashboard |
+| `f315eeb` | Dark mode + PM portfolio dashboard |
 | `244ff4f` | V3 — dark-theme UI overhaul with split-view dashboard |
 | `b8b3b95` | Use original Exargen logo (JPEG) |
 | `80bf0a0` | V2 features — timesheet approval, resource allocation, @mentions |

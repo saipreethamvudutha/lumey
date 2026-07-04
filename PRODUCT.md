@@ -1,16 +1,18 @@
 # Lumey — Product Status
 
-**Lumey by Exargen** is an enterprise-grade, modular, **agentic
-software-engineering platform**: AI agents pick up kanban tasks, write & test
-code, open pull requests, and tag humans for review — running entirely on a
-team's **own local models**, with a built-from-scratch runtime and SDK and **no
-external agent SDK**.
+**Lumey by Exargen** is an **enterprise agent runtime and control plane**: AI
+agents pick up kanban tasks, write & test code, open pull requests, and tag
+humans for review — routed **sovereign-first across a team's own local,
+self-hosted, and (controlled) frontier models**, with a built-from-scratch
+runtime and SDK and **no external agent SDK**. Everything an agent does is
+observable (live trace, fleet console, AI gateway), governable (policy,
+approvals, receipts), and traceable (SDLC graph, immutable audit).
 
 > **Status:** the agentic core is **built, tested, and proven live**. The `native`
 > runtime is **capability-complete** (self-hosted · memory · outcomes ·
 > multi-agent) and has executed real runs against a local model end-to-end.
-> 40 commits on `Exargen-AI/lumey`, **1,114 backend + 39 SDK tests green**, zero
-> dead code.
+> **1,296 backend + 126 frontend + 39 SDK tests green**, zero dead code, on
+> `Exargen-AI/lumey`.
 
 ---
 
@@ -174,8 +176,9 @@ Illustrated deep-dives:
 
 ## 6. Engineering quality
 
-- **1,114 backend + 39 SDK tests green**, **zero dead exports**, typecheck clean
-  across `backend` / `frontend` / `sdk` — enforced at **every commit**.
+- **1,296 backend + 126 frontend + 39 SDK tests green**, **zero dead exports**,
+  typecheck clean across `backend` / `frontend` / `sdk` — enforced at **every
+  commit**.
 - **Security by construction** — sandbox isolation, path containment, guardrails
   at the tool boundary, secret/token redaction, immutable audit trace, idempotent
   writes.
