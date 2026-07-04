@@ -38,7 +38,7 @@ export function ProductHealthGrid({ cards, isLoading }: ProductHealthGridProps) 
         {Array.from({ length: 8 }).map((_, i) => (
           <div
             key={i}
-            className="h-[152px] rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border animate-pulse"
+            className="h-[152px] rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line animate-pulse"
           />
         ))}
       </div>
@@ -47,8 +47,8 @@ export function ProductHealthGrid({ cards, isLoading }: ProductHealthGridProps) 
 
   if (cards.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-8 text-center">
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted">No products yet.</p>
+      <div className="rounded-xl border border-dashed border-line p-8 text-center">
+        <p className="text-sm text-content-secondary">No products yet.</p>
       </div>
     );
   }
@@ -82,7 +82,7 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
         className={cn(
           'group block relative overflow-hidden rounded-xl p-4 transition-all duration-200',
           'bg-white border border-gray-200',
-          'dark:bg-obsidian-panel dark:border-obsidian-border',
+          'dark:bg-surface dark:border-line',
           'hover:border-brand-400/60 dark:hover:border-brand-500/40',
           'hover:shadow-[0_2px_16px_-4px_rgba(124,58,237,0.18)]',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
@@ -98,7 +98,7 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="text-[13px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">
+              <h3 className="text-[13px] font-semibold tracking-tight text-content truncate">
                 {card.name}
               </h3>
               <span
@@ -110,7 +110,7 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
                 aria-label={`Health: ${card.healthStatus.toLowerCase()}`}
               />
             </div>
-            <p className="text-[10px] uppercase tracking-[0.1em] text-gray-400 dark:text-obsidian-faded mt-0.5 truncate">
+            <p className="text-[10px] uppercase tracking-[0.1em] text-content-muted mt-0.5 truncate">
               {(CATEGORY_LABELS as Record<string, string>)[card.category] ?? card.category}
               {' · '}
               {(PHASE_LABELS as Record<string, string>)[card.phase] ?? card.phase}
@@ -128,7 +128,7 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
             </div>
           ) : (
             <div
-              className="shrink-0 w-7 h-7 rounded-full bg-gray-100 dark:bg-obsidian-raised text-[10px] font-medium text-gray-400 dark:text-obsidian-faded flex items-center justify-center"
+              className="shrink-0 w-7 h-7 rounded-full bg-surface-muted text-[10px] font-medium text-content-muted flex items-center justify-center"
               title="No lead assigned"
               aria-label="No lead assigned"
             >
@@ -141,10 +141,10 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
         {sprint ? (
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between text-[10px]">
-              <span className="font-medium text-gray-500 dark:text-obsidian-muted">
+              <span className="font-medium text-content-secondary">
                 Sprint {sprint.number}
               </span>
-              <span className="font-mono tabular-nums text-gray-600 dark:text-obsidian-fg">
+              <span className="font-mono tabular-nums text-content">
                 {sprint.tasksDone}/{sprint.tasksTotal}
               </span>
             </div>
@@ -157,7 +157,7 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
             />
           </div>
         ) : (
-          <div className="text-[11px] text-gray-400 dark:text-obsidian-faded italic py-1">
+          <div className="text-[11px] text-content-muted italic py-1">
             No active sprint
           </div>
         )}
@@ -172,11 +172,11 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
                 <span className="text-[10px] text-rose-500/80 dark:text-rose-400/70">blocked</span>
               </span>
             ) : (
-              <span className="text-[10px] text-gray-400 dark:text-obsidian-faded">No blockers</span>
+              <span className="text-[10px] text-content-muted">No blockers</span>
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[9px] uppercase tracking-wider text-gray-400 dark:text-obsidian-faded">8w</span>
+            <span className="text-[9px] uppercase tracking-wider text-content-muted">8w</span>
             <Sparkline
               data={card.velocity}
               tone={card.healthStatus === 'RED' ? 'danger' : card.healthStatus === 'YELLOW' ? 'warning' : 'brand'}

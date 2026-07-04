@@ -146,7 +146,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
 
   return (
     <div>
-      <h4 className="text-xs font-medium text-gray-500 dark:text-obsidian-muted uppercase tracking-wide mb-3">
+      <h4 className="text-xs font-medium text-content-secondary uppercase tracking-wide mb-3">
         Comments {comments?.length ? `(${comments.length})` : ''}
       </h4>
 
@@ -158,10 +158,10 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
         <div className="space-y-3">
           {[1, 2].map((i) => (
             <div key={i} className="flex gap-3 animate-pulse">
-              <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-obsidian-raised" />
+              <div className="w-7 h-7 rounded-full bg-surface-muted" />
               <div className="flex-1">
-                <div className="h-3 bg-gray-200 dark:bg-obsidian-raised rounded w-1/3 mb-2" />
-                <div className="h-3 bg-gray-200 dark:bg-obsidian-raised rounded w-2/3" />
+                <div className="h-3 bg-surface-muted rounded w-1/3 mb-2" />
+                <div className="h-3 bg-surface-muted rounded w-2/3" />
               </div>
             </div>
           ))}
@@ -193,7 +193,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={cancelEdit}
-                        className="px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-obsidian-muted hover:text-gray-900 dark:hover:text-obsidian-fg transition-colors"
+                        className="px-3 py-1.5 text-xs font-medium text-content-secondary hover:text-content transition-colors"
                       >
                         Cancel
                       </button>
@@ -220,15 +220,15 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-900 dark:text-obsidian-fg">{comment.author?.name}</span>
-                    <span className="text-xs text-gray-400 dark:text-obsidian-faded">
+                    <span className="text-sm font-medium text-content">{comment.author?.name}</span>
+                    <span className="text-xs text-content-muted">
                       {formatRelative(comment.createdAt)}
                       {comment.editedAt ? ' · edited' : ''}
                     </span>
                     {mine && (
                       <button
                         onClick={() => startEditPlain(comment)}
-                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-brand-600 dark:text-obsidian-faded dark:hover:text-brand-300 transition-all"
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-300 transition-all"
                         title="Edit your comment"
                       >
                         <Pencil size={11} /> Edit
@@ -244,7 +244,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
           })}
         </div>
       ) : !latestStory ? (
-        <p className="text-sm text-gray-400 dark:text-obsidian-faded mb-4">No comments yet.</p>
+        <p className="text-sm text-content-muted mb-4">No comments yet.</p>
       ) : null}
 
       {/* Composer */}
@@ -273,7 +273,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                     onSubmit={handleSubmit}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+                    <span className="text-[11px] text-content-muted">
                       Markdown shortcuts work · ⌘/Ctrl-Enter to send
                     </span>
                     <div className="flex items-center gap-2">
@@ -299,7 +299,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                   </div>
                 </div>
               ) : (
-                <p className="text-[12.5px] italic text-gray-400 dark:text-obsidian-faded py-2">
+                <p className="text-[12.5px] italic text-content-muted py-2">
                   You do not have permission to comment.
                 </p>
               )}

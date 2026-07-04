@@ -71,7 +71,7 @@ export function CopyLinkButton({ url, size = 'md', className }: CopyLinkButtonPr
         'inline-flex items-center justify-center rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
         copied
           ? 'bg-success-500/15 text-success-600 dark:text-success-500 ring-1 ring-success-500/30'
-          : 'text-gray-500 dark:text-obsidian-muted hover:bg-gray-100 dark:hover:bg-obsidian-raised hover:text-gray-900 dark:hover:text-obsidian-fg',
+          : 'text-content-secondary hover:bg-surface-muted hover:text-content',
         sizeClasses,
         className,
       )}

@@ -103,12 +103,12 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
     return (
       <div className={cn(
         'rounded-2xl border-2 border-dashed py-16 text-center',
-        'border-gray-200 dark:border-obsidian-border',
-        'bg-white/40 dark:bg-obsidian-panel/40',
+        'border-line',
+        'bg-surface',
       )}>
-        <GanttChart size={36} strokeWidth={1.5} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-3" />
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted">No tasks with dates to show on the timeline.</p>
-        <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1">Add a due date to a task to see it here.</p>
+        <GanttChart size={36} strokeWidth={1.5} className="mx-auto text-content-muted mb-3" />
+        <p className="text-sm text-content-secondary">No tasks with dates to show on the timeline.</p>
+        <p className="text-xs text-content-muted mt-1">Add a due date to a task to see it here.</p>
       </div>
     );
   }
@@ -125,7 +125,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-5">
       {/* Legend */}
-      <div className="flex items-center gap-3 text-[11px] text-gray-500 dark:text-obsidian-muted flex-wrap">
+      <div className="flex items-center gap-3 text-[11px] text-content-secondary flex-wrap">
         {Object.entries(STATUS_COLORS).map(([status, color]) => (
           <div key={status} className="flex items-center gap-1.5">
             <div className="w-3 h-2 rounded-sm" style={{ backgroundColor: color }} />
@@ -141,12 +141,12 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
       {/* Timeline header with month markers + today */}
       <div className={cn(
         'relative h-9 rounded-lg border overflow-hidden',
-        'bg-gray-50 border-gray-200 dark:bg-obsidian-sunken dark:border-obsidian-border',
+        'bg-gray-50 border-gray-200 dark:bg-surface dark:border-line',
       )}>
         {generateMonthMarkers(minDate, maxDate, totalDays).map((marker, i) => (
           <div
             key={i}
-            className="absolute top-0 bottom-0 border-l border-gray-200 dark:border-obsidian-border text-[10px] text-gray-400 dark:text-obsidian-faded pl-1.5 pt-1.5 font-medium"
+            className="absolute top-0 bottom-0 border-l border-line text-[10px] text-content-muted pl-1.5 pt-1.5 font-medium"
             style={{ left: `${marker.position}%` }}
           >
             {marker.label}
@@ -180,7 +180,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
                     style={{ backgroundColor: color }}
                   />
                 </div>
-                <span className="absolute top-5 left-1/2 -translate-x-1/2 text-[9px] text-gray-500 dark:text-obsidian-muted whitespace-nowrap max-w-[90px] truncate font-medium">
+                <span className="absolute top-5 left-1/2 -translate-x-1/2 text-[9px] text-content-secondary whitespace-nowrap max-w-[90px] truncate font-medium">
                   {m.title}
                 </span>
               </div>
@@ -198,11 +198,11 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
           const barColor = STATUS_COLORS[task.status] || '#94a3b8';
 
           return (
-            <div key={task.id} className="flex items-center gap-3 group h-8 rounded-md px-1 hover:bg-gray-50 dark:hover:bg-obsidian-raised/60 transition-colors">
-              <span className="text-[12px] text-gray-700 dark:text-obsidian-fg w-44 truncate shrink-0" title={task.title}>
+            <div key={task.id} className="flex items-center gap-3 group h-8 rounded-md px-1 hover:bg-surface-muted transition-colors">
+              <span className="text-[12px] text-content w-44 truncate shrink-0" title={task.title}>
                 {task.title}
               </span>
-              <div className="relative flex-1 h-6 rounded bg-gray-50 dark:bg-obsidian-sunken">
+              <div className="relative flex-1 h-6 rounded bg-surface-muted">
                 <div
                   className={cn(
                     'absolute h-6 rounded transition-all duration-150 group-hover:shadow-lift dark:group-hover:shadow-lift-dark',

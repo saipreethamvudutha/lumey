@@ -107,7 +107,7 @@ export function ProjectAcknowledgmentGate({ projectId, refuseRedirect, projectNa
             <button
               type="button"
               onClick={handleDecline}
-              className="text-sm text-gray-500 dark:text-obsidian-muted hover:text-gray-700 dark:hover:text-obsidian-fg px-3 py-2 transition-colors mr-auto"
+              className="text-sm text-content-secondary hover:text-content px-3 py-2 transition-colors mr-auto"
             >
               Decline and exit
             </button>
@@ -123,15 +123,15 @@ export function ProjectAcknowledgmentGate({ projectId, refuseRedirect, projectNa
           </>
         }
       >
-        <p className="text-sm text-gray-600 dark:text-obsidian-muted mb-4 leading-relaxed">
+        <p className="text-sm text-content-secondary mb-4 leading-relaxed">
           Before continuing, please read and agree to the following terms. Your acceptance is recorded with a timestamp, IP address, and browser information for legal audit purposes.
         </p>
 
         <div className={cn(
           'rounded-lg p-4 max-h-64 overflow-y-auto',
-          'bg-gray-50 border border-gray-200 dark:bg-obsidian-sunken dark:border-obsidian-border',
+          'bg-gray-50 border border-gray-200 dark:bg-surface dark:border-line',
         )}>
-          <pre className="whitespace-pre-wrap font-sans text-[13px] text-gray-700 dark:text-obsidian-fg leading-relaxed">
+          <pre className="whitespace-pre-wrap font-sans text-[13px] text-content leading-relaxed">
             {data?.text || 'Loading…'}
           </pre>
         </div>
@@ -144,7 +144,7 @@ export function ProjectAcknowledgmentGate({ projectId, refuseRedirect, projectNa
               onChange={(e) => setAgreed(e.target.checked)}
               className="mt-0.5 w-4 h-4 rounded text-brand-600 accent-brand-600 shrink-0"
             />
-            <span className="text-[13px] text-gray-700 dark:text-obsidian-fg select-none leading-relaxed">
+            <span className="text-[13px] text-content select-none leading-relaxed">
               I have read and understand the terms above. I agree to be bound by them and acknowledge that violation may result in disciplinary, civil, or criminal action.
             </span>
           </label>

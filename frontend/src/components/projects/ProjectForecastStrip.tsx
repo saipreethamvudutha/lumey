@@ -33,7 +33,7 @@ export function ProjectForecastStrip({ projectId }: Props) {
 
   if (isLoading) {
     return (
-      <div className="rounded-lg h-9 bg-gray-50 dark:bg-obsidian-sunken/40 animate-pulse" />
+      <div className="rounded-lg h-9 bg-surface-muted animate-pulse" />
     );
   }
   if (error || !forecast) {
@@ -120,14 +120,14 @@ function ForecastTooltip({ forecast }: { forecast: ReturnType<typeof useProjectF
   if (lines.length === 0) return null;
 
   return (
-    <div className="absolute left-0 right-0 top-full mt-1.5 z-20 rounded-lg px-3.5 py-2.5 text-[11.5px] bg-gray-900 dark:bg-obsidian-raised text-gray-100 dark:text-obsidian-fg shadow-pop dark:shadow-pop-dark border border-gray-800 dark:border-obsidian-border-strong">
+    <div className="absolute left-0 right-0 top-full mt-1.5 z-20 rounded-lg px-3.5 py-2.5 text-[11.5px] bg-gray-900 dark:bg-surface-raised text-content shadow-pop dark:shadow-pop-dark border border-line-strong">
       <div className="space-y-1">
         {lines.map((line) => (
           <div key={line.label} className="flex gap-2">
-            <span className="font-semibold tracking-wide uppercase text-[10px] text-gray-400 dark:text-obsidian-muted w-12 shrink-0 pt-0.5">
+            <span className="font-semibold tracking-wide uppercase text-[10px] text-content-secondary w-12 shrink-0 pt-0.5">
               {line.label}
             </span>
-            <span className="flex-1 leading-relaxed text-gray-100 dark:text-obsidian-fg">{line.value}</span>
+            <span className="flex-1 leading-relaxed text-content">{line.value}</span>
           </div>
         ))}
       </div>
@@ -150,9 +150,9 @@ function paletteFor(status: ProjectForecastStatus, delivery: DeliveryStatus | un
   // BASELINING / NO_TARGET → neutral
   if (status === 'BASELINING' || status === 'NO_TARGET') {
     return {
-      container: 'bg-gray-50 border-gray-200 dark:bg-obsidian-sunken/50 dark:border-obsidian-border',
-      text: 'text-gray-700 dark:text-obsidian-fg',
-      icon: 'text-gray-400 dark:text-obsidian-muted',
+      container: 'bg-gray-50 border-gray-200 dark:bg-surface dark:border-line',
+      text: 'text-content',
+      icon: 'text-content-secondary',
     };
   }
   if (status === 'COMPLETE') {

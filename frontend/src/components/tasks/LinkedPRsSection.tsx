@@ -23,8 +23,8 @@ export function LinkedPRsSection({ taskId }: Props) {
   if (isLoading) {
     return (
       <div className="space-y-1.5">
-        <div className="h-3 w-24 bg-gray-200 dark:bg-obsidian-raised rounded animate-pulse" />
-        <div className="h-9 bg-gray-100 dark:bg-obsidian-raised rounded animate-pulse" />
+        <div className="h-3 w-24 bg-surface-muted rounded animate-pulse" />
+        <div className="h-9 bg-surface-muted rounded animate-pulse" />
       </div>
     );
   }
@@ -38,7 +38,7 @@ export function LinkedPRsSection({ taskId }: Props) {
 
   return (
     <div>
-      <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-2 flex items-center gap-1.5">
+      <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-2 flex items-center gap-1.5">
         <GitPullRequest size={11} />
         Linked PRs
       </h3>
@@ -51,18 +51,18 @@ export function LinkedPRsSection({ taskId }: Props) {
             rel="noopener noreferrer"
             className={cn(
               'group flex items-center gap-2 px-2.5 py-2 rounded-md',
-              'border border-gray-200 dark:border-obsidian-border',
-              'bg-white dark:bg-obsidian-bg',
+              'border border-line',
+              'bg-surface',
               'hover:border-brand-400/40 hover:bg-brand-50/40 dark:hover:bg-brand-500/5',
               'transition-colors',
             )}
           >
             <StatePill state={link.state} />
             <div className="flex-1 min-w-0">
-              <div className="text-[12.5px] font-medium text-gray-900 dark:text-obsidian-fg truncate">
+              <div className="text-[12.5px] font-medium text-content truncate">
                 {link.title || link.externalId}
               </div>
-              <div className="text-[11px] text-gray-500 dark:text-obsidian-muted flex items-center gap-1.5">
+              <div className="text-[11px] text-content-secondary flex items-center gap-1.5">
                 <span>{link.externalId}</span>
                 {link.authorName && (
                   <>
@@ -85,7 +85,7 @@ export function LinkedPRsSection({ taskId }: Props) {
             </div>
             <ExternalLink
               size={12}
-              className="text-gray-400 dark:text-obsidian-faded group-hover:text-brand-500 shrink-0"
+              className="text-content-muted group-hover:text-brand-500 shrink-0"
             />
           </a>
         ))}

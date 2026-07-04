@@ -80,7 +80,7 @@ export function EpicList({ projectId, inset }: EpicListProps) {
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="h-14 rounded-lg bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse"
+            className="h-14 rounded-lg bg-surface-muted animate-pulse"
           />
         ))}
       </div>
@@ -94,7 +94,7 @@ export function EpicList({ projectId, inset }: EpicListProps) {
         <div className="relative flex-1 max-w-sm">
           <Search
             size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-obsidian-faded pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-content-muted pointer-events-none"
           />
           <Input
             type="text"
@@ -105,7 +105,7 @@ export function EpicList({ projectId, inset }: EpicListProps) {
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+          <span className="text-[11px] text-content-muted">
             {epics && epics.length > 0 ? pluralize(epics.length, 'epic') : ''}
           </span>
           <Can permission="project.edit">
@@ -128,9 +128,9 @@ export function EpicList({ projectId, inset }: EpicListProps) {
           onCreate={() => setCreateOpen(true)}
         />
       ) : (
-        <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border overflow-hidden">
+        <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
           <div
-            className="grid items-center gap-3 px-4 py-2 border-b border-gray-100 dark:border-obsidian-border/60 bg-gray-50/60 dark:bg-obsidian-sunken/40 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted"
+            className="grid items-center gap-3 px-4 py-2 border-b border-line/60 bg-gray-50/60 dark:bg-surface text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary"
             style={{ gridTemplateColumns: '4px 1fr 110px 200px 80px 80px' }}
             aria-hidden
           >
@@ -189,7 +189,7 @@ interface EpicRowProps {
 function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
   return (
     <li
-      className="grid items-center gap-3 px-4 py-2.5 border-b border-gray-100 dark:border-obsidian-border/60 last:border-b-0 hover:bg-gray-50 dark:hover:bg-obsidian-raised/40 transition-colors group"
+      className="grid items-center gap-3 px-4 py-2.5 border-b border-line/60 last:border-b-0 hover:bg-surface-muted transition-colors group"
       style={{ gridTemplateColumns: '4px 1fr 110px 200px 80px 80px' }}
     >
       {/* Color stripe */}
@@ -208,12 +208,12 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
         className="text-left min-w-0 focus:outline-none"
       >
         <div className="flex items-center gap-2">
-          <h3 className="text-[13.5px] font-medium tracking-tight text-gray-900 dark:text-obsidian-fg truncate group-hover:text-brand-700 dark:group-hover:text-brand-200">
+          <h3 className="text-[13.5px] font-medium tracking-tight text-content truncate group-hover:text-brand-700 dark:group-hover:text-brand-200">
             {epic.title}
           </h3>
         </div>
         {epic.description && (
-          <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-0.5 truncate max-w-prose">
+          <p className="text-[11px] text-content-secondary mt-0.5 truncate max-w-prose">
             {epic.description}
           </p>
         )}
@@ -228,7 +228,7 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
 
       {/* Progress: bar + percentage */}
       <div className="flex items-center gap-2">
-        <div className="flex-1 h-1.5 rounded-full bg-gray-200 dark:bg-obsidian-border overflow-hidden">
+        <div className="flex-1 h-1.5 rounded-full bg-surface-muted overflow-hidden">
           <div
             className="h-full rounded-full transition-[width] duration-500"
             style={{
@@ -237,15 +237,15 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
             }}
           />
         </div>
-        <span className="text-[11px] tabular-nums text-gray-600 dark:text-obsidian-fg w-9 text-right">
+        <span className="text-[11px] tabular-nums text-content w-9 text-right">
           {epic.progressPct}%
         </span>
       </div>
 
       {/* Points done / total */}
       <div className="text-right text-[12px] tabular-nums">
-        <span className="font-medium text-gray-900 dark:text-obsidian-fg">{epic.donePoints}</span>
-        <span className="text-gray-400 dark:text-obsidian-faded">/{epic.totalPoints}</span>
+        <span className="font-medium text-content">{epic.donePoints}</span>
+        <span className="text-content-muted">/{epic.totalPoints}</span>
       </div>
 
       {/* Actions — visible on hover or focus */}
@@ -254,7 +254,7 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
           <button
             type="button"
             onClick={onEdit}
-            className="p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-obsidian-border text-gray-500 dark:text-obsidian-muted hover:text-gray-900 dark:hover:text-obsidian-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+            className="p-1.5 rounded-md hover:bg-surface-muted text-content-secondary hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
             aria-label="Edit epic"
             title="Edit"
           >
@@ -263,7 +263,7 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
           <button
             type="button"
             onClick={onDelete}
-            className="p-1.5 rounded-md hover:bg-rose-500/15 text-gray-500 dark:text-obsidian-muted hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+            className="p-1.5 rounded-md hover:bg-rose-500/15 text-content-secondary hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
             aria-label="Delete epic"
             title="Delete"
           >
@@ -272,7 +272,7 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
         </Can>
         <ChevronRight
           size={14}
-          className="text-gray-300 dark:text-obsidian-faded ml-1"
+          className="text-content-muted ml-1"
           aria-hidden="true"
         />
       </div>
@@ -283,22 +283,22 @@ function EpicRow({ epic, onOpen, onEdit, onDelete }: EpicRowProps) {
 function EmptyState({ searching, onCreate }: { searching: boolean; onCreate: () => void }) {
   if (searching) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-6 text-center">
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted">
+      <div className="rounded-xl border border-dashed border-line p-6 text-center">
+        <p className="text-sm text-content-secondary">
           No epics match your search.
         </p>
       </div>
     );
   }
   return (
-    <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-10 text-center">
+    <div className="rounded-xl border border-dashed border-line p-10 text-center">
       <div className="w-10 h-10 mx-auto rounded-full bg-brand-500/10 ring-1 ring-brand-500/20 flex items-center justify-center mb-3">
         <Layers size={18} className="text-brand-600 dark:text-brand-300" />
       </div>
-      <h3 className="text-[14px] font-semibold text-gray-900 dark:text-obsidian-fg">
+      <h3 className="text-[14px] font-semibold text-content">
         No epics yet
       </h3>
-      <p className="text-[12px] text-gray-500 dark:text-obsidian-muted mt-1 max-w-sm mx-auto">
+      <p className="text-[12px] text-content-secondary mt-1 max-w-sm mx-auto">
         Epics are how you break a large body of work into a coherent set of stories. Create one for each major thread you're shipping.
       </p>
       <Can permission="project.edit">

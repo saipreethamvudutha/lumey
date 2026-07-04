@@ -3,13 +3,13 @@ import { cn } from '@/lib/cn';
 /**
  * Loading skeletons. Each rectangle uses two-tone bands so it doesn't
  * disappear in dark mode — light shimmer on `gray-200`, dark shimmer
- * on `obsidian-raised`. Without the dark variant, skeleton placeholders
+ * on the raised surface token. Without the dark variant, skeleton placeholders
  * rendered as washed-out light bars on the dark dashboard, looking
  * like a broken layout instead of a load state.
  */
-const PULSE_BAR = 'bg-gray-200 dark:bg-obsidian-raised rounded animate-pulse';
+const PULSE_BAR = 'bg-surface-muted rounded animate-pulse';
 const CARD_SURFACE =
-  'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border rounded-xl';
+  'bg-white border border-gray-200 dark:bg-surface dark:border-line rounded-xl';
 
 interface SkeletonProps {
   className?: string;

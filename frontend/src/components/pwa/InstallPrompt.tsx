@@ -144,35 +144,35 @@ export function InstallPrompt() {
         <div
           className={cn(
             'absolute inset-x-0 bottom-0',
-            'bg-white dark:bg-obsidian-panel',
-            'border-t border-gray-200 dark:border-obsidian-border',
+            'bg-surface',
+            'border-t border-line',
             'rounded-t-2xl shadow-pop dark:shadow-pop-dark',
             'pb-[env(safe-area-inset-bottom)]',
           )}
           style={{ animation: 'sheetSlideUpInstall 0.22s cubic-bezier(0.16, 1, 0.3, 1)' }}
         >
           <div className="flex justify-center pt-2 pb-1">
-            <span className="w-10 h-1 rounded-full bg-gray-200 dark:bg-obsidian-border" aria-hidden />
+            <span className="w-10 h-1 rounded-full bg-surface-muted" aria-hidden />
           </div>
           <div className="px-5 pt-2 pb-3 flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg">
+            <h2 className="text-[15px] font-semibold text-content">
               Add to Home Screen
             </h2>
             <button
               type="button"
               onClick={handleDismiss}
-              className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-raised transition-colors"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
               aria-label="Close"
             >
               <X size={18} />
             </button>
           </div>
-          <ol className="px-5 pb-5 space-y-3 text-[13.5px] text-gray-700 dark:text-obsidian-fg leading-relaxed">
+          <ol className="px-5 pb-5 space-y-3 text-[13.5px] text-content leading-relaxed">
             <li className="flex items-start gap-3">
               <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 text-[12px] font-semibold shrink-0">1</span>
               <span className="flex-1">
                 Tap the{' '}
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised text-gray-800 dark:text-obsidian-fg font-medium text-[12px]">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-muted text-content font-medium text-[12px]">
                   <Share size={11} /> Share
                 </span>{' '}
                 button at the bottom of Safari.
@@ -182,7 +182,7 @@ export function InstallPrompt() {
               <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 text-[12px] font-semibold shrink-0">2</span>
               <span className="flex-1">
                 Scroll down and tap{' '}
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised text-gray-800 dark:text-obsidian-fg font-medium text-[12px]">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface-muted text-content font-medium text-[12px]">
                   <Plus size={11} /> Add to Home Screen
                 </span>.
               </span>
@@ -217,7 +217,7 @@ export function InstallPrompt() {
         // Lift above the bottom navbar — same math as BulkActionBar.
         'bottom-[calc(4rem+env(safe-area-inset-bottom))]',
         'rounded-xl border shadow-pop dark:shadow-pop-dark',
-        'bg-white dark:bg-obsidian-panel',
+        'bg-surface',
         'border-brand-200 dark:border-brand-500/40',
         'p-3 flex items-center gap-3 animate-fade-in-up',
       )}
@@ -228,10 +228,10 @@ export function InstallPrompt() {
         <Download size={16} className="text-brand-700 dark:text-brand-300" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-gray-900 dark:text-obsidian-fg leading-tight">
+        <p className="text-[13px] font-semibold text-content leading-tight">
           Install Lumey
         </p>
-        <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted leading-snug mt-0.5">
+        <p className="text-[11.5px] text-content-secondary leading-snug mt-0.5">
           Add it to your home screen for a faster, fullscreen experience.
         </p>
       </div>
@@ -245,7 +245,7 @@ export function InstallPrompt() {
       <button
         type="button"
         onClick={handleDismiss}
-        className="shrink-0 w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-700 dark:text-obsidian-faded dark:hover:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised transition-colors"
+        className="shrink-0 w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
         aria-label="Dismiss"
         title="Not now"
       >

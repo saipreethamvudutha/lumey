@@ -28,7 +28,7 @@ export function CurrentSprintCard({ projectId }: Props) {
     <section
       className={cn(
         'rounded-2xl border p-5',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'animate-fade-in-up',
       )}
@@ -36,7 +36,7 @@ export function CurrentSprintCard({ projectId }: Props) {
       <header className="flex items-baseline justify-between gap-3 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <CalendarClock size={14} className="text-brand-500 dark:text-brand-400 shrink-0" />
-          <h2 className="text-[13px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">
+          <h2 className="text-[13px] font-semibold tracking-tight text-content truncate">
             {s.name}
           </h2>
           {s.pace !== 'TOO_EARLY' && (
@@ -54,7 +54,7 @@ export function CurrentSprintCard({ projectId }: Props) {
         </div>
         <span className={cn(
           'text-[11px] shrink-0 tabular-nums',
-          s.isOverdue ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-gray-500 dark:text-obsidian-muted',
+          s.isOverdue ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-content-secondary',
         )}>
           {s.isOverdue
             ? `Day ${s.daysElapsed} of ${s.totalDays} (overdue)`
@@ -63,7 +63,7 @@ export function CurrentSprintCard({ projectId }: Props) {
       </header>
 
       {s.goal && (
-        <p className="text-[12px] text-gray-600 dark:text-obsidian-muted mb-4 leading-relaxed line-clamp-2">
+        <p className="text-[12px] text-content-secondary mb-4 leading-relaxed line-clamp-2">
           <Target size={11} className="inline-block -translate-y-0.5 mr-1 text-gray-400" />
           {s.goal}
         </p>
@@ -74,11 +74,11 @@ export function CurrentSprintCard({ projectId }: Props) {
           completion bar covers the time bar entirely (looks healthy).
           When completion < elapsed-time, the time bar peeks out beyond
           completion — instant visual cue of slippage. */}
-      <div className="relative w-full h-3 rounded-full overflow-hidden bg-gray-100 dark:bg-obsidian-raised mb-3">
+      <div className="relative w-full h-3 rounded-full overflow-hidden bg-surface-muted mb-3">
         <div
           className={cn(
             'absolute top-0 left-0 h-full',
-            'bg-gray-300 dark:bg-obsidian-faded/40',
+            'bg-gray-300 dark:bg-surface',
           )}
           style={{ width: `${s.timeElapsedPct}%` }}
           title={`Time elapsed: ${s.timeElapsedPct}%`}
@@ -95,24 +95,24 @@ export function CurrentSprintCard({ projectId }: Props) {
 
       <div className="flex items-center gap-4 text-[12px]">
         <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">
+          <span className="font-semibold text-content tabular-nums">
             {s.tasksDone}/{s.tasksTotal}
           </span>
-          <span className="text-gray-400 dark:text-obsidian-faded">tasks</span>
+          <span className="text-content-muted">tasks</span>
         </div>
         {s.pointsTotal > 0 && (
           <>
-            <span className="text-gray-200 dark:text-obsidian-border">·</span>
+            <span className="text-gray-200 dark:text-content-muted">·</span>
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">
+              <span className="font-semibold text-content tabular-nums">
                 {s.pointsDone}/{s.pointsTotal}
               </span>
-              <span className="text-gray-400 dark:text-obsidian-faded">points</span>
+              <span className="text-content-muted">points</span>
             </div>
           </>
         )}
-        <span className="text-gray-200 dark:text-obsidian-border">·</span>
-        <span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">
+        <span className="text-gray-200 dark:text-content-muted">·</span>
+        <span className="font-semibold text-content tabular-nums">
           {s.completionPct}% complete
         </span>
       </div>
@@ -154,7 +154,7 @@ const PACE_CONFIG: Record<
   TOO_EARLY: {
     label: 'Just started',
     tooltip: 'Sprint just started — pace verdict appears once it has some history.',
-    chip: 'bg-gray-100 text-gray-700 dark:bg-obsidian-raised dark:text-obsidian-muted',
+    chip: 'bg-gray-100 text-gray-700 dark:bg-surface-raised dark:text-content-secondary',
     bar: 'bg-brand-500 dark:bg-brand-400',
     Icon: Clock,
   },

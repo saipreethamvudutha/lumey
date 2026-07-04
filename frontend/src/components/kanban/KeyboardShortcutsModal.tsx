@@ -75,13 +75,13 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {SECTIONS.map((section) => (
           <div key={section.title}>
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-3">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-3">
               {section.title}
             </h3>
             <ul className="space-y-2">
               {section.bindings.map((b, i) => (
                 <li key={i} className="flex items-start justify-between gap-3">
-                  <span className="text-[12.5px] text-gray-700 dark:text-obsidian-fg leading-snug flex-1">
+                  <span className="text-[12.5px] text-content leading-snug flex-1">
                     {b.description}
                   </span>
                   <span className="flex items-center gap-1 shrink-0">
@@ -90,10 +90,10 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
                         key={j}
                         className={cn(
                           'inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded',
-                          'bg-gray-100 dark:bg-obsidian-raised',
-                          'text-gray-700 dark:text-obsidian-fg',
+                          'bg-surface-muted',
+                          'text-content',
                           'text-[10px] font-mono',
-                          'border border-gray-200 dark:border-obsidian-border',
+                          'border border-line',
                         )}
                       >
                         {k}
@@ -107,7 +107,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
         ))}
       </div>
 
-      <p className="mt-6 text-[11px] text-gray-400 dark:text-obsidian-faded italic border-t border-gray-100 dark:border-obsidian-border/60 pt-3">
+      <p className="mt-6 text-[11px] text-content-muted italic border-t border-line/60 pt-3">
         Shortcuts are skipped while you're typing in an input or text area, so
         they never fight your keyboard.
       </p>

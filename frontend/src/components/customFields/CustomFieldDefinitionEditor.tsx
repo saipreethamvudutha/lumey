@@ -63,11 +63,11 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
     <>
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h3 className="text-[13px] font-semibold text-gray-900 dark:text-obsidian-fg flex items-center gap-1.5">
+          <h3 className="text-[13px] font-semibold text-content flex items-center gap-1.5">
             <Settings2 size={14} className="text-brand-500" />
             Custom Fields
           </h3>
-          <p className="text-[12px] text-gray-500 dark:text-obsidian-muted mt-0.5">
+          <p className="text-[12px] text-content-secondary mt-0.5">
             Define structured fields for tasks in this project — CVE IDs, KYC status, anything domain-specific.
           </p>
         </div>
@@ -86,12 +86,12 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
       {isLoading ? (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-14 rounded-lg bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse" />
+            <div key={i} className="h-14 rounded-lg bg-surface-muted animate-pulse" />
           ))}
         </div>
       ) : !defs || defs.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-8 text-center">
-          <p className="text-[13px] text-gray-500 dark:text-obsidian-muted">
+        <div className="rounded-xl border border-dashed border-line p-8 text-center">
+          <p className="text-[13px] text-content-secondary">
             No custom fields yet. Define one to start tracking project-specific data on tasks.
           </p>
         </div>
@@ -100,12 +100,12 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
           {defs.map((def) => (
             <li
               key={def.id}
-              className="group rounded-lg bg-white dark:bg-obsidian-panel border border-gray-200 dark:border-obsidian-border px-3 py-2 flex items-start gap-3"
+              className="group rounded-lg bg-surface border border-line px-3 py-2 flex items-start gap-3"
             >
-              <GripVertical size={14} className="text-gray-300 dark:text-obsidian-faded mt-1 shrink-0" />
+              <GripVertical size={14} className="text-content-muted mt-1 shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg">
+                  <span className="text-[13px] font-medium text-content">
                     {def.name}
                   </span>
                   <span className="text-[10px] uppercase tracking-[0.08em] font-semibold px-1.5 py-0.5 rounded bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/20">
@@ -116,17 +116,17 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
                       Required
                     </span>
                   )}
-                  <code className="text-[10px] font-mono text-gray-400 dark:text-obsidian-faded">
+                  <code className="text-[10px] font-mono text-content-muted">
                     {def.key}
                   </code>
                 </div>
                 {def.hint && (
-                  <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-0.5 truncate">
+                  <p className="text-[11px] text-content-secondary mt-0.5 truncate">
                     {def.hint}
                   </p>
                 )}
                 {def.fieldType === 'SELECT' && (def.config.options?.length ?? 0) > 0 && (
-                  <p className="text-[10px] text-gray-400 dark:text-obsidian-faded mt-0.5 truncate">
+                  <p className="text-[10px] text-content-muted mt-0.5 truncate">
                     Options: {def.config.options!.map((o) => o.label).join(' · ')}
                   </p>
                 )}
@@ -136,7 +136,7 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
                   <button
                     type="button"
                     onClick={() => setEditing(def)}
-                    className="p-1.5 rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-obsidian-border hover:text-gray-700 dark:hover:text-obsidian-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+                    className="p-1.5 rounded text-gray-400 hover:bg-surface-muted hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                     aria-label="Edit field"
                     title="Edit"
                   >
@@ -346,13 +346,13 @@ function FieldFormModal({
             value={state.fieldType}
             onChange={(e) => set('fieldType', e.target.value as CustomFieldType)}
             disabled={isEdit && hasValuesGuard(existing)}
-            className="w-full rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-bg px-2.5 py-1.5 text-[13px] text-gray-900 dark:text-obsidian-fg focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            className="w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[13px] text-content focus:outline-none focus:ring-2 focus:ring-brand-500/40"
           >
             {(Object.keys(TYPE_LABELS) as CustomFieldType[]).map((t) => (
               <option key={t} value={t}>{TYPE_LABELS[t]}</option>
             ))}
           </select>
-          <p className="mt-1 text-[11px] text-gray-500 dark:text-obsidian-muted">{TYPE_HINTS[state.fieldType]}</p>
+          <p className="mt-1 text-[11px] text-content-secondary">{TYPE_HINTS[state.fieldType]}</p>
         </Field>
 
         <Field label="Hint" hint="Optional helper text shown below the input.">
@@ -377,7 +377,7 @@ function FieldFormModal({
                 placeholder="200"
               />
             </Field>
-            <label className="flex items-end gap-2 pb-1.5 text-[12px] text-gray-700 dark:text-obsidian-fg cursor-pointer">
+            <label className="flex items-end gap-2 pb-1.5 text-[12px] text-content cursor-pointer">
               <input type="checkbox" checked={state.multiline} onChange={(e) => set('multiline', e.target.checked)} className="w-4 h-4 accent-brand-600" />
               Multi-line (textarea)
             </label>
@@ -411,7 +411,7 @@ function FieldFormModal({
           </div>
         )}
 
-        <label className="flex items-center gap-2 text-[12px] text-gray-700 dark:text-obsidian-fg cursor-pointer">
+        <label className="flex items-center gap-2 text-[12px] text-content cursor-pointer">
           <input type="checkbox" checked={state.required} onChange={(e) => set('required', e.target.checked)} className="w-4 h-4 accent-brand-600" />
           Required — every task must have a value before it can be saved
         </label>
@@ -458,9 +458,9 @@ function SelectOptionsEditor({
     <Field label="Options" hint="At least one. Value is the stored token; label is what users see.">
       <div className="space-y-1.5">
         {options.map((o) => (
-          <div key={o.value} className="flex items-center gap-2 px-2 py-1 rounded bg-gray-50 dark:bg-obsidian-sunken/40 border border-gray-100 dark:border-obsidian-border">
-            <code className="text-[10px] font-mono text-gray-500 dark:text-obsidian-faded shrink-0 w-32 truncate">{o.value}</code>
-            <span className="flex-1 text-[12px] text-gray-800 dark:text-obsidian-fg truncate">{o.label}</span>
+          <div key={o.value} className="flex items-center gap-2 px-2 py-1 rounded bg-surface-muted border border-line">
+            <code className="text-[10px] font-mono text-content-muted shrink-0 w-32 truncate">{o.value}</code>
+            <span className="flex-1 text-[12px] text-content truncate">{o.label}</span>
             <button type="button" onClick={() => remove(o.value)} className="p-0.5 rounded text-gray-400 hover:text-rose-500" aria-label={`Remove ${o.label}`}>
               <X size={11} />
             </button>
@@ -484,7 +484,7 @@ function SelectOptionsEditor({
             <Plus size={12} className="inline" /> Add
           </button>
         </div>
-        <label className="flex items-center gap-2 mt-2 text-[12px] text-gray-700 dark:text-obsidian-fg cursor-pointer">
+        <label className="flex items-center gap-2 mt-2 text-[12px] text-content cursor-pointer">
           <input type="checkbox" checked={multi} onChange={(e) => onChangeMulti(e.target.checked)} className="w-4 h-4 accent-brand-600" />
           Allow multiple selections
         </label>

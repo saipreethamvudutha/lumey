@@ -30,7 +30,7 @@ export function AppShell() {
   }, [darkMode]);
 
   return (
-    <div className="flex h-[100dvh] overflow-hidden bg-[#fafbfc] dark:bg-obsidian-deep transition-colors duration-300">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#fafbfc] dark:bg-app transition-colors duration-300">
       {/* Desktop sidebar — hidden below lg. The mobile bottom nav owns
           navigation on smaller viewports. We hide the wrapper so the
           Sidebar's own fixed-position children never paint. */}
@@ -44,7 +44,7 @@ export function AppShell() {
         sidebarOpen ? 'lg:ml-64' : 'lg:ml-16',
       )}>
         <TopBar />
-        <main className="flex-1 overflow-y-auto bg-[#fafbfc] dark:bg-obsidian-bg">
+        <main className="flex-1 overflow-y-auto bg-[#fafbfc] dark:bg-surface">
           {/* Trim vertical padding so dense pages (project detail, kanban,
               sprints) don't waste a quarter-screen on whitespace. Keep
               horizontal padding generous — that's what makes the layout

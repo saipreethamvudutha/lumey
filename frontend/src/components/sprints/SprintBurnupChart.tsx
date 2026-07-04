@@ -52,7 +52,7 @@ export function SprintBurnupChart({ sprintId, height = 140, compact }: SprintBur
   if (isLoading) {
     return (
       <div
-        className="w-full rounded-md bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse"
+        className="w-full rounded-md bg-surface-muted animate-pulse"
         style={{ height }}
         aria-label="Loading burnup chart"
       />
@@ -62,7 +62,7 @@ export function SprintBurnupChart({ sprintId, height = 140, compact }: SprintBur
   if (!data || data.totalScope === 0) {
     return (
       <div
-        className="flex items-center justify-center text-[11px] italic text-gray-400 dark:text-obsidian-faded"
+        className="flex items-center justify-center text-[11px] italic text-content-muted"
         style={{ height }}
       >
         Add tasks to see the burnup.

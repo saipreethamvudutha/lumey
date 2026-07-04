@@ -90,10 +90,10 @@ export function EngDashboardPage() {
       {/* ─── Greeting row ─── */}
       <div className="flex items-end justify-between gap-4 animate-fade-in-down">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-content-muted">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-content">
             {greeting}, <span className="bg-gradient-to-r from-brand-500 to-brand-300 bg-clip-text text-transparent">{firstName}</span>
           </h1>
         </div>
@@ -141,7 +141,7 @@ export function EngDashboardPage() {
             'group w-full text-left relative overflow-hidden rounded-2xl border p-5',
             'bg-gradient-to-br from-brand-500/[0.08] via-transparent to-fuchsia-500/[0.05]',
             'border-brand-200/60 dark:border-brand-500/20',
-            'bg-white dark:bg-obsidian-panel',
+            'bg-surface',
             'shadow-soft dark:shadow-soft-dark hover:shadow-lift dark:hover:shadow-lift-dark hover-lift',
             'animate-fade-in-up',
           )}
@@ -150,14 +150,14 @@ export function EngDashboardPage() {
           <span className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-brand-500/15 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
           <div className="flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-white dark:bg-obsidian-raised ring-1 ring-brand-500/20 dark:ring-brand-400/25 flex items-center justify-center text-xl shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-surface-raised ring-1 ring-brand-500/20 dark:ring-brand-400/25 flex items-center justify-center text-xl shrink-0">
               🎯
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-brand-600 dark:text-brand-400">Today's focus</p>
-              <p className="mt-1 text-[15px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{todayFocus.title}</p>
+              <p className="mt-1 text-[15px] font-medium text-content truncate">{todayFocus.title}</p>
               <div className="flex items-center gap-2 mt-1.5">
-                <span className="text-[11px] text-gray-500 dark:text-obsidian-muted">{todayFocus.project?.name}</span>
+                <span className="text-[11px] text-content-secondary">{todayFocus.project?.name}</span>
                 <span className="text-[10px] font-bold rounded px-1.5 py-0.5"
                   style={{
                     backgroundColor: PRIORITY_COLORS[todayFocus.priority as keyof typeof PRIORITY_COLORS] + '20',
@@ -165,7 +165,7 @@ export function EngDashboardPage() {
                   }}>
                   {PRIORITY_LABELS[todayFocus.priority as keyof typeof PRIORITY_LABELS]}
                 </span>
-                <span className="text-[11px] text-gray-500 dark:text-obsidian-muted">{TASK_STATUS_LABELS[todayFocus.status as keyof typeof TASK_STATUS_LABELS]}</span>
+                <span className="text-[11px] text-content-secondary">{TASK_STATUS_LABELS[todayFocus.status as keyof typeof TASK_STATUS_LABELS]}</span>
               </div>
             </div>
             <div className="flex items-center gap-1 text-[12px] font-medium text-brand-600 dark:text-brand-400 shrink-0 group-hover:translate-x-0.5 transition-transform">
@@ -204,7 +204,7 @@ export function EngDashboardPage() {
 
           <DroppableZone id="done-zone" title="Completed" count={doneTasks.length} accent="emerald">
             {doneTasks.length === 0 ? (
-              <EmptyZone icon={<CheckCircle2 size={28} className="text-gray-300 dark:text-obsidian-faded" />} text="Drag tasks here when done" />
+              <EmptyZone icon={<CheckCircle2 size={28} className="text-content-muted" />} text="Drag tasks here when done" />
             ) : (
               <div className="stagger-fade space-y-1.5">
                 {doneTasks.slice(0, 10).map((task: any) => (
@@ -214,7 +214,7 @@ export function EngDashboardPage() {
                   }} />
                 ))}
                 {doneTasks.length > 10 && (
-                  <p className="text-xs text-gray-400 dark:text-obsidian-faded text-center py-2">+{doneTasks.length - 10} more completed</p>
+                  <p className="text-xs text-content-muted text-center py-2">+{doneTasks.length - 10} more completed</p>
                 )}
               </div>
             )}
@@ -260,7 +260,7 @@ export function EngDashboardPage() {
                             ? 'bg-brand-500'
                             : day.count > 0
                               ? 'bg-brand-300/70 dark:bg-brand-500/40'
-                              : 'bg-gray-100 dark:bg-obsidian-raised',
+                              : 'bg-surface-muted',
                         )}
                         style={{ height: `${Math.max(4, (day.count / maxDaily) * 32)}px` }}
                         title={`${day.date}: ${day.count}`}
@@ -270,7 +270,7 @@ export function EngDashboardPage() {
                 })}
               </div>
             ) : (
-              <span className="text-3xl font-semibold text-gray-300 dark:text-obsidian-faded mt-2">—</span>
+              <span className="text-3xl font-semibold text-content-muted mt-2">—</span>
             )
           }
         />
@@ -287,19 +287,19 @@ function StatCard({ label, value, unit, trend, custom }: {
   return (
     <div className={cn(
       'rounded-xl border p-5 hover-lift',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark hover:shadow-lift dark:hover:shadow-lift-dark',
     )}>
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-obsidian-muted">{label}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-content-secondary">{label}</p>
         {trend}
       </div>
       {custom ? (
         custom
       ) : (
-        <p className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg mt-3 tabular-nums">
+        <p className="text-3xl font-semibold tracking-tight text-content mt-3 tabular-nums">
           {value}
-          {unit && <span className="text-sm font-normal text-gray-400 dark:text-obsidian-faded ml-1.5">{unit}</span>}
+          {unit && <span className="text-sm font-normal text-content-muted ml-1.5">{unit}</span>}
         </p>
       )}
     </div>
@@ -323,7 +323,7 @@ function DroppableZone({ id, title, count, accent, children }: {
   return (
     <div ref={setNodeRef} className={cn(
       'rounded-2xl border p-4 min-h-[300px] transition-all duration-200',
-      'bg-white/70 border-gray-200 dark:bg-obsidian-panel/60 dark:border-obsidian-border',
+      'bg-white/70 border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
       isOver && overRing,
     )}>
@@ -338,7 +338,7 @@ function DroppableZone({ id, title, count, accent, children }: {
 
 function EmptyZone({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
-    <div className="py-14 text-center text-gray-400 dark:text-obsidian-faded flex flex-col items-center gap-2">
+    <div className="py-14 text-center text-content-muted flex flex-col items-center gap-2">
       {icon}
       <p className="text-sm">{text}</p>
     </div>
@@ -371,20 +371,20 @@ function DraggableTaskCard({ task, isDone, onClick }: { task: any; isDone?: bool
           ? 'bg-emerald-50/60 hover:bg-emerald-50 dark:bg-emerald-500/[0.05] dark:hover:bg-emerald-500/[0.08]'
           : task.isBlocked
             ? 'bg-rose-50/70 hover:bg-rose-100/60 dark:bg-rose-500/[0.06] dark:hover:bg-rose-500/[0.10] hover:border-rose-200 dark:hover:border-rose-500/30'
-            : 'bg-gray-50 hover:bg-white dark:bg-obsidian-bg/60 dark:hover:bg-obsidian-raised hover:border-gray-200 dark:hover:border-obsidian-border-strong',
+            : 'bg-gray-50 hover:bg-surface dark:hover:bg-surface-muted hover:border-line-strong',
       )}>
-      <div className="text-gray-300 dark:text-obsidian-faded group-hover:text-gray-500 dark:group-hover:text-obsidian-muted shrink-0 transition-colors">
+      <div className="text-content-muted group-hover:text-gray-500 dark:group-hover:text-content-secondary shrink-0 transition-colors">
         {isDone ? <CheckCircle2 size={16} className="text-emerald-500" /> : <GripVertical size={14} />}
       </div>
       <div className="flex-1 min-w-0">
         <p className={cn(
           'text-[13px] font-medium leading-snug',
           isDone
-            ? 'text-gray-500 dark:text-obsidian-muted line-through'
-            : 'text-gray-900 dark:text-obsidian-fg',
+            ? 'text-content-secondary line-through'
+            : 'text-content',
         )}>{task.title}</p>
         <div className="flex items-center gap-2 mt-1">
-          <span className="text-[10px] text-gray-400 dark:text-obsidian-faded truncate">{task.project?.name}</span>
+          <span className="text-[10px] text-content-muted truncate">{task.project?.name}</span>
           {!isDone && (
             <>
               <span className="text-[10px] font-semibold rounded px-1.5 py-0.5"
@@ -392,11 +392,11 @@ function DraggableTaskCard({ task, isDone, onClick }: { task: any; isDone?: bool
                 {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
               </span>
               {task.isBlocked && <span className="text-[10px] font-semibold bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 rounded px-1.5 py-0.5">Blocked</span>}
-              <span className="text-[10px] text-gray-400 dark:text-obsidian-faded">{TASK_STATUS_LABELS[task.status as keyof typeof TASK_STATUS_LABELS]}</span>
+              <span className="text-[10px] text-content-muted">{TASK_STATUS_LABELS[task.status as keyof typeof TASK_STATUS_LABELS]}</span>
             </>
           )}
           {isDone && task.updatedAt && (
-            <span className="text-[10px] text-gray-400 dark:text-obsidian-faded">{formatRelative(task.updatedAt)}</span>
+            <span className="text-[10px] text-content-muted">{formatRelative(task.updatedAt)}</span>
           )}
         </div>
       </div>
@@ -408,9 +408,9 @@ function DraggableTaskCard({ task, isDone, onClick }: { task: any; isDone?: bool
 
 function DragOverlayCard({ task }: { task: any }) {
   return (
-    <div className="bg-white dark:bg-obsidian-raised border border-brand-300 dark:border-brand-500/40 rounded-lg px-3 py-2.5 shadow-pop dark:shadow-pop-dark rotate-2 w-80">
-      <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg">{task.title}</p>
-      <p className="text-[10px] text-gray-400 dark:text-obsidian-faded mt-0.5">{task.project?.name}</p>
+    <div className="bg-surface-raised border border-brand-300 dark:border-brand-500/40 rounded-lg px-3 py-2.5 shadow-pop dark:shadow-pop-dark rotate-2 w-80">
+      <p className="text-[13px] font-medium text-content">{task.title}</p>
+      <p className="text-[10px] text-content-muted mt-0.5">{task.project?.name}</p>
     </div>
   );
 }

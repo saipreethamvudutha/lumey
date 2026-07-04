@@ -57,28 +57,28 @@ export class ErrorBoundary extends Component<Props, State> {
 
 function DefaultFallback({ error, reset }: { error: Error; reset: () => void }) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[#fafbfc] dark:bg-obsidian-deep">
+    <div className="min-h-screen flex items-center justify-center p-6 bg-[#fafbfc] dark:bg-app">
       <div className={cn(
         'max-w-md w-full rounded-2xl p-7 text-center',
-        'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border border-gray-200 dark:bg-surface dark:border-line',
         'shadow-pop dark:shadow-pop-dark',
         'animate-fade-in-up',
       )}>
         <div className="inline-flex w-12 h-12 rounded-xl bg-rose-100 dark:bg-rose-500/15 ring-1 ring-rose-500/20 items-center justify-center mb-4">
           <AlertTriangle size={24} className="text-rose-600 dark:text-rose-400" />
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">Something went wrong</h1>
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted mt-2 leading-relaxed">
+        <h1 className="text-xl font-semibold tracking-tight text-content">Something went wrong</h1>
+        <p className="text-sm text-content-secondary mt-2 leading-relaxed">
           We hit an unexpected error. The full trace is in the console — refreshing usually fixes it.
         </p>
 
         {/* Show the message in dev so it's actionable; collapse the trace. */}
         {error.message && (
           <details className="mt-4 text-left">
-            <summary className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted cursor-pointer hover:text-gray-700 dark:hover:text-obsidian-fg">
+            <summary className="text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary cursor-pointer hover:text-content">
               Error details
             </summary>
-            <pre className="mt-2 p-3 bg-gray-50 dark:bg-obsidian-sunken rounded-lg text-[11px] text-rose-600 dark:text-rose-300 overflow-x-auto whitespace-pre-wrap break-words font-mono">
+            <pre className="mt-2 p-3 bg-surface-muted rounded-lg text-[11px] text-rose-600 dark:text-rose-300 overflow-x-auto whitespace-pre-wrap break-words font-mono">
               {error.message}
             </pre>
           </details>

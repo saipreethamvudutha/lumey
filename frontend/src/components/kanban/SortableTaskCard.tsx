@@ -125,7 +125,7 @@ export function SortableTaskCard({ task, onClick, canMove = true, isFocused = fa
         isDragging && 'opacity-40',
         // Keyboard focus ring — drawn just outside the card so it doesn't
         // change card layout.
-        isFocused && 'rounded-xl ring-2 ring-brand-500 dark:ring-brand-400 ring-offset-2 ring-offset-gray-50 dark:ring-offset-obsidian-bg',
+        isFocused && 'rounded-xl ring-2 ring-brand-500 dark:ring-brand-400 ring-offset-2 ring-offset-gray-50 dark:ring-offset-app',
       )}
     >
       <UnifiedTaskCard
@@ -138,7 +138,7 @@ export function SortableTaskCard({ task, onClick, canMove = true, isFocused = fa
           !isFocused && cardStyle !== 'sticky' && 'hover:border-brand-300 dark:hover:border-brand-500/40 hover:shadow-lift dark:hover:shadow-lift-dark',
           // Selected state — brand-tinted ring + slight tint so it's
           // distinguishable from focus.
-          isSelected && 'ring-2 ring-brand-500 ring-offset-1 ring-offset-gray-50 dark:ring-offset-obsidian-bg bg-brand-50/40 dark:bg-brand-500/[0.06]',
+          isSelected && 'ring-2 ring-brand-500 ring-offset-1 ring-offset-gray-50 dark:ring-offset-app bg-brand-50/40 dark:bg-brand-500/[0.06]',
         )}
       />
       {/* Selection checkbox + aging dot are HIDDEN in dense mode — the
@@ -165,7 +165,7 @@ export function SortableTaskCard({ task, onClick, canMove = true, isFocused = fa
               'absolute top-2 left-2 w-4 h-4 rounded border flex items-center justify-center transition-all',
               isSelected
                 ? 'bg-brand-600 border-brand-600 text-white opacity-100'
-                : 'bg-white dark:bg-obsidian-bg border-gray-300 dark:border-obsidian-border text-transparent opacity-0 group-hover:opacity-100',
+                : 'bg-surface border-line-strong text-transparent opacity-0 group-hover:opacity-100',
               hasAnySelection && 'opacity-100',
             )}
           >

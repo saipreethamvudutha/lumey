@@ -80,7 +80,7 @@ export function DeleteProjectMenu({ projectId, projectName }: Props) {
         <button
           type="button"
           onClick={() => setMenuOpen((o) => !o)}
-          className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-obsidian-raised text-gray-400 dark:text-obsidian-muted"
+          className="p-1.5 rounded-md hover:bg-surface-muted text-content-secondary"
           title="More options"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
@@ -91,7 +91,7 @@ export function DeleteProjectMenu({ projectId, projectName }: Props) {
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 mt-1 z-30 min-w-[200px] rounded-md bg-white dark:bg-obsidian-panel border border-gray-200 dark:border-obsidian-border shadow-pop dark:shadow-pop-dark py-1"
+            className="absolute right-0 mt-1 z-30 min-w-[200px] rounded-md bg-surface border border-line shadow-pop dark:shadow-pop-dark py-1"
           >
             <button
               role="menuitem"
@@ -142,9 +142,9 @@ export function DeleteProjectMenu({ projectId, projectName }: Props) {
             </div>
           </div>
           <div>
-            <label htmlFor="delete-project-confirm" className="block text-[12px] font-medium text-gray-700 dark:text-obsidian-fg mb-1.5">
+            <label htmlFor="delete-project-confirm" className="block text-[12px] font-medium text-content mb-1.5">
               Type{' '}
-              <code className="px-1 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised text-gray-900 dark:text-obsidian-fg font-mono text-[12px]">
+              <code className="px-1 py-0.5 rounded bg-surface-muted text-content font-mono text-[12px]">
                 {projectName}
               </code>{' '}
               to confirm:
@@ -158,7 +158,7 @@ export function DeleteProjectMenu({ projectId, projectName }: Props) {
               placeholder={projectName}
               autoComplete="off"
               spellCheck={false}
-              className="w-full px-3 py-2 text-[13px] rounded-md border border-gray-300 dark:border-obsidian-border bg-white dark:bg-obsidian-panel text-gray-900 dark:text-obsidian-fg focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-300 dark:focus:border-rose-500 dark:focus:ring-rose-500/40"
+              className="w-full px-3 py-2 text-[13px] rounded-md border border-line-strong bg-surface text-content focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-300 dark:focus:border-rose-500 dark:focus:ring-rose-500/40"
             />
           </div>
           {error && (

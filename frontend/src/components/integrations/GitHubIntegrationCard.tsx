@@ -74,18 +74,18 @@ export function GitHubIntegrationCard({ projectId }: Props) {
 
   if (isLoading) {
     return (
-      <div className="rounded-lg border border-gray-200 dark:border-obsidian-border p-5 bg-white dark:bg-obsidian-bg animate-pulse">
-        <div className="h-4 w-32 bg-gray-200 dark:bg-obsidian-raised rounded mb-3" />
-        <div className="h-3 w-64 bg-gray-200 dark:bg-obsidian-raised rounded" />
+      <div className="rounded-lg border border-line p-5 bg-surface animate-pulse">
+        <div className="h-4 w-32 bg-surface-muted rounded mb-3" />
+        <div className="h-3 w-64 bg-surface-muted rounded" />
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-bg p-5">
+    <div className="rounded-lg border border-line bg-surface p-5">
       <header className="flex items-center gap-2.5 mb-4">
-        <Github size={18} className="text-gray-700 dark:text-obsidian-fg" />
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-obsidian-fg">GitHub PR linking</h3>
+        <Github size={18} className="text-content" />
+        <h3 className="text-sm font-semibold text-content">GitHub PR linking</h3>
         {integration && (
           <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 rounded-full px-2 py-0.5">
             <Check size={11} /> Connected
@@ -98,7 +98,7 @@ export function GitHubIntegrationCard({ projectId }: Props) {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 text-[12.5px]">
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted mb-0.5">Repository</div>
+              <div className="text-[10px] uppercase tracking-wider text-content-secondary mb-0.5">Repository</div>
               <a
                 href={`https://github.com/${integration.repoOwner}/${integration.repoName}`}
                 target="_blank"
@@ -110,12 +110,12 @@ export function GitHubIntegrationCard({ projectId }: Props) {
               </a>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted mb-0.5">Auto-close on merge</div>
-              <span className="text-gray-700 dark:text-obsidian-fg">{integration.autoCloseOnMerge ? 'On' : 'Off'}</span>
+              <div className="text-[10px] uppercase tracking-wider text-content-secondary mb-0.5">Auto-close on merge</div>
+              <span className="text-content">{integration.autoCloseOnMerge ? 'On' : 'Off'}</span>
             </div>
             <div className="col-span-2">
-              <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted mb-0.5">Last webhook</div>
-              <span className="text-gray-700 dark:text-obsidian-fg">
+              <div className="text-[10px] uppercase tracking-wider text-content-secondary mb-0.5">Last webhook</div>
+              <span className="text-content">
                 {integration.lastWebhookAt ? formatRelative(integration.lastWebhookAt) : 'Never received — check GitHub webhook setup'}
               </span>
             </div>
@@ -159,22 +159,22 @@ export function GitHubIntegrationCard({ projectId }: Props) {
       {!integration && !justConnected && (
         <form onSubmit={handleConnect} className="space-y-4">
           {/* What this does */}
-          <div className="rounded-md bg-brand-50 dark:bg-brand-500/[0.06] border border-brand-200/60 dark:border-brand-500/20 p-3 text-[12.5px] text-gray-700 dark:text-obsidian-fg leading-relaxed">
+          <div className="rounded-md bg-brand-50 dark:bg-brand-500/[0.06] border border-brand-200/60 dark:border-brand-500/20 p-3 text-[12.5px] text-content leading-relaxed">
             <p className="font-medium mb-1.5">How GitHub PR linking works</p>
-            <p className="text-gray-600 dark:text-obsidian-muted">
-              Once connected, mention a task ID (e.g. <code className="text-[11px] bg-white dark:bg-obsidian-bg px-1 py-0.5 rounded border border-brand-200/40">FURIX-7</code>) in any PR title or body and it shows up on that task automatically. Use <code className="text-[11px] bg-white dark:bg-obsidian-bg px-1 py-0.5 rounded border border-brand-200/40">Closes FURIX-7</code> to auto-move the task to Done when the PR merges.
+            <p className="text-content-secondary">
+              Once connected, mention a task ID (e.g. <code className="text-[11px] bg-surface px-1 py-0.5 rounded border border-brand-200/40">FURIX-7</code>) in any PR title or body and it shows up on that task automatically. Use <code className="text-[11px] bg-surface px-1 py-0.5 rounded border border-brand-200/40">Closes FURIX-7</code> to auto-move the task to Done when the PR merges.
             </p>
           </div>
 
           {/* Step preview — sets expectations before they start filling. */}
-          <div className="rounded-md bg-gray-50 dark:bg-obsidian-raised/40 border border-gray-200 dark:border-obsidian-border p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-600 dark:text-obsidian-muted mb-2">Setup — about 2 minutes</p>
-            <ol className="space-y-1.5 text-[12.5px] text-gray-700 dark:text-obsidian-fg">
+          <div className="rounded-md bg-surface-muted border border-line p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-content-secondary mb-2">Setup — about 2 minutes</p>
+            <ol className="space-y-1.5 text-[12.5px] text-content">
               <li className="flex gap-2"><span className="text-brand-600 dark:text-brand-400 font-semibold">1.</span><span>Enter your GitHub repo's owner and name below, then click <strong>Connect GitHub</strong>.</span></li>
               <li className="flex gap-2"><span className="text-brand-600 dark:text-brand-400 font-semibold">2.</span><span>We generate a webhook URL + secret. Copy both — the secret is shown <strong>only once</strong>.</span></li>
-              <li className="flex gap-2"><span className="text-brand-600 dark:text-brand-400 font-semibold">3.</span><span>In GitHub: <em>Repo Settings → Webhooks → Add webhook</em>. Paste the URL + secret, set Content type to <code className="text-[11px] bg-white dark:bg-obsidian-bg px-1 py-0.5 rounded">application/json</code>, choose "Pull requests" events.</span></li>
+              <li className="flex gap-2"><span className="text-brand-600 dark:text-brand-400 font-semibold">3.</span><span>In GitHub: <em>Repo Settings → Webhooks → Add webhook</em>. Paste the URL + secret, set Content type to <code className="text-[11px] bg-surface px-1 py-0.5 rounded">application/json</code>, choose "Pull requests" events.</span></li>
             </ol>
-            <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted mt-2">
+            <p className="text-[11.5px] text-content-secondary mt-2">
               You'll need admin access to the GitHub repo (the "Settings" tab is admin-only).
             </p>
           </div>
@@ -187,10 +187,10 @@ export function GitHubIntegrationCard({ projectId }: Props) {
               <Input value={repoName} onChange={(e) => setRepoName(e.target.value)} placeholder="my-repo" />
             </Field>
           </div>
-          <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted -mt-1">
-            For <code className="text-[11px] bg-gray-100 dark:bg-obsidian-raised px-1 py-0.5 rounded">github.com/acme/my-repo</code> the owner is <code className="text-[11px] bg-gray-100 dark:bg-obsidian-raised px-1 py-0.5 rounded">acme</code> and the name is <code className="text-[11px] bg-gray-100 dark:bg-obsidian-raised px-1 py-0.5 rounded">my-repo</code>.
+          <p className="text-[11.5px] text-content-secondary -mt-1">
+            For <code className="text-[11px] bg-surface-muted px-1 py-0.5 rounded">github.com/acme/my-repo</code> the owner is <code className="text-[11px] bg-surface-muted px-1 py-0.5 rounded">acme</code> and the name is <code className="text-[11px] bg-surface-muted px-1 py-0.5 rounded">my-repo</code>.
           </p>
-          <label className="flex items-center gap-2 cursor-pointer text-[12.5px] text-gray-700 dark:text-obsidian-fg select-none">
+          <label className="flex items-center gap-2 cursor-pointer text-[12.5px] text-content select-none">
             <input
               type="checkbox"
               checked={autoClose}
@@ -247,11 +247,11 @@ function ConnectedSuccessPanel({ data, onDone }: { data: GitHubConnectResponse; 
       <CopyRow label="Payload URL" value={data.webhookUrl} kind="url" copied={copied} onCopy={copy} />
       <CopyRow label="Secret" value={data.webhookSecret} kind="secret" copied={copied} onCopy={copy} mono />
 
-      <div className="text-[11.5px] text-gray-600 dark:text-obsidian-muted leading-relaxed bg-gray-50 dark:bg-obsidian-raised/40 rounded-md p-3">
-        <p className="font-semibold mb-1.5 text-gray-700 dark:text-obsidian-fg">In GitHub: Settings → Webhooks → Add webhook</p>
+      <div className="text-[11.5px] text-content-secondary leading-relaxed bg-surface-muted rounded-md p-3">
+        <p className="font-semibold mb-1.5 text-content">In GitHub: Settings → Webhooks → Add webhook</p>
         <ul className="list-disc pl-4 space-y-0.5">
           <li>Paste both values above.</li>
-          <li>Content type: <code className="text-[11px] bg-white dark:bg-obsidian-bg px-1 rounded">application/json</code></li>
+          <li>Content type: <code className="text-[11px] bg-surface px-1 rounded">application/json</code></li>
           <li>Events: <span className="font-medium">Pull requests</span> only.</li>
           <li>Active: ✓</li>
         </ul>
@@ -276,11 +276,11 @@ function CopyRow({
 }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted mb-1">{label}</div>
+      <div className="text-[10px] uppercase tracking-wider text-content-secondary mb-1">{label}</div>
       <div className="flex items-center gap-2">
         <code
           className={cn(
-            'flex-1 px-2.5 py-2 rounded-md bg-gray-50 dark:bg-obsidian-raised/60 border border-gray-200 dark:border-obsidian-border text-gray-800 dark:text-obsidian-fg break-all',
+            'flex-1 px-2.5 py-2 rounded-md bg-surface-muted border border-line text-content break-all',
             mono ? 'font-mono text-[11.5px]' : 'text-[12.5px]',
           )}
         >

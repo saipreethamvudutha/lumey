@@ -43,7 +43,7 @@ export function PMProjectDetailPage() {
       </div>
     );
   }
-  if (!project) return <div className="text-center py-12 text-gray-500 dark:text-obsidian-muted">Project not found.</div>;
+  if (!project) return <div className="text-center py-12 text-content-secondary">Project not found.</div>;
 
   const healthColor = HEALTH_COLORS[project.healthStatus as keyof typeof HEALTH_COLORS];
   const categoryColor = CATEGORY_COLORS[project.category as keyof typeof CATEGORY_COLORS];
@@ -57,14 +57,14 @@ export function PMProjectDetailPage() {
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <button
               onClick={() => navigate('/pm/projects')}
-              className="mt-1 p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-panel transition-colors shrink-0"
+              className="mt-1 p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors shrink-0"
               title="Back to projects"
             >
               <ArrowLeft size={18} />
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">{project.name}</h1>
+                <h1 className="text-2xl font-semibold tracking-tight text-content truncate">{project.name}</h1>
                 <div
                   className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-medium shrink-0"
                   style={{ backgroundColor: healthColor + '15', color: healthColor }}
@@ -83,11 +83,11 @@ export function PMProjectDetailPage() {
                 >
                   {CATEGORY_LABELS[project.category as keyof typeof CATEGORY_LABELS]}
                 </span>
-                <span className="px-2 py-0.5 text-[10px] rounded-md bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted">
+                <span className="px-2 py-0.5 text-[10px] rounded-md bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary">
                   {PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]}
                 </span>
                 {project.startDate && (
-                  <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+                  <span className="text-[11px] text-content-muted">
                     Started {formatDate(project.startDate)}
                   </span>
                 )}
@@ -118,20 +118,20 @@ export function PMProjectDetailPage() {
         {/* ─── Members row ─── */}
         {project.members?.length > 0 && (
           <div className="flex items-center flex-wrap gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mr-1">Team</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mr-1">Team</span>
             {project.members.map((member: any) => (
               <div
                 key={member.id}
                 className={cn(
                   'flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-[12px]',
-                  'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+                  'bg-white border border-gray-200 dark:bg-surface dark:border-line',
                   'hover:border-brand-300 dark:hover:border-brand-500/40 transition-colors',
                 )}
               >
                 <div className="w-5 h-5 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-[10px] font-semibold text-white">
                   {member.user.name.charAt(0).toUpperCase()}
                 </div>
-                <span className="text-gray-700 dark:text-obsidian-fg">{member.user.name}</span>
+                <span className="text-content">{member.user.name}</span>
               </div>
             ))}
           </div>

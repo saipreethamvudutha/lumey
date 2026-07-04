@@ -154,7 +154,7 @@ export function EpicFormModal({ projectId, open, onClose, epic }: EpicFormModalP
                   className={cn(
                     'group relative w-7 h-7 rounded-full transition-transform',
                     'hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-500/60',
-                    'dark:focus-visible:ring-offset-obsidian-panel',
+                    'dark:focus-visible:ring-offset-surface',
                     selected && 'scale-110',
                   )}
                   style={{ backgroundColor: c }}

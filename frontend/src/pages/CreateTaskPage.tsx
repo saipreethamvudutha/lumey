@@ -184,7 +184,7 @@ export function CreateTaskPage() {
           <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2 mb-2">
             <ListChecks size={14} className="text-emerald-500" />
             Acceptance Criteria
-            <span className="text-[11px] font-normal text-gray-400 dark:text-obsidian-faded">— what does "done" look like?</span>
+            <span className="text-[11px] font-normal text-content-muted">— what does "done" look like?</span>
             {/* Soft warning at 45+ items so users see the cap before
                 they hit the server's hard 50 (QA K-M4: previously you
                 could type 60 ACs then get a generic backend error). */}
@@ -225,7 +225,7 @@ export function CreateTaskPage() {
                 {subtasks.length}/50 — split into smaller tasks?
               </span>
             )}
-            <span className="text-[11px] font-normal text-gray-400 dark:text-obsidian-faded">— optional breakdown</span>
+            <span className="text-[11px] font-normal text-content-muted">— optional breakdown</span>
           </label>
           <ChecklistList
             identityKey="create-subtasks"
@@ -330,7 +330,7 @@ export function CreateTaskPage() {
         {canEditAny && (milestones?.length ?? 0) > 0 && (
           <div>
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1.5 mb-1">
-              <Diamond size={12} className="text-gray-400 dark:text-obsidian-faded" fill="currentColor" />
+              <Diamond size={12} className="text-content-muted" fill="currentColor" />
               Milestone
             </label>
             <select value={form.milestoneId} onChange={(e) => setForm({ ...form, milestoneId: e.target.value })}

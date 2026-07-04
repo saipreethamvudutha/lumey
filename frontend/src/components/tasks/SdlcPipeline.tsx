@@ -30,8 +30,8 @@ export function SdlcPipeline({ taskId, runId, enabled }: { taskId: string; runId
   const { commits, pullRequest, checks } = data;
 
   return (
-    <div className="mt-2 rounded-md border border-gray-200 dark:border-obsidian-border bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+    <div className="mt-2 rounded-md border border-line bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
+      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
         <GitBranch size={11} />
         Delivery pipeline
       </p>
@@ -40,10 +40,10 @@ export function SdlcPipeline({ taskId, runId, enabled }: { taskId: string; runId
         {/* Commits */}
         {commits.length > 0 && (
           <Stage>
-            <GitCommitHorizontal size={13} className="text-gray-500 dark:text-obsidian-muted" />
+            <GitCommitHorizontal size={13} className="text-content-secondary" />
             <span className="font-medium">{commits.length} commit{commits.length === 1 ? '' : 's'}</span>
             {commits[commits.length - 1] && (
-              <span className="font-mono text-[10px] text-gray-400 dark:text-obsidian-muted">
+              <span className="font-mono text-[10px] text-content-secondary">
                 {commits[commits.length - 1].sha.slice(0, 7)}
               </span>
             )}
@@ -78,14 +78,14 @@ export function SdlcPipeline({ taskId, runId, enabled }: { taskId: string; runId
 
 function Stage({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised px-2 py-1 text-[11px] text-gray-700 dark:text-obsidian-fg">
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2 py-1 text-[11px] text-content">
       {children}
     </span>
   );
 }
 
 function Connector() {
-  return <ChevronRight size={13} className="shrink-0 text-gray-300 dark:text-obsidian-muted" />;
+  return <ChevronRight size={13} className="shrink-0 text-content-secondary" />;
 }
 
 const PR_STYLE: Record<RunPullRequest['state'], { label: string; dot: string; text: string; Icon: typeof GitPullRequest }> = {
@@ -102,7 +102,7 @@ function PrStage({ pr }: { pr: RunPullRequest }) {
       target="_blank"
       rel="noopener noreferrer"
       title={pr.title}
-      className="group inline-flex max-w-[260px] items-center gap-1.5 rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised px-2 py-1 text-[11px] text-gray-700 dark:text-obsidian-fg hover:border-gray-300 dark:hover:border-white/20"
+      className="group inline-flex max-w-[260px] items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2 py-1 text-[11px] text-content hover:border-gray-300 dark:hover:border-white/20"
     >
       <s.Icon size={13} className={s.text} />
       <span className="font-medium">{pr.number ? `PR #${pr.number}` : 'PR'}</span>
@@ -110,8 +110,8 @@ function PrStage({ pr }: { pr: RunPullRequest }) {
         <span className={cn('h-1.5 w-1.5 rounded-full', s.dot)} />
         {s.label}
       </span>
-      <span className="truncate text-gray-400 dark:text-obsidian-muted">· {pr.title}</span>
-      <ExternalLink size={10} className="shrink-0 text-gray-300 opacity-0 transition group-hover:opacity-100 dark:text-obsidian-muted" />
+      <span className="truncate text-content-secondary">· {pr.title}</span>
+      <ExternalLink size={10} className="shrink-0 text-gray-300 opacity-0 transition group-hover:opacity-100 dark:text-content-secondary" />
     </a>
   );
 }
@@ -120,7 +120,7 @@ function PrStage({ pr }: { pr: RunPullRequest }) {
 function checkVisual(check: RunCheck): { Icon: typeof CheckCircle2; cls: string; spin?: boolean } {
   if (check.status !== 'COMPLETED') {
     if (check.status === 'IN_PROGRESS') return { Icon: LoaderCircle, cls: 'text-amber-500', spin: true };
-    return { Icon: Clock, cls: 'text-gray-400 dark:text-obsidian-muted' };
+    return { Icon: Clock, cls: 'text-content-secondary' };
   }
   switch (check.conclusion) {
     case 'SUCCESS':
@@ -132,16 +132,16 @@ function checkVisual(check: RunCheck): { Icon: typeof CheckCircle2; cls: string;
     case 'CANCELLED':
     case 'SKIPPED':
     case 'STALE':
-      return { Icon: MinusCircle, cls: 'text-gray-400 dark:text-obsidian-muted' };
+      return { Icon: MinusCircle, cls: 'text-content-secondary' };
     default:
-      return { Icon: CircleDot, cls: 'text-gray-400 dark:text-obsidian-muted' };
+      return { Icon: CircleDot, cls: 'text-content-secondary' };
   }
 }
 
 function CheckPill({ check }: { check: RunCheck }) {
   const { Icon, cls, spin } = checkVisual(check);
   const inner = (
-    <span className="inline-flex items-center gap-1 rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised px-1.5 py-1 text-[11px] text-gray-700 dark:text-obsidian-fg">
+    <span className="inline-flex items-center gap-1 rounded-md border border-line bg-surface-raised px-1.5 py-1 text-[11px] text-content">
       <Icon size={12} className={cn(cls, spin && 'animate-spin')} />
       {check.name}
     </span>
@@ -166,7 +166,7 @@ function ChecksSummary({ checks }: { checks: RunCheck[] }) {
   ].filter(Boolean) as string[];
   if (parts.length === 0) return null;
   return (
-    <p className="mt-1.5 text-[10px] text-gray-400 dark:text-obsidian-muted">
+    <p className="mt-1.5 text-[10px] text-content-secondary">
       {parts.join(' · ')}
     </p>
   );

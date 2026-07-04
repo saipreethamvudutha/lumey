@@ -56,7 +56,7 @@ export function TaskCustomFieldsSection({
 
   return (
     <div>
-      <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted block mb-3 flex items-center gap-1.5">
+      <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary block mb-3 flex items-center gap-1.5">
         <Settings2 size={11} />
         Custom Fields
       </label>

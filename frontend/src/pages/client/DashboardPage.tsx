@@ -77,13 +77,13 @@ export function ClientDashboardPage() {
     <div className="space-y-8">
       {/* ─── Header ─── */}
       <div className="animate-fade-in-down">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-content-muted">
           {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </p>
-        <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-content">
           {greeting}, <span className="bg-gradient-to-r from-brand-500 to-brand-300 bg-clip-text text-transparent">{firstName}</span>
         </h1>
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted mt-1.5">
+        <p className="text-sm text-content-secondary mt-1.5">
           {total === 0
             ? 'Your project portfolio'
             : `${total} ${total === 1 ? 'project' : 'projects'} in flight — the ones needing attention surface first.`}
@@ -99,7 +99,7 @@ export function ClientDashboardPage() {
           <PortfolioTile
             label="Active projects"
             value={total}
-            icon={<FolderOpen size={16} className="text-gray-500 dark:text-obsidian-muted" />}
+            icon={<FolderOpen size={16} className="text-content-secondary" />}
             tone="neutral"
           />
           <PortfolioTile
@@ -145,13 +145,13 @@ function PortfolioTile({
   tone: 'neutral' | 'emerald' | 'amber' | 'rose';
 }) {
   const accent: Record<string, string> = {
-    neutral: 'text-gray-700 dark:text-obsidian-fg',
+    neutral: 'text-content',
     emerald: 'text-emerald-700 dark:text-emerald-300',
     amber:   'text-amber-700 dark:text-amber-300',
     rose:    'text-rose-700 dark:text-rose-300',
   };
   const bar: Record<string, string> = {
-    neutral: 'bg-gray-300 dark:bg-obsidian-faded',
+    neutral: 'bg-gray-300 dark:bg-surface',
     emerald: 'bg-emerald-500',
     amber:   'bg-amber-500',
     rose:    'bg-rose-500',
@@ -159,14 +159,14 @@ function PortfolioTile({
   return (
     <div className={cn(
       'relative overflow-hidden rounded-2xl border p-4',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <span className={cn('absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full', bar[tone])} />
       <div className="ml-2">
         <div className="flex items-center gap-2 mb-2">
           {icon}
-          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
             {label}
           </span>
         </div>
@@ -183,12 +183,12 @@ function EmptyState() {
   return (
     <div className={cn(
       'rounded-2xl border-2 border-dashed py-16 text-center',
-      'border-gray-200 dark:border-obsidian-border',
-      'bg-white/40 dark:bg-obsidian-panel/40',
+      'border-line',
+      'bg-surface',
     )}>
-      <FolderOpen size={36} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-3" />
-      <p className="text-sm text-gray-500 dark:text-obsidian-muted">No projects available yet.</p>
-      <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1">Your team will set up project access for you.</p>
+      <FolderOpen size={36} className="mx-auto text-content-muted mb-3" />
+      <p className="text-sm text-content-secondary">No projects available yet.</p>
+      <p className="text-xs text-content-muted mt-1">Your team will set up project access for you.</p>
     </div>
   );
 }
@@ -218,7 +218,7 @@ function ClientProjectCard({ project }: { project: any }) {
       to={`/client/projects/${project.id}`}
       className={cn(
         'group relative block rounded-2xl border p-6 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',
@@ -229,7 +229,7 @@ function ClientProjectCard({ project }: { project: any }) {
 
       {/* Title + health */}
       <div className="flex items-start justify-between gap-3 mb-3">
-        <h3 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">{project.name}</h3>
+        <h3 className="text-lg font-semibold tracking-tight text-content truncate">{project.name}</h3>
         <div
           className="flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-medium shrink-0"
           style={{ backgroundColor: healthColor + '15', color: healthColor }}
@@ -243,7 +243,7 @@ function ClientProjectCard({ project }: { project: any }) {
       </div>
 
       {project.clientDescription && (
-        <p className="text-sm text-gray-600 dark:text-obsidian-muted mb-5 line-clamp-2 leading-relaxed">
+        <p className="text-sm text-content-secondary mb-5 line-clamp-2 leading-relaxed">
           {project.clientDescription}
         </p>
       )}
@@ -251,10 +251,10 @@ function ClientProjectCard({ project }: { project: any }) {
       {/* Phase progress */}
       <div className="mb-5">
         <div className="flex items-center justify-between text-[11px] mb-2">
-          <span className="text-gray-500 dark:text-obsidian-muted uppercase tracking-wider font-medium">Phase</span>
-          <span className="text-gray-700 dark:text-obsidian-fg font-medium">{PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]}</span>
+          <span className="text-content-secondary uppercase tracking-wider font-medium">Phase</span>
+          <span className="text-content font-medium">{PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]}</span>
         </div>
-        <div className="w-full h-1.5 rounded-full overflow-hidden bg-gray-100 dark:bg-obsidian-raised">
+        <div className="w-full h-1.5 rounded-full overflow-hidden bg-surface-muted">
           <div
             className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400 transition-all duration-700 ease-out"
             style={{ width: `${phasePct}%` }}
@@ -269,7 +269,7 @@ function ClientProjectCard({ project }: { project: any }) {
                 'w-1.5 h-1.5 rounded-full transition-colors',
                 i <= phaseIndex
                   ? 'bg-brand-500 dark:bg-brand-400'
-                  : 'bg-gray-200 dark:bg-obsidian-raised',
+                  : 'bg-surface-muted',
               )}
               title={PHASE_LABELS[phase]}
             />
@@ -319,13 +319,13 @@ function MiniFact({
   accent?: string;
 }) {
   const valueTone: Record<string, string> = {
-    neutral: 'text-gray-800 dark:text-obsidian-fg',
+    neutral: 'text-content',
     amber:   'text-amber-700 dark:text-amber-400',
     rose:    'text-rose-700 dark:text-rose-400',
   };
   return (
     <div className="min-w-0">
-      <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:text-obsidian-faded">
+      <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-content-muted">
         <span className="shrink-0">{icon}</span>
         <span className="truncate">{label}</span>
       </p>

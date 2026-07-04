@@ -141,8 +141,8 @@ export function DocumentUploadModal({
           onDragLeave={handleDragLeave}
           className={cn(
             'relative block rounded-xl border-2 border-dashed cursor-pointer transition-all',
-            'border-gray-200 dark:border-obsidian-border',
-            'bg-gray-50/40 dark:bg-obsidian-sunken/40',
+            'border-line',
+            'bg-gray-50/40 dark:bg-surface',
             'hover:border-brand-300 dark:hover:border-brand-500/50',
             'p-6',
           )}
@@ -161,8 +161,8 @@ export function DocumentUploadModal({
                 <FileText size={18} className="text-brand-600 dark:text-brand-400" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{file.name}</p>
-                <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-0.5">
+                <p className="text-[13px] font-medium text-content truncate">{file.name}</p>
+                <p className="text-[11px] text-content-secondary mt-0.5">
                   {prettyBytes(file.size)} · {file.type || 'unknown type'}
                 </p>
               </div>
@@ -170,7 +170,7 @@ export function DocumentUploadModal({
                 <button
                   type="button"
                   onClick={(e) => { e.preventDefault(); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                  className="p-1.5 rounded-md text-gray-400 hover:text-gray-700 dark:text-obsidian-faded dark:hover:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-panel transition-colors"
+                  className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
                   aria-label="Remove file"
                 >
                   <X size={14} />
@@ -179,11 +179,11 @@ export function DocumentUploadModal({
             </div>
           ) : (
             <div className="flex flex-col items-center text-center py-3">
-              <Upload size={20} className="text-gray-400 dark:text-obsidian-faded mb-2" />
-              <p className="text-[13px] font-medium text-gray-700 dark:text-obsidian-fg">
+              <Upload size={20} className="text-content-muted mb-2" />
+              <p className="text-[13px] font-medium text-content">
                 Drop a file here, or click to pick
               </p>
-              <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-1">
+              <p className="text-[11px] text-content-secondary mt-1">
                 PDF, Markdown, text, images, .docx, .xlsx, .pptx — up to {MAX_BYTES / 1024 / 1024} MB
               </p>
             </div>
@@ -192,7 +192,7 @@ export function DocumentUploadModal({
 
         {/* Title */}
         <div>
-          <label htmlFor="doc-title" className="block text-[12px] font-medium text-gray-700 dark:text-obsidian-muted mb-1.5">
+          <label htmlFor="doc-title" className="block text-[12px] font-medium text-content-secondary mb-1.5">
             Title
           </label>
           <Input
@@ -208,8 +208,8 @@ export function DocumentUploadModal({
 
         {/* Description */}
         <div>
-          <label htmlFor="doc-description" className="block text-[12px] font-medium text-gray-700 dark:text-obsidian-muted mb-1.5">
-            Description <span className="font-normal text-gray-400 dark:text-obsidian-faded">(optional — what's this doc for?)</span>
+          <label htmlFor="doc-description" className="block text-[12px] font-medium text-content-secondary mb-1.5">
+            Description <span className="font-normal text-content-muted">(optional — what's this doc for?)</span>
           </label>
           <textarea
             id="doc-description"
@@ -220,10 +220,10 @@ export function DocumentUploadModal({
             maxLength={2000}
             disabled={mutation.isPending}
             className={cn(
-              'w-full rounded-md border bg-white dark:bg-obsidian-bg',
-              'border-gray-300 dark:border-obsidian-border',
-              'text-[13px] text-gray-900 dark:text-obsidian-fg',
-              'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
+              'w-full rounded-md border bg-surface',
+              'border-line-strong',
+              'text-[13px] text-content',
+              'placeholder:text-content-muted',
               'px-3 py-2 resize-y',
               'focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent',
               'disabled:opacity-60',
@@ -233,7 +233,7 @@ export function DocumentUploadModal({
 
         {/* Category */}
         <div>
-          <label className="block text-[12px] font-medium text-gray-700 dark:text-obsidian-muted mb-1.5">Category</label>
+          <label className="block text-[12px] font-medium text-content-secondary mb-1.5">Category</label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {CATEGORIES.map((c) => (
               <button
@@ -246,7 +246,7 @@ export function DocumentUploadModal({
                   'rounded-md border px-3 py-2 text-[12px] font-medium text-left transition-colors',
                   category === c.value
                     ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300'
-                    : 'border-gray-200 dark:border-obsidian-border text-gray-700 dark:text-obsidian-muted hover:border-gray-300 dark:hover:border-obsidian-border-strong',
+                    : 'border-line text-content-secondary hover:border-line-strong',
                 )}
               >
                 {c.label}
@@ -259,10 +259,10 @@ export function DocumentUploadModal({
         {mutation.isPending && (
           <div>
             <div className="flex items-center justify-between text-[11px] mb-1.5">
-              <span className="text-gray-500 dark:text-obsidian-muted font-medium">Uploading…</span>
-              <span className="text-gray-700 dark:text-obsidian-fg tabular-nums">{progress}%</span>
+              <span className="text-content-secondary font-medium">Uploading…</span>
+              <span className="text-content tabular-nums">{progress}%</span>
             </div>
-            <div className="w-full h-1.5 rounded-full overflow-hidden bg-gray-100 dark:bg-obsidian-raised">
+            <div className="w-full h-1.5 rounded-full overflow-hidden bg-surface-muted">
               <div
                 className="h-full bg-gradient-to-r from-brand-500 to-brand-400 transition-all duration-300"
                 style={{ width: `${progress}%` }}
@@ -280,7 +280,7 @@ export function DocumentUploadModal({
         )}
 
         {/* Footer */}
-        <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-obsidian-border">
+        <div className="flex justify-end gap-2 pt-2 border-t border-line">
           <Button type="button" variant="ghost" onClick={handleClose} disabled={mutation.isPending}>
             Cancel
           </Button>

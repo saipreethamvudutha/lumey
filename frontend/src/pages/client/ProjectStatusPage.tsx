@@ -69,7 +69,7 @@ export function ClientProjectStatusPage() {
   if (projectFailed) {
     return (
       <div className="text-center py-12">
-        <p className="text-sm text-gray-600 dark:text-obsidian-muted">
+        <p className="text-sm text-content-secondary">
           We couldn’t load this project right now.
         </p>
         <button
@@ -83,7 +83,7 @@ export function ClientProjectStatusPage() {
   }
 
   if (!project) {
-    return <div className="text-center py-12 text-gray-500 dark:text-obsidian-muted">Project not found.</div>;
+    return <div className="text-center py-12 text-content-secondary">Project not found.</div>;
   }
 
   const healthColor = HEALTH_COLORS[project.healthStatus as keyof typeof HEALTH_COLORS];
@@ -119,7 +119,7 @@ export function ClientProjectStatusPage() {
              the hero stays clean and identity-focused. */}
         <div className={cn(
           'relative overflow-hidden rounded-2xl border p-6 sm:p-7',
-          'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+          'bg-white border-gray-200 dark:bg-surface dark:border-line',
           'shadow-soft dark:shadow-soft-dark',
           'animate-fade-in-up',
         )}>
@@ -130,9 +130,9 @@ export function ClientProjectStatusPage() {
 
           <div className="relative flex items-start justify-between gap-5">
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">{project.name}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-content">{project.name}</h1>
               {project.clientDescription && (
-                <p className="text-sm text-gray-600 dark:text-obsidian-muted mt-2 max-w-2xl leading-relaxed">
+                <p className="text-sm text-content-secondary mt-2 max-w-2xl leading-relaxed">
                   {project.clientDescription}
                 </p>
               )}
@@ -150,7 +150,7 @@ export function ClientProjectStatusPage() {
               >
                 <div className="w-5 h-5 rounded-full" style={{ backgroundColor: healthColor }} />
               </div>
-              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
                 {healthLabel}
               </span>
             </div>
@@ -178,15 +178,15 @@ export function ClientProjectStatusPage() {
                 <li key={update.id} className="flex items-start gap-3">
                   <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-brand-500 dark:bg-brand-400 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">
+                    <p className="text-[13px] font-medium text-content truncate">
                       {update.title || 'Status update'}
                     </p>
                     {update.content && (
-                      <p className="text-[12px] text-gray-500 dark:text-obsidian-muted mt-0.5 leading-snug line-clamp-2">
+                      <p className="text-[12px] text-content-secondary mt-0.5 leading-snug line-clamp-2">
                         {update.content}
                       </p>
                     )}
-                    <p className="text-[10.5px] text-gray-400 dark:text-obsidian-faded mt-1">
+                    <p className="text-[10.5px] text-content-muted mt-1">
                       {formatRelative(update.createdAt)}
                       {update.author?.name && ` · ${update.author.name}`}
                     </p>
@@ -225,7 +225,7 @@ export function ClientProjectStatusPage() {
                   emerald: 'text-emerald-600 dark:text-emerald-400',
                   rose:    'text-rose-600 dark:text-rose-400',
                   amber:   'text-amber-600 dark:text-amber-400',
-                  indigo:  'text-gray-500 dark:text-obsidian-muted',
+                  indigo:  'text-content-secondary',
                 };
                 return (
                   <li key={m.id} className="flex items-start gap-3">
@@ -233,11 +233,11 @@ export function ClientProjectStatusPage() {
                     <div className="min-w-0 flex-1">
                       <p className={cn(
                         'text-[13px] font-medium truncate',
-                        isCompleted ? 'text-gray-500 dark:text-obsidian-muted' : 'text-gray-900 dark:text-obsidian-fg',
+                        isCompleted ? 'text-content-secondary' : 'text-content',
                       )}>
                         {m.title}
                       </p>
-                      <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-0.5">
+                      <p className="text-[11px] text-content-secondary mt-0.5">
                         {formatDate(m.date)}
                         {' · '}
                         <span className={cn('font-medium', accentText[accent])}>
@@ -276,13 +276,13 @@ function PreviewPanel({
   return (
     <div className={cn(
       'rounded-2xl border p-5 flex flex-col',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2 min-w-0">
           {icon}
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted truncate">
+          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary truncate">
             {title}
           </h2>
         </div>
@@ -295,7 +295,7 @@ function PreviewPanel({
         </Link>
       </div>
       {isEmpty ? (
-        <p className="text-[12.5px] text-gray-400 dark:text-obsidian-faded py-4 flex-1">
+        <p className="text-[12.5px] text-content-muted py-4 flex-1">
           {emptyLine}
         </p>
       ) : (

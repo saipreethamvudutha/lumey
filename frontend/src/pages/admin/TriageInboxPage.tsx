@@ -35,14 +35,14 @@ const KIND_ORDER: AttentionKind[] = [
 const TONE_PILL: Record<NonNullable<ReturnType<typeof getKindTone>>, string> = {
   rose:   'bg-rose-500/12 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
   amber:  'bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/25',
-  gray:   'bg-gray-500/10 text-gray-700 dark:text-obsidian-fg ring-1 ring-gray-500/15',
+  gray:   'bg-gray-500/10 text-content ring-1 ring-gray-500/15',
   orange: 'bg-orange-500/12 text-orange-700 dark:text-orange-300 ring-1 ring-orange-500/25',
   brand:  'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/25',
 };
 const TONE_ICON: Record<NonNullable<ReturnType<typeof getKindTone>>, string> = {
   rose:   'bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/25',
   amber:  'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20',
-  gray:   'bg-gray-500/8 text-gray-500 dark:text-obsidian-muted ring-1 ring-gray-500/15',
+  gray:   'bg-gray-500/8 text-content-secondary ring-1 ring-gray-500/15',
   orange: 'bg-orange-500/12 text-orange-600 dark:text-orange-400 ring-1 ring-orange-500/25',
   brand:  'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/25',
 };
@@ -52,7 +52,7 @@ function getKindTone(k: AttentionKind) { return KIND_META[k].tone; }
 const SEV_DOT: Record<AttentionItem['severity'], string> = {
   high:   'bg-rose-500',
   medium: 'bg-amber-500',
-  low:    'bg-gray-400 dark:bg-obsidian-faded',
+  low:    'bg-gray-400 dark:bg-surface',
 };
 
 /**
@@ -175,14 +175,14 @@ export function TriageInboxPage() {
       {/* ─── Header ─── */}
       <div className="flex items-end justify-between gap-4 animate-fade-in-down">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-content-muted">
             Morning ritual
           </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-content">
             Triage{' '}
             <span className="bg-gradient-to-r from-brand-500 to-brand-300 bg-clip-text text-transparent">Inbox</span>
           </h1>
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted mt-1.5">
+          <p className="text-sm text-content-secondary mt-1.5">
             {isLoading
               ? 'Loading…'
               : totalAll === 0
@@ -190,18 +190,18 @@ export function TriageInboxPage() {
               : `${pluralize(totalAll, 'item')} need a routing decision today.`}
           </p>
         </div>
-        <div className="hidden md:flex items-center gap-2 text-[11px] text-gray-500 dark:text-obsidian-faded">
-          <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised border border-gray-200 dark:border-obsidian-border text-gray-700 dark:text-obsidian-fg font-mono text-[10px]">J</kbd>
-          <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised border border-gray-200 dark:border-obsidian-border text-gray-700 dark:text-obsidian-fg font-mono text-[10px]">K</kbd>
+        <div className="hidden md:flex items-center gap-2 text-[11px] text-content-muted">
+          <kbd className="px-1.5 py-0.5 rounded bg-surface-muted border border-line text-content font-mono text-[10px]">J</kbd>
+          <kbd className="px-1.5 py-0.5 rounded bg-surface-muted border border-line text-content font-mono text-[10px]">K</kbd>
           navigate ·
-          <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised border border-gray-200 dark:border-obsidian-border text-gray-700 dark:text-obsidian-fg font-mono text-[10px]">↵</kbd>
+          <kbd className="px-1.5 py-0.5 rounded bg-surface-muted border border-line text-content font-mono text-[10px]">↵</kbd>
           take action
         </div>
       </div>
 
       {/* ─── Filter chips ─── */}
       <div className="flex flex-wrap items-center gap-1.5 animate-fade-in">
-        <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-faded mr-1">
+        <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.1em] text-content-muted mr-1">
           <Filter size={10} /> Filter
         </span>
         {KIND_ORDER.map((k) => {
@@ -220,7 +220,7 @@ export function TriageInboxPage() {
                 'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
                 enabled
                   ? TONE_PILL[meta.tone]
-                  : 'border-gray-200 dark:border-obsidian-border text-gray-500 dark:text-obsidian-faded hover:border-gray-300 dark:hover:border-obsidian-border-strong',
+                  : 'border-line text-content-muted hover:border-line-strong',
               )}
             >
               {meta.icon}
@@ -235,7 +235,7 @@ export function TriageInboxPage() {
           </button>
         ) : (
           totalAll > 0 && (
-            <button onClick={filterNone} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] text-gray-500 dark:text-obsidian-faded hover:text-gray-700 dark:hover:text-obsidian-fg">
+            <button onClick={filterNone} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] text-content-muted hover:text-content">
               <X size={10} /> Hide all
             </button>
           )
@@ -248,14 +248,14 @@ export function TriageInboxPage() {
           {isLoading ? (
             <div className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-12 rounded-lg bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse" />
+                <div key={i} className="h-12 rounded-lg bg-surface-muted animate-pulse" />
               ))}
             </div>
           ) : totalAll === 0 ? (
             <CleanInboxState />
           ) : totalVisible === 0 ? (
-            <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-10 text-center">
-              <p className="text-sm text-gray-500 dark:text-obsidian-muted">
+            <div className="rounded-xl border border-dashed border-line p-10 text-center">
+              <p className="text-sm text-content-secondary">
                 Filters hide every item. <button onClick={filterAll} className="text-brand-600 dark:text-brand-300 hover:underline">Show all</button>
               </p>
             </div>
@@ -272,11 +272,11 @@ export function TriageInboxPage() {
                         {meta.icon}
                         {meta.label}
                       </h2>
-                      <span className="text-[10px] tabular-nums text-gray-400 dark:text-obsidian-faded">
+                      <span className="text-[10px] tabular-nums text-content-muted">
                         {list.length}
                       </span>
                     </div>
-                    <ul role="list" className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border overflow-hidden">
+                    <ul role="list" className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
                       {list.map((item) => (
                         <Row
                           key={item.id}
@@ -300,7 +300,7 @@ export function TriageInboxPage() {
             {previewTaskId ? (
               <TaskPreview taskId={previewTaskId} kind={hoveredItem!.kind} />
             ) : (
-              <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-5 text-center text-[11px] text-gray-400 dark:text-obsidian-faded leading-relaxed">
+              <div className="rounded-xl border border-dashed border-line p-5 text-center text-[11px] text-content-muted leading-relaxed">
                 Hover an item to peek at the task here without leaving the inbox.
               </div>
             )}
@@ -336,11 +336,11 @@ function Row({ item, focused, onFocus, onHover }: RowProps) {
           'text-[12.5px] truncate transition-colors',
           focused
             ? 'text-brand-700 dark:text-brand-200'
-            : 'text-gray-800 dark:text-obsidian-fg group-hover:text-brand-700 dark:group-hover:text-brand-200',
+            : 'text-content group-hover:text-brand-700 dark:group-hover:text-brand-200',
         )}>
           {item.message}
         </p>
-        <p className="text-[10px] uppercase tracking-[0.08em] text-gray-400 dark:text-obsidian-faded mt-0.5 flex items-center gap-1.5">
+        <p className="text-[10px] uppercase tracking-[0.08em] text-content-muted mt-0.5 flex items-center gap-1.5">
           <span className={cn('w-1 h-1 rounded-full inline-block', SEV_DOT[item.severity])} />
           {item.severity}
           {days != null && <><span>·</span><span>{days}d</span></>}
@@ -353,7 +353,7 @@ function Row({ item, focused, onFocus, onHover }: RowProps) {
         <span className={cn('text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold', TONE_PILL[meta.tone])}>
           {item.action.label}
         </span>
-        <ChevronRight size={13} className="text-gray-300 dark:text-obsidian-faded opacity-0 group-hover:opacity-100 transition-opacity" />
+        <ChevronRight size={13} className="text-content-muted opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
     </div>
   );
@@ -365,12 +365,12 @@ function Row({ item, focused, onFocus, onHover }: RowProps) {
       onMouseLeave={() => onHover(false)}
       onFocus={onFocus}
       onClick={onFocus}
-      className="border-b border-gray-100 dark:border-obsidian-border/60 last:border-b-0"
+      className="border-b border-line/60 last:border-b-0"
     >
       {item.action.href ? (
         <a
           href={item.action.href}
-          className="block hover:bg-gray-50 dark:hover:bg-obsidian-raised/60 transition-colors focus:outline-none"
+          className="block hover:bg-surface-muted transition-colors focus:outline-none"
         >
           {inner}
         </a>
@@ -386,7 +386,7 @@ function TaskPreview({ taskId, kind }: { taskId: string; kind: AttentionKind }) 
   const meta = KIND_META[kind];
   if (isLoading) {
     return (
-      <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border p-4 space-y-2">
+      <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line p-4 space-y-2">
         <div className="skeleton h-3 rounded w-1/3" />
         <div className="skeleton h-5 rounded w-3/4" />
         <div className="skeleton h-16 rounded" />
@@ -395,8 +395,8 @@ function TaskPreview({ taskId, kind }: { taskId: string; kind: AttentionKind }) 
   }
   if (!task) return null;
   return (
-    <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border overflow-hidden">
-      <div className="px-4 py-2 border-b border-gray-100 dark:border-obsidian-border/60 bg-gray-50/40 dark:bg-obsidian-sunken/30">
+    <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
+      <div className="px-4 py-2 border-b border-line/60 bg-gray-50/40 dark:bg-surface">
         <p className={cn('inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[9px] uppercase tracking-[0.1em] font-semibold', TONE_PILL[meta.tone])}>
           {meta.icon}
           {meta.shortLabel}
@@ -404,19 +404,19 @@ function TaskPreview({ taskId, kind }: { taskId: string; kind: AttentionKind }) 
       </div>
       <div className="p-4 space-y-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted mb-0.5">
+          <p className="text-[10px] uppercase tracking-[0.08em] text-content-secondary mb-0.5">
             {task.project?.name}
           </p>
-          <h3 className="text-[14px] font-semibold text-gray-900 dark:text-obsidian-fg leading-snug">
+          <h3 className="text-[14px] font-semibold text-content leading-snug">
             {task.title}
           </h3>
         </div>
         {task.description && (
-          <p className="text-[12px] text-gray-600 dark:text-obsidian-muted leading-relaxed line-clamp-6 whitespace-pre-wrap">
+          <p className="text-[12px] text-content-secondary leading-relaxed line-clamp-6 whitespace-pre-wrap">
             {task.description}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500 dark:text-obsidian-muted">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-content-secondary">
           <span>Status · {task.status?.toLowerCase().replace('_', ' ')}</span>
           <span>·</span>
           <span>Priority · {task.priority}</span>

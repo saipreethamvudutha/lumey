@@ -240,7 +240,7 @@ function SprintTasks({ sprintId, onClickTask }: { sprintId: string; onClickTask:
   const tasks = detail?.tasks ?? [];
   return (
     <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
-      <div className="text-[10px] uppercase tracking-[0.1em] font-semibold text-gray-500 dark:text-obsidian-muted mb-2">
+      <div className="text-[10px] uppercase tracking-[0.1em] font-semibold text-content-secondary mb-2">
         Tasks ({tasks.length})
       </div>
       {isLoading ? (
@@ -291,7 +291,7 @@ function SprintGoal({ goal, canEdit, onSave }: { goal: string | null; canEdit: b
           }}
           maxLength={1000}
           placeholder="What does this sprint deliver?"
-          className="flex-1 bg-white dark:bg-obsidian-bg border border-gray-300 dark:border-obsidian-border rounded px-2 py-1 text-xs text-gray-700 dark:text-obsidian-fg focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+          className="flex-1 bg-surface border border-line-strong rounded px-2 py-1 text-xs text-content focus:outline-none focus:ring-2 focus:ring-brand-500/40"
         />
         <button
           type="button"
@@ -307,7 +307,7 @@ function SprintGoal({ goal, canEdit, onSave }: { goal: string | null; canEdit: b
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={cancel}
-          className="p-1 rounded text-gray-400 hover:bg-gray-200 dark:hover:bg-obsidian-border"
+          className="p-1 rounded text-gray-400 hover:bg-surface-muted"
           aria-label="Cancel"
           title="Cancel (Esc)"
         >
@@ -323,13 +323,13 @@ function SprintGoal({ goal, canEdit, onSave }: { goal: string | null; canEdit: b
       {goal ? (
         <p className="text-xs text-gray-500 flex-1 min-w-0">{goal}</p>
       ) : (
-        <p className="text-xs italic text-gray-400 dark:text-obsidian-faded flex-1 min-w-0">No goal set.</p>
+        <p className="text-xs italic text-content-muted flex-1 min-w-0">No goal set.</p>
       )}
       {canEdit && (
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="p-1 rounded text-gray-400 dark:text-obsidian-faded hover:bg-gray-200 dark:hover:bg-obsidian-border hover:text-gray-700 dark:hover:text-obsidian-fg opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 transition-opacity"
+          className="p-1 rounded text-content-muted hover:bg-surface-muted hover:text-content opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 transition-opacity"
           aria-label="Edit sprint goal"
           title="Edit goal"
         >

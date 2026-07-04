@@ -96,14 +96,14 @@ export function ClientSidebar() {
   return (
     <aside className={cn(
       'fixed left-0 top-0 h-full z-30 flex flex-col',
-      'bg-white dark:bg-obsidian-sunken',
-      'border-r border-gray-200 dark:border-obsidian-border',
+      'bg-surface',
+      'border-r border-line',
       'transition-[width] duration-300 ease-out',
       sidebarOpen ? 'w-64' : 'w-16',
     )}>
       {/* ─── Brand + collapse toggle ─── */}
       <div className={cn(
-        'h-14 flex items-center border-b border-gray-200 dark:border-obsidian-border shrink-0',
+        'h-14 flex items-center border-b border-line shrink-0',
         sidebarOpen ? 'justify-between px-4' : 'justify-center px-2',
       )}>
         {sidebarOpen ? (
@@ -113,14 +113,14 @@ export function ClientSidebar() {
                 L
               </div>
               <div className="min-w-0">
-                <div className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg leading-none truncate">Lumey</div>
-                <div className="text-[10px] font-medium uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted leading-none mt-1">Client Portal</div>
+                <div className="text-[15px] font-semibold tracking-tight text-content leading-none truncate">Lumey</div>
+                <div className="text-[10px] font-medium uppercase tracking-[0.1em] text-content-secondary leading-none mt-1">Client Portal</div>
               </div>
             </NavLink>
             <Tooltip content="Collapse sidebar" side="right">
               <button
                 onClick={toggleSidebar}
-                className="p-1.5 rounded-md text-gray-400 hover:text-gray-700 dark:text-obsidian-faded dark:hover:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-panel transition-colors"
+                className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
                 aria-label="Collapse sidebar"
               >
                 <ChevronLeft size={16} />
@@ -155,11 +155,11 @@ export function ClientSidebar() {
         {currentProjectId && (
           <>
             {sidebarOpen && (
-              <div className="px-2.5 pt-4 pb-2 text-[10px] font-semibold tracking-[0.08em] uppercase text-gray-400 dark:text-obsidian-faded">
+              <div className="px-2.5 pt-4 pb-2 text-[10px] font-semibold tracking-[0.08em] uppercase text-content-muted">
                 This project
               </div>
             )}
-            {!sidebarOpen && <div className="my-2 mx-2 border-t border-gray-100 dark:border-obsidian-border" />}
+            {!sidebarOpen && <div className="my-2 mx-2 border-t border-line" />}
             {PROJECT_SECTIONS.map((section) => (
               <SectionNavItem
                 key={section.key}
@@ -181,11 +181,11 @@ export function ClientSidebar() {
             attention. Reachable from /client/dashboard and from inside any
             project. */}
         {sidebarOpen && (
-          <div className="px-2.5 pt-4 pb-2 text-[10px] font-semibold tracking-[0.08em] uppercase text-gray-400 dark:text-obsidian-faded">
+          <div className="px-2.5 pt-4 pb-2 text-[10px] font-semibold tracking-[0.08em] uppercase text-content-muted">
             Support
           </div>
         )}
-        {!sidebarOpen && <div className="my-2 mx-2 border-t border-gray-100 dark:border-obsidian-border" />}
+        {!sidebarOpen && <div className="my-2 mx-2 border-t border-line" />}
         <SectionNavItem
           to="/client/help"
           Icon={HelpCircle}
@@ -200,7 +200,7 @@ export function ClientSidebar() {
           affordance. Matches the admin sidebar's user-block contract so
           a user flipping between portals doesn't have to relearn it. */}
       <div className={cn(
-        'border-t border-gray-200 dark:border-obsidian-border shrink-0',
+        'border-t border-line shrink-0',
         sidebarOpen ? 'p-3' : 'p-2',
       )}>
         {sidebarOpen ? (
@@ -213,15 +213,15 @@ export function ClientSidebar() {
               <UserAvatar user={user} size="md" />
             </NavLink>
             <NavLink to="/account" className="min-w-0 flex-1 group">
-              <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate leading-tight group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">{user.name}</p>
+              <p className="text-[13px] font-medium text-content truncate leading-tight group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">{user.name}</p>
               {user.company && (
-                <p className="text-[11px] text-gray-500 dark:text-obsidian-muted truncate leading-tight mt-0.5">{user.company}</p>
+                <p className="text-[11px] text-content-secondary truncate leading-tight mt-0.5">{user.company}</p>
               )}
             </NavLink>
             <Tooltip content="Sign out" side="top">
               <button
                 onClick={handleLogout}
-                className="p-1.5 rounded-md text-gray-400 hover:text-danger-600 dark:text-obsidian-faded dark:hover:text-danger-500 hover:bg-gray-100 dark:hover:bg-obsidian-panel transition-colors shrink-0"
+                className="p-1.5 rounded-md text-gray-400 hover:text-danger-600 dark:text-content-muted dark:hover:text-danger-500 hover:bg-surface-muted transition-colors shrink-0"
                 aria-label="Sign out"
               >
                 <LogOut size={16} />
@@ -242,7 +242,7 @@ export function ClientSidebar() {
             <Tooltip content="Sign out" side="right">
               <button
                 onClick={handleLogout}
-                className="w-full flex justify-center items-center h-8 rounded-md text-gray-400 hover:text-danger-600 dark:text-obsidian-faded dark:hover:text-danger-500 hover:bg-gray-100 dark:hover:bg-obsidian-panel transition-colors"
+                className="w-full flex justify-center items-center h-8 rounded-md text-gray-400 hover:text-danger-600 dark:text-content-muted dark:hover:text-danger-500 hover:bg-surface-muted transition-colors"
                 aria-label="Sign out"
               >
                 <LogOut size={16} />
@@ -286,7 +286,7 @@ function ProjectSwitcher({ currentProjectId }: { currentProjectId: string }) {
 
   if (isLoading) {
     return (
-      <div className="px-3 py-3 border-b border-gray-100 dark:border-obsidian-border">
+      <div className="px-3 py-3 border-b border-line">
         <div className="skeleton h-9 rounded-md" />
       </div>
     );
@@ -295,32 +295,32 @@ function ProjectSwitcher({ currentProjectId }: { currentProjectId: string }) {
   if (!current) return null;
 
   return (
-    <div ref={ref} className="px-3 py-3 border-b border-gray-100 dark:border-obsidian-border relative">
+    <div ref={ref} className="px-3 py-3 border-b border-line relative">
       <button
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'w-full flex items-center gap-2 px-2.5 py-2 rounded-md',
           'text-left transition-colors',
-          'bg-gray-50 dark:bg-obsidian-panel hover:bg-gray-100 dark:hover:bg-obsidian-raised',
-          'border border-gray-200 dark:border-obsidian-border',
+          'bg-surface-muted hover:bg-surface-muted',
+          'border border-line',
         )}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
         <HealthDot status={current.healthStatus} />
-        <span className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate flex-1 min-w-0">
+        <span className="text-[13px] font-medium text-content truncate flex-1 min-w-0">
           {current.name}
         </span>
         <ChevronDown size={14} className={cn(
-          'text-gray-400 dark:text-obsidian-faded shrink-0 transition-transform',
+          'text-content-muted shrink-0 transition-transform',
           open && 'rotate-180',
         )} />
       </button>
 
       {open && projects && projects.length > 0 && (
-        <div className="absolute left-3 right-3 top-full mt-1 z-40 max-h-80 overflow-y-auto rounded-lg border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-sunken shadow-lg py-1">
+        <div className="absolute left-3 right-3 top-full mt-1 z-40 max-h-80 overflow-y-auto rounded-lg border border-line bg-surface shadow-lg py-1">
           {projects.length > 1 && (
-            <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-[0.08em] uppercase text-gray-400 dark:text-obsidian-faded">
+            <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-[0.08em] uppercase text-content-muted">
               Switch project
             </div>
           )}
@@ -333,7 +333,7 @@ function ProjectSwitcher({ currentProjectId }: { currentProjectId: string }) {
                 'flex items-center gap-2 px-3 py-2 text-[13px] transition-colors',
                 isActive || p.id === currentProjectId
                   ? 'bg-brand-50 dark:bg-brand-500/10 text-brand-700 dark:text-brand-300 font-medium'
-                  : 'text-gray-700 dark:text-obsidian-muted hover:bg-gray-50 dark:hover:bg-obsidian-panel',
+                  : 'text-content-secondary hover:bg-surface-muted',
               )}
             >
               <HealthDot status={p.healthStatus} />
@@ -363,7 +363,7 @@ function DashboardNavRow({ collapsed }: { collapsed: boolean }) {
           collapsed ? 'h-9 justify-center' : 'h-9 px-2.5 gap-3',
           isActive
             ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-panel',
+            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
         )}>
           {isActive && (
             <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-brand-500 dark:bg-brand-400" />
@@ -394,7 +394,7 @@ function SectionNavItem({
           collapsed ? 'h-9 justify-center' : 'h-9 px-2.5 gap-3',
           isActive
             ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-panel',
+            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
         )}>
           {isActive && (
             <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-brand-500 dark:bg-brand-400" />

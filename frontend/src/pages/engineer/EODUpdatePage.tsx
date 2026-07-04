@@ -110,7 +110,7 @@ export function EODUpdatePage() {
     return (
       <div className="max-w-lg mx-auto text-center py-16 animate-fade-in-up">
         <div className="text-6xl mb-6">🎉</div>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg mb-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-content mb-2">
           Great work today, {user?.name?.split(' ')[0]}!
         </h1>
 
@@ -122,9 +122,9 @@ export function EODUpdatePage() {
           <span className="font-bold text-orange-600 dark:text-orange-300 tabular-nums">{newStreak} Day Streak!</span>
         </div>
 
-        <div className="space-y-2 my-6 text-gray-600 dark:text-obsidian-muted">
+        <div className="space-y-2 my-6 text-content-secondary">
           <p>
-            You updated <span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">{selectedCount}</span> {selectedCount === 1 ? 'task' : 'tasks'} today
+            You updated <span className="font-semibold text-content tabular-nums">{selectedCount}</span> {selectedCount === 1 ? 'task' : 'tasks'} today
           </p>
           {selectedCount > 0 && <p className="text-emerald-600 dark:text-emerald-400 font-medium">Keep up the momentum!</p>}
         </div>
@@ -143,7 +143,7 @@ export function EODUpdatePage() {
       <div className="flex items-center justify-between mb-6">
         <button
           onClick={() => navigate('/eng/dashboard')}
-          className="inline-flex items-center gap-1.5 text-[13px] text-gray-500 hover:text-gray-900 dark:text-obsidian-muted dark:hover:text-obsidian-fg transition-colors group"
+          className="inline-flex items-center gap-1.5 text-[13px] text-gray-500 hover:text-content-secondary dark:hover:text-content transition-colors group"
         >
           <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" /> Back to dashboard
         </button>
@@ -154,19 +154,19 @@ export function EODUpdatePage() {
                 key={s}
                 className={cn(
                   'w-8 h-1 rounded-full transition-colors',
-                  s <= step ? 'bg-brand-500 dark:bg-brand-400' : 'bg-gray-200 dark:bg-obsidian-raised',
+                  s <= step ? 'bg-brand-500 dark:bg-brand-400' : 'bg-surface-muted',
                 )}
               />
             ))}
           </div>
-          <span className="text-[11px] text-gray-500 dark:text-obsidian-muted font-medium">Step {step} of 3</span>
+          <span className="text-[11px] text-content-secondary font-medium">Step {step} of 3</span>
         </div>
       </div>
 
       {/* Card with brand-violet accent header */}
       <div className={cn(
         'rounded-2xl overflow-hidden',
-        'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}>
         {/* Accent header */}
@@ -184,17 +184,17 @@ export function EODUpdatePage() {
         {/* ─── Step 1: Task Selection ─── */}
         {step === 1 && (
           <div className="p-6">
-            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg mb-1">What did you work on today?</h2>
-            <p className="text-[13px] text-gray-500 dark:text-obsidian-muted mb-5">Select the tasks you touched and update their status.</p>
+            <h2 className="text-[15px] font-semibold text-content mb-1">What did you work on today?</h2>
+            <p className="text-[13px] text-content-secondary mb-5">Select the tasks you touched and update their status.</p>
 
             {taskEntries.length === 0 ? (
               <div className={cn(
                 'rounded-xl border-2 border-dashed py-12 text-center',
-                'border-gray-200 dark:border-obsidian-border',
-                'bg-gray-50/40 dark:bg-obsidian-bg/40',
+                'border-line',
+                'bg-gray-50/40 dark:bg-surface',
               )}>
-                <p className="text-sm text-gray-400 dark:text-obsidian-faded">No active tasks assigned to you.</p>
-                <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1">You can still submit a summary on the next step.</p>
+                <p className="text-sm text-content-muted">No active tasks assigned to you.</p>
+                <p className="text-xs text-content-muted mt-1">You can still submit a summary on the next step.</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -207,7 +207,7 @@ export function EODUpdatePage() {
                         'rounded-xl border p-3.5 transition-all',
                         task.selected
                           ? 'border-brand-300 bg-brand-50/50 dark:border-brand-500/40 dark:bg-brand-500/[0.06] shadow-soft dark:shadow-soft-dark'
-                          : 'border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel opacity-80 hover:opacity-100',
+                          : 'border-line bg-surface opacity-80 hover:opacity-100',
                       )}
                     >
                       <div className="flex items-center gap-3">
@@ -225,14 +225,14 @@ export function EODUpdatePage() {
                             >
                               {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
                             </span>
-                            <span className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{task.title}</span>
+                            <span className="text-[13px] font-medium text-content truncate">{task.title}</span>
                           </div>
-                          <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">{task.projectName}</span>
+                          <span className="text-[11px] text-content-muted">{task.projectName}</span>
                         </div>
                         {task.selected && (
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">{TASK_STATUS_LABELS[task.currentStatus as keyof typeof TASK_STATUS_LABELS]}</span>
-                            <ChevronRight size={12} className="text-gray-400 dark:text-obsidian-faded" />
+                            <span className="text-[11px] text-content-muted">{TASK_STATUS_LABELS[task.currentStatus as keyof typeof TASK_STATUS_LABELS]}</span>
+                            <ChevronRight size={12} className="text-content-muted" />
                             <Select
                               size="sm"
                               value={task.statusAfter}
@@ -256,9 +256,9 @@ export function EODUpdatePage() {
                             className={cn(
                               'w-full text-[13px] rounded-md px-3 h-9',
                               'bg-white border border-gray-200 hover:border-gray-300',
-                              'dark:bg-obsidian-raised dark:border-obsidian-border dark:hover:border-obsidian-border-strong',
-                              'text-gray-900 dark:text-obsidian-fg',
-                              'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
+                              'dark:bg-surface-raised dark:border-line dark:hover:border-line-strong',
+                              'text-content',
+                              'placeholder:text-content-muted',
                               'focus:outline-none focus:border-brand-500 dark:focus:border-brand-400',
                               'transition-colors',
                             )}
@@ -271,9 +271,9 @@ export function EODUpdatePage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100 dark:border-obsidian-border">
-              <p className="text-[13px] text-gray-500 dark:text-obsidian-muted">
-                <span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">{selectedCount}</span> task{selectedCount !== 1 ? 's' : ''} selected
+            <div className="flex items-center justify-between mt-6 pt-4 border-t border-line">
+              <p className="text-[13px] text-content-secondary">
+                <span className="font-semibold text-content tabular-nums">{selectedCount}</span> task{selectedCount !== 1 ? 's' : ''} selected
               </p>
               <Button variant="primary" size="sm" trailingIcon={<ArrowRight size={14} />} onClick={() => setStep(2)}>
                 Next
@@ -313,7 +313,7 @@ export function EODUpdatePage() {
               />
             </Field>
 
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-obsidian-border">
+            <div className="flex items-center justify-between pt-4 border-t border-line">
               <Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={14} />} onClick={() => setStep(1)}>
                 Back
               </Button>
@@ -333,26 +333,26 @@ export function EODUpdatePage() {
         {/* ─── Step 3: Review ─── */}
         {step === 3 && (
           <div className="p-6">
-            <h2 className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg mb-4">Review your update</h2>
+            <h2 className="text-[15px] font-semibold text-content mb-4">Review your update</h2>
 
             <div className={cn(
               'rounded-xl p-5 space-y-3 mb-5',
-              'bg-gray-50 border border-gray-100 dark:bg-obsidian-sunken dark:border-obsidian-border',
+              'bg-gray-50 border border-gray-100 dark:bg-surface dark:border-line',
             )}>
-              <ReviewRow label="Tasks updated" value={<span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">{selectedCount}</span>} />
-              <ReviewRow label="Summary" value={<span className="text-[13px] text-gray-900 dark:text-obsidian-fg leading-relaxed">{summary}</span>} />
+              <ReviewRow label="Tasks updated" value={<span className="font-semibold text-content tabular-nums">{selectedCount}</span>} />
+              <ReviewRow label="Summary" value={<span className="text-[13px] text-content leading-relaxed">{summary}</span>} />
               {blockers && <ReviewRow label="Blockers" value={<span className="text-[13px] text-rose-600 dark:text-rose-400 leading-relaxed">{blockers}</span>} />}
-              {plans && <ReviewRow label="Tomorrow" value={<span className="text-[13px] text-gray-900 dark:text-obsidian-fg leading-relaxed">{plans}</span>} />}
+              {plans && <ReviewRow label="Tomorrow" value={<span className="text-[13px] text-content leading-relaxed">{plans}</span>} />}
             </div>
 
             {selectedCount > 0 && (
               <div className="mb-5">
-                <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-2">Task changes</h3>
+                <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-2">Task changes</h3>
                 <div className="space-y-1.5">
                   {taskEntries.filter((t) => t.selected).map((t) => (
                     <div key={t.taskId} className="flex items-center gap-2 text-[13px]">
                       <Check size={13} className="text-emerald-500 shrink-0" />
-                      <span className="text-gray-900 dark:text-obsidian-fg truncate">{t.title}</span>
+                      <span className="text-content truncate">{t.title}</span>
                       {t.currentStatus !== t.statusAfter && (
                         <span className="text-[10px] text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-500/15 rounded px-1.5 py-0.5 shrink-0 font-medium">
                           {TASK_STATUS_LABELS[t.currentStatus as keyof typeof TASK_STATUS_LABELS]} → {TASK_STATUS_LABELS[t.statusAfter as keyof typeof TASK_STATUS_LABELS]}
@@ -376,7 +376,7 @@ export function EODUpdatePage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-obsidian-border">
+            <div className="flex items-center justify-between pt-4 border-t border-line">
               <Button variant="ghost" size="sm" leadingIcon={<ArrowLeft size={14} />} onClick={() => setStep(2)}>
                 Back
               </Button>
@@ -400,7 +400,7 @@ export function EODUpdatePage() {
 function ReviewRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2">
-      <span className="text-[11px] text-gray-500 dark:text-obsidian-muted shrink-0 uppercase tracking-wide font-medium pt-0.5 w-20">{label}</span>
+      <span className="text-[11px] text-content-secondary shrink-0 uppercase tracking-wide font-medium pt-0.5 w-20">{label}</span>
       <div className="flex-1 min-w-0">{value}</div>
     </div>
   );

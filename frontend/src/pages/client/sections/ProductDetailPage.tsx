@@ -41,7 +41,7 @@ export function ClientProductDetailPage() {
   }
   if (!product) {
     return (
-      <div className="text-center py-12 text-gray-500 dark:text-obsidian-muted">
+      <div className="text-center py-12 text-content-secondary">
         Product not found.
       </div>
     );
@@ -60,7 +60,7 @@ export function ClientProductDetailPage() {
         <div className="flex items-start gap-3 min-w-0">
           <button
             onClick={() => navigate(`/client/projects/${projectId}/products`)}
-            className="p-1.5 -ml-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-obsidian-raised text-gray-400 dark:text-obsidian-muted shrink-0 mt-0.5"
+            className="p-1.5 -ml-1.5 rounded-md hover:bg-surface-muted text-content-secondary shrink-0 mt-0.5"
             aria-label="Back to products"
           >
             <ArrowLeft size={18} />
@@ -72,11 +72,11 @@ export function ClientProductDetailPage() {
               color: accentColor ?? undefined,
             }}
           >
-            <Package size={18} className={accentColor ? '' : 'text-gray-500 dark:text-obsidian-muted'} />
+            <Package size={18} className={accentColor ? '' : 'text-content-secondary'} />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">
+              <h1 className="text-xl font-semibold tracking-tight text-content truncate">
                 {product.name}
               </h1>
               {product.status === 'PAUSED' && (
@@ -86,12 +86,12 @@ export function ClientProductDetailPage() {
               )}
             </div>
             {project?.name && (
-              <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted mt-0.5 truncate">
+              <p className="text-[11.5px] text-content-secondary mt-0.5 truncate">
                 in {project.name}
               </p>
             )}
             {product.description && (
-              <p className="text-[12.5px] text-gray-600 dark:text-obsidian-muted mt-2 max-w-2xl leading-snug">
+              <p className="text-[12.5px] text-content-secondary mt-2 max-w-2xl leading-snug">
                 {product.description}
               </p>
             )}
@@ -140,7 +140,7 @@ function Stat({
   label, value, icon, tone, sub,
 }: { label: string; value: string | number; icon: React.ReactNode; tone: 'neutral' | 'brand' | 'rose' | 'emerald'; sub?: string }) {
   const accent: Record<string, { text: string; bar: string }> = {
-    neutral: { text: 'text-gray-700 dark:text-obsidian-fg',   bar: 'bg-gray-300 dark:bg-obsidian-faded' },
+    neutral: { text: 'text-content',   bar: 'bg-gray-300 dark:bg-surface' },
     brand:   { text: 'text-brand-700 dark:text-brand-300',    bar: 'bg-brand-500' },
     rose:    { text: 'text-rose-700 dark:text-rose-300',      bar: 'bg-rose-500' },
     emerald: { text: 'text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
@@ -148,12 +148,12 @@ function Stat({
   return (
     <div className={cn(
       'relative rounded-xl border p-3 overflow-hidden',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <span className={cn('absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full', accent[tone].bar)} />
       <div className="ml-2">
-        <div className="flex items-center gap-1.5 text-gray-500 dark:text-obsidian-muted">
+        <div className="flex items-center gap-1.5 text-content-secondary">
           {icon}
           <span className="text-[10px] font-semibold uppercase tracking-[0.1em]">{label}</span>
         </div>
@@ -161,7 +161,7 @@ function Stat({
           {value}
         </p>
         {sub && (
-          <p className="mt-0.5 text-[11px] text-gray-500 dark:text-obsidian-muted">{sub}</p>
+          <p className="mt-0.5 text-[11px] text-content-secondary">{sub}</p>
         )}
       </div>
     </div>

@@ -28,10 +28,10 @@ export function ClientDocumentsPage() {
   return (
     <div className="space-y-7 animate-fade-in-down">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-content">
           Documents
         </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+        <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
           Specs, designs, contracts, runbooks, and anything else the team needs to reference on this project.
           Documents you upload here are visible to both the team and any AI agents working on this project.
         </p>

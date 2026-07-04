@@ -56,7 +56,7 @@ export const SlashMenu = forwardRef<{ onKeyDown: (props: { event: KeyboardEvent 
 
     if (items.length === 0) {
       return (
-        <div className="rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel shadow-lift dark:shadow-lift-dark px-3 py-2 text-[12px] text-gray-500 dark:text-obsidian-muted">
+        <div className="rounded-md border border-line bg-surface shadow-lift dark:shadow-lift-dark px-3 py-2 text-[12px] text-content-secondary">
           No commands match.
         </div>
       );
@@ -65,7 +65,7 @@ export const SlashMenu = forwardRef<{ onKeyDown: (props: { event: KeyboardEvent 
     return (
       <div
         role="listbox"
-        className="rounded-lg border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel shadow-lift dark:shadow-lift-dark py-1 min-w-[220px] max-h-72 overflow-y-auto"
+        className="rounded-lg border border-line bg-surface shadow-lift dark:shadow-lift-dark py-1 min-w-[220px] max-h-72 overflow-y-auto"
       >
         {items.map((item, i) => {
           const Icon = ICONS[item.iconName];
@@ -81,12 +81,12 @@ export const SlashMenu = forwardRef<{ onKeyDown: (props: { event: KeyboardEvent 
               className={cn(
                 'w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[13px]',
                 'transition-colors',
-                active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-200' : 'text-gray-700 dark:text-obsidian-fg hover:bg-gray-50 dark:hover:bg-obsidian-raised/60',
+                active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-200' : 'text-content hover:bg-surface-muted',
               )}
             >
               <span className={cn(
                 'inline-flex items-center justify-center w-6 h-6 rounded',
-                active ? 'bg-brand-500/20 text-brand-700 dark:text-brand-200' : 'bg-gray-100 dark:bg-obsidian-raised text-gray-500 dark:text-obsidian-muted',
+                active ? 'bg-brand-500/20 text-brand-700 dark:text-brand-200' : 'bg-surface-muted text-content-secondary',
               )}>
                 <Icon size={12} />
               </span>

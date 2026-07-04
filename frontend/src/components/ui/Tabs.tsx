@@ -47,7 +47,7 @@ export function Tabs<T extends string = string>({
 }: TabsProps<T>) {
   if (variant === 'pills') {
     return (
-      <div className={cn('flex items-center gap-1 p-1 rounded-lg bg-gray-100 dark:bg-obsidian-sunken', className)} role="tablist">
+      <div className={cn('flex items-center gap-1 p-1 rounded-lg bg-surface-muted', className)} role="tablist">
         {items.map((tab) => {
           const isActive = active === tab.id;
           const Icon = tab.icon;
@@ -62,8 +62,8 @@ export function Tabs<T extends string = string>({
                 'inline-flex items-center gap-2 h-8 px-3 rounded-md text-[13px] font-medium transition-colors',
                 'disabled:opacity-50 disabled:cursor-not-allowed',
                 isActive
-                  ? 'bg-white text-gray-900 shadow-soft dark:bg-obsidian-panel dark:text-obsidian-fg dark:shadow-soft-dark'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-obsidian-muted dark:hover:text-obsidian-fg',
+                  ? 'bg-white text-gray-900 shadow-soft dark:bg-surface dark:text-content dark:shadow-soft-dark'
+                  : 'text-gray-600 hover:text-content-secondary dark:hover:text-content',
               )}
             >
               {Icon && <Icon size={13} />}
@@ -73,7 +73,7 @@ export function Tabs<T extends string = string>({
                   'text-[10px] font-bold rounded-full px-1.5 py-0.5 -mr-1',
                   isActive
                     ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'bg-gray-200 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted',
+                    : 'bg-gray-200 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
                 )}>
                   {tab.count}
                 </span>
@@ -88,7 +88,7 @@ export function Tabs<T extends string = string>({
 
   // Default: underline variant
   return (
-    <div className={cn('flex items-center justify-between border-b border-gray-200 dark:border-obsidian-border', className)}>
+    <div className={cn('flex items-center justify-between border-b border-line', className)}>
       <nav className="flex gap-1" role="tablist">
         {items.map((tab) => {
           const isActive = active === tab.id;
@@ -105,7 +105,7 @@ export function Tabs<T extends string = string>({
                 'disabled:opacity-50 disabled:cursor-not-allowed',
                 isActive
                   ? 'text-brand-600 dark:text-brand-400'
-                  : 'text-gray-500 hover:text-gray-900 dark:text-obsidian-muted dark:hover:text-obsidian-fg',
+                  : 'text-gray-500 hover:text-content-secondary dark:hover:text-content',
               )}
             >
               {Icon && <Icon size={14} />}
@@ -115,7 +115,7 @@ export function Tabs<T extends string = string>({
                   'text-[10px] font-bold rounded-full px-1.5 py-0.5',
                   isActive
                     ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted',
+                    : 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
                 )}>
                   {tab.count}
                 </span>

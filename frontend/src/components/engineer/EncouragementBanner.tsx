@@ -127,7 +127,7 @@ export function EncouragementBanner({ stats, firstName }: { stats: Stats; firstN
   return (
     <div className={cn(
       'relative overflow-hidden rounded-2xl border bg-gradient-to-br',
-      'bg-white dark:bg-obsidian-panel',
+      'bg-surface',
       'p-5 shadow-soft dark:shadow-soft-dark',
       'animate-fade-in-up',
       toneStyles[msg.tone],
@@ -135,14 +135,14 @@ export function EncouragementBanner({ stats, firstName }: { stats: Stats; firstN
       <div className="flex items-start gap-4">
         <div className={cn(
           'w-11 h-11 rounded-xl flex items-center justify-center shrink-0',
-          'bg-white dark:bg-obsidian-raised ring-1',
+          'bg-surface-raised ring-1',
           iconRing[msg.tone],
         )}>
           <Icon size={20} />
         </div>
         <div className="flex-1 min-w-0 pt-0.5">
-          <h2 className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg leading-snug">{msg.title}</h2>
-          <p className="text-sm text-gray-600 dark:text-obsidian-muted mt-1 leading-relaxed">{msg.body}</p>
+          <h2 className="text-[15px] font-semibold text-content leading-snug">{msg.title}</h2>
+          <p className="text-sm text-content-secondary mt-1 leading-relaxed">{msg.body}</p>
         </div>
       </div>
     </div>

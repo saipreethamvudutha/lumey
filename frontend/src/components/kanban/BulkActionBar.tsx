@@ -168,8 +168,8 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
         // the nav's z-40 — stacking is fine because they don't overlap
         // on either viewport once positioned.
         'fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-40',
-        'rounded-xl border border-gray-200 dark:border-obsidian-border',
-        'bg-white/95 dark:bg-obsidian-panel/95 backdrop-blur-md',
+        'rounded-xl border border-line',
+        'bg-surface backdrop-blur-md',
         'shadow-pop dark:shadow-pop-dark',
         // Mobile: fill the viewport with a small inset so the bar still
         // reads as floating. Desktop: keep the legacy 420–680px range.
@@ -182,7 +182,7 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
       {/* Result banner — collapses by default, expands when user clicks the failure pill */}
       {lastResult && (lastResult.fail > 0 || lastResult.ok > 0) && (
         <div className={cn(
-          'flex items-center gap-2 px-3 py-2 text-[12px] border-b border-gray-100 dark:border-obsidian-border/60',
+          'flex items-center gap-2 px-3 py-2 text-[12px] border-b border-line/60',
           lastResult.fail === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300',
         )}>
           <AlertCircle size={13} className="shrink-0" />
@@ -201,7 +201,7 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
         </div>
       )}
       {showFailDetails && lastResult?.errors?.length ? (
-        <div className="px-3 pb-2 text-[11px] text-gray-600 dark:text-obsidian-muted">
+        <div className="px-3 pb-2 text-[11px] text-content-secondary">
           <ul className="list-disc pl-4 space-y-0.5 max-h-32 overflow-y-auto">
             {Array.from(new Set(lastResult.errors)).map((err, i) => (
               <li key={i}>{err}</li>
@@ -212,7 +212,7 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
 
       {/* Main row */}
       <div className="flex items-center gap-1 px-3 py-2.5">
-        <span className="text-[12.5px] font-semibold text-gray-900 dark:text-obsidian-fg mr-2">
+        <span className="text-[12.5px] font-semibold text-content mr-2">
           {count} selected
         </span>
         <ActionBtn icon={<CalendarIcon size={13} />} label="Sprint"   active={popover === 'sprint'}   onClick={() => setPopover(popover === 'sprint' ? null : 'sprint')}   />
@@ -221,13 +221,13 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
         <ActionBtn icon={<UserIcon size={13} />}     label="Assignee" active={popover === 'assignee'} onClick={() => setPopover(popover === 'assignee' ? null : 'assignee')} />
         <ActionBtn icon={<Layers size={13} />}       label="Epic"     active={popover === 'epic'}     onClick={() => setPopover(popover === 'epic' ? null : 'epic')}       />
         <ActionBtn icon={<Ban size={13} />}          label="Blocker"  active={popover === 'blocker'}  onClick={() => setPopover(popover === 'blocker' ? null : 'blocker')}  />
-        <span className="w-px h-5 bg-gray-200 dark:bg-obsidian-border mx-1" />
+        <span className="w-px h-5 bg-surface-muted mx-1" />
         <ActionBtn icon={<Trash2 size={13} />} label="Delete" tone="danger" onClick={handleDelete} disabled={busy} />
         <span className="ml-auto" />
         <button
           onClick={clear}
           aria-label="Clear selection"
-          className="p-1.5 rounded-md text-gray-500 hover:text-gray-700 dark:text-obsidian-muted dark:hover:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised transition-colors"
+          className="p-1.5 rounded-md text-gray-500 hover:text-content-secondary dark:hover:text-content hover:bg-surface-muted transition-colors"
           title="Clear selection (Esc)"
         >
           <X size={14} />
@@ -323,7 +323,7 @@ function ActionBtn({
           ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15'
           : active
             ? 'bg-brand-500/15 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/30'
-            : 'text-gray-700 dark:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised',
+            : 'text-content hover:bg-surface-muted',
       )}
     >
       {icon}
@@ -334,8 +334,8 @@ function ActionBtn({
 
 function PopoverList({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="border-t border-gray-100 dark:border-obsidian-border/60 max-h-64 overflow-y-auto">
-      <div className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted">{title}</div>
+    <div className="border-t border-line/60 max-h-64 overflow-y-auto">
+      <div className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-content-secondary">{title}</div>
       <div className="pb-1.5">{children}</div>
     </div>
   );
@@ -346,7 +346,7 @@ function PopoverRow({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left px-3 py-1.5 text-[13px] text-gray-700 dark:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised flex items-center gap-2"
+      className="w-full text-left px-3 py-1.5 text-[13px] text-content hover:bg-surface-muted flex items-center gap-2"
     >
       {children}
     </button>
@@ -356,20 +356,20 @@ function PopoverRow({ onClick, children }: { onClick: () => void; children: Reac
 function BlockerPopover({ onApply }: { onApply: (change: BulkChange, label: string) => Promise<void> }) {
   const [note, setNote] = useState('');
   return (
-    <div className="border-t border-gray-100 dark:border-obsidian-border/60 p-3 space-y-2">
-      <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted">Mark blocked</div>
+    <div className="border-t border-line/60 p-3 space-y-2">
+      <div className="text-[10px] uppercase tracking-wider text-content-secondary">Mark blocked</div>
       <input
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Why are these blocked? (optional, applied to all)"
         maxLength={2000}
-        className="w-full text-[12.5px] rounded-md border border-gray-300 dark:border-obsidian-border px-2 py-1.5 bg-white dark:bg-obsidian-bg text-gray-900 dark:text-obsidian-fg focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        className="w-full text-[12.5px] rounded-md border border-line-strong px-2 py-1.5 bg-surface text-content focus:outline-none focus:ring-2 focus:ring-brand-500/30"
       />
       <div className="flex gap-2 justify-end">
         <button
           type="button"
           onClick={() => onApply({ isBlocked: false }, 'Unblock')}
-          className="px-2.5 py-1.5 text-[12px] rounded-md text-gray-700 dark:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised"
+          className="px-2.5 py-1.5 text-[12px] rounded-md text-content hover:bg-surface-muted"
         >
           Unblock
         </button>

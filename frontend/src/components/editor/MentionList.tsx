@@ -44,7 +44,7 @@ export const MentionList = forwardRef<{ onKeyDown: (props: { event: KeyboardEven
 
     if (items.length === 0) {
       return (
-        <div className="rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel shadow-lift dark:shadow-lift-dark px-3 py-2 text-[12px] text-gray-500 dark:text-obsidian-muted">
+        <div className="rounded-md border border-line bg-surface shadow-lift dark:shadow-lift-dark px-3 py-2 text-[12px] text-content-secondary">
           No matches in this project.
         </div>
       );
@@ -53,7 +53,7 @@ export const MentionList = forwardRef<{ onKeyDown: (props: { event: KeyboardEven
     return (
       <div
         role="listbox"
-        className="rounded-lg border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel shadow-lift dark:shadow-lift-dark py-1 min-w-[220px] max-h-64 overflow-y-auto"
+        className="rounded-lg border border-line bg-surface shadow-lift dark:shadow-lift-dark py-1 min-w-[220px] max-h-64 overflow-y-auto"
       >
         {items.map((item, i) => {
           const initials = item.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -68,7 +68,7 @@ export const MentionList = forwardRef<{ onKeyDown: (props: { event: KeyboardEven
               onClick={() => command({ id: item.id, label: item.name })}
               className={cn(
                 'w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[13px]',
-                active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-200' : 'text-gray-700 dark:text-obsidian-fg hover:bg-gray-50 dark:hover:bg-obsidian-raised/60',
+                active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-200' : 'text-content hover:bg-surface-muted',
               )}
             >
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-500/15 ring-1 ring-brand-500/25 text-[10px] font-semibold text-brand-700 dark:text-brand-300 shrink-0">
@@ -77,7 +77,7 @@ export const MentionList = forwardRef<{ onKeyDown: (props: { event: KeyboardEven
               <span className="min-w-0 flex-1 truncate">
                 {item.name}
                 {item.email && (
-                  <span className="ml-1.5 text-[11px] text-gray-400 dark:text-obsidian-faded font-mono">
+                  <span className="ml-1.5 text-[11px] text-content-muted font-mono">
                     {item.email.split('@')[0]}
                   </span>
                 )}

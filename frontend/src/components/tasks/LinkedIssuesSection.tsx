@@ -40,7 +40,7 @@ const GROUP_DEFS: Array<{
 const TONE_CHIP: Record<'rose' | 'amber' | 'gray' | 'brand', string> = {
   rose:  'bg-rose-500/12 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
   amber: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/25',
-  gray:  'bg-gray-500/10 text-gray-700 dark:text-obsidian-fg ring-1 ring-gray-500/15',
+  gray:  'bg-gray-500/10 text-content ring-1 ring-gray-500/15',
   brand: 'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/25',
 };
 
@@ -49,8 +49,8 @@ const PRIO_DOT: Record<string, string> = {
 };
 
 const STATUS_DOT: Record<string, string> = {
-  BACKLOG:     'bg-gray-400 dark:bg-obsidian-faded',
-  TODO:        'bg-gray-500 dark:bg-obsidian-muted',
+  BACKLOG:     'bg-gray-400 dark:bg-surface',
+  TODO:        'bg-gray-500 dark:bg-surface-muted',
   IN_PROGRESS: 'bg-info-500',
   IN_REVIEW:   'bg-warning-500',
   DONE:        'bg-success-500',
@@ -102,11 +102,11 @@ export function LinkedIssuesSection({
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted flex items-center gap-1.5">
+        <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary flex items-center gap-1.5">
           <Link2 size={11} />
           Linked Issues
           {totalLinks > 0 && (
-            <span className="text-gray-400 dark:text-obsidian-faded font-normal">· {totalLinks}</span>
+            <span className="text-content-muted font-normal">· {totalLinks}</span>
           )}
         </label>
         <Can permissions={['task.edit_any', 'task.edit_own']}>
@@ -116,8 +116,8 @@ export function LinkedIssuesSection({
               onClick={() => setPicker({ type: 'BLOCKS' })}
               className={cn(
                 'text-[11px] font-medium px-2 py-0.5 rounded-md flex items-center gap-1',
-                'border border-gray-200 dark:border-obsidian-border',
-                'text-gray-600 dark:text-obsidian-muted',
+                'border border-line',
+                'text-content-secondary',
                 'hover:border-brand-500/50 hover:text-brand-700 dark:hover:text-brand-300',
                 'transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
               )}
@@ -143,12 +143,12 @@ export function LinkedIssuesSection({
 
       {isLoading ? (
         <div className="space-y-1.5 mt-2">
-          <div className="h-7 rounded-md bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse" />
-          <div className="h-7 rounded-md bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse" />
+          <div className="h-7 rounded-md bg-surface-muted animate-pulse" />
+          <div className="h-7 rounded-md bg-surface-muted animate-pulse" />
         </div>
       ) : !data || totalLinks === 0 ? (
         !picker && (
-          <p className="text-[12px] italic text-gray-400 dark:text-obsidian-faded mt-2">
+          <p className="text-[12px] italic text-content-muted mt-2">
             No linked issues yet.
           </p>
         )
@@ -192,24 +192,24 @@ function LinkRow({
   onRemove: () => void;
 }) {
   return (
-    <li className="group flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-md hover:bg-gray-50 dark:hover:bg-obsidian-raised/40 transition-colors">
+    <li className="group flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-md hover:bg-surface-muted transition-colors">
       <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', STATUS_DOT[link.status] ?? STATUS_DOT.TODO)} aria-label={`Status ${link.status}`} />
       <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', PRIO_DOT[link.priority] ?? PRIO_DOT.P2)} aria-label={`Priority ${link.priority}`} />
-      <code className="text-[10px] font-mono tabular-nums text-gray-400 dark:text-obsidian-faded shrink-0">
+      <code className="text-[10px] font-mono tabular-nums text-content-muted shrink-0">
         #{link.taskNumber}
       </code>
       {onClick ? (
         <button
           type="button"
           onClick={() => onClick(link.taskId)}
-          className="flex-1 min-w-0 text-left text-[12.5px] text-gray-800 dark:text-obsidian-fg truncate hover:text-brand-700 dark:hover:text-brand-300"
+          className="flex-1 min-w-0 text-left text-[12.5px] text-content truncate hover:text-brand-700 dark:hover:text-brand-300"
         >
           {link.title}
         </button>
       ) : (
         <a
           href={taskHref(link.taskId)}
-          className="flex-1 min-w-0 text-[12.5px] text-gray-800 dark:text-obsidian-fg truncate hover:text-brand-700 dark:hover:text-brand-300"
+          className="flex-1 min-w-0 text-[12.5px] text-content truncate hover:text-brand-700 dark:hover:text-brand-300"
         >
           {link.title}
         </a>
@@ -223,7 +223,7 @@ function LinkRow({
         <button
           type="button"
           onClick={onRemove}
-          className="p-1 rounded text-gray-400 dark:text-obsidian-faded hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 transition-opacity shrink-0"
+          className="p-1 rounded text-content-muted hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 transition-opacity shrink-0"
           aria-label="Remove link"
           title="Remove link"
         >
@@ -299,7 +299,7 @@ function LinkPicker({
         <select
           value={type}
           onChange={(e) => setType(e.target.value as TaskLinkType)}
-          className="text-[12px] px-2 py-1 rounded bg-white dark:bg-obsidian-bg border border-gray-200 dark:border-obsidian-border text-gray-800 dark:text-obsidian-fg focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+          className="text-[12px] px-2 py-1 rounded bg-surface border border-line text-content focus:outline-none focus:ring-2 focus:ring-brand-500/40"
         >
           <option value="BLOCKS">Blocks</option>
           <option value="RELATES_TO">Relates to</option>
@@ -308,7 +308,7 @@ function LinkPicker({
         <button
           type="button"
           onClick={onCancel}
-          className="ml-auto p-1 rounded text-gray-400 dark:text-obsidian-faded hover:bg-gray-200 dark:hover:bg-obsidian-border hover:text-gray-700 dark:hover:text-obsidian-fg"
+          className="ml-auto p-1 rounded text-content-muted hover:bg-surface-muted hover:text-content"
           aria-label="Cancel adding link"
         >
           <X size={12} />
@@ -316,7 +316,7 @@ function LinkPicker({
       </div>
 
       <div className="relative">
-        <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-obsidian-faded pointer-events-none" />
+        <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-muted pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -324,7 +324,7 @@ function LinkPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="w-full bg-white dark:bg-obsidian-bg border border-gray-200 dark:border-obsidian-border rounded pl-7 pr-2 py-1.5 text-[12.5px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 dark:placeholder:text-obsidian-faded focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+          className="w-full bg-surface border border-line rounded pl-7 pr-2 py-1.5 text-[12.5px] text-content placeholder:text-content-muted focus:outline-none focus:ring-2 focus:ring-brand-500/40"
           aria-label="Search tasks to link"
         />
         {searching && (
@@ -333,7 +333,7 @@ function LinkPicker({
       </div>
 
       {results.length > 0 && (
-        <ul role="listbox" className="rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-bg max-h-56 overflow-y-auto">
+        <ul role="listbox" className="rounded-md border border-line bg-surface max-h-56 overflow-y-auto">
           {results.map((r, idx) => {
             const active = idx === highlighted;
             return (
@@ -349,9 +349,9 @@ function LinkPicker({
                 )}
               >
                 <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', PRIO_DOT[r.priority] ?? PRIO_DOT.P2)} />
-                <code className="font-mono tabular-nums text-gray-400 dark:text-obsidian-faded shrink-0">#{r.taskNumber}</code>
-                <span className="flex-1 truncate text-gray-800 dark:text-obsidian-fg">{r.title}</span>
-                <span className="text-[10px] text-gray-400 dark:text-obsidian-faded shrink-0">{r.status}</span>
+                <code className="font-mono tabular-nums text-content-muted shrink-0">#{r.taskNumber}</code>
+                <span className="flex-1 truncate text-content">{r.title}</span>
+                <span className="text-[10px] text-content-muted shrink-0">{r.status}</span>
               </li>
             );
           })}
@@ -359,7 +359,7 @@ function LinkPicker({
       )}
 
       {!searching && results.length === 0 && query.trim().length > 0 && (
-        <p className="text-[11px] text-gray-500 dark:text-obsidian-muted italic px-1">No matches in this project.</p>
+        <p className="text-[11px] text-content-secondary italic px-1">No matches in this project.</p>
       )}
 
       {error && (
@@ -367,7 +367,7 @@ function LinkPicker({
       )}
 
       {isPending && (
-        <p className="text-[11px] text-gray-500 dark:text-obsidian-muted italic px-1">Creating link…</p>
+        <p className="text-[11px] text-content-secondary italic px-1">Creating link…</p>
       )}
     </div>
   );

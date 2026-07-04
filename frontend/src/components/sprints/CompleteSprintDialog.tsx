@@ -151,7 +151,7 @@ export function CompleteSprintDialog({ open, onClose, sprint, projectId }: Compl
       <div className="space-y-5">
         {/* Retro */}
         <section>
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-2">
+          <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-2">
             Retro
           </h3>
           <div className="grid grid-cols-1 gap-3">
@@ -188,7 +188,7 @@ export function CompleteSprintDialog({ open, onClose, sprint, projectId }: Compl
         {/* Carry-over picker */}
         <section>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
               Carry over incomplete tasks
             </h3>
             {incomplete.length > 0 && (
@@ -203,19 +203,19 @@ export function CompleteSprintDialog({ open, onClose, sprint, projectId }: Compl
           </div>
 
           {incomplete.length === 0 ? (
-            <p className="text-[12px] text-gray-500 dark:text-obsidian-muted italic">
+            <p className="text-[12px] text-content-secondary italic">
               All tasks in this sprint are done — nothing to carry over.
             </p>
           ) : (
             <>
-              <div className="rounded-lg border border-gray-200 dark:border-obsidian-border bg-gray-50/40 dark:bg-obsidian-sunken/30 max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-obsidian-border/60">
+              <div className="rounded-lg border border-line bg-gray-50/40 dark:bg-surface max-h-56 overflow-y-auto divide-y divide-line/60">
                 {incomplete.map((t) => {
                   const checked = carryOverIds.has(t.id);
                   return (
                     <label
                       key={t.id}
                       className={cn(
-                        'flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-obsidian-raised/40',
+                        'flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-surface-muted',
                         checked && 'bg-brand-500/[0.05]',
                       )}
                     >
@@ -225,17 +225,17 @@ export function CompleteSprintDialog({ open, onClose, sprint, projectId }: Compl
                         onChange={() => toggle(t.id)}
                         className="w-3.5 h-3.5 rounded text-brand-600 accent-brand-600 shrink-0"
                       />
-                      <code className="text-[10px] font-mono tabular-nums text-gray-400 dark:text-obsidian-faded shrink-0">
+                      <code className="text-[10px] font-mono tabular-nums text-content-muted shrink-0">
                         #{t.taskNumber}
                       </code>
-                      <span className="flex-1 truncate text-[12.5px] text-gray-800 dark:text-obsidian-fg">
+                      <span className="flex-1 truncate text-[12.5px] text-content">
                         {t.title}
                       </span>
-                      <span className="text-[10px] uppercase tracking-wider text-gray-400 dark:text-obsidian-faded shrink-0">
+                      <span className="text-[10px] uppercase tracking-wider text-content-muted shrink-0">
                         {t.status.replace('_', ' ')}
                       </span>
                       {t.storyPoints != null && (
-                        <span className="text-[10px] font-mono tabular-nums text-gray-400 dark:text-obsidian-faded shrink-0">
+                        <span className="text-[10px] font-mono tabular-nums text-content-muted shrink-0">
                           {t.storyPoints}pt
                         </span>
                       )}
@@ -246,19 +246,19 @@ export function CompleteSprintDialog({ open, onClose, sprint, projectId }: Compl
 
               {!noneChecked && (
                 <div className="mt-3 flex items-center gap-2 text-[12px]">
-                  <span className="text-gray-500 dark:text-obsidian-muted">Move to</span>
+                  <span className="text-content-secondary">Move to</span>
                   <select
                     value={target}
                     onChange={(e) => setTarget(e.target.value)}
-                    className="px-2 py-1 rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-bg text-gray-800 dark:text-obsidian-fg focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                    className="px-2 py-1 rounded border border-line bg-surface text-content focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                   >
                     <option value="backlog">Backlog</option>
                     {otherSprints.map((s: any) => (
                       <option key={s.id} value={s.id}>{s.name}{s.status === 'ACTIVE' ? ' (active)' : ''}</option>
                     ))}
                   </select>
-                  <ArrowRight size={12} className="text-gray-400 dark:text-obsidian-faded" />
-                  <span className="text-gray-700 dark:text-obsidian-fg font-medium tabular-nums">
+                  <ArrowRight size={12} className="text-content-muted" />
+                  <span className="text-content font-medium tabular-nums">
                     {carryOverIds.size} {carryOverIds.size === 1 ? 'task' : 'tasks'}
                   </span>
                 </div>

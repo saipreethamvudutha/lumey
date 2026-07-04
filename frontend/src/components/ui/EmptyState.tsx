@@ -31,16 +31,16 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, var
       variant === 'panel'
         ? cn(
             'rounded-2xl border-2 border-dashed py-14 px-6',
-            'border-gray-200 dark:border-obsidian-border',
-            'bg-white/40 dark:bg-obsidian-panel/40',
+            'border-line',
+            'bg-surface',
           )
         : 'py-12 px-6',
       className,
     )}>
-      <Icon size={36} strokeWidth={1.5} className="text-gray-300 dark:text-obsidian-faded mb-3" />
-      <h3 className="text-sm font-medium text-gray-700 dark:text-obsidian-fg">{title}</h3>
+      <Icon size={36} strokeWidth={1.5} className="text-content-muted mb-3" />
+      <h3 className="text-sm font-medium text-content">{title}</h3>
       {description && (
-        <p className="text-xs text-gray-500 dark:text-obsidian-muted max-w-sm mt-1.5 leading-relaxed">{description}</p>
+        <p className="text-xs text-content-secondary max-w-sm mt-1.5 leading-relaxed">{description}</p>
       )}
       {action && (
         <Button

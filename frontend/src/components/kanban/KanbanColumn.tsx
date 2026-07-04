@@ -76,7 +76,7 @@ interface KanbanColumnProps {
 // Status → accent colour for the column count pill. Keeps each column visually
 // distinct so the eye can scan the board horizontally without reading labels.
 const STATUS_TONE: Record<string, { dot: string; pill: string }> = {
-  BACKLOG:     { dot: 'bg-gray-400 dark:bg-obsidian-faded', pill: 'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted' },
+  BACKLOG:     { dot: 'bg-gray-400 dark:bg-surface', pill: 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary' },
   TODO:        { dot: 'bg-blue-500',      pill: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' },
   IN_PROGRESS: { dot: 'bg-brand-500',     pill: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   IN_REVIEW:   { dot: 'bg-amber-500',     pill: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -137,7 +137,7 @@ export function KanbanColumn({
           className={cn(
             'group/colhdr flex items-center gap-2 min-w-0 rounded-md px-1.5 py-1 -ml-1.5 transition-colors',
             onToggleCollapse
-              ? 'hover:bg-gray-100 dark:hover:bg-obsidian-raised/70 cursor-pointer active:bg-gray-200 dark:active:bg-obsidian-raised'
+              ? 'hover:bg-surface-muted cursor-pointer active:bg-gray-200 dark:active:bg-surface-raised'
               : 'cursor-default',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
           )}
@@ -148,7 +148,7 @@ export function KanbanColumn({
               // Brighter idle colour + an extra hover step so the chevron
               // shows it's interactive. Larger size (13px) makes it
               // discoverable at a glance.
-              'text-gray-500 dark:text-obsidian-muted',
+              'text-content-secondary',
               'group-hover/colhdr:text-brand-600 dark:group-hover/colhdr:text-brand-300',
             )}>
               {collapsed
@@ -157,7 +157,7 @@ export function KanbanColumn({
             </span>
           )}
           <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', tone.dot)} />
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted truncate">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary truncate">
             {title}
           </h3>
           <span
@@ -198,7 +198,7 @@ export function KanbanColumn({
                   selectAllPending && 'opacity-50 cursor-wait',
                   allSelected
                     ? 'text-brand-600 hover:text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10'
-                    : 'text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:text-obsidian-faded dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
+                    : 'text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:text-content-muted dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
                 )}
               >
                 {allSelected ? <CheckSquare size={14} /> : <Square size={14} />}
@@ -212,7 +212,7 @@ export function KanbanColumn({
               className={cn(
                 'inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors',
                 'text-gray-400 hover:text-brand-600 hover:bg-brand-50',
-                'dark:text-obsidian-faded dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
+                'dark:text-content-muted dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
               )}
               aria-label={quickAddLabel}
             >
@@ -252,14 +252,14 @@ export function KanbanColumn({
               ),
           canMove && isOver
             ? 'bg-brand-50 border-brand-300 dark:bg-brand-500/[0.06] dark:border-brand-500/40 ring-2 ring-brand-400/30'
-            : 'bg-gray-50/40 dark:bg-obsidian-bg/40',
+            : 'bg-gray-50/40 dark:bg-surface',
         )}
       >
         {collapsed ? (
           // Collapsed visual: a thin dashed strip + the count. Stays a
           // drop target so a teammate dragging to (say) Done doesn't have
           // to expand it first.
-          <span className="text-[10px] text-gray-400 dark:text-obsidian-faded italic">
+          <span className="text-[10px] text-content-muted italic">
             {wipCount} {wipCount === 1 ? 'task' : 'tasks'} hidden — click to expand
           </span>
         ) : (
@@ -280,7 +280,7 @@ export function KanbanColumn({
 
             {/* Empty state — gentle prompt, not a wall of text */}
             {tasks.length === 0 && (
-              <div className="py-8 flex flex-col items-center gap-1.5 text-gray-300 dark:text-obsidian-faded">
+              <div className="py-8 flex flex-col items-center gap-1.5 text-content-muted">
                 <Inbox size={20} strokeWidth={1.5} />
                 <span className="text-[10px]">No tasks</span>
               </div>

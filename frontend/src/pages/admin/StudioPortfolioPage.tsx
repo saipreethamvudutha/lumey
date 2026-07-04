@@ -83,16 +83,16 @@ export function StudioPortfolioPage() {
       {/* ─── Header ─── */}
       <div className="flex items-end justify-between gap-4 animate-fade-in-down">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-content-muted">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-content">
             {greeting},{' '}
             <span className="bg-gradient-to-r from-brand-500 to-brand-300 bg-clip-text text-transparent">
               {firstName}
             </span>
           </h1>
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted mt-1.5">
+          <p className="text-sm text-content-secondary mt-1.5">
             Studio portfolio — {metrics.totalActive} of {metrics.totalProducts} products are sprinting today.
           </p>
         </div>
@@ -171,14 +171,14 @@ function Stat({
   return (
     <div className={cn(
       'flex flex-col gap-0.5 px-3 py-2 rounded-lg border min-w-[88px]',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       tone === 'highlight' && 'border-orange-300/40 dark:border-orange-500/25 bg-orange-50/40 dark:bg-orange-500/[0.04]',
     )}>
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-faded">
+      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-content-muted">
         {icon}
         {label}
       </div>
-      <div className="text-base font-semibold tabular-nums text-gray-900 dark:text-obsidian-fg">
+      <div className="text-base font-semibold tabular-nums text-content">
         {value}
       </div>
     </div>
@@ -201,14 +201,14 @@ function Section({
           'inline-block text-[9px] font-bold uppercase tracking-[0.18em] px-1.5 py-0.5 rounded',
           accent
             ? 'text-brand-600 dark:text-brand-300 bg-brand-500/10 ring-1 ring-brand-500/20'
-            : 'text-gray-500 dark:text-obsidian-muted bg-gray-100 dark:bg-obsidian-raised',
+            : 'text-content-secondary bg-surface-muted',
         )}>
           {eyebrow}
         </span>
-        <h2 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h2 className="text-[15px] font-semibold tracking-tight text-content">
           {title}
         </h2>
-        <span className="text-[11px] text-gray-400 dark:text-obsidian-faded truncate hidden md:inline">
+        <span className="text-[11px] text-content-muted truncate hidden md:inline">
           {subtitle}
         </span>
       </div>

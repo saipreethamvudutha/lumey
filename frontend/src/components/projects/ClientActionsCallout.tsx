@@ -64,17 +64,17 @@ export function ClientActionsCallout({ projectId }: Props) {
 function ClientActionRow({ item }: { item: ClientActionItem }) {
   const baseClass = cn(
     'flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px]',
-    'bg-white/60 dark:bg-obsidian-panel/60',
+    'bg-surface',
     'border border-transparent',
   );
 
   const inner = (
     <>
-      <ActionIcon kind={item.kind} className="shrink-0 text-gray-500 dark:text-obsidian-muted" />
-      <span className="flex-1 min-w-0 truncate text-gray-900 dark:text-obsidian-fg font-medium">
+      <ActionIcon kind={item.kind} className="shrink-0 text-content-secondary" />
+      <span className="flex-1 min-w-0 truncate text-content font-medium">
         {item.title}
       </span>
-      <span className="shrink-0 text-[11px] text-gray-500 dark:text-obsidian-muted tabular-nums">
+      <span className="shrink-0 text-[11px] text-content-secondary tabular-nums">
         {labelFor(item)}
       </span>
     </>
@@ -91,14 +91,14 @@ function ClientActionRow({ item }: { item: ClientActionItem }) {
           className={cn(
             baseClass,
             'group hover:bg-white hover:border-gray-200',
-            'dark:hover:bg-obsidian-panel dark:hover:border-obsidian-border',
+            'dark:hover:bg-surface-muted dark:hover:border-line',
             'transition-colors',
           )}
         >
           {inner}
           <ChevronRight
             size={14}
-            className="shrink-0 text-gray-400 dark:text-obsidian-faded group-hover:translate-x-0.5 transition-transform"
+            className="shrink-0 text-content-muted group-hover:translate-x-0.5 transition-transform"
           />
         </a>
       </li>

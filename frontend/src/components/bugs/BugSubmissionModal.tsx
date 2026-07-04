@@ -176,10 +176,10 @@ export function BugSubmissionModal({
             <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400" />
           </div>
           <div>
-            <p className="text-[14px] font-semibold text-gray-900 dark:text-obsidian-fg">
+            <p className="text-[14px] font-semibold text-content">
               Your bug report landed in the team's backlog.
             </p>
-            <p className="text-[12.5px] text-gray-500 dark:text-obsidian-muted mt-1 leading-relaxed">
+            <p className="text-[12.5px] text-content-secondary mt-1 leading-relaxed">
               It'll appear with a <span className="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold"><BugIcon size={9} /> Bug</span> badge and a <span className="text-[10px] font-semibold uppercase tracking-wider">{severity}</span> severity. The team will follow up on the task.
             </p>
           </div>
@@ -300,7 +300,7 @@ export function BugSubmissionModal({
           </div>
         )}
 
-        <p className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+        <p className="text-[11px] text-content-muted">
           {valid
             ? 'Looks good — submit drops this into the team\'s backlog.'
             : 'A title, the repro steps, and either expected OR actual are required.'}

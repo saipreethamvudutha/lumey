@@ -42,7 +42,7 @@ import { formatRelative } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 
 const STATUS: Record<RunStatus, { label: string; dot: string; text: string }> = {
-  QUEUED: { label: 'Queued', dot: 'bg-gray-400', text: 'text-gray-500 dark:text-obsidian-muted' },
+  QUEUED: { label: 'Queued', dot: 'bg-gray-400', text: 'text-content-secondary' },
   RUNNING: { label: 'Running', dot: 'bg-blue-500 animate-pulse', text: 'text-blue-600 dark:text-blue-400' },
   PAUSED: { label: 'Paused', dot: 'bg-indigo-400', text: 'text-indigo-600 dark:text-indigo-400' },
   AWAITING_REVIEW: { label: 'Awaiting review', dot: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' },
@@ -50,7 +50,7 @@ const STATUS: Record<RunStatus, { label: string; dot: string; text: string }> = 
   BLOCKED: { label: 'Blocked', dot: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400' },
   SUCCEEDED: { label: 'Succeeded', dot: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' },
   FAILED: { label: 'Failed', dot: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400' },
-  CANCELLED: { label: 'Cancelled', dot: 'bg-gray-400', text: 'text-gray-500 dark:text-obsidian-muted' },
+  CANCELLED: { label: 'Cancelled', dot: 'bg-gray-400', text: 'text-content-secondary' },
 };
 
 const STEP_ICON: Record<string, typeof ListChecks> = {
@@ -110,7 +110,7 @@ function ClarificationPanel({ taskId, runId }: { taskId: string; runId: string }
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-amber-600 dark:text-amber-400">
             Agent needs your input
           </p>
-          <p className="mt-0.5 whitespace-pre-wrap text-[12px] text-gray-800 dark:text-obsidian-fg">{pending.question}</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-[12px] text-content">{pending.question}</p>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -119,7 +119,7 @@ function ClarificationPanel({ taskId, runId }: { taskId: string; runId: string }
             }}
             rows={2}
             placeholder="Type your answer… (⌘/Ctrl+Enter to send)"
-            className="mt-2 w-full resize-y rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[12px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+            className="mt-2 w-full resize-y rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
           />
           <div className="mt-1.5 flex justify-end">
             <Button size="xs" variant="primary" loading={answer.isPending} disabled={!text.trim()} onClick={send}>
@@ -153,12 +153,12 @@ function ApprovalPanel({ taskId, runId }: { taskId: string; runId: string }) {
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-blue-600 dark:text-blue-400">
             Approval needed
           </p>
-          <p className="mt-0.5 text-[12px] text-gray-800 dark:text-obsidian-fg">{pending.summary}</p>
+          <p className="mt-0.5 text-[12px] text-content">{pending.summary}</p>
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (optional; sent to the agent on reject)"
-            className="mt-2 w-full rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[12px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+            className="mt-2 w-full rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
           />
           <div className="mt-1.5 flex justify-end gap-2">
             <Button
@@ -210,7 +210,7 @@ function RunRow({
   const shownStatus = liveStatus ?? run.status;
 
   return (
-    <div className="rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised">
+    <div className="rounded-md border border-line bg-surface-raised">
       <button
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-white/[0.02] rounded-md"
@@ -222,13 +222,13 @@ function RunRow({
             <Radio size={10} className="animate-pulse" /> live
           </span>
         )}
-        <span className="ml-auto text-[11px] text-gray-400 dark:text-obsidian-muted">
+        <span className="ml-auto text-[11px] text-content-secondary">
           {formatRelative(run.createdAt)}
         </span>
       </button>
 
       {open && (
-        <div className="px-3 pb-3 pt-1 border-t border-gray-100 dark:border-obsidian-border">
+        <div className="px-3 pb-3 pt-1 border-t border-line">
           {isLoading ? (
             <div className="h-4 mt-2 w-32 bg-gray-100 dark:bg-white/[0.04] rounded animate-pulse" />
           ) : detail ? (
@@ -236,13 +236,13 @@ function RunRow({
               {/* Run header — the control-plane summary line: model + duration.
                   Status lives in the pill above; the panels below carry policy,
                   SDLC, receipt, and the raw transcript. */}
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-gray-200 dark:border-obsidian-border bg-gray-50/70 dark:bg-white/[0.02] px-2.5 py-1.5 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-obsidian-muted">
-                  <Cpu size={12} className="text-gray-400 dark:text-obsidian-faded" />
-                  <span className="font-mono text-gray-800 dark:text-obsidian-fg">{detail.model ?? 'no model'}</span>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-line bg-gray-50/70 dark:bg-white/[0.02] px-2.5 py-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-content-secondary">
+                  <Cpu size={12} className="text-content-muted" />
+                  <span className="font-mono text-content">{detail.model ?? 'no model'}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-obsidian-muted">
-                  <Clock size={12} className="text-gray-400 dark:text-obsidian-faded" />
+                <span className="inline-flex items-center gap-1.5 text-content-secondary">
+                  <Clock size={12} className="text-content-muted" />
                   {runDuration(detail.startedAt, detail.endedAt, active)}
                 </span>
               </div>
@@ -252,11 +252,11 @@ function RunRow({
                   const Icon = STEP_ICON[step.type] ?? Wrench;
                   return (
                     <li key={step.id} className="flex items-start gap-2 text-[12px]">
-                      <Icon size={13} className="mt-0.5 shrink-0 text-gray-400 dark:text-obsidian-muted" />
+                      <Icon size={13} className="mt-0.5 shrink-0 text-content-secondary" />
                       <div className="min-w-0">
-                        <span className="text-gray-800 dark:text-obsidian-fg">{step.title}</span>
+                        <span className="text-content">{step.title}</span>
                         {step.detail && (
-                          <span className="block text-[11px] text-gray-400 dark:text-obsidian-muted">
+                          <span className="block text-[11px] text-content-secondary">
                             {step.detail}
                           </span>
                         )}
@@ -266,7 +266,7 @@ function RunRow({
                 })}
               </ol>
               {detail.summary && (
-                <p className="mt-2 text-[11px] italic text-gray-500 dark:text-obsidian-muted">
+                <p className="mt-2 text-[11px] italic text-content-secondary">
                   {detail.summary}
                 </p>
               )}
@@ -340,7 +340,7 @@ export function RunsSection({ taskId }: { taskId: string }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <h3 className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+        <h3 className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
           <Bot size={11} />
           Agent runs
         </h3>
@@ -358,9 +358,9 @@ export function RunsSection({ taskId }: { taskId: string }) {
       {startError && <p className="mb-2 text-[11px] text-rose-500">{startError}</p>}
 
       {isLoading ? (
-        <div className="h-9 bg-gray-100 dark:bg-obsidian-raised rounded animate-pulse" />
+        <div className="h-9 bg-surface-muted rounded animate-pulse" />
       ) : !runs || runs.length === 0 ? (
-        <p className="text-[12px] text-gray-400 dark:text-obsidian-muted">
+        <p className="text-[12px] text-content-secondary">
           No runs yet. Dispatch an agent to start one.
         </p>
       ) : (

@@ -46,10 +46,10 @@ export function ClientDecisionsPage() {
   return (
     <div className="space-y-7 animate-fade-in-down">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-content">
           Decisions
         </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+        <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
           Architectural and product choices that shaped this project — what was decided, the reasoning, and what alternatives were weighed.
         </p>
       </header>
@@ -80,13 +80,13 @@ function DecisionCard({ decision }: { decision: any }) {
   const statusColor =
     decision.status === 'ACCEPTED' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
     : decision.status === 'REJECTED' ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-    : decision.status === 'SUPERSEDED' ? 'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted'
+    : decision.status === 'SUPERSEDED' ? 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary'
     : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
 
   return (
     <div className={cn(
       'rounded-2xl border p-6',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-start gap-4">
@@ -95,7 +95,7 @@ function DecisionCard({ decision }: { decision: any }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg leading-snug">
+            <h3 className="text-[15px] font-semibold text-content leading-snug">
               {decision.title}
             </h3>
             {decision.status && (
@@ -108,7 +108,7 @@ function DecisionCard({ decision }: { decision: any }) {
             )}
           </div>
 
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-500 dark:text-obsidian-muted">
+          <div className="mt-1 flex items-center gap-2 text-[11px] text-content-secondary">
             <span>{formatDate(decision.createdAt)}</span>
             {decision.tags?.length > 0 && (
               <>
@@ -117,7 +117,7 @@ function DecisionCard({ decision }: { decision: any }) {
                   {decision.tags.map((tag: string) => (
                     <span
                       key={tag}
-                      className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised text-gray-600 dark:text-obsidian-muted text-[10px] font-medium"
+                      className="px-1.5 py-0.5 rounded bg-surface-muted text-content-secondary text-[10px] font-medium"
                     >
                       {tag}
                     </span>
@@ -129,10 +129,10 @@ function DecisionCard({ decision }: { decision: any }) {
 
           {decision.rationale && (
             <div className="mt-3">
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-1">
+              <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-1">
                 Rationale
               </h4>
-              <p className="text-[13px] text-gray-700 dark:text-obsidian-muted leading-relaxed whitespace-pre-wrap">
+              <p className="text-[13px] text-content-secondary leading-relaxed whitespace-pre-wrap">
                 {decision.rationale}
               </p>
             </div>
@@ -140,10 +140,10 @@ function DecisionCard({ decision }: { decision: any }) {
 
           {decision.alternatives && (
             <div className="mt-3">
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-1">
+              <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-1">
                 Alternatives considered
               </h4>
-              <p className="text-[13px] text-gray-700 dark:text-obsidian-muted leading-relaxed whitespace-pre-wrap">
+              <p className="text-[13px] text-content-secondary leading-relaxed whitespace-pre-wrap">
                 {decision.alternatives}
               </p>
             </div>
@@ -156,12 +156,12 @@ function DecisionCard({ decision }: { decision: any }) {
 
 function EmptyState() {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-gray-200 dark:border-obsidian-border bg-white/40 dark:bg-obsidian-sunken/40 px-6 py-12 text-center">
+    <div className="rounded-2xl border-2 border-dashed border-line bg-surface px-6 py-12 text-center">
       <div className="inline-flex w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/10 items-center justify-center mb-3">
         <Lightbulb size={18} className="text-brand-600 dark:text-brand-400" />
       </div>
-      <p className="text-sm font-medium text-gray-900 dark:text-obsidian-fg">No decisions recorded yet</p>
-      <p className="mt-1.5 text-[12px] text-gray-500 dark:text-obsidian-muted max-w-md mx-auto">
+      <p className="text-sm font-medium text-content">No decisions recorded yet</p>
+      <p className="mt-1.5 text-[12px] text-content-secondary max-w-md mx-auto">
         Decisions show up here whenever the team chooses between architectural or product alternatives — you'll see the reasoning, what else was considered, and the current status.
       </p>
     </div>
@@ -173,20 +173,20 @@ function EmptyState() {
 // aren't shared with them. Anything else is treated as transient.
 function AccessState({ forbidden }: { forbidden: boolean }) {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-gray-200 dark:border-obsidian-border bg-white/40 dark:bg-obsidian-sunken/40 px-6 py-12 text-center">
-      <div className="inline-flex w-10 h-10 rounded-xl bg-gray-100 dark:bg-obsidian-raised items-center justify-center mb-3">
-        <Lightbulb size={18} className="text-gray-500 dark:text-obsidian-muted" />
+    <div className="rounded-2xl border-2 border-dashed border-line bg-surface px-6 py-12 text-center">
+      <div className="inline-flex w-10 h-10 rounded-xl bg-surface-muted items-center justify-center mb-3">
+        <Lightbulb size={18} className="text-content-secondary" />
       </div>
       {forbidden ? (
         <>
-          <p className="text-sm font-medium text-gray-900 dark:text-obsidian-fg">Decisions aren’t shared on this project</p>
-          <p className="mt-1.5 text-[12px] text-gray-500 dark:text-obsidian-muted max-w-md mx-auto">
+          <p className="text-sm font-medium text-content">Decisions aren’t shared on this project</p>
+          <p className="mt-1.5 text-[12px] text-content-secondary max-w-md mx-auto">
             Your account doesn’t have access to the decision log for this project. If you need it, ask your project contact to enable it.
           </p>
         </>
       ) : (
         <>
-          <p className="text-sm font-medium text-gray-900 dark:text-obsidian-fg">We couldn’t load decisions</p>
+          <p className="text-sm font-medium text-content">We couldn’t load decisions</p>
           <button
             onClick={() => window.location.reload()}
             className="mt-3 text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"

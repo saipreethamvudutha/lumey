@@ -75,7 +75,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           }
         >
           {typeof state.opts.body === 'string' ? (
-            <p className="text-sm text-gray-600 dark:text-obsidian-muted leading-relaxed">{state.opts.body}</p>
+            <p className="text-sm text-content-secondary leading-relaxed">{state.opts.body}</p>
           ) : (
             state.opts.body
           )}

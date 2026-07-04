@@ -18,7 +18,7 @@ const STATUS_GROUPS: Array<{
 }> = [
   { key: 'IN_PROGRESS', label: 'In Progress', dot: 'bg-info-500' },
   { key: 'IN_REVIEW',   label: 'In Review',   dot: 'bg-warning-500' },
-  { key: 'TODO',        label: 'Up Next',     dot: 'bg-gray-400 dark:bg-obsidian-faded' },
+  { key: 'TODO',        label: 'Up Next',     dot: 'bg-gray-400 dark:bg-surface' },
 ];
 
 const PRIO_DOT: Record<ActiveStreamTask['priority'], string> = {
@@ -72,10 +72,10 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
 
   if (isLoading) {
     return (
-      <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border p-4">
+      <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line p-4">
         <div className="space-y-2 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-9 rounded-md bg-gray-100 dark:bg-obsidian-raised/60" />
+            <div key={i} className="h-9 rounded-md bg-surface-muted" />
           ))}
         </div>
       </div>
@@ -84,8 +84,8 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
 
   if (tasks.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-200 dark:border-obsidian-border p-8 text-center">
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted">
+      <div className="rounded-xl border border-dashed border-line p-8 text-center">
+        <p className="text-sm text-content-secondary">
           No tasks in any active sprint. Start a sprint on a product to see live work here.
         </p>
       </div>
@@ -95,10 +95,10 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
   const hasFilter = productFilter || priorityFilter || showBlockedOnly;
 
   return (
-    <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border overflow-hidden">
+    <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
       {/* Filter row */}
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-gray-100 dark:border-obsidian-border/60 bg-gray-50/60 dark:bg-obsidian-sunken/40">
-        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-faded">
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-line/60 bg-gray-50/60 dark:bg-surface">
+        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] text-content-muted">
           <Filter size={10} />
           Filter
         </div>
@@ -116,7 +116,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
                   'group inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors',
                   active
                     ? 'border-brand-500/60 bg-brand-500/10 text-brand-700 dark:text-brand-200'
-                    : 'border-gray-200 dark:border-obsidian-border text-gray-600 dark:text-obsidian-muted hover:border-gray-300 dark:hover:border-obsidian-border-strong',
+                    : 'border-line text-content-secondary hover:border-line-strong',
                 )}
               >
                 <span className="w-1.5 h-1.5 rounded-full" style={{ background: accent }} />
@@ -139,7 +139,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
                   'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors',
                   active
                     ? 'border-brand-500/60 bg-brand-500/10 text-brand-700 dark:text-brand-200'
-                    : 'border-gray-200 dark:border-obsidian-border text-gray-600 dark:text-obsidian-muted hover:border-gray-300 dark:hover:border-obsidian-border-strong',
+                    : 'border-line text-content-secondary hover:border-line-strong',
                 )}
               >
                 <span className={cn('w-1.5 h-1.5 rounded-full', PRIO_DOT[p])} />
@@ -153,7 +153,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
               'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors',
               showBlockedOnly
                 ? 'border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                : 'border-gray-200 dark:border-obsidian-border text-gray-600 dark:text-obsidian-muted hover:border-gray-300 dark:hover:border-obsidian-border-strong',
+                : 'border-line text-content-secondary hover:border-line-strong',
             )}
           >
             <AlertOctagon size={10} strokeWidth={2.25} /> Blocked
@@ -161,7 +161,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
           {hasFilter && (
             <button
               onClick={() => { setProductFilter(null); setPriorityFilter(null); setShowBlockedOnly(false); }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium text-gray-500 dark:text-obsidian-faded hover:text-gray-700 dark:hover:text-obsidian-fg"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium text-content-muted hover:text-content"
             >
               <X size={10} /> Clear
             </button>
@@ -175,13 +175,13 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
           const list = grouped.get(g.key) ?? [];
           if (list.length === 0) return null;
           return (
-            <div key={g.key} className="border-b border-gray-100 dark:border-obsidian-border/60 last:border-b-0">
-              <div className="flex items-center gap-2 px-4 py-2 bg-gray-50/40 dark:bg-obsidian-sunken/30">
+            <div key={g.key} className="border-b border-line/60 last:border-b-0">
+              <div className="flex items-center gap-2 px-4 py-2 bg-gray-50/40 dark:bg-surface">
                 <span className={cn('w-1.5 h-1.5 rounded-full', g.dot)} aria-hidden="true" />
-                <span className="text-[10px] uppercase tracking-[0.1em] font-semibold text-gray-500 dark:text-obsidian-muted">
+                <span className="text-[10px] uppercase tracking-[0.1em] font-semibold text-content-secondary">
                   {g.label}
                 </span>
-                <span className="text-[10px] tabular-nums text-gray-400 dark:text-obsidian-faded">{list.length}</span>
+                <span className="text-[10px] tabular-nums text-content-muted">{list.length}</span>
               </div>
               <ul>
                 {list.map((t) => (
@@ -193,7 +193,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
         })}
 
         {filtered.length === 0 && hasFilter && (
-          <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-obsidian-muted">
+          <div className="px-4 py-6 text-center text-sm text-content-secondary">
             No tasks match the current filter.
           </div>
         )}
@@ -208,7 +208,7 @@ function StreamRow({ task }: { task: ActiveStreamTask }) {
     <li>
       <Link
         to={`/projects/${task.project.id}`}
-        className="group grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2 hover:bg-gray-50 dark:hover:bg-obsidian-raised/60 transition-colors"
+        className="group grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2 hover:bg-surface-muted transition-colors"
       >
         {/* Project ID badge */}
         <div className="flex items-center gap-2 shrink-0">
@@ -217,7 +217,7 @@ function StreamRow({ task }: { task: ActiveStreamTask }) {
             style={{ background: accent }}
             aria-hidden="true"
           />
-          <code className="text-[10px] font-mono tabular-nums text-gray-500 dark:text-obsidian-faded">
+          <code className="text-[10px] font-mono tabular-nums text-content-muted">
             {task.project.slug.toUpperCase().slice(0, 4)}-{task.taskNumber}
           </code>
         </div>
@@ -225,7 +225,7 @@ function StreamRow({ task }: { task: ActiveStreamTask }) {
         {/* Title + flags */}
         <div className="min-w-0 flex items-center gap-2">
           <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', PRIO_DOT[task.priority])} aria-label={PRIO_LABEL[task.priority]} />
-          <span className="truncate text-[13px] text-gray-800 dark:text-obsidian-fg group-hover:text-brand-700 dark:group-hover:text-brand-200">
+          <span className="truncate text-[13px] text-content group-hover:text-brand-700 dark:group-hover:text-brand-200">
             {task.title}
           </span>
           {task.isBlocked && (
@@ -238,7 +238,7 @@ function StreamRow({ task }: { task: ActiveStreamTask }) {
         {/* Right meta */}
         <div className="flex items-center gap-3 shrink-0">
           {task.storyPoints != null && (
-            <span className="text-[10px] font-mono tabular-nums text-gray-400 dark:text-obsidian-faded">
+            <span className="text-[10px] font-mono tabular-nums text-content-muted">
               {task.storyPoints}pt
             </span>
           )}
@@ -253,7 +253,7 @@ function StreamRow({ task }: { task: ActiveStreamTask }) {
           ) : (
             <span className="text-[10px] italic text-rose-500/80 dark:text-rose-400/80">unassigned</span>
           )}
-          <ChevronRight size={13} className="text-gray-300 dark:text-obsidian-faded opacity-0 group-hover:opacity-100 transition-opacity" />
+          <ChevronRight size={13} className="text-content-muted opacity-0 group-hover:opacity-100 transition-opacity" />
         </div>
       </Link>
     </li>

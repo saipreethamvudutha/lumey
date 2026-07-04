@@ -56,14 +56,14 @@ export function InactivityWarningModal({ open, secondsLeft, onStay, onLogoutNow 
           <Clock size={22} className="text-amber-600 dark:text-amber-400" />
         </div>
         <div>
-          <h2 className="text-base font-semibold text-gray-900 dark:text-obsidian-fg">
+          <h2 className="text-base font-semibold text-content">
             Are you still here?
           </h2>
-          <p className="mt-1 text-sm text-gray-600 dark:text-obsidian-muted">
+          <p className="mt-1 text-sm text-content-secondary">
             For your security we'll sign you out after 15 minutes of inactivity.
           </p>
         </div>
-        <div className="text-2xl font-mono tabular-nums text-gray-900 dark:text-obsidian-fg">
+        <div className="text-2xl font-mono tabular-nums text-content">
           {mm}:{ss}
         </div>
         <div className="flex gap-2 w-full pt-1">

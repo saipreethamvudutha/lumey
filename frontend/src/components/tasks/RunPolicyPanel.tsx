@@ -38,7 +38,7 @@ export function RunPolicyPanel({ agentId, enabled }: { agentId: string; enabled:
         )}
       </div>
       {policy.allowedTools && (
-        <p className="mt-1.5 truncate text-[10px] text-gray-400 dark:text-obsidian-muted" title={policy.allowedTools.join(', ')}>
+        <p className="mt-1.5 truncate text-[10px] text-content-secondary" title={policy.allowedTools.join(', ')}>
           Allowed: {policy.allowedTools.join(' · ')}
         </p>
       )}
@@ -52,7 +52,7 @@ function isRestricted(p: EffectivePolicy): boolean {
 
 function Chip({ Icon, children, tone = 'sky', title }: { Icon: typeof Wrench; children: React.ReactNode; tone?: 'sky' | 'rose'; title?: string }) {
   const tones = {
-    sky: 'border-sky-200 dark:border-sky-500/30 bg-white dark:bg-obsidian-raised text-sky-700 dark:text-sky-300',
+    sky: 'border-sky-200 dark:border-sky-500/30 bg-surface-raised text-sky-700 dark:text-sky-300',
     rose: 'border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400',
   };
   return (

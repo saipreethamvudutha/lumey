@@ -21,12 +21,12 @@ const ICONS: Record<AttentionItem['kind'], React.ReactNode> = {
 const SEV_PILL: Record<AttentionItem['severity'], string> = {
   high:   'bg-rose-500/12 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
   medium: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/25',
-  low:    'bg-gray-500/10 text-gray-600 dark:text-obsidian-muted ring-1 ring-gray-500/15',
+  low:    'bg-gray-500/10 text-content-secondary ring-1 ring-gray-500/15',
 };
 const SEV_ICON_BG: Record<AttentionItem['severity'], string> = {
   high:   'bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/25',
   medium: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20',
-  low:    'bg-gray-500/8 text-gray-500 dark:text-obsidian-muted ring-1 ring-gray-500/15',
+  low:    'bg-gray-500/8 text-content-secondary ring-1 ring-gray-500/15',
 };
 
 /**
@@ -41,10 +41,10 @@ const SEV_ICON_BG: Record<AttentionItem['severity'], string> = {
 export function AttentionList({ items, isLoading }: AttentionListProps) {
   if (isLoading) {
     return (
-      <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border p-4">
+      <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line p-4">
         <div className="space-y-2 animate-pulse">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-10 rounded-md bg-gray-100 dark:bg-obsidian-raised/60" />
+            <div key={i} className="h-10 rounded-md bg-surface-muted" />
           ))}
         </div>
       </div>
@@ -70,14 +70,14 @@ export function AttentionList({ items, isLoading }: AttentionListProps) {
   }
 
   return (
-    <div className="rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 dark:border-obsidian-border/60 bg-gray-50/60 dark:bg-obsidian-sunken/40">
-        <h3 className="text-[10px] uppercase tracking-[0.1em] font-semibold text-gray-500 dark:text-obsidian-muted">
+    <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-line/60 bg-gray-50/60 dark:bg-surface">
+        <h3 className="text-[10px] uppercase tracking-[0.1em] font-semibold text-content-secondary">
           Attention required
         </h3>
         <Link
           to="/inbox"
-          className="text-[10px] tabular-nums text-gray-500 dark:text-obsidian-muted hover:text-brand-600 dark:hover:text-brand-300 transition-colors flex items-center gap-1"
+          className="text-[10px] tabular-nums text-content-secondary hover:text-brand-600 dark:hover:text-brand-300 transition-colors flex items-center gap-1"
         >
           {items.length} {items.length === 1 ? 'item' : 'items'}
           <ChevronRight size={11} />
@@ -99,11 +99,11 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         {ICONS[item.kind]}
       </div>
       <div className="min-w-0">
-        <p className="text-[12.5px] text-gray-800 dark:text-obsidian-fg truncate group-hover:text-brand-700 dark:group-hover:text-brand-200">
+        <p className="text-[12.5px] text-content truncate group-hover:text-brand-700 dark:group-hover:text-brand-200">
           {item.message}
         </p>
         {/* secondary line — kind + assignee/blockerNote if available */}
-        <p className="text-[10px] uppercase tracking-[0.08em] text-gray-400 dark:text-obsidian-faded mt-0.5">
+        <p className="text-[10px] uppercase tracking-[0.08em] text-content-muted mt-0.5">
           {humanKind(item.kind)}
           {kindMeta(item)}
         </p>
@@ -112,17 +112,17 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <span className={cn('text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-semibold', SEV_PILL[item.severity])}>
           {item.action.label}
         </span>
-        <ChevronRight size={13} className="text-gray-300 dark:text-obsidian-faded opacity-0 group-hover:opacity-100 transition-opacity" />
+        <ChevronRight size={13} className="text-content-muted opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
     </div>
   );
 
   if (item.action.href) {
     return (
-      <li className="border-b border-gray-100 dark:border-obsidian-border/60 last:border-b-0">
+      <li className="border-b border-line/60 last:border-b-0">
         <Link
           to={item.action.href}
-          className="block hover:bg-gray-50 dark:hover:bg-obsidian-raised/60 transition-colors focus:outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-obsidian-raised/60"
+          className="block hover:bg-surface-muted transition-colors focus:outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-surface-raised/60"
         >
           {Inner}
         </Link>
@@ -130,7 +130,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
     );
   }
   return (
-    <li className="border-b border-gray-100 dark:border-obsidian-border/60 last:border-b-0">
+    <li className="border-b border-line/60 last:border-b-0">
       {Inner}
     </li>
   );

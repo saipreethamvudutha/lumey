@@ -21,7 +21,7 @@ const TONE_STROKE: Record<NonNullable<SparklineProps['tone']>, string> = {
   info:    'stroke-info-500',
   warning: 'stroke-warning-500',
   danger:  'stroke-danger-500',
-  muted:   'stroke-gray-400 dark:stroke-obsidian-faded',
+  muted:   'stroke-gray-400 dark:stroke-content-muted',
 };
 const TONE_FILL: Record<NonNullable<SparklineProps['tone']>, string> = {
   brand:   'fill-brand-500/20',
@@ -29,7 +29,7 @@ const TONE_FILL: Record<NonNullable<SparklineProps['tone']>, string> = {
   info:    'fill-info-500/20',
   warning: 'fill-warning-500/20',
   danger:  'fill-danger-500/20',
-  muted:   'fill-gray-400/15 dark:fill-obsidian-faded/15',
+  muted:   'fill-gray-400/15 dark:fill-content-muted/15',
 };
 const TONE_DOT: Record<NonNullable<SparklineProps['tone']>, string> = {
   brand:   'fill-brand-400',
@@ -37,7 +37,7 @@ const TONE_DOT: Record<NonNullable<SparklineProps['tone']>, string> = {
   info:    'fill-info-500',
   warning: 'fill-warning-500',
   danger:  'fill-danger-500',
-  muted:   'fill-gray-400 dark:fill-obsidian-muted',
+  muted:   'fill-gray-400 dark:fill-content-secondary',
 };
 
 /**
@@ -81,7 +81,7 @@ export function Sparkline({
   if (data.length < 2) {
     return (
       <div
-        className={cn('text-[10px] text-gray-400 dark:text-obsidian-faded italic', className)}
+        className={cn('text-[10px] text-content-muted italic', className)}
         style={{ width, height }}
         aria-label="Not enough data"
       >

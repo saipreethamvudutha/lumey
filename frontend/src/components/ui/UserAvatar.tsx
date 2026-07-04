@@ -79,7 +79,7 @@ export function UserAvatar({ user, size = 'sm', ring, online, className, title }
           src={user!.avatarUrl!}
           alt={name}
           onError={() => setImgError(true)}
-          className={cn(s.box, 'rounded-full object-cover bg-gray-100 dark:bg-obsidian-raised', ringCls)}
+          className={cn(s.box, 'rounded-full object-cover bg-surface-muted', ringCls)}
         />
       ) : (
         <span
@@ -97,7 +97,7 @@ export function UserAvatar({ user, size = 'sm', ring, online, className, title }
       )}
       {online && (
         <span
-          className={cn('absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-obsidian-bg', s.dot)}
+          className={cn('absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-app', s.dot)}
           aria-hidden
         />
       )}

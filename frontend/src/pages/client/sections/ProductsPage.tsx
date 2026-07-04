@@ -38,10 +38,10 @@ export function ClientProductsPage() {
   return (
     <div className="space-y-6 animate-fade-in-down">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-content">
           Products
         </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+        <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
           The shipping units inside this project. Click into a product to see
           its work in progress and submit bugs scoped to it.
         </p>
@@ -50,14 +50,14 @@ export function ClientProductsPage() {
       {list.length === 0 ? (
         <div className={cn(
           'rounded-2xl border-2 border-dashed py-14 text-center',
-          'border-gray-200 dark:border-obsidian-border',
-          'bg-white/40 dark:bg-obsidian-panel/40',
+          'border-line',
+          'bg-surface',
         )}>
-          <Package size={28} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-3" />
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted">
+          <Package size={28} className="mx-auto text-content-muted mb-3" />
+          <p className="text-sm text-content-secondary">
             No products have been set up on this project yet.
           </p>
-          <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1">
+          <p className="text-xs text-content-muted mt-1">
             Once the team adds products, they'll show up here.
           </p>
         </div>
@@ -81,7 +81,7 @@ function ClientProductCard({ projectId, product }: { projectId: string; product:
       to={`/client/projects/${projectId}/products/${product.id}`}
       className={cn(
         'group relative block rounded-2xl border p-5 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',
@@ -103,10 +103,10 @@ function ClientProductCard({ projectId, product }: { projectId: string; product:
               color: accentColor ?? undefined,
             }}
           >
-            <Package size={16} className={accentColor ? '' : 'text-gray-500 dark:text-obsidian-muted'} />
+            <Package size={16} className={accentColor ? '' : 'text-content-secondary'} />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[14.5px] font-semibold text-gray-900 dark:text-obsidian-fg truncate group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">
+            <h3 className="text-[14.5px] font-semibold text-content truncate group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">
               {product.name}
             </h3>
             {isPaused && (
@@ -118,27 +118,27 @@ function ClientProductCard({ projectId, product }: { projectId: string; product:
         </div>
 
         {product.description ? (
-          <p className="text-[12.5px] text-gray-600 dark:text-obsidian-muted line-clamp-2 leading-snug mb-4">
+          <p className="text-[12.5px] text-content-secondary line-clamp-2 leading-snug mb-4">
             {product.description}
           </p>
         ) : (
-          <p className="text-[12.5px] text-gray-400 dark:text-obsidian-faded italic mb-4">
+          <p className="text-[12.5px] text-content-muted italic mb-4">
             No description yet.
           </p>
         )}
 
         <div className="flex items-center gap-5">
           <div>
-            <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+            <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
               <ListChecks size={10} /> Tasks
             </p>
-            <p className="text-[16px] font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums leading-none mt-0.5">
+            <p className="text-[16px] font-semibold text-content tabular-nums leading-none mt-0.5">
               {taskCount}
             </p>
           </div>
           {taskCount > 0 && (
             <div>
-              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+              <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
                 <Sparkles size={10} /> Done
               </p>
               <p className="text-[16px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums leading-none mt-0.5">

@@ -124,7 +124,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="p-1 rounded text-gray-400 hover:text-gray-600 dark:text-obsidian-faded dark:hover:text-obsidian-fg transition-colors"
+                  className="p-1 rounded text-gray-400 hover:text-content-muted dark:hover:text-content transition-colors"
                   tabIndex={-1}
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
@@ -166,16 +166,16 @@ interface FieldProps {
 function Field({ label, icon, type, value, onChange, placeholder, autoComplete, required, trailing }: FieldProps) {
   return (
     <div>
-      <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted mb-1.5">
+      <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-content-secondary mb-1.5">
         {label}
       </label>
       <div className={cn(
         'group flex items-center gap-2 px-3 h-10 rounded-lg transition-colors',
         'bg-white border border-gray-200 hover:border-gray-300',
-        'dark:bg-obsidian-raised dark:border-obsidian-border dark:hover:border-obsidian-border-strong',
+        'dark:bg-surface-raised dark:border-line dark:hover:border-line-strong',
         'focus-within:border-brand-500 dark:focus-within:border-brand-400',
       )}>
-        <span className="text-gray-400 dark:text-obsidian-faded shrink-0 group-focus-within:text-brand-500 dark:group-focus-within:text-brand-400 transition-colors">
+        <span className="text-content-muted shrink-0 group-focus-within:text-brand-500 dark:group-focus-within:text-brand-400 transition-colors">
           {icon}
         </span>
         <input
@@ -185,7 +185,7 @@ function Field({ label, icon, type, value, onChange, placeholder, autoComplete, 
           required={required}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          className="flex-1 bg-transparent border-0 outline-none text-sm text-gray-900 dark:text-obsidian-fg placeholder:text-gray-400 dark:placeholder:text-obsidian-faded p-0 focus:ring-0"
+          className="flex-1 bg-transparent border-0 outline-none text-sm text-content placeholder:text-content-muted p-0 focus:ring-0"
           style={{ boxShadow: 'none' }}
         />
         {trailing}

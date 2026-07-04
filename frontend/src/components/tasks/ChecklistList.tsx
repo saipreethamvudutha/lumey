@@ -132,13 +132,13 @@ export function ChecklistList({
     <div className="space-y-2">
       {showProgress && totalCount > 0 && (
         <div className="flex items-center gap-2 mb-2">
-          <div className="flex-1 h-1 rounded-full bg-gray-200 dark:bg-obsidian-border overflow-hidden">
+          <div className="flex-1 h-1 rounded-full bg-surface-muted overflow-hidden">
             <div
               className={cn('h-full rounded-full transition-[width] duration-300', progressFill)}
               style={{ width: `${(doneCount / totalCount) * 100}%` }}
             />
           </div>
-          <span className="text-[10px] tabular-nums font-mono text-gray-500 dark:text-obsidian-muted shrink-0">
+          <span className="text-[10px] tabular-nums font-mono text-content-secondary shrink-0">
             {doneCount}/{totalCount}
             {allDone && <span className="ml-1 text-success-500">·</span>}
           </span>
@@ -146,7 +146,7 @@ export function ChecklistList({
       )}
 
       {local.length === 0 && !canEdit && (
-        <p className="text-[12px] italic text-gray-400 dark:text-obsidian-faded">No items yet.</p>
+        <p className="text-[12px] italic text-content-muted">No items yet.</p>
       )}
 
       <ul className="space-y-1" role="list">
@@ -157,8 +157,8 @@ export function ChecklistList({
               key={item.id}
               className={cn(
                 'group flex items-start gap-2 rounded-md px-1.5 py-1 -mx-1.5 transition-colors',
-                'hover:bg-gray-50 dark:hover:bg-obsidian-raised/40',
-                isEditing && 'bg-gray-50 dark:bg-obsidian-raised/40',
+                'hover:bg-surface-muted',
+                isEditing && 'bg-surface-muted',
               )}
             >
               <input
@@ -185,7 +185,7 @@ export function ChecklistList({
                     }}
                     onBlur={handleSaveEdit}
                     maxLength={500}
-                    className="flex-1 bg-white dark:bg-obsidian-bg border border-gray-300 dark:border-obsidian-border rounded px-2 py-1 text-[13px] text-gray-900 dark:text-obsidian-fg focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                    className="flex-1 bg-surface border border-line-strong rounded px-2 py-1 text-[13px] text-content focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                   />
                   <button
                     type="button"
@@ -201,7 +201,7 @@ export function ChecklistList({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={handleCancelEdit}
-                    className="p-1 rounded text-gray-400 hover:bg-gray-200 dark:hover:bg-obsidian-border"
+                    className="p-1 rounded text-gray-400 hover:bg-surface-muted"
                     aria-label="Cancel"
                     title="Cancel (Esc)"
                   >
@@ -213,7 +213,7 @@ export function ChecklistList({
                   <span
                     className={cn(
                       'flex-1 text-[13px] leading-relaxed break-words min-w-0',
-                      item.done ? 'line-through text-gray-400 dark:text-obsidian-faded' : 'text-gray-800 dark:text-obsidian-fg',
+                      item.done ? 'line-through text-content-muted' : 'text-content',
                     )}
                     onDoubleClick={() => canEdit && !isPending && handleStartEdit(item)}
                     title={canEdit ? 'Double-click to edit' : undefined}
@@ -225,7 +225,7 @@ export function ChecklistList({
                       <button
                         type="button"
                         onClick={() => handleStartEdit(item)}
-                        className="p-1 rounded text-gray-400 dark:text-obsidian-faded hover:bg-gray-200 dark:hover:bg-obsidian-border hover:text-gray-700 dark:hover:text-obsidian-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:opacity-100"
+                        className="p-1 rounded text-content-muted hover:bg-surface-muted hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:opacity-100"
                         aria-label="Edit item"
                         title="Edit"
                       >
@@ -234,7 +234,7 @@ export function ChecklistList({
                       <button
                         type="button"
                         onClick={() => handleDelete(item)}
-                        className="p-1 rounded text-gray-400 dark:text-obsidian-faded hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 focus-visible:opacity-100"
+                        className="p-1 rounded text-content-muted hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 focus-visible:opacity-100"
                         aria-label="Delete item"
                         title="Delete"
                       >
@@ -251,7 +251,7 @@ export function ChecklistList({
 
       {canEdit && (
         <div className="flex items-center gap-1.5 pt-1">
-          <Plus size={13} className="text-gray-400 dark:text-obsidian-faded shrink-0" aria-hidden />
+          <Plus size={13} className="text-content-muted shrink-0" aria-hidden />
           <input
             type="text"
             value={adding}
@@ -262,7 +262,7 @@ export function ChecklistList({
             placeholder={addPlaceholder}
             disabled={isPending}
             maxLength={500}
-            className="flex-1 bg-transparent border-0 px-1 py-1 text-[13px] text-gray-700 dark:text-obsidian-fg placeholder:text-gray-400 dark:placeholder:text-obsidian-faded focus:outline-none disabled:opacity-50"
+            className="flex-1 bg-transparent border-0 px-1 py-1 text-[13px] text-content placeholder:text-content-muted focus:outline-none disabled:opacity-50"
           />
           {adding.trim() && (
             <button

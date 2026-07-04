@@ -31,9 +31,9 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
   };
 
   return (
-    <div className="mt-2 rounded-md border border-gray-200 dark:border-obsidian-border bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
+    <div className="mt-2 rounded-md border border-line bg-gray-50/60 dark:bg-white/[0.02] p-2.5">
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
           Run receipt
         </p>
         <span
@@ -55,7 +55,7 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
         <Row label="Model">{content.run.model ?? '—'}</Row>
         <Row label="Tokens">
           {usage.totalTokens.toLocaleString()}
-          <span className="text-gray-400 dark:text-obsidian-muted"> ({usage.inputTokens.toLocaleString()} in · {usage.outputTokens.toLocaleString()} out)</span>
+          <span className="text-content-secondary"> ({usage.inputTokens.toLocaleString()} in · {usage.outputTokens.toLocaleString()} out)</span>
         </Row>
         <Row label="Duration">{formatDuration(content.timing.durationMs)}</Row>
         <Row label="Work">
@@ -71,11 +71,11 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
             </a>
           )}
           {work.checks.total > 0 && (
-            <span className="text-gray-400 dark:text-obsidian-muted"> · checks {work.checks.passed}✓ {work.checks.failed}✗</span>
+            <span className="text-content-secondary"> · checks {work.checks.passed}✓ {work.checks.failed}✗</span>
           )}
         </Row>
         <Row label="Digest">
-          <button onClick={copy} className="group inline-flex items-center gap-1 font-mono text-[10px] text-gray-600 hover:text-gray-900 dark:text-obsidian-muted dark:hover:text-obsidian-fg" title="Copy full digest">
+          <button onClick={copy} className="group inline-flex items-center gap-1 font-mono text-[10px] text-gray-600 hover:text-content-secondary dark:hover:text-content" title="Copy full digest">
             {digest.slice(0, 12)}…{digest.slice(-6)}
             {copied ? <Check size={10} className="text-emerald-500" /> : <Copy size={10} className="opacity-0 transition group-hover:opacity-100" />}
           </button>
@@ -89,8 +89,8 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-gray-400 dark:text-obsidian-muted">{label}</dt>
-      <dd className="min-w-0 text-gray-800 dark:text-obsidian-fg">{children}</dd>
+      <dt className="text-content-secondary">{label}</dt>
+      <dd className="min-w-0 text-content">{children}</dd>
     </>
   );
 }

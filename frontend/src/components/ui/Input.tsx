@@ -4,15 +4,15 @@ import { cn } from '@/lib/cn';
 
 // ─── Shared field-shell styling ───
 //
-// Used by Input/Textarea/Select. Single source of truth for the obsidian-themed
+// Used by Input/Textarea/Select. Single source of truth for the token-themed
 // field surface — change once, every form field updates.
 const fieldShellBase = cn(
   'w-full text-sm rounded-lg transition-colors',
   'bg-white border border-gray-200 hover:border-gray-300',
-  'dark:bg-obsidian-raised dark:border-obsidian-border dark:hover:border-obsidian-border-strong',
+  'dark:bg-surface-raised dark:border-line dark:hover:border-line-strong',
   'focus:outline-none focus:border-brand-500 dark:focus:border-brand-400',
-  'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
-  'text-gray-900 dark:text-obsidian-fg',
+  'placeholder:text-content-muted',
+  'text-content',
   'disabled:opacity-50 disabled:cursor-not-allowed',
 );
 
@@ -129,17 +129,17 @@ export function Field({ label, required, hint, error, icon, trailing, children, 
     <div className={className}>
       {label && (
         <div className="flex items-center justify-between mb-1.5">
-          <label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+          <label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
             {label} {required && <span className="text-rose-500">*</span>}
           </label>
-          {hint && <span className="text-[10px] text-gray-400 dark:text-obsidian-faded italic">{hint}</span>}
+          {hint && <span className="text-[10px] text-content-muted italic">{hint}</span>}
         </div>
       )}
 
       {hasOverlay ? (
         <div className="relative">
           {icon && (
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-obsidian-faded">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-content-muted">
               {icon}
             </span>
           )}

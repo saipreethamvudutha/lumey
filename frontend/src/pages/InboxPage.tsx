@@ -20,11 +20,11 @@ export function InboxPage() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       <header className="mb-5">
-        <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900 dark:text-obsidian-fg">
+        <h1 className="flex items-center gap-2 text-xl font-semibold text-content">
           <InboxIcon size={20} className="text-blue-500" />
           Inbox
         </h1>
-        <p className="mt-1 text-[13px] text-gray-500 dark:text-obsidian-muted">
+        <p className="mt-1 text-[13px] text-content-secondary">
           Runs waiting on a human — answer questions and approve actions to unblock your agents.
         </p>
       </header>
@@ -32,14 +32,14 @@ export function InboxPage() {
       {isLoading ? (
         <div className="space-y-3">
           {[0, 1].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-lg bg-gray-100 dark:bg-obsidian-raised" />
+            <div key={i} className="h-28 animate-pulse rounded-lg bg-surface-muted" />
           ))}
         </div>
       ) : !items || items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-gray-200 dark:border-obsidian-border py-16 text-center">
-          <InboxIcon size={28} className="mx-auto text-gray-300 dark:text-obsidian-muted" />
-          <p className="mt-3 text-[14px] font-medium text-gray-700 dark:text-obsidian-fg">You're all caught up</p>
-          <p className="mt-1 text-[12px] text-gray-400 dark:text-obsidian-muted">No runs are waiting on a human right now.</p>
+        <div className="rounded-lg border border-dashed border-line py-16 text-center">
+          <InboxIcon size={28} className="mx-auto text-content-secondary" />
+          <p className="mt-3 text-[14px] font-medium text-content">You're all caught up</p>
+          <p className="mt-1 text-[12px] text-content-secondary">No runs are waiting on a human right now.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -81,7 +81,7 @@ function InboxCard({ item }: { item: InboxItem }) {
         )}
         <div className="min-w-0 flex-1">
           {/* Context: project · task number · title (clickable) */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500 dark:text-obsidian-muted">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-content-secondary">
             <span className="font-medium uppercase tracking-wide">{item.projectName}</span>
             <span>·</span>
             <span className="font-mono">{item.projectSlug.toUpperCase()}-{item.taskNumber}</span>
@@ -90,18 +90,18 @@ function InboxCard({ item }: { item: InboxItem }) {
           </div>
           <Link
             to={`/projects/${item.projectId}/tasks/${item.taskId}`}
-            className="group mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-gray-900 dark:text-obsidian-fg hover:text-blue-600 dark:hover:text-blue-400"
+            className="group mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-content hover:text-blue-600 dark:hover:text-blue-400"
           >
             {item.taskTitle}
             <ArrowRight size={12} className="opacity-0 transition group-hover:opacity-100" />
           </Link>
 
-          <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-400 dark:text-obsidian-muted">
+          <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
             {isClarification ? 'Agent needs your input' : `Approval needed${item.action ? ` · ${item.action}` : ''}`}
           </p>
-          <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-gray-800 dark:text-obsidian-fg">{item.prompt}</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-content">{item.prompt}</p>
           {item.detail && (
-            <p className="mt-1 text-[12px] text-gray-500 dark:text-obsidian-muted">{item.detail}</p>
+            <p className="mt-1 text-[12px] text-content-secondary">{item.detail}</p>
           )}
 
           {/* Inline action */}
@@ -112,7 +112,7 @@ function InboxCard({ item }: { item: InboxItem }) {
                 onChange={(e) => setText(e.target.value)}
                 rows={2}
                 placeholder="Type your answer…"
-                className="w-full resize-y rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[13px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                className="w-full resize-y rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
               />
               <div className="mt-1.5 flex justify-end">
                 <Button size="sm" variant="primary" loading={answer.isPending} disabled={!text.trim()} onClick={() => answer.mutate()}>
@@ -126,7 +126,7 @@ function InboxCard({ item }: { item: InboxItem }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Reason (optional; sent to the agent on reject)"
-                className="w-full rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[13px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                className="w-full rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
               />
               <div className="mt-1.5 flex justify-end gap-2">
                 <Button

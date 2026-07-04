@@ -64,8 +64,8 @@ export function MobileBottomNav() {
         aria-label="Primary"
         className={cn(
           'fixed inset-x-0 bottom-0 z-40 lg:hidden',
-          'bg-white/95 dark:bg-obsidian-panel/95 backdrop-blur',
-          'border-t border-gray-200 dark:border-obsidian-border',
+          'bg-surface backdrop-blur',
+          'border-t border-line',
           // Safe-area-inset for iPhones with a home indicator. The
           // h-14 slot accounts for the bar; this adds the indicator
           // clearance below it.
@@ -83,7 +83,7 @@ export function MobileBottomNav() {
                   'text-[10px] font-medium transition-colors',
                   isActive
                     ? 'text-brand-600 dark:text-brand-300'
-                    : 'text-gray-500 dark:text-obsidian-muted hover:text-gray-800 dark:hover:text-obsidian-fg',
+                    : 'text-content-secondary hover:text-content',
                 )}
                 aria-label={item.label}
               >
@@ -117,7 +117,7 @@ export function MobileBottomNav() {
                 'text-[10px] font-medium transition-colors',
                 moreOpen
                   ? 'text-brand-600 dark:text-brand-300'
-                  : 'text-gray-500 dark:text-obsidian-muted hover:text-gray-800 dark:hover:text-obsidian-fg',
+                  : 'text-content-secondary hover:text-content',
               )}
               aria-haspopup="dialog"
               aria-expanded={moreOpen}

@@ -110,11 +110,11 @@ export function ClientAccessPanel({ projectId }: { projectId: string }) {
             return (
               <li
                 key={m.user.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 dark:border-obsidian-border px-3 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-sm font-medium text-gray-900 dark:text-obsidian-fg truncate">
+                    <span className="text-sm font-medium text-content truncate">
                       {m.user.name}
                     </span>
                     {/* Explicit, persistent state badge so the grant is
@@ -125,7 +125,7 @@ export function ClientAccessPanel({ projectId }: { projectId: string }) {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-gray-500 dark:text-obsidian-muted truncate">
+                  <div className="text-xs text-content-secondary truncate">
                     {m.user.email}
                   </div>
                 </div>
@@ -137,7 +137,7 @@ export function ClientAccessPanel({ projectId }: { projectId: string }) {
                   title={m.fullAccess ? 'Full access ON — click to revoke' : 'Full access OFF — click to grant'}
                   className={cn(
                     'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
-                    m.fullAccess ? 'bg-brand-600' : 'bg-gray-300 dark:bg-obsidian-border',
+                    m.fullAccess ? 'bg-brand-600' : 'bg-gray-300 dark:bg-surface-muted',
                     rowPending && 'opacity-60',
                   )}
                 >

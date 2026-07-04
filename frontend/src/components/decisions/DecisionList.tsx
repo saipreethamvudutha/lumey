@@ -18,8 +18,8 @@ const STATUS_TONE: Record<string, { pill: string; dot: string; label: string }> 
     label: 'Accepted',
   },
   SUPERSEDED: {
-    pill:  'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted',
-    dot:   'bg-gray-400 dark:bg-obsidian-faded',
+    pill:  'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
+    dot:   'bg-gray-400 dark:bg-surface',
     label: 'Superseded',
   },
 };
@@ -121,8 +121,8 @@ export function DecisionList({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       {/* ─── Header ─── */}
       <div className="flex items-center justify-between">
-        <p className="text-[13px] text-gray-500 dark:text-obsidian-muted">
-          <span className="font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">{totalCount}</span> decision {totalCount === 1 ? 'record' : 'records'}
+        <p className="text-[13px] text-content-secondary">
+          <span className="font-semibold text-content tabular-nums">{totalCount}</span> decision {totalCount === 1 ? 'record' : 'records'}
         </p>
         <Can permission="decision.create">
           <Button
@@ -140,10 +140,10 @@ export function DecisionList({ projectId }: { projectId: string }) {
       {showForm && (
         <div className={cn(
           'rounded-2xl p-6 space-y-4 animate-fade-in-down',
-          'bg-white border border-brand-300/60 dark:bg-obsidian-panel dark:border-brand-500/30',
+          'bg-white border border-brand-300/60 dark:bg-surface dark:border-brand-500/30',
           'shadow-lift dark:shadow-lift-dark',
         )}>
-          <h3 className="text-[14px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h3 className="text-[14px] font-semibold tracking-tight text-content">
             {editingId ? 'Edit Decision' : 'New Decision'}
           </h3>
 
@@ -249,7 +249,7 @@ export function DecisionList({ projectId }: { projectId: string }) {
           <div key={status}>
             <div className="flex items-center gap-2 mb-3">
               <span className={cn('w-1.5 h-1.5 rounded-full', tone.dot)} />
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
                 {tone.label}
               </h3>
               <span className={cn('text-[10px] font-bold rounded-full px-1.5 py-0.5', tone.pill)}>
@@ -265,37 +265,37 @@ export function DecisionList({ projectId }: { projectId: string }) {
                     key={decision.id}
                     className={cn(
                       'rounded-xl overflow-hidden transition-shadow',
-                      'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+                      'bg-white border border-gray-200 dark:bg-surface dark:border-line',
                       'shadow-soft dark:shadow-soft-dark',
                       isExpanded && 'shadow-lift dark:shadow-lift-dark border-brand-200 dark:border-brand-500/30',
                     )}
                   >
                     <div
-                      className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-obsidian-raised/60 transition-colors"
+                      className="flex items-center gap-3 p-4 cursor-pointer hover:bg-surface-muted transition-colors"
                       onClick={() => setExpandedId(isExpanded ? null : decision.id)}
                     >
                       {isExpanded
                         ? <ChevronDown size={16} className="text-brand-500 dark:text-brand-400 shrink-0" />
-                        : <ChevronRight size={16} className="text-gray-400 dark:text-obsidian-faded shrink-0" />
+                        : <ChevronRight size={16} className="text-content-muted shrink-0" />
                       }
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-[14px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{decision.title}</h4>
+                        <h4 className="text-[14px] font-medium text-content truncate">{decision.title}</h4>
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                           <span className={cn('text-[10px] px-1.5 py-0.5 rounded-md font-semibold', itemTone.pill)}>
                             {itemTone.label}
                           </span>
                           {decision.tags?.map((tag: string) => (
-                            <span key={tag} className="text-[10px] bg-gray-100 dark:bg-obsidian-raised text-gray-600 dark:text-obsidian-muted px-1.5 py-0.5 rounded-md">
+                            <span key={tag} className="text-[10px] bg-surface-muted text-content-secondary px-1.5 py-0.5 rounded-md">
                               {tag}
                             </span>
                           ))}
-                          <span className="text-[10px] text-gray-400 dark:text-obsidian-faded">{formatRelative(decision.createdAt)}</span>
+                          <span className="text-[10px] text-content-muted">{formatRelative(decision.createdAt)}</span>
                         </div>
                       </div>
                       <Can permission="decision.edit">
                         <button
                           onClick={(e) => { e.stopPropagation(); handleEdit(decision); }}
-                          className="p-1.5 rounded-md text-gray-400 hover:text-brand-600 dark:text-obsidian-faded dark:hover:text-brand-400 hover:bg-gray-100 dark:hover:bg-obsidian-raised transition-colors"
+                          className="p-1.5 rounded-md text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-400 hover:bg-surface-muted transition-colors"
                           title="Edit"
                         >
                           <Edit2 size={14} />
@@ -303,19 +303,19 @@ export function DecisionList({ projectId }: { projectId: string }) {
                       </Can>
                     </div>
                     {isExpanded && (
-                      <div className="px-4 pb-4 pt-3 ml-7 space-y-3 border-t border-gray-100 dark:border-obsidian-border animate-fade-in">
+                      <div className="px-4 pb-4 pt-3 ml-7 space-y-3 border-t border-line animate-fade-in">
                         <div>
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-1.5">Rationale</p>
-                          <p className="text-[13px] text-gray-700 dark:text-obsidian-fg whitespace-pre-wrap leading-relaxed">{decision.rationale}</p>
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-1.5">Rationale</p>
+                          <p className="text-[13px] text-content whitespace-pre-wrap leading-relaxed">{decision.rationale}</p>
                         </div>
                         {decision.alternatives && (
                           <div>
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-1.5">Alternatives Considered</p>
-                            <p className="text-[13px] text-gray-600 dark:text-obsidian-muted whitespace-pre-wrap leading-relaxed">{decision.alternatives}</p>
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-1.5">Alternatives Considered</p>
+                            <p className="text-[13px] text-content-secondary whitespace-pre-wrap leading-relaxed">{decision.alternatives}</p>
                           </div>
                         )}
                         <div className="flex items-center justify-between pt-2">
-                          <p className="text-[11px] text-gray-400 dark:text-obsidian-faded">By {decision.createdBy?.name || 'Unknown'}</p>
+                          <p className="text-[11px] text-content-muted">By {decision.createdBy?.name || 'Unknown'}</p>
                           <Can permission="decision.edit">
                             <button
                               onClick={() => handleDelete(decision.id)}
@@ -339,12 +339,12 @@ export function DecisionList({ projectId }: { projectId: string }) {
       {!decisions?.length && !showForm && (
         <div className={cn(
           'rounded-2xl border-2 border-dashed py-14 text-center',
-          'border-gray-200 dark:border-obsidian-border',
-          'bg-white/40 dark:bg-obsidian-panel/40',
+          'border-line',
+          'bg-surface',
         )}>
-          <Lightbulb size={32} strokeWidth={1.5} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-3" />
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted">No decisions recorded yet.</p>
-          <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1 mb-4">
+          <Lightbulb size={32} strokeWidth={1.5} className="mx-auto text-content-muted mb-3" />
+          <p className="text-sm text-content-secondary">No decisions recorded yet.</p>
+          <p className="text-xs text-content-muted mt-1 mb-4">
             Capture the "why" behind your choices so the team can revisit them later.
           </p>
           <Can permission="decision.create">
@@ -363,7 +363,7 @@ export function DecisionList({ projectId }: { projectId: string }) {
 const fieldClass = cn(
   'w-full text-sm rounded-lg px-3 py-2',
   'border border-gray-200 hover:border-gray-300',
-  'dark:border-obsidian-border dark:hover:border-obsidian-border-strong',
+  'dark:border-line dark:hover:border-line-strong',
   'focus:outline-none focus:border-brand-500 dark:focus:border-brand-400',
   'transition-colors',
 );
@@ -374,10 +374,10 @@ function FormField({ label, required, hint, children }: {
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+        <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
           {label} {required && <span className="text-rose-500">*</span>}
         </label>
-        {hint && <span className="text-[10px] text-gray-400 dark:text-obsidian-faded italic">{hint}</span>}
+        {hint && <span className="text-[10px] text-content-muted italic">{hint}</span>}
       </div>
       {children}
     </div>

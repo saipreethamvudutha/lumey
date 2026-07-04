@@ -48,8 +48,8 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-[14px] font-semibold text-gray-900 dark:text-obsidian-fg">All documents</h2>
-          <p className="text-[12px] text-gray-500 dark:text-obsidian-muted mt-0.5">
+          <h2 className="text-[14px] font-semibold text-content">All documents</h2>
+          <p className="text-[12px] text-content-secondary mt-0.5">
             {documents?.length
               ? `${documents.length} ${documents.length === 1 ? 'document' : 'documents'} shared with the team`
               : 'Nothing here yet'}
@@ -72,7 +72,7 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
       ) : !documents || documents.length === 0 ? (
         <EmptyState canUpload={canUpload} onUpload={() => setUploadOpen(true)} />
       ) : (
-        <ul className="divide-y divide-gray-100 dark:divide-obsidian-border rounded-xl border border-gray-200 dark:border-obsidian-border overflow-hidden bg-white dark:bg-obsidian-panel">
+        <ul className="divide-y divide-line rounded-xl border border-line overflow-hidden bg-surface">
           {documents.map((doc) => (
             <DocumentRow
               key={doc.id}
@@ -118,21 +118,21 @@ function DocumentRow({
   };
 
   return (
-    <li className="px-4 py-3 hover:bg-gray-50 dark:hover:bg-obsidian-raised/40 transition-colors flex items-center gap-4">
+    <li className="px-4 py-3 hover:bg-surface-muted transition-colors flex items-center gap-4">
       <div className="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-500/10 flex items-center justify-center shrink-0">
         <FileText size={16} className="text-brand-600 dark:text-brand-400" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{doc.title}</span>
+          <span className="text-[13px] font-medium text-content truncate">{doc.title}</span>
           <CategoryPill category={doc.category} />
         </div>
         {doc.description && (
-          <p className="text-[12px] text-gray-500 dark:text-obsidian-muted mt-0.5 truncate">
+          <p className="text-[12px] text-content-secondary mt-0.5 truncate">
             {doc.description}
           </p>
         )}
-        <p className="text-[11px] text-gray-400 dark:text-obsidian-faded mt-1">
+        <p className="text-[11px] text-content-muted mt-1">
           {prettyBytes(doc.sizeBytes)} · uploaded by {doc.uploadedBy.name} · {formatRelative(doc.uploadedAt)}
         </p>
       </div>
@@ -140,7 +140,7 @@ function DocumentRow({
         <button
           onClick={handleDownload}
           disabled={downloading}
-          className="p-2 rounded-md text-gray-500 hover:text-brand-700 dark:text-obsidian-muted dark:hover:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-colors disabled:opacity-50"
+          className="p-2 rounded-md text-gray-500 hover:text-brand-700 dark:text-content-secondary dark:hover:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-colors disabled:opacity-50"
           aria-label={`Download ${doc.title}`}
           title="Download"
         >
@@ -149,7 +149,7 @@ function DocumentRow({
         {canDelete && (
           <button
             onClick={onDelete}
-            className="p-2 rounded-md text-gray-400 hover:text-rose-600 dark:text-obsidian-faded dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+            className="p-2 rounded-md text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
             aria-label={`Delete ${doc.title}`}
             title="Delete"
           >
@@ -170,7 +170,7 @@ const CATEGORY_STYLES: Record<DocCategory, string> = {
   REFERENCE: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
   RUNBOOK:   'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   SECURITY:  'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  OTHER:     'bg-gray-100 text-gray-700 dark:bg-obsidian-raised dark:text-obsidian-muted',
+  OTHER:     'bg-gray-100 text-gray-700 dark:bg-surface-raised dark:text-content-secondary',
 };
 
 function CategoryPill({ category }: { category: DocCategory }) {
@@ -195,12 +195,12 @@ function ErrorState({ message }: { message: string }) {
 
 function EmptyState({ canUpload, onUpload }: { canUpload: boolean; onUpload: () => void }) {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-gray-200 dark:border-obsidian-border bg-white/40 dark:bg-obsidian-sunken/40 px-6 py-10 text-center">
+    <div className="rounded-2xl border-2 border-dashed border-line bg-surface px-6 py-10 text-center">
       <div className="inline-flex w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/10 items-center justify-center mb-3">
         <FileText size={18} className="text-brand-600 dark:text-brand-400" />
       </div>
-      <p className="text-sm font-medium text-gray-900 dark:text-obsidian-fg">No documents yet</p>
-      <p className="mt-1.5 text-[12px] text-gray-500 dark:text-obsidian-muted max-w-md mx-auto leading-relaxed">
+      <p className="text-sm font-medium text-content">No documents yet</p>
+      <p className="mt-1.5 text-[12px] text-content-secondary max-w-md mx-auto leading-relaxed">
         Upload specs, designs, contracts, runbooks, or any other project context here. The team will see them in Lumey, and AI agents working on this project can read them as they pick up tasks.
       </p>
       {canUpload && (

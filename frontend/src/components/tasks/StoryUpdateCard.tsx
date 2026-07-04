@@ -20,10 +20,10 @@ interface StoryUpdateCardProps {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr] gap-2 text-[13px]">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-obsidian-faded pt-0.5">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-content-muted pt-0.5">
         {label}
       </span>
-      <span className="text-gray-700 dark:text-obsidian-fg whitespace-pre-wrap break-words">{children}</span>
+      <span className="text-content whitespace-pre-wrap break-words">{children}</span>
     </div>
   );
 }
@@ -40,10 +40,10 @@ export function StoryUpdateCard({ data, authorName, createdAt, pinned, edited, o
   return (
     <div
       className={cn(
-        'rounded-lg border bg-white dark:bg-obsidian-raised/60 overflow-hidden',
+        'rounded-lg border bg-surface-raised overflow-hidden',
         pinned
           ? 'border-brand-300 dark:border-brand-500/40 shadow-sm'
-          : 'border-gray-200 dark:border-obsidian-border',
+          : 'border-line',
       )}
     >
       {/* Header — label + progress */}
@@ -52,16 +52,16 @@ export function StoryUpdateCard({ data, authorName, createdAt, pinned, edited, o
           'flex items-center justify-between gap-3 px-4 py-2.5 border-b',
           pinned
             ? 'bg-brand-50/70 dark:bg-brand-500/[0.08] border-brand-200/70 dark:border-brand-500/20'
-            : 'bg-gray-50/70 dark:bg-obsidian-sunken/40 border-gray-100 dark:border-obsidian-border/60',
+            : 'bg-gray-50/70 dark:bg-surface border-line/60',
         )}
       >
         <div className="flex items-center gap-2 min-w-0">
           <TrendingUp size={14} className="text-brand-600 dark:text-brand-300 shrink-0" />
-          <span className="text-[12px] font-semibold text-gray-800 dark:text-obsidian-fg truncate">
+          <span className="text-[12px] font-semibold text-content truncate">
             {pinned ? 'Latest progress update' : 'Progress update'}
           </span>
           {authorName && (
-            <span className="text-[11px] text-gray-400 dark:text-obsidian-faded truncate">
+            <span className="text-[11px] text-content-muted truncate">
               · {authorName}
               {createdAt ? ` · ${formatRelative(createdAt)}` : ''}
               {edited ? ' · edited' : ''}
@@ -72,7 +72,7 @@ export function StoryUpdateCard({ data, authorName, createdAt, pinned, edited, o
           {onEdit && (
             <button
               onClick={onEdit}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-brand-600 dark:text-obsidian-faded dark:hover:text-brand-300 transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-300 transition-colors"
               title="Edit this update"
             >
               <Pencil size={11} /> Edit
@@ -85,7 +85,7 @@ export function StoryUpdateCard({ data, authorName, createdAt, pinned, edited, o
       </div>
 
       {/* Progress bar */}
-      <div className="h-1.5 w-full bg-gray-100 dark:bg-obsidian-sunken">
+      <div className="h-1.5 w-full bg-surface-muted">
         <div
           className="h-full bg-brand-500 dark:bg-brand-400 transition-[width]"
           style={{ width: `${progress}%` }}
@@ -104,10 +104,10 @@ export function StoryUpdateCard({ data, authorName, createdAt, pinned, edited, o
               Design changed
             </span>
             {(data.designOriginal?.trim() || data.designNew?.trim()) && (
-              <div className="mt-0.5 text-[12.5px] text-gray-600 dark:text-obsidian-muted">
+              <div className="mt-0.5 text-[12.5px] text-content-secondary">
                 <span className="line-through opacity-70">{data.designOriginal?.trim() || '—'}</span>
                 {' → '}
-                <span className="font-medium text-gray-800 dark:text-obsidian-fg">{data.designNew?.trim() || '—'}</span>
+                <span className="font-medium text-content">{data.designNew?.trim() || '—'}</span>
               </div>
             )}
           </Row>

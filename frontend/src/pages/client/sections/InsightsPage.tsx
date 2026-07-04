@@ -141,10 +141,10 @@ export function ClientInsightsPage() {
     <div className="space-y-7 animate-fade-in-down">
       {/* ─── Page header ─── */}
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-content">
           Insights
         </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+        <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
           The pulse of your project — completion, velocity, communication
           rhythm, and the risks worth watching this week.
         </p>
@@ -154,7 +154,7 @@ export function ClientInsightsPage() {
       <section
         className={cn(
           'rounded-2xl border p-5 flex items-center gap-5 flex-wrap',
-          'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+          'bg-white border-gray-200 dark:bg-surface dark:border-line',
           'shadow-soft dark:shadow-soft-dark',
         )}
       >
@@ -172,27 +172,27 @@ export function ClientInsightsPage() {
             <div className="w-4 h-4 rounded-full" style={{ backgroundColor: healthColor }} />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
               Pulse
             </p>
-            <p className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg">
+            <p className="text-[15px] font-semibold text-content">
               {healthLabel} · {PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]} phase
             </p>
           </div>
         </div>
-        <span className="hidden md:block h-8 w-px bg-gray-100 dark:bg-obsidian-border" />
+        <span className="hidden md:block h-8 w-px bg-surface-muted" />
         <PulseFact
-          icon={<CalendarClock size={14} className="text-gray-400 dark:text-obsidian-faded" />}
+          icon={<CalendarClock size={14} className="text-content-muted" />}
           label={projectAgeDays != null ? `${projectAgeDays} days in flight` : 'Just kicked off'}
           sub={project.startDate ? `Started ${formatDate(project.startDate)}` : '—'}
         />
         <PulseFact
-          icon={<Target size={14} className="text-gray-400 dark:text-obsidian-faded" />}
+          icon={<Target size={14} className="text-content-muted" />}
           label={project.targetDate ? formatDate(project.targetDate) : 'Target TBD'}
           sub="Delivery target"
         />
         <PulseFact
-          icon={<TrendingUp size={14} className="text-gray-400 dark:text-obsidian-faded" />}
+          icon={<TrendingUp size={14} className="text-content-muted" />}
           label={`${doneCount}/${totalCount || '—'} tasks done`}
           sub={`${completionPct}% complete`}
         />
@@ -309,10 +309,10 @@ export function ClientInsightsPage() {
                       )}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">
+                      <p className="text-[13px] font-medium text-content truncate">
                         {m.title}
                       </p>
-                      <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-0.5">
+                      <p className="text-[11px] text-content-secondary mt-0.5">
                         {formatDate(m.date)} ·{' '}
                         <span className={cn(
                           tone === 'rose' && 'text-rose-600 dark:text-rose-400 font-medium',
@@ -374,13 +374,13 @@ function ThroughputChart({
                 <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgb(243 244 246 / 0.6)" className="dark:stroke-obsidian-border/40" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgb(243 244 246 / 0.6)" className="dark:stroke-content-muted/40" vertical={false} />
             <XAxis
               dataKey="label"
               tick={{ fontSize: 10, fill: 'currentColor' }}
               tickLine={false}
               axisLine={false}
-              className="text-gray-400 dark:text-obsidian-faded"
+              className="text-content-muted"
             />
             <YAxis
               domain={[0, yMax]}
@@ -389,7 +389,7 @@ function ThroughputChart({
               tickLine={false}
               axisLine={false}
               width={28}
-              className="text-gray-400 dark:text-obsidian-faded"
+              className="text-content-muted"
             />
             <Tooltip
               cursor={{ stroke: 'rgba(139, 92, 246, 0.25)', strokeWidth: 1 }}
@@ -428,7 +428,7 @@ function ThroughputChart({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex items-center gap-4 text-[11px] text-gray-500 dark:text-obsidian-muted">
+      <div className="flex items-center gap-4 text-[11px] text-content-secondary">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-brand-500/60" />
           Tasks shipped
@@ -438,7 +438,7 @@ function ThroughputChart({
           4-week moving avg
         </span>
         <span className="ml-auto">
-          Avg <span className="font-medium text-gray-700 dark:text-obsidian-fg tabular-nums">{weeklyAvg.toFixed(1)}</span> / wk
+          Avg <span className="font-medium text-content tabular-nums">{weeklyAvg.toFixed(1)}</span> / wk
         </span>
       </div>
     </div>
@@ -524,14 +524,14 @@ function CycleTimePanel({ doneTasks }: { doneTasks: any[] }) {
           <CycleStat label="Median" value={fmtDays(p50)} accent="indigo" />
           <CycleStat label="Average" value={fmtDays(avg)} accent="brand" />
           <CycleStat label="90th percentile" value={fmtDays(p90)} accent="amber" />
-          <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted leading-snug pt-1">
+          <p className="text-[11.5px] text-content-secondary leading-snug pt-1">
             {subhead}
           </p>
         </div>
 
         {/* Histogram column */}
         <div className="md:col-span-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-3">
             Distribution
           </p>
           <ul className="space-y-2">
@@ -544,16 +544,16 @@ function CycleTimePanel({ doneTasks }: { doneTasks: any[] }) {
               };
               return (
                 <li key={row.label} className="flex items-center gap-3">
-                  <span className="text-[11.5px] tabular-nums text-gray-500 dark:text-obsidian-muted w-16 shrink-0">
+                  <span className="text-[11.5px] tabular-nums text-content-secondary w-16 shrink-0">
                     {row.label}
                   </span>
-                  <div className="flex-1 h-2 bg-gray-100 dark:bg-obsidian-raised rounded-full overflow-hidden">
+                  <div className="flex-1 h-2 bg-surface-muted rounded-full overflow-hidden">
                     <div
                       className={cn('h-full rounded-full transition-all', barColor[row.tone])}
                       style={{ width: `${Math.max(row.count > 0 ? 4 : 0, barPct)}%` }}
                     />
                   </div>
-                  <span className="text-[11.5px] tabular-nums font-medium text-gray-700 dark:text-obsidian-fg w-6 text-right">
+                  <span className="text-[11.5px] tabular-nums font-medium text-content w-6 text-right">
                     {row.count}
                   </span>
                 </li>
@@ -580,7 +580,7 @@ function CycleStat({
   };
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
         {label}
       </p>
       <p className={cn('text-[22px] font-semibold tabular-nums leading-tight mt-0.5', accentText[accent])}>
@@ -612,18 +612,18 @@ function Panel({
   return (
     <div className={cn(
       'rounded-2xl border p-5',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-center gap-2 mb-4">
         {icon}
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted">
+        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
           {title}
         </h2>
         {eyebrow && (
           <>
-            <span className="text-[11px] text-gray-300 dark:text-obsidian-faded">·</span>
-            <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">{eyebrow}</span>
+            <span className="text-[11px] text-content-muted">·</span>
+            <span className="text-[11px] text-content-muted">{eyebrow}</span>
           </>
         )}
       </div>
@@ -637,8 +637,8 @@ function PulseFact({ icon, label, sub }: { icon: React.ReactNode; label: string;
     <div className="flex items-center gap-2.5 min-w-0">
       <span className="shrink-0">{icon}</span>
       <div className="min-w-0">
-        <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{label}</p>
-        <p className="text-[11px] text-gray-400 dark:text-obsidian-faded truncate">{sub}</p>
+        <p className="text-[13px] font-medium text-content truncate">{label}</p>
+        <p className="text-[11px] text-content-muted truncate">{sub}</p>
       </div>
     </div>
   );
@@ -662,8 +662,8 @@ function RiskRow({
     <li className={cn('flex items-start gap-3 p-3 rounded-xl', bg[tone])}>
       <span className="mt-0.5">{icon}</span>
       <div className="min-w-0">
-        <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg">{label}</p>
-        <p className="text-[11.5px] text-gray-600 dark:text-obsidian-muted mt-0.5 leading-snug">{sub}</p>
+        <p className="text-[13px] font-medium text-content">{label}</p>
+        <p className="text-[11.5px] text-content-secondary mt-0.5 leading-snug">{sub}</p>
       </div>
     </li>
   );
@@ -673,8 +673,8 @@ function EmptyState({ icon, line, sub }: { icon?: React.ReactNode; line: string;
   return (
     <div className="flex flex-col items-center text-center py-6 gap-2">
       {icon}
-      <p className="text-[13px] text-gray-600 dark:text-obsidian-fg">{line}</p>
-      {sub && <p className="text-[11.5px] text-gray-400 dark:text-obsidian-faded max-w-sm">{sub}</p>}
+      <p className="text-[13px] text-content">{line}</p>
+      {sub && <p className="text-[11.5px] text-content-muted max-w-sm">{sub}</p>}
     </div>
   );
 }

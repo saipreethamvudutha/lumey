@@ -21,25 +21,25 @@ export function RunTranscriptPanel({ taskId, runId, enabled }: { taskId: string;
 function TranscriptCard({ transcript, open, onToggle }: { transcript: RunTranscript; open: boolean; onToggle: () => void }) {
   const { messages, turns, totalTokens } = transcript;
   return (
-    <div className="mt-2 rounded-md border border-gray-200 dark:border-obsidian-border bg-gray-50/60 dark:bg-white/[0.02]">
+    <div className="mt-2 rounded-md border border-line bg-gray-50/60 dark:bg-white/[0.02]">
       <button
         onClick={onToggle}
         className="flex w-full items-center gap-2 px-2.5 py-2 text-left"
         aria-expanded={open}
       >
         <ChevronRight size={12} className={cn('shrink-0 text-gray-400 transition-transform', open && 'rotate-90')} />
-        <MessagesSquare size={12} className="shrink-0 text-gray-500 dark:text-obsidian-muted" />
-        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+        <MessagesSquare size={12} className="shrink-0 text-content-secondary" />
+        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
           Conversation
         </span>
-        <span className="text-[10px] text-gray-400 dark:text-obsidian-muted">
+        <span className="text-[10px] text-content-secondary">
           {messages.length} message{messages.length === 1 ? '' : 's'} · {turns} turn{turns === 1 ? '' : 's'}
           {totalTokens > 0 && ` · ${totalTokens.toLocaleString()} tokens`}
         </span>
       </button>
 
       {open && (
-        <ol className="space-y-1.5 border-t border-gray-200 dark:border-obsidian-border px-2.5 py-2">
+        <ol className="space-y-1.5 border-t border-line px-2.5 py-2">
           {messages.map((m, i) => (
             <MessageRow key={i} message={m} />
           ))}
@@ -50,7 +50,7 @@ function TranscriptCard({ transcript, open, onToggle }: { transcript: RunTranscr
 }
 
 const ROLE: Record<TranscriptMessage['role'], { label: string; Icon: typeof User; cls: string }> = {
-  system: { label: 'system', Icon: Cog, cls: 'text-gray-400 dark:text-obsidian-muted' },
+  system: { label: 'system', Icon: Cog, cls: 'text-content-secondary' },
   user: { label: 'user', Icon: User, cls: 'text-sky-600 dark:text-sky-400' },
   assistant: { label: 'assistant', Icon: Bot, cls: 'text-blue-600 dark:text-blue-400' },
   tool: { label: 'tool', Icon: Wrench, cls: 'text-amber-600 dark:text-amber-400' },
@@ -64,15 +64,15 @@ function MessageRow({ message }: { message: TranscriptMessage }) {
       <div className="flex items-center gap-1">
         <Icon size={11} className={role.cls} />
         <span className={cn('font-medium', role.cls)}>{role.label}</span>
-        {message.name && <span className="font-mono text-[10px] text-gray-400 dark:text-obsidian-muted">· {message.name}</span>}
+        {message.name && <span className="font-mono text-[10px] text-content-secondary">· {message.name}</span>}
       </div>
       {message.content.trim() && (
-        <p className="mt-0.5 whitespace-pre-wrap break-words pl-4 text-gray-700 dark:text-obsidian-fg/90">
+        <p className="mt-0.5 whitespace-pre-wrap break-words pl-4 text-content/90">
           {message.content}
         </p>
       )}
       {message.toolCalls?.map((c) => (
-        <p key={c.id} className="mt-0.5 pl-4 font-mono text-[10px] text-gray-500 dark:text-obsidian-muted">
+        <p key={c.id} className="mt-0.5 pl-4 font-mono text-[10px] text-content-secondary">
           → {c.name}({c.arguments})
         </p>
       ))}

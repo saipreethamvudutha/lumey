@@ -99,17 +99,17 @@ function ProfileHero({ user }: { user: any }) {
   };
 
   return (
-    <header className="rounded-xl border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel p-5 sm:p-6 flex items-center gap-5">
+    <header className="rounded-xl border border-line bg-surface p-5 sm:p-6 flex items-center gap-5">
       <div className="relative shrink-0">
         <UserAvatar user={user} size="xl" />
         <button
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
-          className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-white dark:bg-obsidian-raised border border-gray-200 dark:border-obsidian-border flex items-center justify-center shadow-soft hover:bg-gray-50 dark:hover:bg-obsidian-panel transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+          className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-surface-raised border border-line flex items-center justify-center shadow-soft hover:bg-surface-muted transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           aria-label="Change photo"
           title="Change photo"
         >
-          {uploading ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} className="text-gray-500 dark:text-obsidian-muted" />}
+          {uploading ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} className="text-content-secondary" />}
         </button>
         <input
           ref={fileRef}
@@ -121,14 +121,14 @@ function ProfileHero({ user }: { user: any }) {
       </div>
       <div className="min-w-0">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">
+          <h1 className="text-xl font-semibold tracking-tight text-content truncate">
             {user.name}
           </h1>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 whitespace-nowrap">
             {roleLabel}
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-gray-500 dark:text-obsidian-muted">
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-content-secondary">
           <span className="inline-flex items-center gap-1.5 min-w-0">
             <Mail size={14} className="shrink-0" />
             <span className="truncate">{user.email}</span>
@@ -150,12 +150,12 @@ function ProfileHero({ user }: { user: any }) {
           <button
             onClick={onRemove}
             disabled={uploading}
-            className="mt-2 text-[12px] text-gray-400 hover:text-rose-600 dark:text-obsidian-faded dark:hover:text-rose-400 transition-colors disabled:opacity-60"
+            className="mt-2 text-[12px] text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 transition-colors disabled:opacity-60"
           >
             Remove photo
           </button>
         ) : (
-          <p className="mt-2 text-[12px] text-gray-400 dark:text-obsidian-faded">JPG, PNG or WebP, up to 5 MB.</p>
+          <p className="mt-2 text-[12px] text-content-muted">JPG, PNG or WebP, up to 5 MB.</p>
         )}
       </div>
     </header>
@@ -245,7 +245,7 @@ function ProfileCard({ user }: { user: any }) {
               'inline-flex items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium transition-colors',
               dirty && valid && !pending
                 ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-soft'
-                : 'bg-gray-100 dark:bg-obsidian-raised text-gray-400 dark:text-obsidian-faded cursor-not-allowed',
+                : 'bg-surface-muted text-content-muted cursor-not-allowed',
             )}
           >
             {pending ? 'Saving…' : 'Save changes'}
@@ -281,7 +281,7 @@ function IdentityCard({ user }: { user: any }) {
           muted={!user.legalName}
         />
       </div>
-      <p className="mt-4 text-[11px] text-gray-400 dark:text-obsidian-faded">
+      <p className="mt-4 text-[11px] text-content-muted">
         Email, role, and legal name are managed by an administrator. Ask them if you need a change here.
       </p>
     </Card>
@@ -380,7 +380,7 @@ function SecurityCard({ onPasswordChanged }: { onPasswordChanged: () => void }) 
               'inline-flex items-center gap-2 rounded-md px-3 py-2 text-[13px] font-medium transition-colors',
               ready
                 ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-soft'
-                : 'bg-gray-100 dark:bg-obsidian-raised text-gray-400 dark:text-obsidian-faded cursor-not-allowed',
+                : 'bg-surface-muted text-content-muted cursor-not-allowed',
             )}
           >
             <Lock size={13} />
@@ -393,7 +393,7 @@ function SecurityCard({ onPasswordChanged }: { onPasswordChanged: () => void }) 
           )}
         </div>
 
-        <p className="mt-2 text-[11px] text-gray-400 dark:text-obsidian-faded">
+        <p className="mt-2 text-[11px] text-content-muted">
           You'll be signed out on every device — including this one — after a successful change.
         </p>
       </form>
@@ -466,7 +466,7 @@ function NotificationPreferencesCard() {
 
   return (
     <Card title="Notifications" icon={<Bell size={16} />}>
-      <p className="text-[12.5px] text-gray-500 dark:text-obsidian-muted -mt-1 mb-5">
+      <p className="text-[12.5px] text-content-secondary -mt-1 mb-5">
         Mute anything you'd rather not get pinged about. Everything is on by default — flip a toggle to silence it, then click Save.
       </p>
 
@@ -479,18 +479,18 @@ function NotificationPreferencesCard() {
           <div className="space-y-6">
             {grouped.map(({ category, meta, types }) => (
               <div key={category}>
-                <h3 className="text-[12px] font-semibold text-gray-800 dark:text-obsidian-fg">{meta.label}</h3>
+                <h3 className="text-[12px] font-semibold text-content">{meta.label}</h3>
                 {meta.description && (
-                  <p className="text-[11.5px] text-gray-400 dark:text-obsidian-faded mt-0.5 mb-2.5">{meta.description}</p>
+                  <p className="text-[11.5px] text-content-muted mt-0.5 mb-2.5">{meta.description}</p>
                 )}
-                <ul className="divide-y divide-gray-100 dark:divide-obsidian-border/40 border border-gray-100 dark:border-obsidian-border/40 rounded-lg overflow-hidden">
+                <ul className="divide-y divide-line/40 border border-line/40 rounded-lg overflow-hidden">
                   {types.map((t) => {
                     const muted = draft.get(t.type) ?? false;
                     return (
                       <li key={t.type} className="flex items-start justify-between gap-4 px-4 py-3">
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] text-gray-800 dark:text-obsidian-fg">{t.label}</div>
-                          <div className="text-[11.5px] text-gray-400 dark:text-obsidian-faded mt-0.5">{t.description}</div>
+                          <div className="text-[13px] text-content">{t.label}</div>
+                          <div className="text-[11.5px] text-content-muted mt-0.5">{t.description}</div>
                         </div>
                         <button
                           type="button"
@@ -500,7 +500,7 @@ function NotificationPreferencesCard() {
                           className={cn(
                             'shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors',
                             muted
-                              ? 'bg-gray-200 text-gray-600 dark:bg-obsidian-border dark:text-obsidian-muted'
+                              ? 'bg-gray-200 text-gray-600 dark:bg-surface-muted dark:text-content-secondary'
                               : 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200',
                           )}
                         >
@@ -529,7 +529,7 @@ function NotificationPreferencesCard() {
                 'inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
                 dirty && !bulkSave.isPending
                   ? 'bg-brand-600 text-white hover:bg-brand-700'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-obsidian-border dark:text-obsidian-faded',
+                  : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-surface-muted dark:text-content-muted',
               )}
             >
               {bulkSave.isPending && <Loader2 size={13} className="animate-spin" />}
@@ -546,10 +546,10 @@ function NotificationPreferencesCard() {
 
 const inputCls = cn(
   'block w-full rounded-md px-3 py-2 text-[13.5px] transition-colors',
-  'bg-white dark:bg-obsidian-bg',
-  'border border-gray-200 dark:border-obsidian-border',
-  'text-gray-900 dark:text-obsidian-fg',
-  'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
+  'bg-surface',
+  'border border-line',
+  'text-content',
+  'placeholder:text-content-muted',
   'focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-400 dark:focus:border-brand-500/50',
 );
 
@@ -559,10 +559,10 @@ function Card({
   return (
     <section className={cn(
       'rounded-2xl border p-6',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
-      <div className="flex items-center gap-2 mb-5 text-gray-700 dark:text-obsidian-muted">
+      <div className="flex items-center gap-2 mb-5 text-content-secondary">
         {icon}
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em]">{title}</h2>
       </div>
@@ -576,12 +576,12 @@ function Field({
 }: { label: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-[12px] font-medium text-gray-700 dark:text-obsidian-muted mb-1.5">
+      <label htmlFor={htmlFor} className="block text-[12px] font-medium text-content-secondary mb-1.5">
         {label}
       </label>
       {children}
       {hint && (
-        <p className="mt-1 text-[11px] text-gray-400 dark:text-obsidian-faded">{hint}</p>
+        <p className="mt-1 text-[11px] text-content-muted">{hint}</p>
       )}
     </div>
   );
@@ -592,12 +592,12 @@ function ReadOnlyField({
 }: { label: string; value: string; icon?: React.ReactNode; muted?: boolean }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-1.5">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-1.5">
         {label}
       </p>
       <p className={cn(
         'inline-flex items-center gap-1.5 text-[13px] truncate',
-        muted ? 'text-gray-400 dark:text-obsidian-faded italic' : 'text-gray-900 dark:text-obsidian-fg',
+        muted ? 'text-content-muted italic' : 'text-content',
       )}>
         {icon}
         {value}
@@ -623,7 +623,7 @@ function PolicyChecklist({ checks }: { checks: Record<string, boolean> }) {
             key={it.key}
             className={cn(
               'inline-flex items-center gap-1.5 text-[11px]',
-              ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400 dark:text-obsidian-faded',
+              ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-content-muted',
             )}
           >
             <Check size={11} className={cn(!ok && 'opacity-40')} />

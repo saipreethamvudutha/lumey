@@ -28,13 +28,13 @@ export function PMDashboardPage() {
       {/* ─── Header ─── */}
       <div className="flex items-end justify-between gap-4 animate-fade-in-down">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-content-muted">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-content">
             Your <span className="bg-gradient-to-r from-brand-500 to-brand-300 bg-clip-text text-transparent">portfolio</span>, {firstName}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted mt-1.5">
+          <p className="text-sm text-content-secondary mt-1.5">
             {summary?.total ?? '—'} {summary?.total === 1 ? 'project' : 'projects'} under your care
           </p>
         </div>
@@ -75,7 +75,7 @@ export function PMDashboardPage() {
       {/* ─── Project list ─── */}
       <div>
         <div className="flex items-center gap-2 mb-4">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-obsidian-muted">Projects</h2>
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-secondary">Projects</h2>
           {projects?.length ? (
             <span className="text-[11px] font-bold rounded-full px-2 py-0.5 bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               {projects.length}
@@ -86,7 +86,7 @@ export function PMDashboardPage() {
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="rounded-2xl border bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border p-5">
+              <div key={i} className="rounded-2xl border bg-white border-gray-200 dark:bg-surface dark:border-line p-5">
                 <div className="skeleton h-5 rounded w-3/4 mb-3" />
                 <div className="skeleton h-4 rounded w-1/2 mb-4" />
                 <div className="skeleton h-3 rounded w-full" />
@@ -123,19 +123,19 @@ function StatCard({ icon, label, value, loading, tone }: {
   return (
     <div className={cn(
       'rounded-xl border p-5 hover-lift',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark hover:shadow-lift dark:hover:shadow-lift-dark',
     )}>
       <div className="flex items-center gap-2.5 mb-2.5">
         <span className={cn('w-7 h-7 rounded-lg ring-1 inline-flex items-center justify-center', iconStyles[tone])}>
           {icon}
         </span>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">{label}</span>
+        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">{label}</span>
       </div>
       {loading ? (
         <div className="skeleton h-9 rounded w-1/2" />
       ) : (
-        <p className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg tabular-nums">
+        <p className="text-3xl font-semibold tracking-tight text-content tabular-nums">
           {value ?? 0}
         </p>
       )}
@@ -160,7 +160,7 @@ function PMProjectCard({ project }: { project: any }) {
       to={`/pm/projects/${project.id}`}
       className={cn(
         'group relative block rounded-2xl border p-5 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',
@@ -172,7 +172,7 @@ function PMProjectCard({ project }: { project: any }) {
       {/* Title row */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex-1 min-w-0">
-          <h3 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">{project.name}</h3>
+          <h3 className="text-[15px] font-semibold tracking-tight text-content truncate">{project.name}</h3>
           <span
             className="inline-block mt-1.5 px-2 py-0.5 text-[10px] font-semibold rounded-md"
             style={{ backgroundColor: categoryColor + '20', color: categoryColor }}
@@ -194,10 +194,10 @@ function PMProjectCard({ project }: { project: any }) {
 
       {/* Phase + meta */}
       <div className="flex flex-wrap items-center gap-2 text-[11px] mb-4">
-        <span className="px-2 py-0.5 rounded-md text-gray-600 dark:text-obsidian-muted bg-gray-100 dark:bg-obsidian-raised">
+        <span className="px-2 py-0.5 rounded-md text-content-secondary bg-surface-muted">
           {PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]}
         </span>
-        <span className="text-gray-500 dark:text-obsidian-muted">{totalTasks} tasks</span>
+        <span className="text-content-secondary">{totalTasks} tasks</span>
         {inProgressTasks > 0 && (
           <span className="text-brand-600 dark:text-brand-400 font-medium">{inProgressTasks} in progress</span>
         )}
@@ -211,10 +211,10 @@ function PMProjectCard({ project }: { project: any }) {
       {/* Progress */}
       <div className="mb-4">
         <div className="flex items-center justify-between text-[10px] mb-1.5">
-          <span className="text-gray-500 dark:text-obsidian-muted uppercase tracking-wider font-medium">Progress</span>
-          <span className="text-gray-700 dark:text-obsidian-fg font-semibold tabular-nums">{progressPct}%</span>
+          <span className="text-content-secondary uppercase tracking-wider font-medium">Progress</span>
+          <span className="text-content font-semibold tabular-nums">{progressPct}%</span>
         </div>
-        <div className="w-full h-1.5 rounded-full overflow-hidden bg-gray-100 dark:bg-obsidian-raised">
+        <div className="w-full h-1.5 rounded-full overflow-hidden bg-surface-muted">
           <div
             className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400 transition-all duration-700 ease-out"
             style={{ width: `${progressPct}%` }}
@@ -228,23 +228,23 @@ function PMProjectCard({ project }: { project: any }) {
           {project.members?.slice(0, 4).map((member: any) => (
             <div
               key={member.id}
-              className="w-6 h-6 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 ring-2 ring-white dark:ring-obsidian-panel flex items-center justify-center text-[10px] font-semibold text-white"
+              className="w-6 h-6 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 ring-2 ring-white dark:ring-surface flex items-center justify-center text-[10px] font-semibold text-white"
               title={member.user.name}
             >
               {member.user.name.charAt(0).toUpperCase()}
             </div>
           ))}
           {project.members?.length > 4 && (
-            <div className="w-6 h-6 rounded-full bg-gray-200 dark:bg-obsidian-raised ring-2 ring-white dark:ring-obsidian-panel flex items-center justify-center text-[10px] text-gray-600 dark:text-obsidian-muted font-medium">
+            <div className="w-6 h-6 rounded-full bg-surface-muted ring-2 ring-white dark:ring-surface flex items-center justify-center text-[10px] text-content-secondary font-medium">
               +{project.members.length - 4}
             </div>
           )}
         </div>
         <div className="flex items-center gap-2">
           {project.updatedAt && (
-            <span className="text-[10px] text-gray-400 dark:text-obsidian-faded">{formatRelative(project.updatedAt)}</span>
+            <span className="text-[10px] text-content-muted">{formatRelative(project.updatedAt)}</span>
           )}
-          <ArrowUpRight size={14} className="text-gray-300 dark:text-obsidian-faded group-hover:text-brand-500 dark:group-hover:text-brand-400 group-hover:translate-x-0.5 transition-all" />
+          <ArrowUpRight size={14} className="text-content-muted group-hover:text-brand-500 dark:group-hover:text-brand-400 group-hover:translate-x-0.5 transition-all" />
         </div>
       </div>
     </Link>
@@ -257,12 +257,12 @@ function EmptyProjects() {
   return (
     <div className={cn(
       'rounded-2xl border-2 border-dashed py-16 text-center',
-      'border-gray-200 dark:border-obsidian-border',
-      'bg-white/40 dark:bg-obsidian-panel/40',
+      'border-line',
+      'bg-surface',
     )}>
-      <FolderKanban size={36} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-3" />
-      <p className="text-sm text-gray-500 dark:text-obsidian-muted">No projects assigned to you yet.</p>
-      <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1">Once you're added to a project, it'll show up here.</p>
+      <FolderKanban size={36} className="mx-auto text-content-muted mb-3" />
+      <p className="text-sm text-content-secondary">No projects assigned to you yet.</p>
+      <p className="text-xs text-content-muted mt-1">Once you're added to a project, it'll show up here.</p>
     </div>
   );
 }

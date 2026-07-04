@@ -173,7 +173,7 @@ export function ProductFormModal({ open, onClose, projectId, product }: ProductF
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
             </Select>
-            <p className="mt-1 text-[11px] text-gray-400 dark:text-obsidian-faded">
+            <p className="mt-1 text-[11px] text-content-muted">
               {STATUSES.find((s) => s.value === status)?.hint}
             </p>
           </Field>
@@ -188,7 +188,7 @@ export function ProductFormModal({ open, onClose, projectId, product }: ProductF
                 className="font-mono"
               />
               <div
-                className="w-8 h-8 rounded-md border border-gray-200 dark:border-obsidian-border shrink-0"
+                className="w-8 h-8 rounded-md border border-line shrink-0"
                 style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(color) ? color : 'transparent' }}
                 aria-hidden
               />

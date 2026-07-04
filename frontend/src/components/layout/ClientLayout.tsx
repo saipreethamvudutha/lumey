@@ -33,7 +33,7 @@ export function ClientLayout() {
   }, [darkMode]);
 
   return (
-    <div className="min-h-[100dvh] bg-[#fafbfc] dark:bg-obsidian-deep transition-colors">
+    <div className="min-h-[100dvh] bg-[#fafbfc] dark:bg-app transition-colors">
       <div className="hidden lg:block">
         <ClientSidebar />
       </div>
@@ -49,13 +49,13 @@ export function ClientLayout() {
             brand duplication; the sidebar owns identity chrome. The bell lets
             a client see when a task is assigned to them (e.g. the team needs
             their decision) and when an engineer posts a client update. */}
-        <header className="h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-end border-b border-gray-200/60 dark:border-obsidian-border/60 bg-white/60 dark:bg-obsidian-bg/40 backdrop-blur-xl">
+        <header className="h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-end border-b border-gray-200/60 dark:border-line/60 bg-surface backdrop-blur-xl">
           <div className="flex items-center gap-1">
             <NotificationBell />
             <Tooltip content={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} side="bottom">
               <button
                 onClick={toggleDarkMode}
-                className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-panel transition-colors"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
                 aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               >
                 {darkMode ? <Sun size={16} /> : <Moon size={16} />}

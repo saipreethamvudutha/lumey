@@ -132,8 +132,8 @@ export function Modal({
           // (pre-iOS 15.4 / pre-Chrome 108) — those render the modal at
           // its content height, which is fine for the small forms we use.
           'w-full max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl outline-none',
-          'bg-white dark:bg-obsidian-panel',
-          'border border-gray-200 dark:border-obsidian-border',
+          'bg-surface',
+          'border border-line',
           'shadow-pop dark:shadow-pop-dark',
           'animate-scale-in',
           SIZE_CLASS[size],
@@ -145,7 +145,7 @@ export function Modal({
             'relative flex items-center gap-3 px-6 py-4 shrink-0',
             headerOnAccent
               ? cn('overflow-hidden', accentClass)
-              : 'border-b border-gray-200 dark:border-obsidian-border',
+              : 'border-b border-line',
           )}>
             {/* Accent header gets a subtle highlight */}
             {headerOnAccent && (
@@ -159,7 +159,7 @@ export function Modal({
                   id="modal-title"
                   className={cn(
                     'text-base font-semibold tracking-tight truncate',
-                    headerOnAccent ? 'text-white' : 'text-gray-900 dark:text-obsidian-fg',
+                    headerOnAccent ? 'text-white' : 'text-content',
                   )}
                 >
                   {title}
@@ -168,7 +168,7 @@ export function Modal({
               {subtitle && (
                 <p className={cn(
                   'text-[13px] truncate mt-0.5',
-                  headerOnAccent ? 'text-white/80' : 'text-gray-500 dark:text-obsidian-muted',
+                  headerOnAccent ? 'text-white/80' : 'text-content-secondary',
                 )}>
                   {subtitle}
                 </p>
@@ -181,7 +181,7 @@ export function Modal({
                   'relative shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-md transition-colors',
                   headerOnAccent
                     ? 'text-white/80 hover:text-white hover:bg-white/15'
-                    : 'text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-raised',
+                    : 'text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
                 )}
                 title="Close"
               >
@@ -200,8 +200,8 @@ export function Modal({
         {footer && (
           <div className={cn(
             'flex items-center justify-end gap-2 px-6 py-4 shrink-0',
-            'border-t border-gray-200 dark:border-obsidian-border',
-            'bg-gray-50 dark:bg-obsidian-sunken',
+            'border-t border-line',
+            'bg-surface-muted',
           )}>
             {footer}
           </div>

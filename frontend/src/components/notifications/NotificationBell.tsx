@@ -59,8 +59,8 @@ const TYPE_ICONS: Record<string, string> = {
  *    light-mode-only (`bg-white`, `text-gray-*`, `border-gray-*`). On a dark
  *    dashboard the panel looked like it was overlapping/transparent because
  *    the white panel sat over dark cards with no contrast contract. Every
- *    class now has a `dark:` pair using the `obsidian-*` palette the rest of
- *    the app uses.
+ *    surface now rides the semantic dual-theme tokens (bg-surface / border-line
+ *    / text-content) the rest of the app uses — one class, both themes.
  *
  *  - Hardcoded anchor (`top-12`): broke if the topbar height changed.
  *    Replaced with `top-full mt-2` which always sits below the trigger.
@@ -153,7 +153,7 @@ export function NotificationBell() {
         className={cn(
           'relative w-8 h-8 inline-flex items-center justify-center rounded-md transition-colors',
           'text-gray-500 hover:text-gray-900 hover:bg-gray-100',
-          'dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-panel',
+          'dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -166,7 +166,7 @@ export function NotificationBell() {
               'absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full',
               'bg-rose-500 text-white text-[10px] font-bold',
               'flex items-center justify-center',
-              'ring-2 ring-white dark:ring-obsidian-bg', // separates badge from button background
+              'ring-2 ring-white dark:ring-app', // separates badge from button background
               'animate-pulse',
             )}
           >
@@ -206,7 +206,7 @@ export function NotificationBell() {
             'w-[22rem] max-w-[calc(100vw-1.5rem)]',
             'rounded-xl overflow-hidden',
             'bg-white border border-gray-200 shadow-xl',
-            'dark:bg-obsidian-panel dark:border-obsidian-border dark:shadow-pop-dark',
+            'dark:bg-surface dark:border-line dark:shadow-pop-dark',
             'animate-fade-in',
           )}
           style={{ zIndex: Z.popover }}
@@ -214,10 +214,10 @@ export function NotificationBell() {
           {/* Header */}
           <div className={cn(
             'flex items-center justify-between px-4 py-3',
-            'border-b border-gray-100 dark:border-obsidian-border/70',
-            'bg-gray-50/50 dark:bg-obsidian-sunken/50',
+            'border-b border-line/70',
+            'bg-gray-50/50 dark:bg-surface',
           )}>
-            <h3 className="text-[13px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+            <h3 className="text-[13px] font-semibold tracking-tight text-content">
               Notifications
             </h3>
             {unreadCount > 0 && (
@@ -238,9 +238,9 @@ export function NotificationBell() {
           <div className="overflow-y-auto" style={{ maxHeight: 'min(28rem, 70vh)' }}>
             {notifications.length === 0 ? (
               <div className="py-12 text-center px-4">
-                <Bell size={26} strokeWidth={1.5} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-2" />
-                <p className="text-[13px] text-gray-500 dark:text-obsidian-muted font-medium">All caught up</p>
-                <p className="text-[11px] text-gray-400 dark:text-obsidian-faded mt-1">
+                <Bell size={26} strokeWidth={1.5} className="mx-auto text-content-muted mb-2" />
+                <p className="text-[13px] text-content-secondary font-medium">All caught up</p>
+                <p className="text-[11px] text-content-muted mt-1">
                   Notifications about tasks, leave, and approvals will land here.
                 </p>
               </div>
@@ -256,9 +256,9 @@ export function NotificationBell() {
                   className={cn(
                     'w-full flex gap-3 items-start group',
                     'border-b border-gray-50 last:border-b-0',
-                    'dark:border-obsidian-border/40',
+                    'dark:border-line/40',
                     'transition-colors',
-                    'hover:bg-gray-50 dark:hover:bg-obsidian-raised/60',
+                    'hover:bg-surface-muted',
                     !notif.read && 'bg-brand-50/60 dark:bg-brand-500/[0.08]',
                   )}
                 >
@@ -274,8 +274,8 @@ export function NotificationBell() {
                         <p className={cn(
                           'text-[13px] leading-snug truncate',
                           !notif.read
-                            ? 'font-semibold text-gray-900 dark:text-obsidian-fg'
-                            : 'text-gray-700 dark:text-obsidian-muted',
+                            ? 'font-semibold text-content'
+                            : 'text-content-secondary',
                         )}>
                           {notif.title}
                         </p>
@@ -287,11 +287,11 @@ export function NotificationBell() {
                         )}
                       </div>
                       {notif.body && (
-                        <p className="text-[12px] text-gray-500 dark:text-obsidian-muted/90 mt-0.5 line-clamp-2">
+                        <p className="text-[12px] text-content-secondary/90 mt-0.5 line-clamp-2">
                           {notif.body}
                         </p>
                       )}
-                      <p className="text-[10px] text-gray-400 dark:text-obsidian-faded mt-1 tabular-nums">
+                      <p className="text-[10px] text-content-muted mt-1 tabular-nums">
                         {formatRelative(notif.createdAt)}
                       </p>
                     </div>
@@ -309,7 +309,7 @@ export function NotificationBell() {
                       'self-stretch px-2.5 flex items-center justify-center',
                       'opacity-0 group-hover:opacity-100 focus:opacity-100',
                       'text-gray-400 hover:text-rose-500',
-                      'dark:text-obsidian-faded dark:hover:text-rose-400',
+                      'dark:text-content-muted dark:hover:text-rose-400',
                       'transition-opacity',
                     )}
                     aria-label="Delete notification"

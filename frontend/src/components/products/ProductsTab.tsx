@@ -33,10 +33,10 @@ export function ProductsTab({ projectId, projectSlug }: { projectId: string; pro
     <div className="space-y-5 animate-fade-in-down">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h2 className="text-base font-semibold tracking-tight text-content">
             Products
           </h2>
-          <p className="text-[12.5px] text-gray-500 dark:text-obsidian-muted mt-1 max-w-2xl leading-snug">
+          <p className="text-[12.5px] text-content-secondary mt-1 max-w-2xl leading-snug">
             The discrete shipping units inside this project. Each task can be scoped to a
             product so the kanban can be filtered + clients can target bug reports.
           </p>
@@ -48,8 +48,8 @@ export function ProductsTab({ projectId, projectSlug }: { projectId: string; pro
             className={cn(
               'text-[11px] font-medium px-2 py-1 rounded-md transition-colors inline-flex items-center gap-1',
               showArchived
-                ? 'bg-gray-100 dark:bg-obsidian-raised text-gray-700 dark:text-obsidian-fg'
-                : 'text-gray-500 dark:text-obsidian-muted hover:bg-gray-100 dark:hover:bg-obsidian-raised',
+                ? 'bg-surface-muted text-content'
+                : 'text-content-secondary hover:bg-surface-muted',
             )}
           >
             <ChevronDown size={11} className={cn('transition-transform', !showArchived && '-rotate-90')} />
@@ -144,7 +144,7 @@ function ProductCard({
       }}
       className={cn(
         'group relative block rounded-2xl border p-5 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',
@@ -169,13 +169,13 @@ function ProductCard({
                 color: accentColor ?? undefined,
               }}
             >
-              <Package size={16} className={accentColor ? '' : 'text-gray-500 dark:text-obsidian-muted'} />
+              <Package size={16} className={accentColor ? '' : 'text-content-secondary'} />
             </div>
             <div className="min-w-0">
-              <h3 className="text-[14.5px] font-semibold text-gray-900 dark:text-obsidian-fg truncate group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">
+              <h3 className="text-[14.5px] font-semibold text-content truncate group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">
                 {product.name}
               </h3>
-              <p className="text-[11px] font-mono text-gray-400 dark:text-obsidian-faded truncate">
+              <p className="text-[11px] font-mono text-content-muted truncate">
                 {product.slug}
               </p>
             </div>
@@ -186,7 +186,7 @@ function ProductCard({
                 type="button"
                 data-card-action
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
-                className="p-1.5 rounded-md text-gray-400 hover:text-gray-700 dark:text-obsidian-faded dark:hover:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised transition-colors"
+                className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
                 aria-label="Edit product"
                 title="Edit product"
               >
@@ -198,7 +198,7 @@ function ProductCard({
                 type="button"
                 data-card-action
                 onClick={handleDelete}
-                className="p-1.5 rounded-md text-gray-400 hover:text-rose-600 dark:text-obsidian-faded dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                className="p-1.5 rounded-md text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                 aria-label="Delete product"
                 title="Delete product"
               >
@@ -210,11 +210,11 @@ function ProductCard({
 
         {/* Description / status note */}
         {product.description ? (
-          <p className="text-[12.5px] text-gray-600 dark:text-obsidian-muted line-clamp-2 leading-snug mb-4">
+          <p className="text-[12.5px] text-content-secondary line-clamp-2 leading-snug mb-4">
             {product.description}
           </p>
         ) : (
-          <p className="text-[12.5px] text-gray-400 dark:text-obsidian-faded italic mb-4">
+          <p className="text-[12.5px] text-content-muted italic mb-4">
             No description yet.
           </p>
         )}
@@ -222,16 +222,16 @@ function ProductCard({
         {/* Stats row */}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
               Tasks
             </p>
-            <p className="text-[18px] font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums leading-none mt-0.5">
+            <p className="text-[18px] font-semibold text-content tabular-nums leading-none mt-0.5">
               {taskCount}
             </p>
           </div>
           {taskCount > 0 && (
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
                 Complete
               </p>
               <p className="text-[18px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums leading-none mt-0.5">
@@ -244,7 +244,7 @@ function ProductCard({
               <span className={cn(
                 'inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full',
                 isArchived
-                  ? 'bg-gray-100 text-gray-500 dark:bg-obsidian-raised dark:text-obsidian-muted'
+                  ? 'bg-gray-100 text-gray-500 dark:bg-surface-raised dark:text-content-secondary'
                   : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
               )}>
                 {isArchived ? 'Archived' : <><PauseCircle size={10} /> Paused</>}

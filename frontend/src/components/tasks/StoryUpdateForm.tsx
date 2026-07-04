@@ -61,7 +61,7 @@ export function StoryUpdateForm({ onSubmit, onCancel, submitting, initial }: Sto
         </h5>
         <button
           onClick={onCancel}
-          className="text-gray-400 hover:text-gray-600 dark:text-obsidian-faded dark:hover:text-obsidian-fg transition-colors"
+          className="text-gray-400 hover:text-content-muted dark:hover:text-content transition-colors"
           aria-label="Cancel update"
         >
           <X size={14} />
@@ -179,7 +179,7 @@ export function StoryUpdateForm({ onSubmit, onCancel, submitting, initial }: Sto
       <div className="flex items-center justify-end gap-2">
         <button
           onClick={onCancel}
-          className="px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-obsidian-muted hover:text-gray-900 dark:hover:text-obsidian-fg transition-colors"
+          className="px-3 py-1.5 text-xs font-medium text-content-secondary hover:text-content transition-colors"
         >
           Cancel
         </button>

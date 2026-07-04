@@ -77,13 +77,13 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
   return (
     <section
       className={cn(
-        'rounded-lg border border-gray-200 dark:border-obsidian-border',
-        'bg-gray-50/40 dark:bg-obsidian-sunken/40',
+        'rounded-lg border border-line',
+        'bg-gray-50/40 dark:bg-surface',
         'p-3 space-y-3',
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-obsidian-muted">
+        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-content-secondary">
           Following
         </h4>
         <button
@@ -93,7 +93,7 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
             'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors',
             isSubscribed
               ? 'bg-brand-100 text-brand-700 hover:bg-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-500/25'
-              : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 dark:bg-obsidian-raised dark:text-obsidian-fg dark:border-obsidian-border dark:hover:bg-obsidian-panel',
+              : 'bg-white text-gray-700 border border-gray-200 hover:bg-surface-muted dark:text-content dark:border-line dark:hover:bg-surface-muted',
           )}
           aria-pressed={isSubscribed}
         >
@@ -112,7 +112,7 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
               className={cn(
                 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium',
                 'bg-white border border-gray-200 text-gray-700',
-                'dark:bg-obsidian-raised dark:border-obsidian-border dark:text-obsidian-fg',
+                'dark:bg-surface-raised dark:border-line dark:text-content',
               )}
               title={`Subscribed: ${sourceLabel(sub.source)}`}
             >
@@ -121,7 +121,7 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
                 'inline-flex items-center px-1 rounded',
                 'text-[9px] uppercase tracking-wide',
                 'bg-gray-100 text-gray-500',
-                'dark:bg-obsidian-panel dark:text-obsidian-muted',
+                'dark:bg-surface dark:text-content-secondary',
               )}>
                 {shortSourceLabel(sub.source)}
               </span>
@@ -132,7 +132,7 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
 
       {/* Nudge — separate concern; show only when nudgeable. */}
       {canNudge && (
-        <div className="pt-2 border-t border-gray-100 dark:border-obsidian-border/60">
+        <div className="pt-2 border-t border-line/60">
           {!showNudgeForm && !nudgeSent && (
             <button
               onClick={() => setShowNudgeForm(true)}
@@ -160,7 +160,7 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
                 className={cn(
                   'w-full px-2 py-1 text-[12px] rounded border',
                   'bg-white border-gray-200 text-gray-900 placeholder-gray-400',
-                  'dark:bg-obsidian-raised dark:border-obsidian-border dark:text-obsidian-fg dark:placeholder-obsidian-faded',
+                  'dark:bg-surface-raised dark:border-line dark:text-content dark:placeholder-content-muted',
                 )}
                 maxLength={500}
               />
@@ -171,7 +171,7 @@ export function TaskFollowSection({ taskId, currentUserId, assigneeId }: TaskFol
                     setNudgeMessage('');
                     setNudgeError(null);
                   }}
-                  className="text-[11px] text-gray-500 hover:text-gray-700 dark:text-obsidian-muted dark:hover:text-obsidian-fg"
+                  className="text-[11px] text-gray-500 hover:text-content-secondary dark:hover:text-content"
                 >
                   Cancel
                 </button>

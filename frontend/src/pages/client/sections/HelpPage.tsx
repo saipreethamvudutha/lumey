@@ -132,10 +132,10 @@ export function ClientHelpPage() {
             <HelpCircle size={20} className="text-brand-600 dark:text-brand-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+            <h1 className="text-2xl font-semibold tracking-tight text-content">
               {firstName ? `Welcome, ${firstName}` : 'Welcome to the portal'}
             </h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-obsidian-muted">
+            <p className="mt-1 text-sm text-content-secondary">
               A two-minute tour of where everything lives.
             </p>
           </div>
@@ -143,11 +143,11 @@ export function ClientHelpPage() {
       </header>
 
       {/* ─── Intro ─── */}
-      <section className="rounded-2xl border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-sunken p-6 shadow-sm">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-obsidian-fg">
+      <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
+        <h2 className="text-base font-semibold text-content">
           What is this?
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-obsidian-muted">
+        <p className="mt-2 text-sm leading-relaxed text-content-secondary">
           The client portal is your window into the projects we are building for you. Status, milestones,
           documents, decisions, and the active board — all in one place, refreshed as the team works.
           You don’t need to ask "what’s the latest?" — open the project, glance at Overview, and
@@ -157,10 +157,10 @@ export function ClientHelpPage() {
 
       {/* ─── Sidebar tour ─── */}
       <section>
-        <h2 className="text-base font-semibold text-gray-900 dark:text-obsidian-fg mb-1">
+        <h2 className="text-base font-semibold text-content mb-1">
           Where to find things
         </h2>
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted mb-5">
+        <p className="text-sm text-content-secondary mb-5">
           Every item in the sidebar, and what it shows.
         </p>
 
@@ -169,18 +169,18 @@ export function ClientHelpPage() {
             <li
               key={s.title}
               className={cn(
-                'rounded-xl border border-gray-200 dark:border-obsidian-border',
-                'bg-white dark:bg-obsidian-sunken p-4 flex gap-3',
+                'rounded-xl border border-line',
+                'bg-surface p-4 flex gap-3',
               )}
             >
-              <div className="w-9 h-9 rounded-lg bg-gray-50 dark:bg-obsidian-panel flex items-center justify-center shrink-0">
-                <s.Icon size={16} className="text-gray-600 dark:text-obsidian-muted" />
+              <div className="w-9 h-9 rounded-lg bg-surface-muted flex items-center justify-center shrink-0">
+                <s.Icon size={16} className="text-content-secondary" />
               </div>
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold text-gray-900 dark:text-obsidian-fg">
+                <div className="text-[13px] font-semibold text-content">
                   {s.title}
                 </div>
-                <p className="mt-1 text-[12.5px] leading-snug text-gray-600 dark:text-obsidian-muted">
+                <p className="mt-1 text-[12.5px] leading-snug text-content-secondary">
                   {s.body}
                 </p>
               </div>
@@ -191,10 +191,10 @@ export function ClientHelpPage() {
 
       {/* ─── FAQ ─── */}
       <section>
-        <h2 className="text-base font-semibold text-gray-900 dark:text-obsidian-fg mb-1">
+        <h2 className="text-base font-semibold text-content mb-1">
           Common questions
         </h2>
-        <p className="text-sm text-gray-500 dark:text-obsidian-muted mb-5">
+        <p className="text-sm text-content-secondary mb-5">
           The five things every new client asks in week one.
         </p>
 
@@ -203,18 +203,18 @@ export function ClientHelpPage() {
             <details
               key={f.q}
               className={cn(
-                'group rounded-xl border border-gray-200 dark:border-obsidian-border',
-                'bg-white dark:bg-obsidian-sunken px-4 py-3',
+                'group rounded-xl border border-line',
+                'bg-surface px-4 py-3',
                 'open:border-brand-200 dark:open:border-brand-500/30',
               )}
             >
-              <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-[13.5px] font-medium text-gray-900 dark:text-obsidian-fg">
+              <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-[13.5px] font-medium text-content">
                 <span>{f.q}</span>
-                <span className="text-gray-400 dark:text-obsidian-faded text-sm group-open:rotate-45 transition-transform select-none">
+                <span className="text-content-muted text-sm group-open:rotate-45 transition-transform select-none">
                   +
                 </span>
               </summary>
-              <p className="mt-2 text-[13px] leading-relaxed text-gray-600 dark:text-obsidian-muted">
+              <p className="mt-2 text-[13px] leading-relaxed text-content-secondary">
                 {f.a}
               </p>
             </details>
@@ -223,16 +223,16 @@ export function ClientHelpPage() {
       </section>
 
       {/* ─── Get in touch ─── */}
-      <section className="rounded-2xl border border-gray-200 dark:border-obsidian-border bg-gradient-to-br from-brand-50/60 to-white dark:from-brand-500/5 dark:to-obsidian-sunken p-6 shadow-sm">
+      <section className="rounded-2xl border border-line bg-gradient-to-br from-brand-50/60 to-white dark:from-brand-500/5 dark:to-surface p-6 shadow-sm">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white dark:bg-obsidian-panel flex items-center justify-center shrink-0 ring-1 ring-gray-200 dark:ring-obsidian-border">
+          <div className="w-10 h-10 rounded-xl bg-surface flex items-center justify-center shrink-0 ring-1 ring-line">
             <MessageCircle size={18} className="text-brand-600 dark:text-brand-400" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-obsidian-fg">
+            <h2 className="text-base font-semibold text-content">
               Still stuck?
             </h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-obsidian-muted">
+            <p className="mt-1 text-sm text-content-secondary">
               Comment on any task, milestone, or decision — your project manager will see it. For anything
               that doesn’t fit a specific surface, drop us an email and we’ll get back the same day.
             </p>

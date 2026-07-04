@@ -39,8 +39,8 @@ const TASK_STATUS_LABELS: Record<string, string> = {
   DONE: 'Done',
 };
 const TASK_STATUS_DOT: Record<string, string> = {
-  BACKLOG:     'bg-gray-400 dark:bg-obsidian-faded',
-  TODO:        'bg-gray-500 dark:bg-obsidian-muted',
+  BACKLOG:     'bg-gray-400 dark:bg-surface',
+  TODO:        'bg-gray-500 dark:bg-surface-muted',
   IN_PROGRESS: 'bg-info-500',
   IN_REVIEW:   'bg-warning-500',
   DONE:        'bg-success-500',
@@ -108,7 +108,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
         ref={panelRef}
         className={cn(
           'absolute top-0 right-0 h-full w-full max-w-[560px] pointer-events-auto',
-          'bg-white border-l border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+          'bg-white border-l border-gray-200 dark:bg-surface dark:border-line',
           'shadow-[0_0_60px_-15px_rgba(0,0,0,0.6)] flex flex-col animate-slide-in-right',
         )}
       >
@@ -117,7 +117,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
         ) : (
           <>
             {/* Header */}
-            <div className="px-5 pt-5 pb-4 border-b border-gray-100 dark:border-obsidian-border/60">
+            <div className="px-5 pt-5 pb-4 border-b border-line/60">
               <div className="flex items-start justify-between gap-2 mb-3">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div
@@ -127,10 +127,10 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                     <Layers size={15} style={{ color: epic.color }} strokeWidth={2.25} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded mb-0.5">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-content-muted mb-0.5">
                       Epic
                     </p>
-                    <h2 className="text-[18px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg leading-snug">
+                    <h2 className="text-[18px] font-semibold tracking-tight text-content leading-snug">
                       {epic.title}
                     </h2>
                   </div>
@@ -141,7 +141,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                       <button
                         type="button"
                         onClick={() => onEdit(epic)}
-                        className="p-1.5 rounded-md text-gray-500 dark:text-obsidian-muted hover:bg-gray-100 dark:hover:bg-obsidian-raised hover:text-gray-900 dark:hover:text-obsidian-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+                        className="p-1.5 rounded-md text-content-secondary hover:bg-surface-muted hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                         aria-label="Edit epic"
                         title="Edit"
                       >
@@ -152,7 +152,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                   <button
                     type="button"
                     onClick={onClose}
-                    className="p-1.5 rounded-md text-gray-500 dark:text-obsidian-muted hover:bg-gray-100 dark:hover:bg-obsidian-raised hover:text-gray-900 dark:hover:text-obsidian-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+                    className="p-1.5 rounded-md text-content-secondary hover:bg-surface-muted hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                     aria-label="Close panel"
                   >
                     <X size={16} />
@@ -165,13 +165,13 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                 <Badge tone={STATUS_TONE[epic.status]} size="sm">
                   {STATUS_LABELS[epic.status]}
                 </Badge>
-                <span className="text-[11px] text-gray-500 dark:text-obsidian-muted">
+                <span className="text-[11px] text-content-secondary">
                   Created {formatDate(epic.createdAt)}
                 </span>
                 {epic.updatedAt && epic.updatedAt !== epic.createdAt && (
                   <>
-                    <span className="text-gray-300 dark:text-obsidian-faded">·</span>
-                    <span className="text-[11px] text-gray-500 dark:text-obsidian-muted">
+                    <span className="text-content-muted">·</span>
+                    <span className="text-[11px] text-content-secondary">
                       Updated {formatDate(epic.updatedAt)}
                     </span>
                   </>
@@ -183,8 +183,8 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
             <div className="flex-1 overflow-y-auto">
               {/* Description */}
               {epic.description && (
-                <section className="px-5 py-4 border-b border-gray-100 dark:border-obsidian-border/60">
-                  <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-2">
+                <section className="px-5 py-4 border-b border-line/60">
+                  <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-2">
                     Description
                   </h3>
                   <MarkdownView content={epic.description} compact />
@@ -192,8 +192,8 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
               )}
 
               {/* Progress rollup */}
-              <section className="px-5 py-4 border-b border-gray-100 dark:border-obsidian-border/60">
-                <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-3">
+              <section className="px-5 py-4 border-b border-line/60">
+                <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-3">
                   Progress
                 </h3>
                 <div className="grid grid-cols-3 gap-2 mb-3">
@@ -201,7 +201,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                   <Stat label="Points" value={`${epic.donePoints}/${epic.totalPoints}`} />
                   <Stat label="% complete" value={`${epic.progressPct}%`} accent={epic.color} />
                 </div>
-                <div className="h-2 rounded-full bg-gray-200 dark:bg-obsidian-border overflow-hidden">
+                <div className="h-2 rounded-full bg-surface-muted overflow-hidden">
                   <div
                     className="h-full rounded-full transition-[width] duration-700"
                     style={{ width: `${epic.progressPct}%`, background: epic.color }}
@@ -212,13 +212,13 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
               {/* Tasks list */}
               <section className="px-5 py-4">
                 <div className="flex items-baseline justify-between mb-3">
-                  <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
-                    Tasks <span className="text-gray-400 dark:text-obsidian-faded font-normal">· {epic.totalTasks}</span>
+                  <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
+                    Tasks <span className="text-content-muted font-normal">· {epic.totalTasks}</span>
                   </h3>
                 </div>
 
                 {epic.tasks.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-gray-200 dark:border-obsidian-border p-6 text-center text-[12px] text-gray-500 dark:text-obsidian-muted">
+                  <div className="rounded-lg border border-dashed border-line p-6 text-center text-[12px] text-content-secondary">
                     No tasks have been assigned to this epic yet. Open any task and pick this epic from the dropdown to thread it in.
                   </div>
                 ) : (
@@ -230,25 +230,25 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                         <div key={status}>
                           <div className="flex items-center gap-2 mb-1.5">
                             <span className={cn('w-1.5 h-1.5 rounded-full', TASK_STATUS_DOT[status])} aria-hidden />
-                            <span className="text-[10px] uppercase tracking-[0.1em] font-semibold text-gray-500 dark:text-obsidian-muted">
+                            <span className="text-[10px] uppercase tracking-[0.1em] font-semibold text-content-secondary">
                               {TASK_STATUS_LABELS[status]}
                             </span>
-                            <span className="text-[10px] tabular-nums text-gray-400 dark:text-obsidian-faded">
+                            <span className="text-[10px] tabular-nums text-content-muted">
                               {list.length} {pluralWord(list.length, 'task')}
                             </span>
                           </div>
-                          <ul className="rounded-lg border border-gray-100 dark:border-obsidian-border/60 overflow-hidden divide-y divide-gray-100 dark:divide-obsidian-border/50">
+                          <ul className="rounded-lg border border-line/60 overflow-hidden divide-y divide-line/50">
                             {list.map((t) => (
                               <li key={t.id}>
                                 <Link
                                   to={`/projects/${epic.projectId}/tasks/${t.id}`}
-                                  className="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 dark:hover:bg-obsidian-raised/60 transition-colors group"
+                                  className="flex items-center gap-2.5 px-3 py-2 hover:bg-surface-muted transition-colors group"
                                 >
                                   <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', PRIO_DOT[t.priority])} aria-label={`Priority ${t.priority}`} />
-                                  <code className="text-[10px] font-mono tabular-nums text-gray-400 dark:text-obsidian-faded shrink-0">
+                                  <code className="text-[10px] font-mono tabular-nums text-content-muted shrink-0">
                                     #{t.taskNumber}
                                   </code>
-                                  <span className="flex-1 min-w-0 truncate text-[12.5px] text-gray-800 dark:text-obsidian-fg group-hover:text-brand-700 dark:group-hover:text-brand-200">
+                                  <span className="flex-1 min-w-0 truncate text-[12.5px] text-content group-hover:text-brand-700 dark:group-hover:text-brand-200">
                                     {t.title}
                                   </span>
                                   {t.isBlocked && (
@@ -257,7 +257,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                                     </span>
                                   )}
                                   {t.storyPoints != null && (
-                                    <span className="shrink-0 text-[10px] font-mono tabular-nums text-gray-400 dark:text-obsidian-faded">
+                                    <span className="shrink-0 text-[10px] font-mono tabular-nums text-content-muted">
                                       {t.storyPoints}pt
                                     </span>
                                   )}
@@ -269,7 +269,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
                                       {t.assignee.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
                                     </span>
                                   )}
-                                  <ChevronRight size={12} className="text-gray-300 dark:text-obsidian-faded opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                                  <ChevronRight size={12} className="text-content-muted opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                                 </Link>
                               </li>
                             ))}
@@ -283,7 +283,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
             </div>
 
             {/* Footer — link to filter board by this epic (placeholder for now) */}
-            <div className="px-5 py-3 border-t border-gray-100 dark:border-obsidian-border/60 bg-gray-50/40 dark:bg-obsidian-sunken/30">
+            <div className="px-5 py-3 border-t border-line/60 bg-gray-50/40 dark:bg-surface">
               <Button variant="ghost" size="sm" className="w-full justify-center" onClick={onClose} leadingIcon={<ExternalLink size={13} />}>
                 Close panel
               </Button>
@@ -297,8 +297,8 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
-    <div className="rounded-md bg-gray-50 dark:bg-obsidian-sunken/40 ring-1 ring-gray-100 dark:ring-obsidian-border/40 px-2.5 py-2">
-      <div className="text-[9px] font-medium uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-faded">
+    <div className="rounded-md bg-surface-muted ring-1 ring-line/40 px-2.5 py-2">
+      <div className="text-[9px] font-medium uppercase tracking-[0.08em] text-content-muted">
         {label}
       </div>
       <div
@@ -314,7 +314,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 function PanelSkeleton({ onClose }: { onClose: () => void }) {
   return (
     <>
-      <div className="px-5 pt-5 pb-4 border-b border-gray-100 dark:border-obsidian-border/60 flex items-center justify-between">
+      <div className="px-5 pt-5 pb-4 border-b border-line/60 flex items-center justify-between">
         <div className="space-y-2 flex-1">
           <div className="skeleton h-4 w-24 rounded" />
           <div className="skeleton h-6 w-3/4 rounded" />

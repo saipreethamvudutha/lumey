@@ -73,10 +73,10 @@ export function ClientBoardPage() {
     <div className="space-y-6 animate-fade-in-down">
       <header className="flex items-start justify-between gap-6 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="text-2xl font-semibold tracking-tight text-content">
             Project Board
           </h1>
-          <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+          <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
             A live view of work the team is doing on your project. Cards move
             across columns as the team makes progress. Click any card to read
             its full description.
@@ -150,7 +150,7 @@ function StatusTile({ label, count, tone }: { label: string; count: number; tone
   // Mirrors the column dot palette so the strip and board harmonise.
   // Tailwind classes are static strings so they survive the JIT scan.
   const accent = ({
-    BACKLOG:     { bar: 'bg-gray-400 dark:bg-obsidian-faded', text: 'text-gray-500 dark:text-obsidian-muted' },
+    BACKLOG:     { bar: 'bg-gray-400 dark:bg-surface', text: 'text-content-secondary' },
     TODO:        { bar: 'bg-blue-500',                          text: 'text-blue-600 dark:text-blue-300' },
     IN_PROGRESS: { bar: 'bg-brand-500',                         text: 'text-brand-600 dark:text-brand-300' },
     IN_REVIEW:   { bar: 'bg-amber-500',                         text: 'text-amber-600 dark:text-amber-300' },
@@ -160,7 +160,7 @@ function StatusTile({ label, count, tone }: { label: string; count: number; tone
   return (
     <div className={cn(
       'rounded-xl border p-3 flex items-center gap-3',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <span className={cn('w-1 rounded-full self-stretch shrink-0', accent.bar)} />
@@ -168,7 +168,7 @@ function StatusTile({ label, count, tone }: { label: string; count: number; tone
         <p className={cn('text-[10px] font-semibold uppercase tracking-[0.1em] truncate', accent.text)}>
           {label}
         </p>
-        <p className="text-xl font-semibold text-gray-900 dark:text-obsidian-fg leading-tight tabular-nums">
+        <p className="text-xl font-semibold text-content leading-tight tabular-nums">
           {count}
         </p>
       </div>

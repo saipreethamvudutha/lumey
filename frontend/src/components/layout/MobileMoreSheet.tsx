@@ -112,8 +112,8 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
       <div
         className={cn(
           'absolute inset-x-0 bottom-0',
-          'bg-white dark:bg-obsidian-panel',
-          'border-t border-gray-200 dark:border-obsidian-border',
+          'bg-surface',
+          'border-t border-line',
           'rounded-t-2xl shadow-pop dark:shadow-pop-dark',
           'flex flex-col max-h-[85vh]',
           // Safe-area padding so the bottom of the sheet clears the
@@ -124,18 +124,18 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
       >
         {/* Grabber */}
         <div className="flex justify-center pt-2 pb-1 shrink-0">
-          <span className="w-10 h-1 rounded-full bg-gray-200 dark:bg-obsidian-border" aria-hidden />
+          <span className="w-10 h-1 rounded-full bg-surface-muted" aria-hidden />
         </div>
 
         {/* Header */}
         <div className="px-5 pt-2 pb-3 flex items-center justify-between shrink-0">
-          <h2 className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg">
+          <h2 className="text-[15px] font-semibold text-content">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-raised transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
             aria-label="Close"
           >
             <X size={18} />
@@ -150,7 +150,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
             return (
               <div key={`${item.path}-${item.label}`}>
                 {showGroup && (
-                  <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-400 dark:text-obsidian-faded">
+                  <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-content-muted">
                     {item.group}
                   </p>
                 )}
@@ -163,13 +163,13 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
                     'min-h-[44px]',
                     isActive
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-                      : 'text-gray-700 hover:bg-gray-50 dark:text-obsidian-fg dark:hover:bg-obsidian-raised',
+                      : 'text-gray-700 hover:bg-gray-50 dark:text-content dark:hover:bg-surface-muted',
                   )}
                 >
                   <item.Icon size={18} className="shrink-0" />
                   <span className="truncate flex-1">{item.label}</span>
                   {item.badge && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wider rounded bg-gray-100 dark:bg-obsidian-raised text-gray-500 dark:text-obsidian-muted px-1.5 py-0.5 shrink-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider rounded bg-surface-muted text-content-secondary px-1.5 py-0.5 shrink-0">
                       {item.badge}
                     </span>
                   )}
@@ -182,7 +182,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
         {/* Account + Sign out footer — mirrors the desktop sidebar's
             user block so the user never wonders where Account went. */}
         {!hideAccountFooter && user && (
-          <div className="shrink-0 border-t border-gray-100 dark:border-obsidian-border px-2 py-2 space-y-1">
+          <div className="shrink-0 border-t border-line px-2 py-2 space-y-1">
             <NavLink
               to="/account"
               onClick={onClose}
@@ -191,13 +191,13 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
                 'min-h-[44px]',
                 isActive
                   ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-                  : 'text-gray-700 hover:bg-gray-50 dark:text-obsidian-fg dark:hover:bg-obsidian-raised',
+                  : 'text-gray-700 hover:bg-gray-50 dark:text-content dark:hover:bg-surface-muted',
               )}
             >
               <UserCircle size={18} className="shrink-0" />
               <span className="truncate flex-1">
                 Account
-                <span className="block text-[11px] font-normal text-gray-500 dark:text-obsidian-muted truncate">
+                <span className="block text-[11px] font-normal text-content-secondary truncate">
                   {user.name}
                 </span>
               </span>

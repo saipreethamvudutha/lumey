@@ -52,7 +52,7 @@ export function SegmentedProgressBar({
     return (
       <div
         className={cn(
-          'rounded-full bg-gray-200 dark:bg-obsidian-border',
+          'rounded-full bg-surface-muted',
           className,
         )}
         style={{ height }}
@@ -87,7 +87,7 @@ export function SegmentedProgressBar({
               ? TONE_DONE[tone]
               : i < safeDone + safeIp
               ? TONE_IP[tone]
-              : 'bg-gray-200 dark:bg-obsidian-border';
+              : 'bg-surface-muted';
           return (
             <div
               key={i}
@@ -103,7 +103,7 @@ export function SegmentedProgressBar({
   // Smooth bar for large totals.
   return (
     <div
-      className={cn('relative w-full rounded-full bg-gray-200 dark:bg-obsidian-border overflow-hidden', className)}
+      className={cn('relative w-full rounded-full bg-surface-muted overflow-hidden', className)}
       style={{ height }}
       role="progressbar"
       aria-label={ariaLabel ?? `${safeDone} of ${total} done`}

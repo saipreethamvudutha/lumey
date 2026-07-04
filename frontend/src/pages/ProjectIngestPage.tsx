@@ -100,7 +100,7 @@ export function ProjectIngestPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Breadcrumb / back */}
-      <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-obsidian-muted">
+      <div className="flex items-center gap-2 text-sm text-content-secondary">
         <button onClick={backToBoard} className="inline-flex items-center gap-1.5 hover:text-brand-600 dark:hover:text-brand-400">
           <ArrowLeft size={14} /> Back to {project?.name || 'project'}
         </button>
@@ -112,8 +112,8 @@ export function ProjectIngestPage() {
             <FolderTree size={18} className="text-brand-600 dark:text-brand-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">Ingest plan</h1>
-            <p className="text-xs text-gray-500 dark:text-obsidian-muted mt-0.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-content">Ingest plan</h1>
+            <p className="text-xs text-content-secondary mt-0.5">
               Turn an implementation plan into Epics → Sprints → Tasks. Re-imports are idempotent.
             </p>
           </div>
@@ -241,13 +241,13 @@ function SourcePanel({
             e.target.value = '';
           }}
         />
-        <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">or pick a starter template:</span>
+        <span className="text-[11px] text-content-muted">or pick a starter template:</span>
         {INGESTION_TEMPLATES.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => onMarkdownChange(materializeTemplate(t.markdown))}
-            className="text-[12px] px-2.5 py-1 rounded-md border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-500/40 dark:hover:text-brand-300 transition-colors"
+            className="text-[12px] px-2.5 py-1 rounded-md border border-line bg-surface hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-500/40 dark:hover:text-brand-300 transition-colors"
             title={t.description}
           >
             {t.label}
@@ -256,12 +256,12 @@ function SourcePanel({
       </div>
 
       {/* Editor */}
-      <div className="rounded-xl border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel overflow-hidden">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-obsidian-border bg-gray-50 dark:bg-obsidian-sunken/40">
-          <div className="flex items-center gap-2 text-[11px] text-gray-500 dark:text-obsidian-muted">
+      <div className="rounded-xl border border-line bg-surface overflow-hidden">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-line bg-surface-muted">
+          <div className="flex items-center gap-2 text-[11px] text-content-secondary">
             <FileText size={12} />
             <span>Markdown plan</span>
-            <span className="text-gray-300 dark:text-obsidian-faded">·</span>
+            <span className="text-content-muted">·</span>
             {/* Show chars / max so users see they're approaching the cap
                 BEFORE submitting. Server enforces 500 KB; we surface
                 500_000 chars as the cap (same number, since markdown
@@ -286,7 +286,7 @@ function SourcePanel({
           // round-tripping a 400 from the server.
           maxLength={500_000}
           placeholder={`# Project: <name>\n> Short description.\n\n## Epic: <title>\n> Why this epic exists.\n\n### Sprint: Sprint 1 (2026-05-13 → 2026-05-26)\n> Goal: ...\n\n#### Task: <title>\n**Priority:** P0\n**Points:** 5\n**Assignee:** <name>\n\n**Description:**\n...\n\n**Acceptance Criteria:**\n- [ ] criterion 1`}
-          className="w-full block font-mono text-[12.5px] leading-relaxed px-3 py-3 bg-transparent text-gray-900 dark:text-obsidian-fg focus:outline-none resize-y"
+          className="w-full block font-mono text-[12.5px] leading-relaxed px-3 py-3 bg-transparent text-content focus:outline-none resize-y"
         />
       </div>
 
@@ -298,7 +298,7 @@ function SourcePanel({
 
       {/* Parse CTA */}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] text-gray-500 dark:text-obsidian-muted">
+        <p className="text-[12px] text-content-secondary">
           Parsing only previews the structure — nothing is written to the database until you click <strong>Import</strong> on the next step.
         </p>
         <Button
@@ -344,7 +344,7 @@ function ParseModeCard({
           ? accent
             ? 'border-blue-400 bg-blue-50/60 ring-1 ring-blue-300 dark:border-blue-400/60 dark:bg-blue-500/[0.08] dark:ring-blue-500/30'
             : 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-300 dark:border-brand-400/60 dark:bg-brand-500/[0.08] dark:ring-brand-500/30'
-          : 'border-gray-200 bg-white hover:border-gray-300 dark:border-obsidian-border dark:bg-obsidian-panel dark:hover:border-obsidian-faded',
+          : 'border-gray-200 bg-white hover:border-line-strong dark:bg-surface dark:hover:border-line',
       )}
     >
       <div className="flex items-center gap-2 mb-1">
@@ -355,15 +355,15 @@ function ParseModeCard({
               ? accent
                 ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
                 : 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-              : 'bg-gray-100 text-gray-500 dark:bg-obsidian-sunken dark:text-obsidian-muted',
+              : 'bg-gray-100 text-gray-500 dark:bg-surface dark:text-content-secondary',
           )}
         >
           {icon}
         </span>
-        <div className="font-medium text-[13px] text-gray-900 dark:text-obsidian-fg">{title}</div>
-        <span className="ml-auto text-[10.5px] text-gray-400 dark:text-obsidian-faded">{tagline}</span>
+        <div className="font-medium text-[13px] text-content">{title}</div>
+        <span className="ml-auto text-[10.5px] text-content-muted">{tagline}</span>
       </div>
-      <p className="text-[11.5px] leading-relaxed text-gray-500 dark:text-obsidian-muted">
+      <p className="text-[11.5px] leading-relaxed text-content-secondary">
         {description}
       </p>
     </button>
@@ -454,9 +454,9 @@ function PreviewPanel({
             onChange={(e) => onUpdateMetaChange(e.target.checked)}
             className="w-4 h-4 mt-0.5 rounded text-brand-600 accent-brand-600"
           />
-          <span className="text-[12.5px] text-gray-700 dark:text-obsidian-fg">
+          <span className="text-[12.5px] text-content">
             Also update the project's name and description from the plan
-            {plan.projectName && <> (<code className="text-[11px] bg-white dark:bg-obsidian-bg px-1 rounded">{plan.projectName}</code>)</>}.
+            {plan.projectName && <> (<code className="text-[11px] bg-surface px-1 rounded">{plan.projectName}</code>)</>}.
           </span>
         </label>
       )}
@@ -487,8 +487,8 @@ function PreviewPanel({
           />
         ))}
         {plan.rootBacklogTasks.length > 0 && (
-          <div className="rounded-xl border-2 border-dashed border-gray-200 dark:border-obsidian-border p-4">
-            <div className="text-[11px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted mb-2">
+          <div className="rounded-xl border-2 border-dashed border-line p-4">
+            <div className="text-[11px] uppercase tracking-wider text-content-secondary mb-2">
               Root backlog · no epic, no sprint
             </div>
             <ul className="space-y-1.5">
@@ -525,31 +525,31 @@ function PreviewPanel({
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel px-3.5 py-2.5">
-      <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted flex items-center gap-1.5">
+    <div className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+      <div className="text-[10px] uppercase tracking-wider text-content-secondary flex items-center gap-1.5">
         {icon}{label}
       </div>
-      <div className="text-xl font-semibold tabular-nums text-gray-900 dark:text-obsidian-fg mt-0.5">{value}</div>
+      <div className="text-xl font-semibold tabular-nums text-content mt-0.5">{value}</div>
     </div>
   );
 }
 
 function EpicCard({ epic }: { epic: ParsedEpic; onChangeEpic: (next: ParsedEpic) => void }) {
   return (
-    <div className="rounded-xl border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel overflow-hidden">
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-obsidian-border/60">
+    <div className="rounded-xl border border-line bg-surface overflow-hidden">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-line/60">
         <span
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ backgroundColor: epic.color || '#6366f1' }}
           aria-hidden
         />
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg">{epic.title}</div>
+          <div className="text-[13px] font-medium text-content">{epic.title}</div>
           {epic.description && (
-            <p className="text-[11px] text-gray-500 dark:text-obsidian-muted mt-0.5 line-clamp-2">{epic.description}</p>
+            <p className="text-[11px] text-content-secondary mt-0.5 line-clamp-2">{epic.description}</p>
           )}
         </div>
-        <div className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+        <div className="text-[11px] text-content-muted">
           {epic.sprints.length} sprint{epic.sprints.length === 1 ? '' : 's'} ·{' '}
           {epic.sprints.reduce((n, s) => n + s.tasks.length, 0) + epic.backlogTasks.length} task{(epic.sprints.reduce((n, s) => n + s.tasks.length, 0) + epic.backlogTasks.length) === 1 ? '' : 's'}
         </div>
@@ -560,8 +560,8 @@ function EpicCard({ epic }: { epic: ParsedEpic; onChangeEpic: (next: ParsedEpic)
           <SprintBlock key={sprint.hash} sprint={sprint} />
         ))}
         {epic.backlogTasks.length > 0 && (
-          <div className="rounded-lg border-2 border-dashed border-gray-200 dark:border-obsidian-border p-3">
-            <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-obsidian-muted mb-1.5">Epic backlog</div>
+          <div className="rounded-lg border-2 border-dashed border-line p-3">
+            <div className="text-[10px] uppercase tracking-wider text-content-secondary mb-1.5">Epic backlog</div>
             <ul className="space-y-1.5">
               {epic.backlogTasks.map((t) => <TaskRow key={t.hash} task={t} />)}
             </ul>
@@ -574,20 +574,20 @@ function EpicCard({ epic }: { epic: ParsedEpic; onChangeEpic: (next: ParsedEpic)
 
 function SprintBlock({ sprint }: { sprint: ParsedSprint }) {
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-obsidian-border bg-gray-50/40 dark:bg-obsidian-bg/40 p-3">
+    <div className="rounded-lg border border-line bg-gray-50/40 dark:bg-surface p-3">
       <div className="flex items-baseline gap-3 mb-2">
-        <span className="text-[12px] font-medium text-gray-900 dark:text-obsidian-fg">{sprint.name}</span>
-        <span className="text-[11px] text-gray-500 dark:text-obsidian-muted">
+        <span className="text-[12px] font-medium text-content">{sprint.name}</span>
+        <span className="text-[11px] text-content-secondary">
           {sprint.startDate} → {sprint.endDate}
         </span>
         {sprint.goal && (
-          <span className="text-[11px] text-gray-400 dark:text-obsidian-faded italic line-clamp-1 ml-auto max-w-md">"{sprint.goal}"</span>
+          <span className="text-[11px] text-content-muted italic line-clamp-1 ml-auto max-w-md">"{sprint.goal}"</span>
         )}
       </div>
       <ul className="space-y-1.5">
         {sprint.tasks.map((t) => <TaskRow key={t.hash} task={t} />)}
         {sprint.tasks.length === 0 && (
-          <li className="text-[11px] text-gray-400 dark:text-obsidian-faded italic px-2">No tasks in this sprint.</li>
+          <li className="text-[11px] text-content-muted italic px-2">No tasks in this sprint.</li>
         )}
       </ul>
     </div>
@@ -597,7 +597,7 @@ function SprintBlock({ sprint }: { sprint: ParsedSprint }) {
 function TaskRow({ task }: { task: ParsedTask }) {
   const priorityColor = PRIORITY_COLORS[task.priority] || '#6b7280';
   return (
-    <li className="flex items-start gap-2 px-2 py-1.5 rounded hover:bg-gray-100/60 dark:hover:bg-obsidian-raised/40">
+    <li className="flex items-start gap-2 px-2 py-1.5 rounded hover:bg-surface-muted">
       <span
         className="mt-1 px-1 text-[9px] font-bold rounded shrink-0"
         style={{ backgroundColor: priorityColor + '15', color: priorityColor }}
@@ -605,8 +605,8 @@ function TaskRow({ task }: { task: ParsedTask }) {
         {task.priority}
       </span>
       <div className="flex-1 min-w-0">
-        <div className="text-[12px] text-gray-900 dark:text-obsidian-fg">{task.title}</div>
-        <div className="flex items-center gap-2 flex-wrap mt-0.5 text-[10px] text-gray-400 dark:text-obsidian-faded">
+        <div className="text-[12px] text-content">{task.title}</div>
+        <div className="flex items-center gap-2 flex-wrap mt-0.5 text-[10px] text-content-muted">
           {task.taskType !== 'FEATURE' && <Badge tone="neutral">{task.taskType}</Badge>}
           {task.storyPoints != null && <span>{task.storyPoints}pt</span>}
           {task.assigneeName && <span>· {task.assigneeName}</span>}
@@ -687,15 +687,15 @@ function PhasePills({ phase }: { phase: Phase }) {
               ? 'bg-brand-600 text-white'
               : order.indexOf(phase) > i
                 ? 'bg-emerald-500 text-white'
-                : 'bg-gray-200 text-gray-500 dark:bg-obsidian-raised dark:text-obsidian-muted',
+                : 'bg-gray-200 text-gray-500 dark:bg-surface-raised dark:text-content-secondary',
           )}>
             {order.indexOf(phase) > i ? '✓' : i + 1}
           </span>
           <span className={cn(
             'font-medium uppercase tracking-wider',
-            p === phase ? 'text-gray-900 dark:text-obsidian-fg' : 'text-gray-400 dark:text-obsidian-faded',
+            p === phase ? 'text-content' : 'text-content-muted',
           )}>{labels[p]}</span>
-          {i < order.length - 1 && <span className="text-gray-300 dark:text-obsidian-faded">›</span>}
+          {i < order.length - 1 && <span className="text-content-muted">›</span>}
         </div>
       ))}
     </div>

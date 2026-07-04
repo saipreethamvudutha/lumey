@@ -28,7 +28,7 @@ export function RecentProgressCard({ projectId }: Props) {
     <section
       className={cn(
         'rounded-2xl border p-5',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'animate-fade-in-up',
       )}
@@ -36,11 +36,11 @@ export function RecentProgressCard({ projectId }: Props) {
       <header className="flex items-baseline justify-between gap-3 mb-3">
         <div className="flex items-center gap-2">
           <Sparkles size={14} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
-          <h2 className="text-[13px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h2 className="text-[13px] font-semibold tracking-tight text-content">
             Shipped this week
           </h2>
         </div>
-        <span className="text-[11px] text-gray-400 dark:text-obsidian-faded shrink-0">
+        <span className="text-[11px] text-content-muted shrink-0">
           {data.totalThisWindow === 1 ? '1 task completed' : `${data.totalThisWindow} tasks completed`} · last {data.windowDays}d
         </span>
       </header>
@@ -52,7 +52,7 @@ export function RecentProgressCard({ projectId }: Props) {
       </ul>
 
       {hasMore && (
-        <p className="mt-3 text-[11px] text-gray-400 dark:text-obsidian-faded">
+        <p className="mt-3 text-[11px] text-content-muted">
           +{data.totalThisWindow - data.items.length} more completed — see Task Progress below.
         </p>
       )}
@@ -62,24 +62,24 @@ export function RecentProgressCard({ projectId }: Props) {
 
 function ProgressRow({ item }: { item: RecentProgressItem }) {
   return (
-    <li className="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-gray-50 dark:hover:bg-obsidian-raised/40 transition-colors group">
+    <li className="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-surface-muted transition-colors group">
       <CheckCircle2 size={14} className="shrink-0 text-emerald-500 dark:text-emerald-400" />
       <TaskTypeIcon
         kind={item.taskType}
-        className="shrink-0 text-gray-400 dark:text-obsidian-muted"
+        className="shrink-0 text-content-secondary"
       />
-      <span className="flex-1 min-w-0 truncate text-[13px] text-gray-900 dark:text-obsidian-fg font-medium">
+      <span className="flex-1 min-w-0 truncate text-[13px] text-content font-medium">
         {item.title}
       </span>
       {typeof item.storyPoints === 'number' && (
         <span
-          className="shrink-0 inline-flex items-center justify-center min-w-[24px] h-5 px-1.5 text-[10px] font-semibold rounded bg-gray-100 dark:bg-obsidian-raised text-gray-600 dark:text-obsidian-muted tabular-nums"
+          className="shrink-0 inline-flex items-center justify-center min-w-[24px] h-5 px-1.5 text-[10px] font-semibold rounded bg-surface-muted text-content-secondary tabular-nums"
           title={`${item.storyPoints} story points`}
         >
           {item.storyPoints}
         </span>
       )}
-      <span className="shrink-0 text-[11px] text-gray-400 dark:text-obsidian-faded">
+      <span className="shrink-0 text-[11px] text-content-muted">
         {formatRelative(item.completedAt)}
       </span>
     </li>

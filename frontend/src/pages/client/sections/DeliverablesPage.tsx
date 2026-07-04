@@ -30,17 +30,17 @@ export function ClientDeliverablesPage() {
   return (
     <div className="space-y-7 animate-fade-in-down">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-content">
           Deliverables
         </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+        <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
           Items the team has prepared for your review and sign-off, plus everything that's been delivered so far.
         </p>
       </header>
 
       <div
         id="deliverables-panel"
-        className="scroll-mt-16 rounded-2xl border p-6 bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border shadow-soft dark:shadow-soft-dark"
+        className="scroll-mt-16 rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark"
       >
         <DeliverablesPanel projectId={id!} />
       </div>

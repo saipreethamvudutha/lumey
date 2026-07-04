@@ -54,10 +54,10 @@ export function ClientSprintsPage() {
   return (
     <div className="space-y-7 animate-fade-in-down">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+        <h1 className="text-2xl font-semibold tracking-tight text-content">
           Sprints
         </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl">
+        <p className="mt-1.5 text-sm text-content-secondary max-w-2xl">
           What the team is working on this sprint, the full sprint history, and how the work is tracking overall.
         </p>
       </header>
@@ -73,7 +73,7 @@ export function ClientSprintsPage() {
         <div className="flex items-center gap-5 mb-6">
           <div className="relative w-20 h-20 shrink-0">
             <svg className="w-20 h-20 -rotate-90" viewBox="0 0 36 36">
-              <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" strokeWidth="3" className="text-gray-100 dark:text-obsidian-raised" />
+              <circle cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" strokeWidth="3" className="text-gray-100 dark:text-content-muted" />
               <circle
                 cx="18" cy="18" r="15.9" fill="none"
                 stroke="url(#task-grad-sprints)" strokeWidth="3"
@@ -89,7 +89,7 @@ export function ClientSprintsPage() {
               </defs>
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-[15px] font-semibold text-gray-900 dark:text-obsidian-fg tabular-nums">{completionPct}%</span>
+              <span className="text-[15px] font-semibold text-content tabular-nums">{completionPct}%</span>
             </div>
           </div>
           <div className="flex-1 space-y-2 text-[13px]">
@@ -100,36 +100,36 @@ export function ClientSprintsPage() {
         </div>
 
         {clientTasks.length > 0 ? (
-          <div className="border-t border-gray-100 dark:border-obsidian-border pt-4">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-3">Recent Items</h3>
+          <div className="border-t border-line pt-4">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-3">Recent Items</h3>
             <div className="space-y-0.5">
               {clientTasks.slice(0, 8).map((task: any) => (
                 <Link
                   key={task.id}
                   to={`/client/projects/${id}/tasks/${task.id}`}
-                  className="flex items-center gap-2 text-[13px] py-1.5 px-2 -mx-2 rounded-md hover:bg-gray-50 dark:hover:bg-obsidian-raised transition-colors"
+                  className="flex items-center gap-2 text-[13px] py-1.5 px-2 -mx-2 rounded-md hover:bg-surface-muted transition-colors"
                 >
                   {task.status === 'DONE' ? (
                     <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
                   ) : (
-                    <Circle size={14} className="text-gray-300 dark:text-obsidian-faded shrink-0" />
+                    <Circle size={14} className="text-content-muted shrink-0" />
                   )}
                   <span className={cn(
                     'truncate',
                     task.status === 'DONE'
-                      ? 'text-gray-400 dark:text-obsidian-faded line-through'
-                      : 'text-gray-700 dark:text-obsidian-fg',
+                      ? 'text-content-muted line-through'
+                      : 'text-content',
                   )}>{task.title}</span>
-                  <span className="ml-auto text-[10px] text-gray-400 dark:text-obsidian-faded shrink-0">{TASK_STATUS_LABELS[task.status]}</span>
+                  <span className="ml-auto text-[10px] text-content-muted shrink-0">{TASK_STATUS_LABELS[task.status]}</span>
                 </Link>
               ))}
             </div>
             {clientTasks.length > 8 && (
-              <p className="text-[11px] text-gray-400 dark:text-obsidian-faded mt-2.5">Showing 8 of {clientTasks.length} tasks</p>
+              <p className="text-[11px] text-content-muted mt-2.5">Showing 8 of {clientTasks.length} tasks</p>
             )}
           </div>
         ) : (
-          <p className="text-sm text-gray-400 dark:text-obsidian-faded py-4 text-center">No client-visible tasks yet.</p>
+          <p className="text-sm text-content-muted py-4 text-center">No client-visible tasks yet.</p>
         )}
       </Panel>
     </div>
@@ -141,9 +141,9 @@ export function ClientSprintsPage() {
 
 function Panel({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border shadow-soft dark:shadow-soft-dark">
+    <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
       {title && (
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted mb-4">{title}</h2>
+        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-4">{title}</h2>
       )}
       {children}
     </div>
@@ -154,11 +154,11 @@ function SummaryRow({ label, value, tone }: { label: string; value: number; tone
   const valueColor: Record<string, string> = {
     brand:   'text-brand-600 dark:text-brand-400',
     emerald: 'text-emerald-600 dark:text-emerald-400',
-    neutral: 'text-gray-700 dark:text-obsidian-fg',
+    neutral: 'text-content',
   };
   return (
     <div className="flex items-center justify-between">
-      <span className="text-gray-500 dark:text-obsidian-muted">{label}</span>
+      <span className="text-content-secondary">{label}</span>
       <span className={cn('font-semibold tabular-nums', valueColor[tone])}>{value}</span>
     </div>
   );
@@ -190,7 +190,7 @@ function AllSprintsPanel({ projectId, tasks }: { projectId: string; tasks: any[]
   if (list.length === 0) {
     return (
       <Panel title="All sprints">
-        <p className="text-sm text-gray-400 dark:text-obsidian-faded py-2">No sprints created yet.</p>
+        <p className="text-sm text-content-muted py-2">No sprints created yet.</p>
       </Panel>
     );
   }
@@ -208,7 +208,7 @@ function AllSprintsPanel({ projectId, tasks }: { projectId: string; tasks: any[]
 const SPRINT_STATUS: Record<string, { label: string; badge: string; bar: string }> = {
   ACTIVE:    { label: 'Active',    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', bar: 'bg-emerald-500 dark:bg-emerald-400' },
   PLANNING:  { label: 'Planned',   badge: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',            bar: 'bg-blue-500 dark:bg-blue-400' },
-  COMPLETED: { label: 'Completed', badge: 'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted',  bar: 'bg-gray-400 dark:bg-obsidian-faded' },
+  COMPLETED: { label: 'Completed', badge: 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',  bar: 'bg-gray-400 dark:bg-surface' },
   CANCELLED: { label: 'Cancelled', badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',            bar: 'bg-rose-400 dark:bg-rose-400' },
 };
 
@@ -229,7 +229,7 @@ function SprintRow({ sprint, tasks }: { sprint: any; tasks: any[] }) {
   const sprintTasks = tasks.filter((t: any) => (t.sprintId ?? t.sprint?.id) === sprint.id);
 
   return (
-    <div className="rounded-xl border border-gray-100 dark:border-obsidian-border p-4">
+    <div className="rounded-xl border border-line p-4">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -240,66 +240,66 @@ function SprintRow({ sprint, tasks }: { sprint: any; tasks: any[] }) {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               {open
-                ? <ChevronDown size={14} className="text-gray-400 dark:text-obsidian-faded shrink-0" />
-                : <ChevronRight size={14} className="text-gray-400 dark:text-obsidian-faded shrink-0" />}
-              <span className="text-[13px] font-semibold text-gray-900 dark:text-obsidian-fg truncate">{sprint.name}</span>
+                ? <ChevronDown size={14} className="text-content-muted shrink-0" />
+                : <ChevronRight size={14} className="text-content-muted shrink-0" />}
+              <span className="text-[13px] font-semibold text-content truncate">{sprint.name}</span>
               <span className={cn('shrink-0 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide', cfg.badge)}>
                 {cfg.label}
               </span>
             </div>
-            <div className="mt-0.5 ml-[22px] flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-obsidian-faded">
+            <div className="mt-0.5 ml-[22px] flex items-center gap-1.5 text-[11px] text-content-muted">
               <CalendarRange size={11} className="shrink-0" />
               <span className="tabular-nums">{formatDate(sprint.startDate)} → {formatDate(sprint.endDate)}</span>
             </div>
           </div>
-          <span className="shrink-0 text-[12px] font-semibold tabular-nums text-gray-700 dark:text-obsidian-fg">{pct}%</span>
+          <span className="shrink-0 text-[12px] font-semibold tabular-nums text-content">{pct}%</span>
         </div>
       </button>
 
       {sprint.goal && (
-        <p className="mt-2 text-[12px] text-gray-500 dark:text-obsidian-muted leading-relaxed line-clamp-2">{sprint.goal}</p>
+        <p className="mt-2 text-[12px] text-content-secondary leading-relaxed line-clamp-2">{sprint.goal}</p>
       )}
 
-      <div className="mt-3 w-full h-1.5 rounded-full overflow-hidden bg-gray-100 dark:bg-obsidian-raised">
+      <div className="mt-3 w-full h-1.5 rounded-full overflow-hidden bg-surface-muted">
         <div className={cn('h-full rounded-full transition-all duration-500', cfg.bar)} style={{ width: `${pct}%` }} />
       </div>
-      <div className="mt-2 text-[11px] text-gray-400 dark:text-obsidian-faded tabular-nums">
+      <div className="mt-2 text-[11px] text-content-muted tabular-nums">
         {done}/{total} {unit} · {sprint.doneTasks}/{sprint.totalTasks} tasks
       </div>
 
       {open && (
-        <div className="mt-3 border-t border-gray-100 dark:border-obsidian-border pt-3 space-y-3">
+        <div className="mt-3 border-t border-line pt-3 space-y-3">
           {/* Burnup — same chart the team sees, active sprint only. */}
           {isActive && (
             <div>
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-2">Burnup</h4>
+              <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-2">Burnup</h4>
               <SprintBurnupChart sprintId={sprint.id} height={120} compact />
             </div>
           )}
           <div>
-            <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted mb-2">
+            <h4 className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-2">
               Tasks ({sprintTasks.length})
             </h4>
             {sprintTasks.length === 0 ? (
-              <p className="text-[12px] text-gray-400 dark:text-obsidian-faded">No tasks in this sprint.</p>
+              <p className="text-[12px] text-content-muted">No tasks in this sprint.</p>
             ) : (
               <div className="space-y-0.5">
                 {sprintTasks.map((t: any) => (
                   <Link
                     key={t.id}
                     to={`/client/projects/${sprint.projectId}/tasks/${t.id}`}
-                    className="flex items-center gap-2 text-[12px] py-1 px-2 -mx-2 rounded-md hover:bg-gray-50 dark:hover:bg-obsidian-raised transition-colors"
+                    className="flex items-center gap-2 text-[12px] py-1 px-2 -mx-2 rounded-md hover:bg-surface-muted transition-colors"
                   >
                     {t.status === 'DONE'
                       ? <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-                      : <Circle size={13} className="text-gray-300 dark:text-obsidian-faded shrink-0" />}
+                      : <Circle size={13} className="text-content-muted shrink-0" />}
                     <span className={cn(
                       'truncate',
                       t.status === 'DONE'
-                        ? 'text-gray-400 dark:text-obsidian-faded line-through'
-                        : 'text-gray-700 dark:text-obsidian-fg',
+                        ? 'text-content-muted line-through'
+                        : 'text-content',
                     )}>{t.title}</span>
-                    <span className="ml-auto text-[10px] text-gray-400 dark:text-obsidian-faded shrink-0">{TASK_STATUS_LABELS[t.status]}</span>
+                    <span className="ml-auto text-[10px] text-content-muted shrink-0">{TASK_STATUS_LABELS[t.status]}</span>
                   </Link>
                 ))}
               </div>

@@ -188,8 +188,8 @@ export function CapacityVelocityRow({
               {timeChart.map((t, i) => (
                 <li key={t.name} className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: LINE_COLORS[i % LINE_COLORS.length] }} />
-                  <span className="truncate text-gray-700 dark:text-obsidian-fg flex-1">{t.name}</span>
-                  <span className="font-mono tabular-nums text-gray-500 dark:text-obsidian-faded">{t.value}</span>
+                  <span className="truncate text-content flex-1">{t.name}</span>
+                  <span className="font-mono tabular-nums text-content-muted">{t.value}</span>
                 </li>
               ))}
             </ul>
@@ -214,14 +214,14 @@ const LINE_COLORS = [
 function ChartCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <div className={cn(
-      'rounded-xl bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
-      'p-4 hover:border-gray-300 dark:hover:border-obsidian-border-strong transition-colors',
+      'rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line',
+      'p-4 hover:border-line-strong transition-colors',
     )}>
       <div className="mb-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
           {title}
         </h3>
-        <p className="text-[10px] text-gray-400 dark:text-obsidian-faded mt-0.5">{subtitle}</p>
+        <p className="text-[10px] text-content-muted mt-0.5">{subtitle}</p>
       </div>
       {children}
     </div>
@@ -229,11 +229,11 @@ function ChartCard({ title, subtitle, children }: { title: string; subtitle: str
 }
 
 function ChartSkeleton() {
-  return <div className="h-[170px] rounded-md bg-gray-100 dark:bg-obsidian-raised/40 animate-pulse" />;
+  return <div className="h-[170px] rounded-md bg-surface-muted animate-pulse" />;
 }
 function EmptyChart({ label }: { label: string }) {
   return (
-    <div className="h-[170px] flex items-center justify-center text-[11px] text-gray-400 dark:text-obsidian-faded italic">
+    <div className="h-[170px] flex items-center justify-center text-[11px] text-content-muted italic">
       {label}
     </div>
   );

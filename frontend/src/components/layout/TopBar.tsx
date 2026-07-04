@@ -27,7 +27,7 @@ function FleetStatusPill() {
           'hidden sm:inline-flex items-center gap-1.5 h-8 rounded-md px-2.5 text-[12px] font-medium transition-colors',
           active > 0
             ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/12 dark:text-brand-300'
-            : 'text-gray-500 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:bg-obsidian-panel',
+            : 'text-gray-500 hover:bg-gray-100 dark:text-content-secondary dark:hover:bg-surface-muted',
         )}
         aria-label="Agent fleet status"
       >
@@ -95,21 +95,21 @@ export function TopBar() {
   const menuItem = 'w-full flex items-center gap-2.5 px-3 py-2 text-[13px] rounded-md transition-colors text-left';
 
   return (
-    <header className="h-14 flex items-center justify-between gap-4 px-5 shrink-0 bg-white/85 dark:bg-obsidian-bg/85 backdrop-blur-xl border-b border-gray-200 dark:border-obsidian-border transition-colors">
+    <header className="h-14 flex items-center justify-between gap-4 px-5 shrink-0 bg-surface backdrop-blur-xl border-b border-line transition-colors">
       {/* Search trigger — Obsidian-style ⌘K affordance */}
       <button
         onClick={openCommandPalette}
         className="group flex items-center gap-2.5 h-8 px-3 max-w-md w-full rounded-md
-                   bg-gray-100 hover:bg-gray-200/80 dark:bg-obsidian-panel dark:hover:bg-obsidian-raised
-                   border border-transparent hover:border-gray-200 dark:hover:border-obsidian-border-strong
-                   text-gray-500 dark:text-obsidian-muted transition-colors"
+                   bg-gray-100 hover:bg-gray-200/80 dark:bg-surface dark:hover:bg-surface-muted
+                   border border-transparent hover:border-line-strong
+                   text-content-secondary transition-colors"
         title="Open command palette"
       >
         <Search size={14} className="shrink-0" />
         <span className="text-[13px] flex-1 text-left">Search or jump to…</span>
-        <kbd className="ml-2 hidden sm:inline-flex items-center gap-0.5 text-[10px] font-mono font-medium text-gray-400 dark:text-obsidian-faded shrink-0">
-          <span className="px-1 h-4 rounded bg-white dark:bg-obsidian-sunken border border-gray-200 dark:border-obsidian-border inline-flex items-center">{isMac ? '⌘' : 'Ctrl'}</span>
-          <span className="px-1 h-4 rounded bg-white dark:bg-obsidian-sunken border border-gray-200 dark:border-obsidian-border inline-flex items-center">K</span>
+        <kbd className="ml-2 hidden sm:inline-flex items-center gap-0.5 text-[10px] font-mono font-medium text-content-muted shrink-0">
+          <span className="px-1 h-4 rounded bg-surface border border-line inline-flex items-center">{isMac ? '⌘' : 'Ctrl'}</span>
+          <span className="px-1 h-4 rounded bg-surface border border-line inline-flex items-center">K</span>
         </kbd>
       </button>
 
@@ -121,7 +121,7 @@ export function TopBar() {
             onClick={toggleDarkMode}
             className="w-8 h-8 inline-flex items-center justify-center rounded-md
                        text-gray-500 hover:text-gray-900 hover:bg-gray-100
-                       dark:text-obsidian-muted dark:hover:text-obsidian-fg dark:hover:bg-obsidian-panel
+                       dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted
                        transition-colors"
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
           >
@@ -135,56 +135,56 @@ export function TopBar() {
           <div className="relative ml-1" ref={menuRef}>
             <button
               onClick={() => setMenuOpen((o) => !o)}
-              className="flex items-center gap-1 rounded-full p-0.5 hover:bg-gray-100 dark:hover:bg-obsidian-panel transition-colors"
+              className="flex items-center gap-1 rounded-full p-0.5 hover:bg-surface-muted transition-colors"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-label="Account menu"
             >
               <UserAvatar user={user} size="md" ring />
-              <ChevronDown size={13} className={cn('text-gray-400 dark:text-obsidian-faded transition-transform', menuOpen && 'rotate-180')} />
+              <ChevronDown size={13} className={cn('text-content-muted transition-transform', menuOpen && 'rotate-180')} />
             </button>
 
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-2 w-60 rounded-xl overflow-hidden bg-white dark:bg-obsidian-panel border border-gray-200 dark:border-obsidian-border shadow-pop dark:shadow-pop-dark animate-scale-in origin-top-right"
+                className="absolute right-0 top-full mt-2 w-60 rounded-xl overflow-hidden bg-surface border border-line shadow-pop dark:shadow-pop-dark animate-scale-in origin-top-right"
                 style={{ zIndex: Z.popover }}
               >
                 {/* Identity header */}
-                <div className="flex items-center gap-2.5 px-3 py-3 border-b border-gray-100 dark:border-obsidian-border/70">
+                <div className="flex items-center gap-2.5 px-3 py-3 border-b border-line/70">
                   <UserAvatar user={user} size="lg" />
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg truncate">{user.name}</p>
-                    <p className="text-[11px] text-gray-500 dark:text-obsidian-muted truncate">{user.email}</p>
+                    <p className="text-[13px] font-medium text-content truncate">{user.name}</p>
+                    <p className="text-[11px] text-content-secondary truncate">{user.email}</p>
                   </div>
                 </div>
 
                 <div className="p-1.5">
-                  <span className="block px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-obsidian-faded">
+                  <span className="block px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wide text-content-muted">
                     {ROLE_LABELS[user.role as UserRole]}
                   </span>
                   <button
                     onClick={() => go('/account')}
-                    className={cn(menuItem, 'text-gray-700 dark:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised')}
+                    className={cn(menuItem, 'text-content hover:bg-surface-muted')}
                     role="menuitem"
                   >
-                    <UserCircle size={16} className="text-gray-400 dark:text-obsidian-muted" />
+                    <UserCircle size={16} className="text-content-secondary" />
                     Your profile &amp; settings
                   </button>
                   <button
                     onClick={toggleDarkMode}
-                    className={cn(menuItem, 'justify-between text-gray-700 dark:text-obsidian-fg hover:bg-gray-100 dark:hover:bg-obsidian-raised')}
+                    className={cn(menuItem, 'justify-between text-content hover:bg-surface-muted')}
                     role="menuitem"
                   >
                     <span className="flex items-center gap-2.5">
-                      {darkMode ? <Sun size={16} className="text-gray-400 dark:text-obsidian-muted" /> : <Moon size={16} className="text-gray-400 dark:text-obsidian-muted" />}
+                      {darkMode ? <Sun size={16} className="text-content-secondary" /> : <Moon size={16} className="text-content-secondary" />}
                       Theme
                     </span>
-                    <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">{darkMode ? 'Dark' : 'Light'}</span>
+                    <span className="text-[11px] text-content-muted">{darkMode ? 'Dark' : 'Light'}</span>
                   </button>
                 </div>
 
-                <div className="p-1.5 border-t border-gray-100 dark:border-obsidian-border/70">
+                <div className="p-1.5 border-t border-line/70">
                   <button
                     onClick={handleLogout}
                     className={cn(menuItem, 'text-danger-600 dark:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-500/10')}

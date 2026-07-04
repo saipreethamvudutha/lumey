@@ -24,13 +24,13 @@ export function CustomFieldInput({ definition, value, onChange, disabled, error 
 
   const inputCls = cn(
     'w-full rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
-    'bg-white dark:bg-obsidian-bg',
+    'bg-surface',
     'border focus:outline-none focus:ring-2 focus:ring-brand-500/40',
     error
       ? 'border-rose-400 dark:border-rose-500/60'
-      : 'border-gray-200 dark:border-obsidian-border focus:border-brand-500/60',
-    'text-gray-900 dark:text-obsidian-fg',
-    'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
+      : 'border-line focus:border-brand-500/60',
+    'text-content',
+    'placeholder:text-content-muted',
     disabled && 'opacity-60 cursor-not-allowed',
   );
 
@@ -38,13 +38,13 @@ export function CustomFieldInput({ definition, value, onChange, disabled, error 
     <div className="flex items-baseline justify-between mb-1">
       <label
         htmlFor={id}
-        className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted"
+        className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary"
       >
         {definition.name}
         {definition.required && <span className="ml-0.5 text-rose-500">*</span>}
       </label>
       {definition.hint && !error && (
-        <span className="text-[10px] text-gray-400 dark:text-obsidian-faded italic truncate max-w-[60%]" title={definition.hint}>
+        <span className="text-[10px] text-content-muted italic truncate max-w-[60%]" title={definition.hint}>
           {definition.hint}
         </span>
       )}
@@ -146,7 +146,7 @@ export function CustomFieldInput({ definition, value, onChange, disabled, error 
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
                       active
                         ? 'border-brand-500/50 bg-brand-500/10 text-brand-700 dark:text-brand-200'
-                        : 'border-gray-200 dark:border-obsidian-border text-gray-600 dark:text-obsidian-muted hover:border-gray-300',
+                        : 'border-line text-content-secondary hover:border-gray-300',
                       disabled && 'opacity-60 cursor-not-allowed',
                     )}
                     style={active && opt.color ? { borderColor: `${opt.color}80`, background: `${opt.color}1f`, color: opt.color } : undefined}
@@ -218,7 +218,7 @@ export function CustomFieldInput({ definition, value, onChange, disabled, error 
                 href={v}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 dark:text-obsidian-faded hover:text-brand-600 dark:hover:text-brand-300"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-content-muted hover:text-brand-600 dark:hover:text-brand-300"
                 aria-label="Open link in new tab"
                 title="Open"
               >
@@ -299,13 +299,13 @@ export function CustomFieldDisplay({
   if (!text) return null;
   return (
     <div className="flex items-baseline gap-1.5 text-[12px]">
-      <span className="text-gray-500 dark:text-obsidian-faded">{definition.name}:</span>
+      <span className="text-content-muted">{definition.name}:</span>
       {definition.fieldType === 'URL' ? (
         <a href={text} target="_blank" rel="noreferrer noopener" className="text-brand-600 dark:text-brand-300 hover:underline truncate">
           {text}
         </a>
       ) : (
-        <span className="text-gray-800 dark:text-obsidian-fg">{text}</span>
+        <span className="text-content">{text}</span>
       )}
     </div>
   );

@@ -50,8 +50,8 @@ export function MyTasksPage() {
             <CheckSquare size={18} className="text-brand-600 dark:text-brand-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">My Tasks</h1>
-            <p className="text-[12px] text-gray-500 dark:text-obsidian-muted mt-0.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-content">My Tasks</h1>
+            <p className="text-[12px] text-content-secondary mt-0.5">
               {totalTasks > 0
                 ? `${activeCount} active · ${totalTasks - activeCount} done · across ${byProject.size} ${byProject.size === 1 ? 'project' : 'projects'}`
                 : 'Everything assigned to you across projects'}
@@ -64,12 +64,12 @@ export function MyTasksPage() {
       {byProject.size === 0 ? (
         <div className={cn(
           'rounded-2xl border-2 border-dashed py-16 text-center',
-          'border-gray-200 dark:border-obsidian-border',
-          'bg-white/40 dark:bg-obsidian-panel/40',
+          'border-line',
+          'bg-surface',
         )}>
-          <Inbox size={36} strokeWidth={1.5} className="mx-auto text-gray-300 dark:text-obsidian-faded mb-3" />
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted">No tasks assigned to you.</p>
-          <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1">When something's on your plate, it'll show up here.</p>
+          <Inbox size={36} strokeWidth={1.5} className="mx-auto text-content-muted mb-3" />
+          <p className="text-sm text-content-secondary">No tasks assigned to you.</p>
+          <p className="text-xs text-content-muted mt-1">When something's on your plate, it'll show up here.</p>
         </div>
       ) : (
         <div className="stagger-fade space-y-6">
@@ -78,7 +78,7 @@ export function MyTasksPage() {
               {/* Project header — colored dot + name + count, matches Kanban column header pattern */}
               <div className="flex items-center gap-2 mb-3 px-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted">{name}</h2>
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">{name}</h2>
                 <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                   {projectTasks.length}
                 </span>
@@ -86,8 +86,8 @@ export function MyTasksPage() {
 
               <div className={cn(
                 'rounded-2xl overflow-hidden divide-y',
-                'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
-                'divide-gray-100 dark:divide-obsidian-border/60',
+                'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+                'divide-line/60',
                 'shadow-soft dark:shadow-soft-dark',
               )}>
                 {projectTasks.map((task: any) => (

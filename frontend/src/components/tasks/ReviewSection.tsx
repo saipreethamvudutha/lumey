@@ -130,16 +130,16 @@ function RequestReviewPanel({
     return (
       <div className={cn(
         'rounded-xl border border-dashed p-4 flex items-center justify-between gap-3',
-        'border-gray-200 dark:border-obsidian-border',
-        'bg-gray-50/40 dark:bg-obsidian-sunken/30',
+        'border-line',
+        'bg-gray-50/40 dark:bg-surface',
       )}>
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center shrink-0">
             <Eye size={14} className="text-amber-700 dark:text-amber-300" />
           </div>
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg">Ready for a second pair of eyes?</p>
-            <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted leading-snug">
+            <p className="text-[13px] font-medium text-content">Ready for a second pair of eyes?</p>
+            <p className="text-[11.5px] text-content-secondary leading-snug">
               Tag a reviewer (including the client) without changing the assignee.
             </p>
           </div>
@@ -187,9 +187,9 @@ function RequestReviewPanel({
           onChange={(e) => setReviewerId(e.target.value)}
           className={cn(
             'block w-full rounded-md px-3 py-2 text-[13px] transition-colors',
-            'bg-white dark:bg-obsidian-bg',
+            'bg-surface',
             'border border-amber-200 dark:border-amber-500/30',
-            'text-gray-900 dark:text-obsidian-fg',
+            'text-content',
             'focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400',
           )}
         >
@@ -220,10 +220,10 @@ function RequestReviewPanel({
           placeholder="What should the reviewer focus on?"
           className={cn(
             'block w-full rounded-md px-3 py-2 text-[13px] transition-colors resize-y',
-            'bg-white dark:bg-obsidian-bg',
+            'bg-surface',
             'border border-amber-200 dark:border-amber-500/30',
-            'text-gray-900 dark:text-obsidian-fg',
-            'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
+            'text-content',
+            'placeholder:text-content-muted',
             'focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400',
           )}
         />
@@ -366,10 +366,10 @@ function ActiveReviewPanel({
             placeholder={mode === 'changes' ? 'Required — describe what to revise.' : 'e.g. "Looks great, shipped"'}
             className={cn(
               'block w-full rounded-md px-3 py-2 text-[13px] transition-colors resize-y',
-              'bg-white dark:bg-obsidian-bg',
+              'bg-surface',
               'border border-amber-200 dark:border-amber-500/30',
-              'text-gray-900 dark:text-obsidian-fg',
-              'placeholder:text-gray-400 dark:placeholder:text-obsidian-faded',
+              'text-content',
+              'placeholder:text-content-muted',
               'focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400',
             )}
           />

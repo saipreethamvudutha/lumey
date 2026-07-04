@@ -75,7 +75,7 @@ export function Tooltip({ content, side = 'top', delay = 250, children, disabled
             'absolute z-[60] pointer-events-none',
             'whitespace-nowrap text-[11px] font-medium',
             'px-2 py-1 rounded-md',
-            'bg-gray-900 text-white dark:bg-obsidian-raised dark:text-obsidian-fg dark:ring-1 dark:ring-obsidian-border-strong',
+            'bg-gray-900 text-white dark:bg-surface-raised dark:text-content dark:ring-1 dark:ring-line-strong',
             'shadow-pop',
             'animate-fade-in',
             SIDE_CLASS[side],
@@ -86,7 +86,7 @@ export function Tooltip({ content, side = 'top', delay = 250, children, disabled
             aria-hidden
             className={cn(
               'absolute w-0 h-0 border-[5px]',
-              'border-gray-900 dark:border-obsidian-raised',
+              'border-gray-900 dark:border-line',
               ARROW_CLASS[side],
             )}
           />

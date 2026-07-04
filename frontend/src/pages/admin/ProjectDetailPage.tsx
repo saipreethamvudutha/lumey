@@ -60,13 +60,13 @@ export function ProjectDetailPage() {
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => navigate('/projects')}
-            className="p-1.5 -ml-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-obsidian-raised text-gray-400 dark:text-obsidian-muted shrink-0"
+            className="p-1.5 -ml-1.5 rounded-md hover:bg-surface-muted text-content-secondary shrink-0"
             aria-label="Back to projects"
           >
             <ArrowLeft size={18} />
           </button>
           <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">{project.name}</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-content truncate">{project.name}</h1>
             <span
               className={cn('w-2.5 h-2.5 rounded-full shrink-0', project.healthStatus === 'RED' && 'animate-pulse')}
               style={{ backgroundColor: healthColor }}
@@ -78,11 +78,11 @@ export function ProjectDetailPage() {
             >
               {CATEGORY_LABELS[project.category as keyof typeof CATEGORY_LABELS]}
             </span>
-            <span className="px-2 py-0.5 text-[11px] rounded-full bg-gray-100 dark:bg-obsidian-raised text-gray-600 dark:text-obsidian-muted shrink-0">
+            <span className="px-2 py-0.5 text-[11px] rounded-full bg-surface-muted text-content-secondary shrink-0">
               {PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]}
             </span>
             {project.startDate && (
-              <span className="text-[11px] text-gray-400 dark:text-obsidian-faded shrink-0 hidden md:inline">
+              <span className="text-[11px] text-content-muted shrink-0 hidden md:inline">
                 · Started {formatDate(project.startDate)}
               </span>
             )}
@@ -98,7 +98,7 @@ export function ProjectDetailPage() {
                 <div
                   key={m.id}
                   title={m.user.name}
-                  className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-500/20 ring-2 ring-white dark:ring-obsidian-bg flex items-center justify-center text-[11px] font-medium text-brand-700 dark:text-brand-300"
+                  className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-500/20 ring-2 ring-white dark:ring-app flex items-center justify-center text-[11px] font-medium text-brand-700 dark:text-brand-300"
                 >
                   {m.user.name.charAt(0)}
                 </div>
@@ -106,7 +106,7 @@ export function ProjectDetailPage() {
               {project.members.length > 5 && (
                 <div
                   title={`+${project.members.length - 5} more`}
-                  className="w-7 h-7 rounded-full bg-gray-100 dark:bg-obsidian-raised ring-2 ring-white dark:ring-obsidian-bg flex items-center justify-center text-[10px] font-medium text-gray-600 dark:text-obsidian-muted"
+                  className="w-7 h-7 rounded-full bg-surface-muted ring-2 ring-white dark:ring-app flex items-center justify-center text-[10px] font-medium text-content-secondary"
                 >
                   +{project.members.length - 5}
                 </div>
@@ -117,7 +117,7 @@ export function ProjectDetailPage() {
             <button
               type="button"
               onClick={() => navigate(`/projects/${id}/ingest`)}
-              className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-panel text-gray-700 dark:text-obsidian-fg text-[13px] rounded-md hover:border-brand-300 dark:hover:border-brand-500/40 hover:text-brand-700 dark:hover:text-brand-300 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-line bg-surface text-content text-[13px] rounded-md hover:border-brand-300 dark:hover:border-brand-500/40 hover:text-brand-700 dark:hover:text-brand-300 transition-colors"
               title="Ingest a markdown plan as Epics → Sprints → Tasks"
             >
               <FolderTree size={14} /> Ingest plan
@@ -134,7 +134,7 @@ export function ProjectDetailPage() {
           <button
             type="button"
             onClick={() => navigate(`/client/projects/${id}`)}
-            className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-obsidian-raised text-gray-400 dark:text-obsidian-muted"
+            className="p-1.5 rounded-md hover:bg-surface-muted text-content-secondary"
             title="View as client — see exactly what the client sees on their dashboard"
             aria-label="View as client"
           >
@@ -144,7 +144,7 @@ export function ProjectDetailPage() {
             <button
               type="button"
               onClick={() => navigate(`/projects/${id}/edit`)}
-              className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-obsidian-raised text-gray-400 dark:text-obsidian-muted"
+              className="p-1.5 rounded-md hover:bg-surface-muted text-content-secondary"
               title="Edit project"
             >
               <Pencil size={16} />
@@ -157,7 +157,7 @@ export function ProjectDetailPage() {
       </div>
 
       {/* ─── Tabs (no surrounding gap; content drops directly below) ─── */}
-      <div className="border-b border-gray-200 dark:border-obsidian-border">
+      <div className="border-b border-line">
         <nav className="flex gap-5 overflow-x-auto">
           {TABS.map((tab) => (
             <button
@@ -166,7 +166,7 @@ export function ProjectDetailPage() {
               className={cn('pb-2.5 text-[13px] font-medium border-b-2 transition-colors whitespace-nowrap',
                 activeTab === tab
                   ? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
-                  : 'border-transparent text-gray-500 dark:text-obsidian-muted hover:text-gray-700 dark:hover:text-obsidian-fg')}
+                  : 'border-transparent text-content-secondary hover:text-content')}
             >
               {tab}
             </button>

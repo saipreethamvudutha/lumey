@@ -105,7 +105,7 @@ export function PulsePanel({ projectId }: PulsePanelProps) {
 
   if (loading || !project) {
     return (
-      <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border shadow-soft dark:shadow-soft-dark">
+      <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
         <div className="skeleton h-6 rounded w-1/3 mb-5" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
           <div className="skeleton h-16 rounded" />
@@ -132,17 +132,17 @@ export function PulsePanel({ projectId }: PulsePanelProps) {
       aria-label="Project pulse"
       className={cn(
         'rounded-2xl border p-5 sm:p-6 overflow-hidden',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}
     >
       {/* ─── Header ─── */}
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted">
+          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
             Project pulse
           </h2>
-          <p className="text-[11px] text-gray-400 dark:text-obsidian-faded mt-0.5">
+          <p className="text-[11px] text-content-muted mt-0.5">
             How the project is tracking right now.
           </p>
         </div>
@@ -192,11 +192,11 @@ export function PulsePanel({ projectId }: PulsePanelProps) {
       {/* ─── Burn-up chart ─── */}
       <div className="mb-4">
         <div className="flex items-baseline justify-between mb-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
             Burn-up
           </p>
           {chartData?.idealAvailable && (
-            <p className="text-[10px] text-gray-400 dark:text-obsidian-faded">
+            <p className="text-[10px] text-content-muted">
               Filled area vs. dashed line tells you the gap.
             </p>
           )}
@@ -262,12 +262,12 @@ export function PulsePanel({ projectId }: PulsePanelProps) {
       </div>
 
       {/* ─── Velocity sparkline + Next milestone ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-end pt-3 border-t border-gray-100 dark:border-obsidian-border">
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-end pt-3 border-t border-line">
         <VelocitySpark history={forecast?.weeklyVelocityHistory ?? []} />
         {nextMilestone ? (
           <NextMilestoneChip projectId={projectId} milestone={nextMilestone} />
         ) : (
-          <div className="text-[11px] text-gray-400 dark:text-obsidian-faded text-right">
+          <div className="text-[11px] text-content-muted text-right">
             No upcoming milestones set.
           </div>
         )}
@@ -295,18 +295,18 @@ function HeadlineMetric({
     warn:    'text-amber-700 dark:text-amber-300',
     bad:     'text-rose-700 dark:text-rose-300',
     brand:   'text-brand-700 dark:text-brand-300',
-    neutral: 'text-gray-900 dark:text-obsidian-fg',
+    neutral: 'text-content',
   };
   return (
     <div>
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
         {icon}
         {eyebrow}
       </p>
       <p className={cn('mt-1 text-[22px] font-semibold tabular-nums leading-tight tracking-tight', toneText[tone])}>
         {value}
       </p>
-      <p className="mt-1 text-[12px] text-gray-500 dark:text-obsidian-muted leading-snug line-clamp-2">
+      <p className="mt-1 text-[12px] text-content-secondary leading-snug line-clamp-2">
         {sub}
       </p>
     </div>
@@ -320,7 +320,7 @@ function HeadlineMetric({
 function VelocitySpark({ history }: { history: number[] }) {
   if (!history || history.length === 0) {
     return (
-      <p className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+      <p className="text-[11px] text-content-muted">
         Velocity history will appear once a few sprints have completed.
       </p>
     );
@@ -329,7 +329,7 @@ function VelocitySpark({ history }: { history: number[] }) {
   const peak = Math.max(1, ...last);
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-500 dark:text-obsidian-muted">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
         Velocity, last {last.length} weeks
       </p>
       <div className="mt-1.5 flex items-end gap-1 h-6">
@@ -401,11 +401,11 @@ function BurnupEmpty() {
   return (
     <div className={cn(
       'h-32 rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1.5',
-      'border-gray-200 dark:border-obsidian-border',
-      'bg-gray-50/40 dark:bg-obsidian-sunken/30',
+      'border-line',
+      'bg-gray-50/40 dark:bg-surface',
     )}>
-      <TrendingUp size={18} className="text-gray-300 dark:text-obsidian-faded" />
-      <p className="text-[12px] text-gray-500 dark:text-obsidian-muted">
+      <TrendingUp size={18} className="text-content-muted" />
+      <p className="text-[12px] text-content-secondary">
         The burn-up chart fills in as tasks ship.
       </p>
     </div>
@@ -527,7 +527,7 @@ function computeBurnup(args: BurnupComputeArgs): BurnupResult {
 function computeVelocityTrend(history?: number[]): { icon: React.ReactNode; sub: string } {
   if (!history || history.length < 4) {
     return {
-      icon: <Minus size={13} className="text-gray-400 dark:text-obsidian-faded" />,
+      icon: <Minus size={13} className="text-content-muted" />,
       sub: 'Trend appears after 4 weeks of history',
     };
   }
@@ -535,7 +535,7 @@ function computeVelocityTrend(history?: number[]): { icon: React.ReactNode; sub:
   const prior = history.slice(-8, -4);
   if (prior.length < 4) {
     return {
-      icon: <Minus size={13} className="text-gray-400 dark:text-obsidian-faded" />,
+      icon: <Minus size={13} className="text-content-muted" />,
       sub: 'Trend appears after 8 weeks',
     };
   }
@@ -545,7 +545,7 @@ function computeVelocityTrend(history?: number[]): { icon: React.ReactNode; sub:
   const pct = priorAvg === 0 ? 0 : Math.round((diff / priorAvg) * 100);
   if (Math.abs(pct) < 5) {
     return {
-      icon: <Minus size={13} className="text-gray-500 dark:text-obsidian-muted" />,
+      icon: <Minus size={13} className="text-content-secondary" />,
       sub: 'Holding steady vs. last month',
     };
   }
