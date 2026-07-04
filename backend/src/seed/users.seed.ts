@@ -1,6 +1,7 @@
 import { UserRole } from '@prisma/client';
 import prisma from '../config/database';
 import { hashPassword } from '../utils/password';
+import { getDefaultOrganizationId } from '../services/organization.service';
 
 const SEED_USERS = [
   { name: 'Exargen', email: 'admin@exargen.in', role: UserRole.SUPER_ADMIN, company: null },
@@ -22,6 +23,7 @@ export async function seedUsers(): Promise<Map<string, string>> {
   // got rejected by `change-password` validation. The new value satisfies
   // every existing rule.
   const passwordHash = await hashPassword('Admin@1234');
+  const organizationId = await getDefaultOrganizationId();
   const userMap = new Map<string, string>();
 
   for (const userData of SEED_USERS) {
@@ -33,7 +35,7 @@ export async function seedUsers(): Promise<Map<string, string>> {
     // safe for any environment where seed runs — production never does.
     const user = await prisma.user.upsert({
       where: { email: userData.email },
-      create: { ...userData, passwordHash, isSeedData: true },
+      create: { ...userData, passwordHash, isSeedData: true, organizationId },
       update: { passwordHash, isSeedData: true },
     });
     userMap.set(userData.email, user.id);

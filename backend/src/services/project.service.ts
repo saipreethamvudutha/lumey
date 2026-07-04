@@ -143,13 +143,15 @@ export async function createProject(data: any, creatorId: string) {
   projectData.name = trimmedName;
   const creator = await prisma.user.findUnique({
     where: { id: creatorId },
-    select: { role: true },
+    select: { role: true, organizationId: true },
   });
+  // Tenancy (PR1): the project lives in the creator's organization. The
+  // creator is always req.user, so a missing row means the session went stale
+  // mid-request — fail loudly rather than inventing a tenant.
+  if (!creator) throw new NotFoundError('Creator not found');
 
   const membershipMap = new Map<string, UserRole>();
-  if (creator) {
-    membershipMap.set(creatorId, creator.role);
-  }
+  membershipMap.set(creatorId, creator.role);
   if (Array.isArray(memberIds)) {
     for (const member of memberIds) {
       membershipMap.set(member.userId, member.role);
@@ -160,6 +162,7 @@ export async function createProject(data: any, creatorId: string) {
     data: {
       ...projectData,
       slug,
+      organizationId: creator.organizationId,
       startDate: data.startDate ? new Date(data.startDate) : null,
       targetDate: data.targetDate ? new Date(data.targetDate) : null,
     },

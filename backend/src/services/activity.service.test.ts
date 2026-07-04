@@ -10,28 +10,48 @@ beforeEach(() => {
 });
 
 describe('logActivity — actorType capture', () => {
-  it('uses an explicitly provided actorType without a user lookup', async () => {
+  it('uses an explicitly provided actorType (no derive) while stamping the actor org — PR1', async () => {
+    // Tenancy changed the contract: the actor row is ALWAYS fetched (one PK
+    // select) because the org is stamped at write time. A provided actorType
+    // is still authoritative — the fetch only feeds userType-derive + org.
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.HUMAN, organizationId: 'org-1' } as never);
     await logActivity({ userId: 'a1', action: 'moved_task', actorType: UserType.AGENT });
-    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.activity.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ actorType: UserType.AGENT }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ actorType: UserType.AGENT, organizationId: 'org-1' }),
+      }),
     );
   });
 
   it('derives AGENT from the actor when not provided', async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT } as never);
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT, organizationId: 'org-1' } as never);
     await logActivity({ userId: 'a1', action: 'created_comment' });
     expect(prismaMock.activity.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ actorType: UserType.AGENT }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ actorType: UserType.AGENT, organizationId: 'org-1' }),
+      }),
     );
   });
 
-  it('defaults to HUMAN when the actor is gone (immutable, survives deletion)', async () => {
+  it('skips the write (never throws) when the actor is gone — fire-and-forget path, PR1', async () => {
+    // Pre-tenancy this defaulted to HUMAN and wrote anyway (an FK violation
+    // waiting to happen). With the org stamped from the actor there is no
+    // tenant to attribute a ghost write to — the fire-and-forget path warns
+    // and skips instead.
     prismaMock.user.findUnique.mockResolvedValue(null as never);
-    await logActivity({ userId: 'ghost', action: 'logged_in' });
-    expect(prismaMock.activity.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ actorType: UserType.HUMAN }) }),
-    );
+    await expect(logActivity({ userId: 'ghost', action: 'logged_in' })).resolves.toBeUndefined();
+    expect(prismaMock.activity.create).not.toHaveBeenCalled();
+  });
+
+  it('throws (rolling the tx back) when the actor is gone inside a transaction — PR1', async () => {
+    const tx = {
+      activity: { create: vi.fn() },
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
+    };
+    await expect(
+      logActivity({ userId: 'ghost', action: 'deleted_task' }, tx as never),
+    ).rejects.toThrow(/actor ghost not found/);
+    expect(tx.activity.create).not.toHaveBeenCalled();
   });
 
   it('captures actorType in a transactional write too', async () => {

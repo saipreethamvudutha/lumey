@@ -1,5 +1,6 @@
 import { UserRole } from '@prisma/client';
 import prisma from '../config/database';
+import { getDefaultOrganizationId } from '../services/organization.service';
 import { hashPassword } from '../utils/password';
 
 // First-instance seed for the agent platform: provisions Manjari as a
@@ -54,8 +55,10 @@ export async function seedAgentUsers() {
     }
   } else {
     const passwordHash = await hashPassword(password);
+    const organizationId = await getDefaultOrganizationId();
     const manjari = await prisma.user.create({
       data: {
+        organizationId,
         name: 'Manjari',
         email: MANJARI_EMAIL,
         passwordHash,

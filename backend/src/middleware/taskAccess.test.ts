@@ -61,7 +61,7 @@ function makeReq(opts: {
 }) {
   return {
     user: opts.userId
-      ? { id: opts.userId, role: opts.role ?? 'ENGINEER' }
+      ? { id: opts.userId, role: opts.role ?? 'ENGINEER', organizationId: 'org-1' }
       : undefined,
     params: opts.params ?? { id: TASK_ID },
   } as any;
@@ -120,6 +120,7 @@ describe('taskAccess — task existence + visibility gate', () => {
       id: TASK_ID,
       projectId: PROJECT_ID,
       clientVisible: false,
+      project: { organizationId: 'org-1' },
     } as any);
     checkPermissionSpy.mockResolvedValueOnce(false); // task.view_internal: NO
 
@@ -140,6 +141,7 @@ describe('taskAccess — task existence + visibility gate', () => {
       id: TASK_ID,
       projectId: PROJECT_ID,
       clientVisible: true,
+      project: { organizationId: 'org-1' },
     } as any);
     // task.view_internal: NO. project.view_all: NO. Has membership: YES.
     checkPermissionSpy
@@ -158,12 +160,38 @@ describe('taskAccess — task existence + visibility gate', () => {
   });
 });
 
+describe('taskAccess — organization boundary (PR1)', () => {
+  it('returns 404 (not 403) for a task in ANOTHER organization, even with admin permissions', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({
+      id: TASK_ID,
+      projectId: PROJECT_ID,
+      clientVisible: true,
+      project: { organizationId: 'org-OTHER' },
+    } as any);
+    // Even if every permission check would say yes, the org boundary wins —
+    // and it answers 404 so another tenant's ids can't be probed.
+    checkPermissionSpy.mockResolvedValue(true);
+
+    const next = vi.fn();
+    const res = makeRes();
+    await taskAccess(makeReq({ userId: USER_ID, role: 'SUPER_ADMIN' }), res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      error: { code: 'NOT_FOUND', message: 'Task not found' },
+    });
+  });
+});
+
 describe('taskAccess — project membership gate', () => {
   beforeEach(() => {
     prismaMock.task.findUnique.mockResolvedValue({
       id: TASK_ID,
       projectId: PROJECT_ID,
       clientVisible: false,
+      project: { organizationId: 'org-1' },
     } as any);
   });
 
@@ -234,6 +262,7 @@ describe('taskAccess — defensive double-call prevention', () => {
       id: TASK_ID,
       projectId: PROJECT_ID,
       clientVisible: false,
+      project: { organizationId: 'org-1' },
     } as any);
     checkPermissionSpy.mockResolvedValueOnce(false);
 

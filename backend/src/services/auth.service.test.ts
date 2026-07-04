@@ -225,6 +225,23 @@ describe('login()', () => {
   });
 
 
+  describe('tenant context (PR1)', () => {
+    it('embeds the org claim in the access token and stamps the refresh-token row', async () => {
+      const user = makeUser({ email: 'org@exargen.in', organizationId: 'org-42' });
+      prismaMock.user.findUnique.mockResolvedValue(user);
+      mockedComparePassword.mockResolvedValue(true);
+
+      await login('org@exargen.in', 'correct');
+
+      expect(generateAccessToken).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: user.id, org: 'org-42' }),
+      );
+      expect(prismaMock.refreshToken.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ organizationId: 'org-42' }) }),
+      );
+    });
+  });
+
   describe('lockout state machine', () => {
     it('increments failedLoginCount but does NOT lock at count=4 (one short)', async () => {
       const user = makeUser({ failedLoginCount: 3 });

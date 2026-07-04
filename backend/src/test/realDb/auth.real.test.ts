@@ -24,6 +24,7 @@ import {
   prepareSchema,
   resetDb,
   disconnectTestPrisma,
+  ensureTestOrg,
 } from './harness';
 import { hashPassword } from '../../utils/password';
 
@@ -46,6 +47,7 @@ describe('auth — case-insensitive email login (real Postgres)', () => {
     const passwordHash = await hashPassword('Sup3r$ecure!');
     await prisma.user.create({
       data: {
+                organizationId: await ensureTestOrg(),
         email: 'john@exargen.in',
         name: 'John',
         passwordHash,
@@ -75,11 +77,11 @@ describe('auth — case-insensitive email login (real Postgres)', () => {
     // case can't coexist.
     const hash = await hashPassword('Pwd!12345');
     await prisma.user.create({
-      data: { email: 'dup@exargen.in', name: 'A', passwordHash: hash, role: 'ENGINEER' },
+      data: { email: 'dup@exargen.in', name: 'A', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
     });
     await expect(
       prisma.user.create({
-        data: { email: 'dup@exargen.in', name: 'B', passwordHash: hash, role: 'ENGINEER' },
+        data: { email: 'dup@exargen.in', name: 'B', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
       }),
     ).rejects.toThrow(/Unique constraint/i);
   });
@@ -93,6 +95,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     const hash = await hashPassword('TheRealPwd!1');
     const user = await prisma.user.create({
       data: {
+                organizationId: await ensureTestOrg(),
         email: 'locked-out@exargen.in',
         name: 'Locked',
         passwordHash: hash,
@@ -119,6 +122,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     const hash = await hashPassword('TheRealPwd!1');
     await prisma.user.create({
       data: {
+                organizationId: await ensureTestOrg(),
         email: 'still-locked@exargen.in',
         name: 'StillLocked',
         passwordHash: hash,
@@ -138,6 +142,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     const hash = await hashPassword('TheRealPwd!1');
     const user = await prisma.user.create({
       data: {
+                organizationId: await ensureTestOrg(),
         email: 'recovers@exargen.in',
         name: 'Recovers',
         passwordHash: hash,

@@ -168,6 +168,7 @@ export async function login(
       data: {
         id: jti,
         userId: user.id,
+        organizationId: user.organizationId,
         expiresAt,
         userAgent: context.userAgent?.slice(0, 500),
         ip: context.ip?.slice(0, 64),
@@ -180,6 +181,7 @@ export async function login(
     role: user.role,
     tv: user.tokenVersion,
     ut: user.userType === 'AGENT' ? 'agent' : 'human',
+    org: user.organizationId,
   });
   const refreshToken = generateRefreshToken({ userId: user.id, jti, tv: user.tokenVersion });
 
@@ -264,6 +266,7 @@ export async function refreshAccessToken(
       data: {
         id: newJti,
         userId: user.id,
+        organizationId: user.organizationId,
         expiresAt,
         userAgent: context.userAgent?.slice(0, 500),
         ip: context.ip?.slice(0, 64),
@@ -280,6 +283,7 @@ export async function refreshAccessToken(
     role: user.role,
     tv: user.tokenVersion,
     ut: user.userType === 'AGENT' ? 'agent' : 'human',
+    org: user.organizationId,
   });
   const refreshToken = generateRefreshToken({ userId: user.id, jti: newJti, tv: user.tokenVersion });
   return { accessToken, refreshToken };

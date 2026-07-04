@@ -44,8 +44,10 @@ import recentProgressRoutes from './routes/recentProgress.routes';
 import currentSprintRoutes from './routes/currentSprint.routes';
 import todayRoutes from './routes/today.routes';
 import openapiRoutes from './routes/openapi.routes';
+import organizationRoutes from './routes/organization.routes';
 
-import { ModuleRegistry, ConfigEntitlements } from './kernel';
+import { ModuleRegistry, DbEntitlements } from './kernel';
+import { getDefaultOrganizationId } from './services/organization.service';
 import { commentsModule } from './modules/comments';
 import { notificationsModule } from './modules/notifications';
 import { agentRuntimeModule } from './modules/agent-runtime';
@@ -61,7 +63,12 @@ const app = express();
 // M0 migrates `comments` as the first module; the rest follow incrementally.
 // `mount` is synchronous (slots into the route section below); `boot` runs
 // each module's init hook during bootstrap, before the listener opens.
-const registry = new ModuleRegistry(new ConfigEntitlements());
+// Entitlements resolve DB-row-first per organization with the env config as
+// fallback (PR1). Constructed sync (mounting below needs it now, answering
+// from env); hydrated from the default org's rows during bootstrap, before
+// registry.boot() — see kernel/dbEntitlements.ts for the exact semantics.
+const entitlements = new DbEntitlements();
+const registry = new ModuleRegistry(entitlements);
 registry.register(commentsModule);
 registry.register(notificationsModule);
 registry.register(agentRuntimeModule);
@@ -211,6 +218,7 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1', activityRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/organization', organizationRoutes);
 app.use('/api/v1', dailyUpdateRoutes);
 app.use('/api/v1', sprintRoutes);
 app.use('/api/v1', customFieldRoutes);
@@ -289,6 +297,17 @@ async function bootstrap() {
     await seedAgentUsers();
   } catch (err) {
     logger.warn({ err }, 'agent user seed failed (non-fatal)');
+  }
+
+  // Hydrate DB-backed entitlements for the default org BEFORE module boot so
+  // init hooks honor the org's rows. Non-fatal: on failure the env fallback
+  // keeps answering (entitlements must never block startup).
+  try {
+    const orgId = await getDefaultOrganizationId();
+    await entitlements.hydrate(prisma, orgId);
+    logger.info({ organizationId: orgId }, 'entitlements hydrated from DB');
+  } catch (err) {
+    logger.warn({ err }, 'entitlement hydration failed — using env defaults (non-fatal)');
   }
 
   // Boot capability modules (init hooks / event subscriptions) before the

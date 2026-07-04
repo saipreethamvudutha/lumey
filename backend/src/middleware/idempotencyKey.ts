@@ -175,6 +175,7 @@ export async function idempotencyKey(
         void storeIdempotentResponse({
           key,
           userId: req.user!.id,
+          organizationId: req.user!.organizationId,
           method,
           path,
           requestHash,

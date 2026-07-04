@@ -21,18 +21,26 @@ beforeEach(() => {
 });
 
 describe('createRun', () => {
-  it('creates a QUEUED run and records a run.created event at seq 1', async () => {
+  it('creates a QUEUED run stamped with the task project\'s org, and records run.created at seq 1', async () => {
+    // Tenancy (PR1): createRun resolves the task's project org and stamps it.
+    prismaMock.task.findUnique.mockResolvedValue({ project: { organizationId: 'org-1' } } as any);
     prismaMock.agentRun.create.mockResolvedValue({ id: 'r1', taskId: 't1', agentId: 'a1' } as any);
 
     const run = await createRun({ taskId: 't1', agentId: 'a1' });
 
     expect(prismaMock.agentRun.create).toHaveBeenCalledWith({
-      data: { taskId: 't1', agentId: 'a1', adapterId: 'reference', model: null },
+      data: { taskId: 't1', agentId: 'a1', organizationId: 'org-1', adapterId: 'reference', model: null },
     });
     expect(prismaMock.runEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ runId: 'r1', seq: 1, type: 'run.created' }),
     });
     expect(run.id).toBe('r1');
+  });
+
+  it('rejects a run for a nonexistent task before touching agent_runs — PR1', async () => {
+    prismaMock.task.findUnique.mockResolvedValue(null as any);
+    await expect(createRun({ taskId: 'ghost', agentId: 'a1' })).rejects.toThrow(/Task not found/);
+    expect(prismaMock.agentRun.create).not.toHaveBeenCalled();
   });
 });
 

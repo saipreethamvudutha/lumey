@@ -3,7 +3,12 @@ import { RunStatus } from '@prisma/client';
 import { getFleetOverview, listFleetRuns, getFleetActivity } from '../../services/fleet.service';
 
 function viewer(req: Request) {
-  return { id: req.user!.id, role: req.user!.role, canViewAgents: req.user!.canViewAgents };
+  return {
+    id: req.user!.id,
+    role: req.user!.role,
+    canViewAgents: req.user!.canViewAgents,
+    organizationId: req.user!.organizationId,
+  };
 }
 
 // GET /api/v1/fleet/overview — lifecycle distribution, 24h throughput, per-agent

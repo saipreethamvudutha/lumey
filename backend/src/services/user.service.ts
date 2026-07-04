@@ -187,6 +187,15 @@ export async function createUser(data: any, actingUserId: string) {
 
   const passwordHash = await hashPassword(data.password);
 
+  // Tenancy (PR1): a new user joins the ACTING user's organization. Admins
+  // administer their own tenant; cross-org user creation is deliberately not
+  // a thing (that's what future SCIM/JIT provisioning per-IdP is for).
+  const actingUser = await prisma.user.findUnique({
+    where: { id: actingUserId },
+    select: { organizationId: true },
+  });
+  if (!actingUser) throw new ForbiddenError('Acting user not found');
+
   const user = await prisma.user.create({
     data: {
       name: data.name,
@@ -194,6 +203,7 @@ export async function createUser(data: any, actingUserId: string) {
       passwordHash,
       role: data.role,
       company: data.company || null,
+      organizationId: actingUser.organizationId,
       // Agent-platform fields. For humans these stay at their defaults
       // (userType=HUMAN, agent* nullable/zero/true).
       userType: isAgent ? 'AGENT' : 'HUMAN',

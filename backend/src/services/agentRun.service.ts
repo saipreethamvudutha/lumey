@@ -36,8 +36,23 @@ async function appendEvent(runId: string, type: string, payload: Record<string, 
 
 /** Create a QUEUED run for a task. */
 export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null }) {
+  // Tenancy (PR1): the run inherits its org from the task's project at
+  // enqueue time — denormalized so fleet/gateway/audit rollups scope by org
+  // without joins. A run for a nonexistent task was always an FK error; now
+  // it fails one query earlier with a clearer message.
+  const task = await prisma.task.findUnique({
+    where: { id: input.taskId },
+    select: { project: { select: { organizationId: true } } },
+  });
+  if (!task) throw new NotFoundError('Task not found');
   const run = await prisma.agentRun.create({
-    data: { taskId: input.taskId, agentId: input.agentId, adapterId: input.adapterId ?? 'reference', model: input.model ?? null },
+    data: {
+      taskId: input.taskId,
+      agentId: input.agentId,
+      organizationId: task.project.organizationId,
+      adapterId: input.adapterId ?? 'reference',
+      model: input.model ?? null,
+    },
   });
   await appendEvent(run.id, 'run.created', { taskId: run.taskId, agentId: run.agentId });
   void bus.publish<RunCreatedEvent>({

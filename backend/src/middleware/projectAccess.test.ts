@@ -59,7 +59,7 @@ function makeReq(opts: {
   originalUrl?: string;
 }) {
   return {
-    user: opts.userId ? { id: opts.userId, role: opts.role ?? 'ENGINEER' } : undefined,
+    user: opts.userId ? { id: opts.userId, role: opts.role ?? 'ENGINEER', organizationId: 'org-1' } : undefined,
     params: opts.params ?? {},
     method: opts.method ?? 'GET',
     originalUrl: opts.originalUrl ?? '/api/v1/projects/p1/tasks',
@@ -169,6 +169,34 @@ describe('projectAccess — membership gate', () => {
     );
     expect(res.status).toHaveBeenCalledWith(403);
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('projectAccess — organization boundary (PR1)', () => {
+  it('returns 404 (not 403) for a project in ANOTHER organization, even for a view_all admin', async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ organizationId: 'org-OTHER' } as any);
+    checkPermissionSpy.mockResolvedValue(true); // project.view_all would say yes
+
+    const next = vi.fn();
+    const res = makeRes();
+    await projectAccess(makeReq({ userId: 'admin-1', role: 'SUPER_ADMIN', params: { id: 'p-other' } }), res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      error: { code: 'NOT_FOUND', message: 'Project not found' },
+    });
+  });
+
+  it('same-org projects keep the pre-tenancy behavior (admin bypass still works)', async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ organizationId: 'org-1' } as any);
+    checkPermissionSpy.mockResolvedValue(true);
+
+    const next = vi.fn();
+    await projectAccess(makeReq({ userId: 'admin-1', role: 'SUPER_ADMIN', params: { id: 'p1' } }), makeRes(), next);
+
+    expect(next).toHaveBeenCalled();
   });
 });
 

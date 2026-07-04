@@ -549,7 +549,38 @@ light + dark themes with shared tokens, agentic execution visible on the board,
 trust/governance visible in run details, model routing as a differentiator, and
 no stale "Command Center / Obsidian" branding in user-facing surfaces.
 
+## Enterprise — organization / tenant foundation (PR1)
+
+Lumey moved from implicit single-tenant assumptions to an explicit tenant model
+— **single-org now, multi-org clean later** (docs: [`docs/modules/TENANCY.md`](docs/modules/TENANCY.md)).
+
+- **Schema** — `Organization` (slug-unique) · `OrganizationEntitlement` ·
+  `IdentityProvider` + `AuthIdentity` (the PR2 OIDC/SAML shape, dormant);
+  `organizationId` on users/projects/agent_runs/refresh_tokens/activities/
+  idempotency_keys. Migration `20260704100000_add_organization_tenancy`
+  backfills every existing row into the default **exargen** org (nullable →
+  join-backfill → NOT NULL) — zero manual steps, zero broken logins; exercised
+  by the realDb harness on every integration run.
+- **Auth** — the access token carries an `org` claim; `req.user.organizationId`
+  is on every authenticated request (DB-trusted).
+- **Cross-org denial** — the org boundary binds everyone incl. admins:
+  cross-org project/task/run ids answer **404** (no existence probing) in
+  `projectAccess` + `taskAccess`; fleet rollups are org-scoped. Project
+  membership semantics unchanged within an org.
+- **DB-backed entitlements** — `kernel/DbEntitlements` (DB-row-first, env
+  fallback), hydrated at bootstrap before module boot; `ConfigEntitlements` is
+  no longer the long-term path. Explicit defer: route mounting follows the env
+  snapshot until restart (documented in TENANCY.md).
+- **Admin surface** — `GET/PATCH /organization`, `GET/PUT
+  /organization/entitlements` (SUPER_ADMIN, audited, OpenAPI-documented) + an
+  **Organization** page (identity, usage counts, per-module toggles with
+  `db`/`env` source badges) under the sidebar's System section.
+- Verified live: login/refresh with org claim; entitlement toggle round-trip
+  (env → db row → override in both directions); boot log shows "entitlements
+  hydrated from DB". **1,314 backend unit tests** green (+18 for tenancy:
+  cross-org 404s, org claim, entitlement resolution, org service).
+
 ## Health (current)
 
-1293 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1314 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

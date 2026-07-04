@@ -123,6 +123,22 @@ export async function resetDb(): Promise<void> {
 }
 
 /**
+ * Tenancy (PR1): every user/project now requires an organization. Tests get
+ * one deterministic org per DB state — idempotent by slug, safe to call in
+ * every fixture (resetDb truncates it, the next call recreates it).
+ */
+export async function ensureTestOrg(): Promise<string> {
+  const prisma = getTestPrisma();
+  const org = await prisma.organization.upsert({
+    where: { slug: 'test-org' },
+    update: {},
+    create: { name: 'Test Org', slug: 'test-org' },
+    select: { id: true },
+  });
+  return org.id;
+}
+
+/**
  * Disconnect the singleton client at the end of a test process.
  * Call from a top-level `afterAll` if you care about clean shutdown
  * (Vitest tolerates an orphaned connection but it produces noisy

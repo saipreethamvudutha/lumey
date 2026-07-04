@@ -80,7 +80,10 @@ describe('createUser — email normalization (prod bug 2026-05-21)', () => {
     // The duplicate-check findUnique misses (no existing user) → we proceed
     // to create. We assert the email VALUE handed to prisma.user.create is
     // already canonicalized.
-    prismaMock.user.findUnique.mockResolvedValue(null);
+    // Dedupe lookup (by email) misses; the acting-user org lookup (by id) —
+    // added by PR1 tenancy — resolves the creator's org.
+    prismaMock.user.findUnique.mockImplementation(((args: any) =>
+      args?.where?.id ? { organizationId: 'org-1' } : null) as never);
     prismaMock.user.create.mockResolvedValue(makeStoredUser({ email: 'john@exargen.in' }));
 
     await createUser(
@@ -130,7 +133,10 @@ describe('createUser — email normalization (prod bug 2026-05-21)', () => {
   });
 
   it('trims whitespace around the email before persisting', async () => {
-    prismaMock.user.findUnique.mockResolvedValue(null);
+    // Dedupe lookup (by email) misses; the acting-user org lookup (by id) —
+    // added by PR1 tenancy — resolves the creator's org.
+    prismaMock.user.findUnique.mockImplementation(((args: any) =>
+      args?.where?.id ? { organizationId: 'org-1' } : null) as never);
     prismaMock.user.create.mockResolvedValue(makeStoredUser({ email: 'spaced@exargen.in' }));
 
     await createUser(

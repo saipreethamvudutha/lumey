@@ -1,6 +1,7 @@
 import { UserRole } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import prisma from '../config/database';
+import { getDefaultOrganizationId } from '../services/organization.service';
 import { hashPassword } from '../utils/password';
 
 // Dev/demo only: a single reference agent so runs can be dispatched locally
@@ -19,8 +20,10 @@ export async function seedReferenceAgent(): Promise<string> {
   }
 
   const passwordHash = await hashPassword(randomBytes(24).toString('hex'));
+  const organizationId = await getDefaultOrganizationId();
   const agent = await prisma.user.create({
     data: {
+      organizationId,
       name: 'Lumey Agent',
       email: AGENT_EMAIL,
       passwordHash,

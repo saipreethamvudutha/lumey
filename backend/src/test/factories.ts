@@ -40,6 +40,8 @@ export function makeUser(overrides: Partial<User> = {}): User {
     lockedUntil: null,
     tokenVersion: 0,
     lastLoginAt: null,
+    // Tenancy (PR1): every user belongs to an organization.
+    organizationId: 'org-1',
     createdAt: now,
     updatedAt: now,
     ...overrides,

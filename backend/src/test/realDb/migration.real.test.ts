@@ -16,6 +16,7 @@ import {
   prepareSchema,
   resetDb,
   disconnectTestPrisma,
+  ensureTestOrg,
 } from './harness';
 
 const prisma = getTestPrisma();
@@ -55,6 +56,7 @@ describe('migrations', () => {
     // ran).
     await prisma.user.create({
       data: {
+                organizationId: await ensureTestOrg(),
         email: 'canon@exargen.in',
         name: 'Canon',
         passwordHash: 'fake',

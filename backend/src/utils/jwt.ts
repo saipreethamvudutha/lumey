@@ -13,6 +13,12 @@ interface AccessTokenPayload {
   // missing for backward-compat with tokens issued before this change —
   // those expire in ≤15 minutes anyway.
   ut?: 'human' | 'agent';
+  // Tenant claim (PR1): the user's organizationId at issue time. Optional
+  // only for backward-compat with in-flight tokens issued before tenancy
+  // landed (they expire in ≤15 minutes). authenticate always trusts the DB
+  // row (req.user.organizationId); the claim serves consumers that must not
+  // touch the DB — log correlation, future gateway/OIDC flows.
+  org?: string;
 }
 
 interface RefreshTokenPayload {

@@ -1,5 +1,6 @@
 import { ProjectCategory, ProjectPhase, HealthStatus, UserRole } from '@prisma/client';
 import prisma from '../config/database';
+import { getDefaultOrganizationId } from '../services/organization.service';
 
 interface ProjectSeed {
   name: string;
@@ -109,13 +110,14 @@ const SEED_PROJECTS: ProjectSeed[] = [
 export async function seedProjects(userMap: Map<string, string>): Promise<Map<string, string>> {
   console.log('Seeding projects...');
   const projectMap = new Map<string, string>();
+  const organizationId = await getDefaultOrganizationId();
 
   for (const projectData of SEED_PROJECTS) {
     const { members, ...data } = projectData;
 
     const project = await prisma.project.upsert({
       where: { slug: data.slug },
-      create: { ...data, isSeedData: true },
+      create: { ...data, isSeedData: true, organizationId },
       update: {},
     });
 

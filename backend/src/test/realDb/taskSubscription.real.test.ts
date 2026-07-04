@@ -19,6 +19,7 @@ import {
   prepareSchema,
   resetDb,
   disconnectTestPrisma,
+  ensureTestOrg,
 } from './harness';
 import { hashPassword } from '../../utils/password';
 
@@ -46,13 +47,14 @@ async function bootstrap() {
   // longer-lived creator and a set of transient subscribers.
   const hash = await hashPassword('Pwd!12345');
   const creator = await prisma.user.create({
-    data: { email: 'creator@exargen.in', name: 'Creator', passwordHash: hash, role: 'ENGINEER' },
+    data: { email: 'creator@exargen.in', name: 'Creator', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
   });
   const subscriber = await prisma.user.create({
-    data: { email: 'sub@exargen.in', name: 'Sub', passwordHash: hash, role: 'ENGINEER' },
+    data: { email: 'sub@exargen.in', name: 'Sub', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
   });
   const project = await prisma.project.create({
     data: {
+            organizationId: await ensureTestOrg(),
       name: 'Real-DB Test Project',
       slug: 'real-db-test',
       description: 'Cascade smoke',

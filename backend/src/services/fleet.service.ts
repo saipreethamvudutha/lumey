@@ -19,6 +19,11 @@ export interface FleetViewer {
   readonly id: string;
   readonly role: UserRole;
   readonly canViewAgents?: boolean | null;
+  // Tenancy (PR1): the viewer's org. Admin "see everything" means everything
+  // in THIS org, never across tenants. Optional for backward-compat with
+  // callers/tests built before tenancy; when absent, admins fall back to the
+  // pre-tenancy unscoped behavior (single-org deployments are unaffected).
+  readonly organizationId?: string;
 }
 
 /** Non-terminal = still in flight (the fleet's live workload). */
@@ -49,11 +54,18 @@ const EMPTY: FleetOverview = { totals: { total: 0, active: 0, succeeded: 0, fail
  */
 async function runScope(viewer: FleetViewer): Promise<Prisma.AgentRunWhereInput | null> {
   if (!viewerCanSeeAgents(viewer)) return null;
-  if (await checkPermission(viewer.role, 'project.view_all')) return {};
+  // Tenancy (PR1): the org boundary caps even project.view_all — an admin's
+  // fleet is their organization's fleet. Membership-scoped viewers are
+  // org-bound already (memberships only exist on same-org projects), but the
+  // org filter composes in for defense in depth.
+  const orgScope: Prisma.AgentRunWhereInput = viewer.organizationId
+    ? { organizationId: viewer.organizationId }
+    : {};
+  if (await checkPermission(viewer.role, 'project.view_all')) return orgScope;
   const memberships = await prisma.projectMember.findMany({ where: { userId: viewer.id }, select: { projectId: true } });
   const projectIds = memberships.map((m) => m.projectId);
   if (projectIds.length === 0) return null;
-  return { task: { projectId: { in: projectIds } } };
+  return { ...orgScope, task: { projectId: { in: projectIds } } };
 }
 
 /** Fleet rollup: lifecycle distribution, 24h throughput, and per-agent work. */

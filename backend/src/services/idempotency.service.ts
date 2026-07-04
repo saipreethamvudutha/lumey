@@ -180,6 +180,10 @@ export async function lookupIdempotencyKey(
 export interface StoreIdempotencyArgs extends IdempotencyLookupArgs {
   statusCode: number;
   responseBody: unknown;
+  // Tenancy (PR1): stamped from req.user by the middleware — the dedup row
+  // belongs to the caller's org. No extra query; authenticate already loaded
+  // the user row.
+  organizationId: string;
 }
 
 /**
@@ -208,6 +212,7 @@ export async function storeIdempotentResponse(
       data: {
         key: args.key,
         userId: args.userId,
+        organizationId: args.organizationId,
         method: args.method.toUpperCase(),
         path: args.path,
         requestHash: args.requestHash,

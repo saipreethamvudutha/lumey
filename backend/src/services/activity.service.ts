@@ -45,14 +45,27 @@ type ActivityClient = Pick<typeof prisma, 'activity' | 'user'>;
  */
 export async function logActivity(params: LogActivityParams, tx?: ActivityClient): Promise<void> {
   const client = tx ?? prisma;
-  // Capture the actor type at write time (the immutable audit fact). Derive it
-  // from the actor when the caller didn't say; default HUMAN if the user is gone.
-  const actorType =
-    params.actorType ??
-    (await client.user.findUnique({ where: { id: params.userId }, select: { userType: true } }))?.userType ??
-    UserType.HUMAN;
+  // One PK select resolves both immutable audit facts we stamp at write time:
+  // the actor's type (human/agent) and their organization (the tenant the
+  // audit row belongs to — PR1). Fetched together so tenancy didn't add a
+  // second query to the hottest audit path.
+  const actor = await client.user.findUnique({
+    where: { id: params.userId },
+    select: { userType: true, organizationId: true },
+  });
+  const actorType = params.actorType ?? actor?.userType ?? UserType.HUMAN;
+  if (!actor) {
+    // No actor row → nothing to attribute the write to and no tenant to stamp.
+    // In a transaction, throw so the surrounding mutation rolls back exactly
+    // like the FK violation the insert would have hit pre-tenancy. In the
+    // fire-and-forget path, warn and skip (that path never throws).
+    if (tx) throw new Error(`[activity] actor ${params.userId} not found`);
+    logger.warn({ userId: params.userId, action: params.action }, '[activity] actor not found — skipping log');
+    return;
+  }
   const data = {
     userId: params.userId,
+    organizationId: actor.organizationId,
     projectId: params.projectId,
     actorType,
     action: params.action,

@@ -16,6 +16,7 @@ import {
   prepareSchema,
   resetDb,
   disconnectTestPrisma,
+  ensureTestOrg,
 } from './harness';
 import { hashPassword } from '../../utils/password';
 
@@ -34,7 +35,7 @@ afterAll(async () => {
 async function seedUser(email = 'pref@exargen.in') {
   const passwordHash = await hashPassword('Pwd!12345');
   return prisma.user.create({
-    data: { email, name: 'Pref', passwordHash, role: 'ENGINEER' },
+    data: { email, name: 'Pref', passwordHash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
   });
 }
 

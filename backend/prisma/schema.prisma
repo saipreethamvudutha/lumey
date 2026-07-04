@@ -238,6 +238,15 @@ model User {
   agentBudgetUsedUsdCents    Int      @default(0)
   agentActive                Boolean  @default(true)
 
+  // ─── Tenancy (PR1) ───
+  // The outer boundary. Every user belongs to exactly one organization;
+  // project membership stays the inner authorization layer. Backfilled to the
+  // default "exargen" org by 20260704100000_add_organization_tenancy.
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  authIdentities AuthIdentity[]
+
+  @@index([organizationId])
   @@map("users")
 }
 
@@ -262,8 +271,14 @@ model RefreshToken {
   replacedBy     RefreshToken?  @relation("TokenChain", fields: [replacedById], references: [id])
   replacedTokens RefreshToken[] @relation("TokenChain")
 
+  // ─── Tenancy (PR1) ─── denormalized from the owning user, so session
+  // forensics and future org-scoped revocation don't need a join.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
   @@index([userId])
   @@index([expiresAt])
+  @@index([organizationId])
   @@map("refresh_tokens")
 }
 
@@ -301,6 +316,11 @@ model Project {
   documents              ProjectDocument[]
   products               Product[]
 
+  // ─── Tenancy (PR1) ───
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
   @@map("projects")
 }
 
@@ -967,10 +987,16 @@ model Activity {
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User     @relation(fields: [userId], references: [id])
 
+  // ─── Tenancy (PR1) ─── denormalized from the acting user at write time,
+  // so org-scoped audit queries and exports never need joins.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
   @@index([projectId])
   @@index([userId])
   @@index([createdAt])
   @@index([actorType])
+  @@index([organizationId])
   @@map("activities")
 }
 
@@ -1031,9 +1057,14 @@ model IdempotencyKey {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // ─── Tenancy (PR1) ─── denormalized from the calling user.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
   @@unique([userId, key, method, path])
   @@index([userId])
   @@index([expiresAt])
+  @@index([organizationId])
   @@map("idempotency_keys")
 }
 
@@ -1271,8 +1302,8 @@ model AgentRun {
   leaseExpiresAt DateTime? // lease deadline; a time in the past = reclaimable
   attempts       Int       @default(0) // times a worker has claimed this run
 
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   task           Task                      @relation(fields: [taskId], references: [id], onDelete: Cascade)
   agent          User                      @relation("AgentRunAgent", fields: [agentId], references: [id])
@@ -1285,11 +1316,17 @@ model AgentRun {
   receipt        RunReceipt?
   transcript     RunTranscript?
 
+  // ─── Tenancy (PR1) ─── denormalized from the task's project at enqueue
+  // time, so fleet/gateway/audit rollups can scope by org without joins.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
   @@index([taskId])
   @@index([agentId])
   @@index([status])
   // The worker's claim scan: oldest QUEUED run with a free/expired lease.
   @@index([status, leaseExpiresAt])
+  @@index([organizationId])
   @@map("agent_runs")
 }
 
@@ -1562,4 +1599,119 @@ model RunCheck {
 
   @@index([runPullRequestId])
   @@map("run_checks")
+}
+
+// ─── TENANCY (PR1 — single-org now, multi-org clean later) ───
+//
+// The Organization is Lumey's outer tenant boundary: identity (users, SSO),
+// entitlements (which modules are on), and data (projects → everything under
+// them) all hang off it. Project membership remains the *inner* authorization
+// layer — org is "may you be here at all", membership is "what may you touch".
+//
+// Day one there is exactly one org (slug "exargen", created by the tenancy
+// migration's backfill); every code path is written against the boundary so a
+// second org Just Works when sales needs it.
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Organization {
+  id        String             @id @default(uuid())
+  name      String
+  slug      String             @unique
+  status    OrganizationStatus @default(ACTIVE)
+  // Org-level knobs that don't deserve columns yet (branding, defaults…).
+  settings  Json               @default("{}")
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  users           User[]
+  projects        Project[]
+  refreshTokens   RefreshToken[]
+  activities      Activity[]
+  idempotencyKeys IdempotencyKey[]
+  agentRuns       AgentRun[]
+  entitlements    OrganizationEntitlement[]
+  idps            IdentityProvider[]
+
+  @@map("organizations")
+}
+
+// DB-backed module entitlements — the long-term replacement for the
+// env-driven `LUMEY_DISABLED_MODULES` config (which stays as the fallback for
+// keys with no row). One row per (org, module key); absence of a row means
+// "fall back to env default".
+model OrganizationEntitlement {
+  id             String   @id @default(uuid())
+  organizationId String
+  moduleKey      String
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, moduleKey])
+  @@map("organization_entitlements")
+}
+
+// ─── Enterprise identity plane (schema shape lands in PR1; OIDC login flows
+//     are PR2 — nothing reads these tables yet) ───
+
+enum IdentityProviderType {
+  OIDC
+  SAML
+}
+
+model IdentityProvider {
+  id              String               @id @default(uuid())
+  organizationId  String
+  type            IdentityProviderType
+  name            String
+  // OIDC
+  issuer          String?
+  discoveryUrl    String?
+  clientId        String?
+  // A *reference* to where the secret lives (env var name / vault path) —
+  // never the secret itself.
+  clientSecretRef String?
+  // SAML
+  ssoEntryPoint   String?
+  certificatePem  String?
+  // Email domains that route to this IdP at login ("continue with SSO").
+  domains         String[]
+  jitProvisioning Boolean              @default(true)
+  // { "idp-group-or-claim": "LUMEY_ROLE" } applied at JIT-provision time.
+  roleMapping     Json                 @default("{}")
+  isEnabled       Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  identities   AuthIdentity[]
+
+  @@map("identity_providers")
+}
+
+// Links a Lumey user to their identity at an external IdP (the OIDC `sub`).
+// One user can hold identities at several providers; a provider subject maps
+// to exactly one user.
+model AuthIdentity {
+  id              String    @id @default(uuid())
+  providerId      String
+  userId          String
+  externalSubject String
+  externalEmail   String?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  provider IdentityProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, externalSubject])
+  @@index([userId])
+  @@map("auth_identities")
 }

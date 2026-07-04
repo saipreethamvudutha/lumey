@@ -15,10 +15,19 @@ export async function taskAccess(req: Request, res: Response, next: NextFunction
 
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, projectId: true, clientVisible: true },
+    select: { id: true, projectId: true, clientVisible: true, project: { select: { organizationId: true } } },
   });
 
   if (!task) {
+    res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Task not found' } });
+    return;
+  }
+
+  // ─── Tenancy (PR1): the org boundary binds everyone, including admins ───
+  // A task (and everything under it — runs, receipts, transcripts, SDLC) in
+  // another organization answers the same 404 as a nonexistent task, so a
+  // tenant can't probe another tenant's ids.
+  if (task.project.organizationId !== req.user.organizationId) {
     res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Task not found' } });
     return;
   }

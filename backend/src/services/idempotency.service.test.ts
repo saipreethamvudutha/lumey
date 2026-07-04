@@ -246,6 +246,7 @@ describe('storeIdempotentResponse', () => {
     prismaMock.idempotencyKey.create.mockResolvedValue({} as any);
 
     await storeIdempotentResponse({
+      organizationId: 'org-1',
       key: KEY,
       userId: USER_ID,
       method: 'POST',
@@ -265,6 +266,7 @@ describe('storeIdempotentResponse', () => {
   it('uppercases the method on store (so storage matches lookup)', async () => {
     prismaMock.idempotencyKey.create.mockResolvedValue({} as any);
     await storeIdempotentResponse({
+      organizationId: 'org-1',
       key: KEY,
       userId: USER_ID,
       method: 'post',
@@ -287,6 +289,7 @@ describe('storeIdempotentResponse', () => {
 
     await expect(
       storeIdempotentResponse({
+      organizationId: 'org-1',
         key: KEY,
         userId: USER_ID,
         method: 'POST',
@@ -304,6 +307,7 @@ describe('storeIdempotentResponse', () => {
 
     await expect(
       storeIdempotentResponse({
+      organizationId: 'org-1',
         key: KEY,
         userId: USER_ID,
         method: 'POST',
