@@ -12,6 +12,8 @@
  * rootfs, controlled egress) — same `Sandbox` contract, stronger boundary.
  */
 import { spawn } from 'child_process';
+import { recordSandboxCommand } from '../../../../observability/metrics';
+import { withSpan } from '../../../../observability/tracing';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -115,6 +117,18 @@ export class WorktreeSandbox implements Sandbox {
   }
 
   exec(command: string, args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
+    // Observability (PR3): count each command by outcome (spawn failure or
+    // non-zero exit = error). Only the binary name goes on the span — args can
+    // carry content.
+    const instrumented = this.execInner(command, args, opts);
+    void instrumented.then(
+      (r) => recordSandboxCommand(r.exitCode === 0 ? 'ok' : 'error'),
+      () => recordSandboxCommand('error'),
+    );
+    return withSpan('sandbox.command', { 'lumey.command': command }, () => instrumented);
+  }
+
+  private execInner(command: string, args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
     const cwd = opts.cwd ? this.resolve(opts.cwd) : this.root;
     const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const maxBytes = opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;

@@ -11,6 +11,7 @@
  * the durable queue (`runQueue.service.ts`, `recoverInterruptedRuns`).
  */
 import { RunStatus } from '@prisma/client';
+import { withSpan } from '../../observability/tracing';
 import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
 import { transitionRun } from '../../services/agentRun.service';
@@ -34,8 +35,12 @@ export function isRunInflight(runId: string): boolean {
  */
 export function dispatchRun(adapter: RuntimeAdapter, ctx: RunContext): Promise<void> {
   inflight.add(ctx.runId);
-  return adapter
-    .execute(ctx)
+  // Observability (PR3): run.start is the ROOT span of a run's execution —
+  // loop turns, tool calls, model requests and sandbox commands all nest under
+  // it via async context, so one trace = one run.
+  return withSpan('run.start', { 'lumey.run_id': ctx.runId, 'lumey.task_id': ctx.taskId }, () =>
+    adapter.execute(ctx),
+  )
     .catch(async (err) => {
       logger.error({ err, runId: ctx.runId }, '[agent-runtime] run execution crashed');
       await forceFail(ctx.runId, err).catch(() => undefined);

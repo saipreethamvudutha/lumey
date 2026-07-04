@@ -60,6 +60,12 @@ const envSchema = z.object({
   // surface answers 404 (provisioning off unless deliberately enabled).
   // ≥32 chars enforced — this token can create and deactivate users.
   LUMEY_SCIM_TOKEN: z.string().min(32).optional(),
+  // Prometheus scrape auth (PR3). UNSET = /metrics is open (the standard
+  // private-network posture); set to require a Bearer token when exposed.
+  LUMEY_METRICS_TOKEN: z.string().min(16).optional(),
+  // OTLP trace export (PR3). UNSET = tracing is a no-op. Standard OTel names.
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+  OTEL_SERVICE_NAME: z.string().optional(),
   // Number of reverse-proxy hops in front of this app. Default 1 matches
   // Railway / Render / Heroku. Bump to 2 if you put Cloudflare or
   // another CDN in front. Express's `trust proxy` is set to this value

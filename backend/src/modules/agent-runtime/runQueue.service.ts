@@ -24,6 +24,7 @@
  *     run survives a restart and still executes.**
  */
 import { Prisma, RunStatus } from '@prisma/client';
+import { withSpan } from '../../observability/tracing';
 import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
 import { transitionRun } from '../../services/agentRun.service';
@@ -64,7 +65,9 @@ export async function claimNextRun(
   const now = opts.now ?? new Date();
   const leaseExpiresAt = new Date(now.getTime() + opts.leaseMs);
 
-  return prisma.$transaction(async (tx) => {
+  // Observability (PR3): the claim is a span (worker id as an attribute) so a
+  // trace shows who picked the run up and how the handoff went.
+  return withSpan('run.claim', { 'lumey.worker_id': workerId }, () => prisma.$transaction(async (tx) => {
     // Pick + lock a single eligible row. SKIP LOCKED makes concurrent claims
     // disjoint instead of serialized.
     const rows = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -108,7 +111,7 @@ export async function claimNextRun(
         acceptanceCriteria: run.task.acceptanceCriteria,
       },
     };
-  });
+  }));
 }
 
 /**

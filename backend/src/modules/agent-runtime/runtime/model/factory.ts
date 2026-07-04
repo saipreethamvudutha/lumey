@@ -25,7 +25,7 @@ export interface LocalModelConfig extends Omit<HttpModelClientConfig, 'baseUrl'>
 
 /** A client for a self-hosted, OpenAI-compatible model server (vLLM / Ollama). */
 export function createLocalModelClient(config: LocalModelConfig): ModelClient {
-  return new HttpModelClient({ ...config, baseUrl: config.baseUrl ?? DEFAULT_LOCAL_BASE_URL });
+  return new HttpModelClient({ providerKind: 'LOCAL', ...config, baseUrl: config.baseUrl ?? DEFAULT_LOCAL_BASE_URL });
 }
 
 export interface FrontierModelConfig extends HttpModelClientConfig {
@@ -38,7 +38,7 @@ export function createFrontierModelClient(config: FrontierModelConfig): ModelCli
   if (!config.apiKey) {
     throw new Error('createFrontierModelClient: apiKey is required for a frontier backend');
   }
-  return new HttpModelClient(config);
+  return new HttpModelClient({ providerKind: 'FRONTIER', ...config });
 }
 
 /**
@@ -73,7 +73,7 @@ function buildClientForProvider(provider: ModelProvider, env: NodeJS.ProcessEnv)
       if (!baseUrl) throw new Error('native runtime: self-hosted model not configured (LUMEY_SELFHOSTED_URL)');
       // OpenAI-compatible; optional bearer key. Self-hosted GPUs are quicker than
       // a laptop but slower than frontier — a middle-ground deadline.
-      return new HttpModelClient({ baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000) });
+      return new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000) });
     }
     default: {
       // Local models on consumer hardware are slow — a cold load alone can take

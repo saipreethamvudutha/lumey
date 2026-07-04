@@ -52,7 +52,7 @@ const EMPTY: FleetOverview = { totals: { total: 0, active: 0, succeeded: 0, fail
  * with `project.view_all`, a project-scoped filter for a member, or `null` when
  * the viewer can't see the fleet at all (not agent-visible, or no projects).
  */
-async function runScope(viewer: FleetViewer): Promise<Prisma.AgentRunWhereInput | null> {
+export async function runScope(viewer: FleetViewer): Promise<Prisma.AgentRunWhereInput | null> {
   if (!viewerCanSeeAgents(viewer)) return null;
   // Tenancy (PR1): the org boundary caps even project.view_all — an admin's
   // fleet is their organization's fleet. Membership-scoped viewers are

@@ -11,6 +11,8 @@
  * optimization, not a default we'd risk on a shared workspace.
  */
 import { toModelTool } from './schema';
+import { recordToolCall } from '../../../../observability/metrics';
+import { withSpan } from '../../../../observability/tracing';
 import type { ModelTool, ToolCall, ToolContext, ToolDefinition, ToolResult } from './types';
 
 function describeError(e: unknown): string {
@@ -43,14 +45,18 @@ export class ToolRunner {
 
   async run(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
     const start = Date.now();
-    const result = (ok: boolean, content: string, data?: unknown): ToolResult => ({
-      callId: call.id,
-      name: call.name,
-      ok,
-      content,
-      data,
-      durationMs: Date.now() - start,
-    });
+    const result = (ok: boolean, content: string, data?: unknown): ToolResult => {
+      // Observability (PR3): every invocation counts once, by tool + outcome.
+      recordToolCall(call.name, ok ? 'ok' : 'error');
+      return {
+        callId: call.id,
+        name: call.name,
+        ok,
+        content,
+        data,
+        durationMs: Date.now() - start,
+      };
+    };
 
     if (ctx.signal?.aborted) return result(false, 'run cancelled before tool execution');
 
@@ -70,7 +76,9 @@ export class ToolRunner {
     }
 
     try {
-      const out = await tool.handler(validated.data, ctx);
+      const out = await withSpan('tool.call', { 'lumey.tool': call.name }, () =>
+        tool.handler(validated.data, ctx),
+      );
       return result(true, out.content, out.data);
     } catch (e) {
       return result(false, describeError(e));

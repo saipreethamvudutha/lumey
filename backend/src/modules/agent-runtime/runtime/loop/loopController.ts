@@ -18,6 +18,7 @@
  * over a *real* sandbox + tools + context engine.
  */
 import { RunStatus, RunStepType } from '@prisma/client';
+import { withSpan } from '../../../../observability/tracing';
 import type { ModelClient, ChatMessage, ModelToolCall } from '../model/types';
 import type { ToolRunner } from '../tools/toolRunner';
 import type { ToolResult } from '../tools/types';
@@ -257,10 +258,15 @@ export class LoopController {
       if (this.aborted()) return this.finishCancelled(turns, usage);
       turns++;
 
-      const messages = await this.d.context.assemble(transcript);
+      // Observability (PR3): each turn's thinking phase (context assembly +
+      // model completion) is a run.loop.turn span; the model.request span the
+      // client creates nests inside it.
       let response;
       try {
-        response = await this.d.model.complete({ messages, tools: this.d.tools.list(), signal: this.d.signal });
+        response = await withSpan('run.loop.turn', { 'lumey.turn': turns }, async () => {
+          const messages = await this.d.context.assemble(transcript);
+          return this.d.model.complete({ messages, tools: this.d.tools.list(), signal: this.d.signal });
+        });
       } catch (e) {
         if (this.aborted()) return this.finishCancelled(turns, usage);
         return this.finishFailed(turns, usage, e);

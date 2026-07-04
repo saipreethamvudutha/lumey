@@ -30,6 +30,7 @@ import { StandupViewPage } from '@/pages/admin/StandupViewPage';
 import { ModelsPage } from '@/pages/admin/ModelsPage';
 import { GatewayPage } from '@/pages/admin/GatewayPage';
 import { FleetPage } from '@/pages/admin/FleetPage';
+import { ObservabilityPage } from '@/pages/admin/ObservabilityPage';
 import { InboxPage } from '@/pages/InboxPage';
 
 // PM pages
@@ -119,6 +120,8 @@ export function App() {
           <Route path="/gateway" element={<GatewayPage />} />
           {/* Fleet console — every agent run across the system. */}
           <Route path="/fleet" element={<FleetPage />} />
+          {/* Observability — runtime KPIs, activity, per-model health (PR3). */}
+          <Route path="/observability" element={<ObservabilityPage />} />
           <Route path="/timeline" element={<TimelinePage />} />
           {/* Admin/super-admin "My Tasks" — same component as engineers,
               role-aware navigation built in. Team feedback #3. */}

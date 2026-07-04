@@ -13,6 +13,8 @@
  * prompt assembly/caching (ContextEngine, M2.6), and routing between backends
  * (RoutingPolicy, later). This stays a thin, testable transport.
  */
+import { recordModelRequest } from '../../../../observability/metrics';
+import { withSpan } from '../../../../observability/tracing';
 import {
   ModelAuthError,
   ModelProtocolError,
@@ -52,6 +54,11 @@ export interface HttpModelClientConfig {
   fetchImpl?: typeof fetch;
   /** Injectable sleep (deterministic retry tests). Defaults to a real timer. */
   sleepImpl?: (ms: number) => Promise<void>;
+  /**
+   * Which routing tier this client serves (LOCAL | SELF_HOSTED | FRONTIER) —
+   * observability label only (PR3); no behavioral effect.
+   */
+  providerKind?: string;
 }
 
 const DEFAULTS = { timeoutMs: 60_000, maxRetries: 2, retryBaseMs: 250 } as const;
@@ -155,6 +162,29 @@ export class HttpModelClient implements ModelClient {
   }
 
   async complete(req: CompletionRequest): Promise<ModelResponse> {
+    // Observability (PR3): every inference is a model.request span (ids/model
+    // as attributes) + latency/token metrics labeled by provider kind only.
+    const kind = this.cfg.providerKind ?? 'unknown';
+    const startedAt = Date.now();
+    return withSpan('model.request', { 'lumey.provider_kind': kind, 'lumey.model': this.model }, async () => {
+      try {
+        const out = await this.completeInner(req);
+        recordModelRequest({
+          providerKind: kind,
+          outcome: 'ok',
+          durationSeconds: (Date.now() - startedAt) / 1000,
+          inputTokens: out.usage.promptTokens,
+          outputTokens: out.usage.completionTokens,
+        });
+        return out;
+      } catch (err) {
+        recordModelRequest({ providerKind: kind, outcome: 'error', durationSeconds: (Date.now() - startedAt) / 1000 });
+        throw err;
+      }
+    });
+  }
+
+  private async completeInner(req: CompletionRequest): Promise<ModelResponse> {
     const res = await this.send(buildBody(this.cfg, req, false), req.signal);
     let json: unknown;
     try {

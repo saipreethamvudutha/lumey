@@ -46,6 +46,9 @@ import todayRoutes from './routes/today.routes';
 import openapiRoutes from './routes/openapi.routes';
 import organizationRoutes from './routes/organization.routes';
 import scimRoutes from './routes/scim.routes';
+import metricsRoutes from './routes/metrics.routes';
+import observabilityRoutes from './routes/observability.routes';
+import { initTracing } from './observability/tracing';
 
 import { ModuleRegistry, DbEntitlements } from './kernel';
 import { getDefaultOrganizationId } from './services/organization.service';
@@ -220,10 +223,14 @@ app.use('/api/v1', activityRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/organization', organizationRoutes);
+app.use('/api/v1/observability', observabilityRoutes);
 // SCIM 2.0 provisioning (PR2). IdPs send Content-Type application/scim+json,
 // which the global JSON parser ignores — parse both types here. Bearer-token
 // gated inside the router; 404s wholesale when LUMEY_SCIM_TOKEN is unset.
 app.use('/scim/v2', express.json({ limit: '256kb', type: ['application/json', 'application/scim+json'] }), scimRoutes);
+// Prometheus scrape (PR3) — text exposition at the app root; optionally
+// bearer-gated via LUMEY_METRICS_TOKEN.
+app.use('/metrics', metricsRoutes);
 app.use('/api/v1', dailyUpdateRoutes);
 app.use('/api/v1', sprintRoutes);
 app.use('/api/v1', customFieldRoutes);
@@ -303,6 +310,10 @@ async function bootstrap() {
   } catch (err) {
     logger.warn({ err }, 'agent user seed failed (non-fatal)');
   }
+
+  // OTLP tracing (PR3): registers the exporter only when configured; spans
+  // stay no-ops otherwise. Never fatal.
+  await initTracing();
 
   // Hydrate DB-backed entitlements for the default org BEFORE module boot so
   // init hooks honor the org's rows. Non-fatal: on failure the env fallback

@@ -6,6 +6,7 @@ import { buildOpenApiDocument } from '../openapi/registry';
 import '../openapi/agent.paths';
 import '../openapi/organization.paths';
 import '../openapi/sso.paths';
+import '../openapi/observability.paths';
 
 /**
  * 2026-05-23 — OpenAPI spec serving routes.

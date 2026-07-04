@@ -12,6 +12,8 @@
  * point is to turn "a PR was opened" into a visible pipeline on the task card.
  */
 import prisma from '../config/database';
+import { recordPrOpened } from '../observability/metrics';
+import { withSpan } from '../observability/tracing';
 import { CheckConclusion, CheckStatus, PrState } from '@prisma/client';
 
 /** Record a commit the agent made on its run branch (idempotent on the sha). */
@@ -33,10 +35,17 @@ export async function recordRunPullRequest(input: {
   branch: string;
   baseBranch: string;
 }) {
-  return prisma.runPullRequest.upsert({
-    where: { externalId: input.externalId },
-    create: { ...input },
-    update: { url: input.url, title: input.title, number: input.number },
+  // Observability (PR3): PRs are the delivery signal — span + counter (the
+  // upsert makes retries idempotent; count only genuine creates).
+  return withSpan('github.pr.open', { 'lumey.run_id': input.runId }, async () => {
+    const existing = await prisma.runPullRequest.findUnique({ where: { externalId: input.externalId }, select: { id: true } });
+    const row = await prisma.runPullRequest.upsert({
+      where: { externalId: input.externalId },
+      create: { ...input },
+      update: { url: input.url, title: input.title, number: input.number },
+    });
+    if (!existing) recordPrOpened();
+    return row;
   });
 }
 

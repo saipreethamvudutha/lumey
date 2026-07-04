@@ -608,7 +608,37 @@ Enterprise identity without touching password auth (docs:
   dashboard; password login unchanged. **1,353 backend tests** green
   (+39 for PR2: oidc 11 · sso 15 · scim/idp 13).
 
+## Enterprise — observability & runtime operations (PR3)
+
+Lumey is now operable like a platform (docs:
+[`docs/modules/OBSERVABILITY.md`](docs/modules/OBSERVABILITY.md)).
+
+- **Prometheus metrics** — `GET /metrics` (optionally bearer-gated): run
+  transitions / duration / queue-wait histograms, model latency + tokens by
+  provider kind, tool + sandbox outcomes, HITL wait, PRs, receipts, plus
+  process defaults — all under `lumey_*`. Cardinality discipline enforced in
+  one module and PINNED BY A TEST (labels are closed enums; ids/titles/emails
+  are banned — they ride on spans instead). Recorders are defensive:
+  observability can never crash the platform.
+- **OTLP traces** — `@opentelemetry/api` with a lazily-registered exporter
+  (standard `OTEL_EXPORTER_OTLP_ENDPOINT`; no-op when unset, no
+  auto-instrumentation). A curated tree at the plan's eight points:
+  `run.start` roots the whole execution (loop turns → model requests, tool
+  calls → sandbox commands, pr.open, receipt.issue all nest via async
+  context); `run.claim` covers the worker handoff. `runLogger()` stamps
+  runId/traceId into pino lines.
+- **Summary API + Observability page** — `GET /observability/summary`
+  (fleet-scoped) computes **success rate, median/p95 duration & queue wait,
+  token volume, HITL backlog, per-model health**; `/observability` renders the
+  KPI row + 14-day run-volume line + model-health table (7/14/30d windows,
+  both themes). These are the numbers the reference dashboard's KPI row needs.
+- Verified live: a reference-adapter run drove the instrumented lifecycle and
+  the scrape showed `lumey_run_transitions_total`, queue-wait, and receipt
+  counters incrementing; page verified with real data. **1,365 backend tests**
+  green (+12: metrics 6 · summary 6). Deferred to PR6: cost-by-provider (needs
+  ModelRequestLog's pricing).
+
 ## Health (current)
 
-1353 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1365 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

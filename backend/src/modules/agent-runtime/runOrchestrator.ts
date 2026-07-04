@@ -5,6 +5,7 @@
  * runtime-neutral; the adapter does the real work behind the seam.
  */
 import prisma from '../../config/database';
+import { recordHitlWait } from '../../observability/metrics';
 import { ApprovalStatus, ClarificationStatus, RunStatus, UserType } from '@prisma/client';
 import { NotFoundError, ValidationError } from '../../utils/errors';
 import { createRun, transitionRun } from '../../services/agentRun.service';
@@ -162,7 +163,7 @@ export async function resumeRun(runId: string) {
 export async function answerClarification(input: { clarificationId: string; answer: string; userId: string }) {
   const clarification = await prisma.runClarificationRequest.findUnique({
     where: { id: input.clarificationId },
-    select: { status: true, runId: true, run: { select: { status: true, adapterId: true } } },
+    select: { status: true, runId: true, askedAt: true, run: { select: { status: true, adapterId: true } } },
   });
   if (!clarification) throw new NotFoundError('Clarification');
   if (clarification.status !== ClarificationStatus.PENDING) {
@@ -172,6 +173,8 @@ export async function answerClarification(input: { clarificationId: string; answ
     throw new ValidationError(`This run is not awaiting input (it is ${clarification.run.status}).`);
   }
   const runId = clarification.runId;
+  // Observability (PR3): the human just decided — record how long the run waited.
+  recordHitlWait('clarification', clarification.askedAt, new Date());
   const adapter = getAdapter(clarification.run.adapterId);
 
   // Fast path — the run is still executing here: wake the in-memory gate.
@@ -213,7 +216,7 @@ export async function answerClarification(input: { clarificationId: string; answ
 export async function decideApproval(input: { approvalId: string; approved: boolean; reason?: string; userId: string }) {
   const approval = await prisma.runApprovalRequest.findUnique({
     where: { id: input.approvalId },
-    select: { status: true, runId: true, action: true, run: { select: { status: true, adapterId: true } } },
+    select: { status: true, runId: true, action: true, requestedAt: true, run: { select: { status: true, adapterId: true } } },
   });
   if (!approval) throw new NotFoundError('Approval');
   if (approval.status !== ApprovalStatus.PENDING) {
@@ -223,6 +226,8 @@ export async function decideApproval(input: { approvalId: string; approved: bool
     throw new ValidationError(`This run is not awaiting a decision (it is ${approval.run.status}).`);
   }
   const runId = approval.runId;
+  // Observability (PR3): decision moment — record the approval wait.
+  recordHitlWait('approval', approval.requestedAt, new Date());
   const adapter = getAdapter(approval.run.adapterId);
 
   // Fast path — the run is still executing here: wake the in-memory gate. On

@@ -12,6 +12,8 @@
  * the latest truth even if a run resumes after review.
  */
 import crypto from 'crypto';
+import { recordReceiptIssued } from '../observability/metrics';
+import { withSpan } from '../observability/tracing';
 import prisma from '../config/database';
 import { RunStepType, type Prisma } from '@prisma/client';
 import { getRunSdlc } from './runSdlc.service';
@@ -85,13 +87,18 @@ async function buildReceiptContent(runId: string): Promise<Record<string, unknow
  * run no longer exists.
  */
 export async function issueRunReceipt(runId: string) {
-  const content = await buildReceiptContent(runId);
-  if (!content) return null;
-  const { digest, algo } = computeDigest(content);
-  return prisma.runReceipt.upsert({
-    where: { runId },
-    create: { runId, digest, algo, content: content as Prisma.InputJsonValue },
-    update: { digest, algo, content: content as Prisma.InputJsonValue, issuedAt: new Date() },
+  // Observability (PR3): receipts are a trust artifact — span + counter.
+  return withSpan('receipt.issue', { 'lumey.run_id': runId }, async () => {
+    const content = await buildReceiptContent(runId);
+    if (!content) return null;
+    const { digest, algo } = computeDigest(content);
+    const receipt = await prisma.runReceipt.upsert({
+      where: { runId },
+      create: { runId, digest, algo, content: content as Prisma.InputJsonValue },
+      update: { digest, algo, content: content as Prisma.InputJsonValue, issuedAt: new Date() },
+    });
+    recordReceiptIssued();
+    return receipt;
   });
 }
 

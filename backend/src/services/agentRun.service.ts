@@ -12,6 +12,7 @@
 import prisma from '../config/database';
 import { bus } from '../kernel';
 import { NotFoundError } from '../utils/errors';
+import { recordRunTransition } from '../observability/metrics';
 import { assertTransition, isTerminal } from '../lib/runLifecycle';
 import { RunStatus, type RunStepType, type Prisma } from '@prisma/client';
 import type {
@@ -86,6 +87,9 @@ export async function transitionRun(
   if (opts.summary !== undefined) data.summary = opts.summary;
 
   const updated = await prisma.agentRun.update({ where: { id: runId }, data });
+  // Observability (PR3): counts by state entered, queue wait on first RUNNING,
+  // duration at terminal — one recorder at the single lifecycle choke point.
+  recordRunTransition(run, to, now, isTerminal(to));
   await appendEvent(runId, 'run.transitioned', { from: run.status, to });
   void bus.publish<RunTransitionedEvent>({
     type: 'run.transitioned',
