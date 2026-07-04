@@ -528,6 +528,10 @@ describe('listTasks', () => {
       }],
     };
     prismaMock.task.findMany.mockResolvedValue([task] as never);
+    // Two distinct agents have run on t1 → agentCount 2 for an agent-visible viewer.
+    vi.mocked(prismaMock.agentRun.groupBy).mockResolvedValue([
+      { taskId: 't1', agentId: 'a1' }, { taskId: 't1', agentId: 'a2' },
+    ] as never);
 
     const visible = await listTasks('proj-1', { role: UserRole.ADMIN, canViewAgents: true });
     expect((visible[0] as any).latestRun).toEqual({
@@ -535,10 +539,12 @@ describe('listTasks', () => {
       startedAt: new Date('2026-07-04T10:00:00Z'), endedAt: null,
       pullRequest: { number: 473, url: 'https://gh/pr/473', state: 'OPEN' },
     });
+    expect((visible[0] as any).agentCount).toBe(2);
 
     prismaMock.task.findMany.mockResolvedValue([task] as never);
     const masked = await listTasks('proj-1', { id: 'u2', role: UserRole.CLIENT, canViewAgents: false });
     expect((masked[0] as any).latestRun).toBeNull(); // agent execution hidden from non-agent-visible viewers
+    expect((masked[0] as any).agentCount).toBeNull();
   });
 
   it('respects all the optional filters (status, priority, assigneeId, isBlocked, search, productId, taskType)', async () => {
@@ -632,6 +638,7 @@ describe('listTasks', () => {
         ],
       } as any,
     ]);
+    vi.mocked(prismaMock.agentRun.groupBy).mockResolvedValue([] as never);
 
     const result = await listTasks('proj-1', { role: UserRole.ADMIN, canViewAgents: true });
 

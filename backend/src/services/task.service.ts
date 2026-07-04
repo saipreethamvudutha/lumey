@@ -308,6 +308,20 @@ export async function listTasks(
 
   const now = Date.now();
   const canSeeAgents = viewerCanSeeAgents(viewer);
+
+  // How many distinct agents have executed a run on each task — the card's
+  // "N agents" occupancy signal. One batched groupBy over the page's tasks
+  // (not per-task), gated behind agent visibility so we don't even query for
+  // viewers who can't see agents.
+  const agentCountByTask = new Map<string, number>();
+  if (canSeeAgents && tasks.length > 0) {
+    const groups = await prisma.agentRun.groupBy({
+      by: ['taskId', 'agentId'],
+      where: { taskId: { in: tasks.map((t) => t.id) } },
+    });
+    for (const g of groups) agentCountByTask.set(g.taskId, (agentCountByTask.get(g.taskId) ?? 0) + 1);
+  }
+
   return tasks.map((t) => {
     // Find the most recent history row whose toStatus matches the current
     // status — that's the moment this task entered its current column.
@@ -338,6 +352,7 @@ export async function listTasks(
             pullRequest: agentRuns[0].pullRequests?.[0] ?? null,
           }
         : null,
+      agentCount: canSeeAgents ? (agentCountByTask.get(t.id) ?? 0) : null,
       enteredCurrentStatusAt,
       currentStatusAgeDays: ageDays,
     };

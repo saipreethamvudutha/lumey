@@ -1,4 +1,4 @@
-import { Bot, GitPullRequest } from 'lucide-react';
+import { Bot, GitPullRequest, Users } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
@@ -708,6 +708,12 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             <span className={cn('h-1.5 w-1.5 rounded-full', RUN_STATUS[task.latestRun.status].dot)} />
             {RUN_STATUS[task.latestRun.status].label}
           </span>
+          {task.agentCount > 1 && (
+            <span className="inline-flex items-center gap-0.5 text-[10px] text-content-secondary" title={`${task.agentCount} agents have worked this task`}>
+              <Users size={10} />
+              {task.agentCount}
+            </span>
+          )}
           {runElapsed(task.latestRun.startedAt, task.latestRun.endedAt) && (
             <span className="text-[10px] tabular-nums text-content-muted" title="Run duration">
               {runElapsed(task.latestRun.startedAt, task.latestRun.endedAt)}
