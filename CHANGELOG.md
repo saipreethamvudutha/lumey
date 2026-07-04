@@ -531,9 +531,12 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
   **zero `obsidian-*` class references remain** (~1,880 light/dark pairs folded by
   a deterministic, pixel-neutral transform). The obsidian palette stays in
   tailwind.config as the internal navy source the tokens' dark values point at.
-- **AI-operations cockpit** ✅ `9b3c567` — the studio home opens on an agentic band
-  (active / queued / shipped-24h / waiting-on-you tiles + a human-in-the-loop
-  queue), above the portfolio bands.
+- **AI-operations cockpit** ✅ `9b3c567`, `628755b` — the studio home opens on an
+  agentic band (active / queued / shipped-24h / waiting-on-you tiles + a
+  human-in-the-loop queue), followed by a **Fleet analytics** band: a 14-day
+  runs/completions/failures **line chart**, a **model-routing donut** (fleet model
+  mix), and a **recent-runs** list — backed by `byModel` on the overview + a new
+  `GET /fleet/activity` time-series.
 - **Global create** ✅ `b4b10ab` — a cobalt "+ New ▾" in the top bar (context-aware
   New task + New project), completing the shell's platform affordances.
 - Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey by
