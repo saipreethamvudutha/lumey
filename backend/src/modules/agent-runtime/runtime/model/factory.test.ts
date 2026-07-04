@@ -1,5 +1,12 @@
-import { describe, it, expect, vi } from 'vitest';
-import { createLocalModelClient, createFrontierModelClient, modelClientFromEnv, modelClientForContext } from './factory';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createLocalModelClient, createFrontierModelClient, modelClientFromEnv, modelClientForContext, modelClientForContextWithFallback } from './factory';
+
+// The fallback resolver consults cached health; drive it directly per tier.
+const { probeSpy } = vi.hoisted(() => ({ probeSpy: vi.fn() }));
+vi.mock('./modelHealth', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  probeProviderCached: probeSpy,
+}));
 
 function captureFetch() {
   const calls: Array<{ url: string; init: RequestInit }> = [];
@@ -84,5 +91,54 @@ describe('modelClientForContext (per-agent routing)', () => {
 
   it('falls back to the default tier when the preference is unknown', () => {
     expect(modelClientForContext({ preferredModel: 'nope' }, env).model).toBe('qwen');
+  });
+});
+
+describe('modelClientForContextWithFallback (health-probed fallback)', () => {
+  // Local (sovereign default) + frontier both configured.
+  const env = {
+    LUMEY_LOCAL_MODEL: 'qwen',
+    LUMEY_LOCAL_MODEL_URL: 'http://local/v1',
+    LUMEY_FRONTIER_URL: 'https://gw/v1',
+    LUMEY_FRONTIER_MODEL: 'big',
+    LUMEY_FRONTIER_API_KEY: 'sk',
+    LUMEY_MODEL_FALLBACK: 'true',
+  } as NodeJS.ProcessEnv;
+
+  beforeEach(() => probeSpy.mockReset());
+
+  it('is opt-in: with fallback off it returns the primary and never probes', async () => {
+    const c = await modelClientForContextWithFallback({}, { ...env, LUMEY_MODEL_FALLBACK: undefined });
+    expect(c.model).toBe('qwen'); // local, sovereign-first
+    expect(probeSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses the primary when it is healthy (no fallback)', async () => {
+    probeSpy.mockResolvedValue({ status: 'healthy' });
+    const c = await modelClientForContextWithFallback({}, env);
+    expect(c.model).toBe('qwen');
+  });
+
+  it('falls through to the next configured tier when the primary is unreachable', async () => {
+    probeSpy.mockImplementation((kind: string) => Promise.resolve({ status: kind === 'LOCAL' ? 'unreachable' : 'healthy' }));
+    const c = await modelClientForContextWithFallback({}, env);
+    expect(c.model).toBe('big'); // fell over to frontier
+  });
+
+  it('returns the primary (so the run fails clearly) when nothing is reachable', async () => {
+    probeSpy.mockResolvedValue({ status: 'unreachable' });
+    const c = await modelClientForContextWithFallback({}, env);
+    expect(c.model).toBe('qwen');
+  });
+
+  it('treats auth_failed as unusable and falls through', async () => {
+    probeSpy.mockImplementation((kind: string) => Promise.resolve({ status: kind === 'LOCAL' ? 'auth_failed' : 'healthy' }));
+    const c = await modelClientForContextWithFallback({}, env);
+    expect(c.model).toBe('big');
+  });
+
+  it('throws when no provider is configured at all', async () => {
+    await expect(modelClientForContextWithFallback({}, { LUMEY_MODEL_FALLBACK: 'true' } as NodeJS.ProcessEnv))
+      .rejects.toThrow(/no model provider configured/);
   });
 });

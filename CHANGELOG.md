@@ -482,7 +482,26 @@ own, no human dispatch.
   [`docs/modules/AGENT-SCHEDULER.md`](docs/modules/AGENT-SCHEDULER.md).
   *Single-instance for now; pool auto-claim + multi-instance locking are follow-ons.*
 
+## Reliability — health-probed model fallback
+
+- **Health-probed model fallback** ✅ (opt-in) — a run no longer fails at its first
+  model call just because the chosen tier's endpoint is down. With
+  `LUMEY_MODEL_FALLBACK=true`, `modelClientForContextWithFallback` probes the
+  selected tier and **falls through** the remaining *configured* tiers in the
+  sovereign-first order (LOCAL → SELF_HOSTED → FRONTIER) until one answers; a wrong
+  key (auth_failed) or no response (unreachable) falls through, and if nothing
+  answers it uses the primary anyway (so the run surfaces a clear model error).
+  Reuses `probeProvider` (P5.3) behind a new `probeProviderCached` — a short-TTL
+  (~30s) per-tier cache so a burst of runs never storms the endpoints. **Off by
+  default** because auto-falling to a frontier API crosses the sovereignty/cost
+  boundary — a deliberate choice; it only ever uses configured tiers. The native
+  adapter's `modelFactory` is now async to accommodate the probe. Verified by 9 new
+  units (cache once-per-window/per-tier/expiry; fallback opt-in/healthy/
+  unreachable/auth_failed/none-reachable) + **live** over real HTTP (dead LOCAL +
+  reachable self-hosted mock → off chose local blindly, on fell over to
+  self-hosted). Docs: [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md).
+
 ## Health (current)
 
-1283 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1292 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

@@ -67,3 +67,44 @@ export async function probeProvider(
     clearTimeout(timer);
   }
 }
+
+// ── Short-TTL health cache ────────────────────────────────────────────────────
+//
+// The router's fallback consults health *per run*; without a cache, a burst of
+// runs would each probe every candidate tier — a probe storm against the model
+// endpoints. So results are memoized per tier for a short window: the first run in
+// a window probes, the rest reuse it. The TTL is short enough that a tier coming
+// back up (or going down) is noticed within seconds.
+
+const DEFAULT_HEALTH_TTL_MS = 30_000;
+
+interface CacheEntry {
+  readonly health: ProviderHealth;
+  readonly expiresAt: number;
+}
+const healthCache = new Map<ModelProviderKind, CacheEntry>();
+
+/**
+ * {@link probeProvider}, memoized per tier for `ttlMs` (default 30s). A fresh
+ * probe runs only on a cache miss or after expiry; concurrent callers within the
+ * window share one result. `now`/`fetchImpl` are injectable for tests.
+ */
+export async function probeProviderCached(
+  kind: ModelProviderKind,
+  env: NodeJS.ProcessEnv = process.env,
+  opts: { ttlMs?: number; timeoutMs?: number; fetchImpl?: typeof fetch; now?: number } = {},
+): Promise<ProviderHealth> {
+  const now = opts.now ?? Date.now();
+  const cached = healthCache.get(kind);
+  if (cached && cached.expiresAt > now) return cached.health;
+
+  const health = await probeProvider(kind, env, { timeoutMs: opts.timeoutMs, fetchImpl: opts.fetchImpl });
+  healthCache.set(kind, { health, expiresAt: now + (opts.ttlMs ?? DEFAULT_HEALTH_TTL_MS) });
+  return health;
+}
+
+/** Drop cached health (a tier's config changed, or a test needs a clean slate). */
+export function resetHealthCache(kind?: ModelProviderKind): void {
+  if (kind) healthCache.delete(kind);
+  else healthCache.clear();
+}

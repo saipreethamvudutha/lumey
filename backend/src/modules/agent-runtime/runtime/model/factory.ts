@@ -13,6 +13,8 @@
 import { HttpModelClient, type HttpModelClientConfig } from './httpModelClient';
 import type { ModelClient } from './types';
 import { listModelProviders, selectProvider, type ModelProvider } from './modelProviders';
+import { probeProviderCached } from './modelHealth';
+import { logger } from '../../../../lib/logger';
 
 const DEFAULT_LOCAL_BASE_URL = 'http://localhost:11434/v1'; // Ollama's OpenAI-compatible endpoint
 
@@ -101,4 +103,57 @@ export function modelClientForContext(
 /** Back-compat entry point: route with no per-agent preference. */
 export function modelClientFromEnv(env: NodeJS.ProcessEnv = process.env): ModelClient {
   return modelClientForContext({}, env);
+}
+
+/** A probed tier is *usable* if its endpoint answered at all — a wrong key
+ *  (auth_failed) or no response (unreachable) means fall through to the next. */
+function isUsable(health: { status: string }): boolean {
+  return health.status === 'healthy' || health.status === 'reachable';
+}
+
+/** Fallback is opt-in: enabling it may route a run to a configured frontier tier
+ *  when the sovereign tiers are down — a cost/data-boundary choice a deployment
+ *  makes deliberately. Off unless `LUMEY_MODEL_FALLBACK=true`. */
+function fallbackEnabled(env: NodeJS.ProcessEnv): boolean {
+  return env.LUMEY_MODEL_FALLBACK === 'true';
+}
+
+/**
+ * Resolve a ModelClient like {@link modelClientForContext}, but — when
+ * `LUMEY_MODEL_FALLBACK=true` — **health-probe the choice and fall through** the
+ * remaining configured tiers (in the sovereign-first priority order) if it can't
+ * be reached. This keeps a run from failing at its first model call just because
+ * the preferred/default endpoint is down. Probes are cached (short TTL), so a
+ * burst of runs doesn't storm the endpoints. If nothing is reachable we still
+ * return the primary choice, so the run proceeds and fails with a clear model
+ * error rather than a silent stall.
+ */
+export async function modelClientForContextWithFallback(
+  ctx: { preferredModel?: string | null } = {},
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ModelClient> {
+  const providers = listModelProviders(env).filter((p) => p.configured);
+  const primary = selectProvider(listModelProviders(env), ctx.preferredModel);
+  if (!primary) {
+    throw new Error('native runtime: no model provider configured (set LUMEY_LOCAL_MODEL, LUMEY_SELFHOSTED_*, or LUMEY_FRONTIER_*)');
+  }
+  if (!fallbackEnabled(env)) return buildClientForProvider(primary, env);
+
+  // Candidates: the primary first, then every other configured tier in priority
+  // order (`providers` is already sovereign-first).
+  const ordered = [primary, ...providers.filter((p) => p.kind !== primary.kind)];
+  let primaryStatus = 'unknown';
+  for (const provider of ordered) {
+    const health = await probeProviderCached(provider.kind, env);
+    if (provider.kind === primary.kind) primaryStatus = health.status; // primary is always first
+    if (isUsable(health)) {
+      if (provider.kind !== primary.kind) {
+        logger.warn({ from: primary.kind, to: provider.kind, primaryStatus }, '[model-router] primary tier unreachable — fell back');
+      }
+      return buildClientForProvider(provider, env);
+    }
+  }
+  // Nothing reachable — use the primary so the run surfaces a clear model error.
+  logger.warn({ primary: primary.kind }, '[model-router] no tier reachable — using the primary anyway');
+  return buildClientForProvider(primary, env);
 }

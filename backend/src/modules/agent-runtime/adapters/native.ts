@@ -49,15 +49,16 @@ import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { resolveRunRepoConfig } from '../../../services/runRepoConfig.service';
 import { recallMemories, recordMemory, projectIdForTask } from '../../../services/agentMemory.service';
 import { ensureRepoClone } from '../runtime/workspace/repoWorkspace';
-import { modelClientForContext } from '../runtime/model/factory';
+import { modelClientForContextWithFallback } from '../runtime/model/factory';
 import { embeddingClientFromEnv, type EmbeddingClient } from '../runtime/model/embeddingClient';
 import type { ModelClient, ChatMessage } from '../runtime/model/types';
 import type { Sandbox } from '../runtime/sandbox/sandbox';
 import { WorktreeSandbox } from '../runtime/sandbox/worktreeSandbox';
 
 export interface NativeAdapterDeps {
-  /** Resolve the model for a run. Throws if no model is configured. */
-  readonly modelFactory: (ctx?: { preferredModel?: string | null }) => ModelClient;
+  /** Resolve the model for a run (may health-probe + fall back, so it's async).
+   *  Throws if no model is configured. */
+  readonly modelFactory: (ctx?: { preferredModel?: string | null }) => ModelClient | Promise<ModelClient>;
   /** Provide the workspace for a run. Default: a fresh owned temp dir. */
   readonly sandboxFactory?: (ctx: RunContext) => Promise<Sandbox>;
   /** Provide the toolset. Default: the six built-in coding tools. */
@@ -352,7 +353,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // and its preferred model drives the provider router (local → self-hosted
         // → frontier).
         const policy = await resolveEffectivePolicy(ctx.agentId);
-        const model = deps.modelFactory({ preferredModel: policy.model }); // throws if no provider configured
+        const model = await deps.modelFactory({ preferredModel: policy.model }); // throws if no provider configured
         sandbox = await (deps.sandboxFactory ?? repoAwareSandbox)(ctx);
         const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy.allowedTools);
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
@@ -510,5 +511,5 @@ async function failRun(runId: string, error: unknown): Promise<void> {
 
 /** The default native adapter: model from env, fresh temp-dir workspace per run. */
 export const nativeAdapter: RuntimeAdapter = createNativeAdapter({
-  modelFactory: (routeCtx) => modelClientForContext(routeCtx),
+  modelFactory: (routeCtx) => modelClientForContextWithFallback(routeCtx),
 });

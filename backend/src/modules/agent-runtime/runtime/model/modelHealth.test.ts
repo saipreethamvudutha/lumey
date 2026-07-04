@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { probeProvider } from './modelHealth';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { probeProvider, probeProviderCached, resetHealthCache } from './modelHealth';
 
 const okFetch = (status: number) => vi.fn().mockResolvedValue({ ok: status >= 200 && status < 300, status } as Response);
 
@@ -47,5 +47,33 @@ describe('probeProvider', () => {
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('http://localhost:11434/v1/models');
     expect((init as RequestInit).headers).toEqual({});
+  });
+});
+
+describe('probeProviderCached', () => {
+  const env = { LUMEY_FRONTIER_URL: 'https://api.z.ai/api/paas/v4', LUMEY_FRONTIER_API_KEY: 'k' } as NodeJS.ProcessEnv;
+  beforeEach(() => resetHealthCache());
+
+  it('probes once within the TTL window and reuses the result', async () => {
+    const fetchImpl = okFetch(200);
+    const a = await probeProviderCached('FRONTIER', env, { fetchImpl, ttlMs: 30_000, now: 1000 });
+    const b = await probeProviderCached('FRONTIER', env, { fetchImpl, ttlMs: 30_000, now: 1000 + 5000 }); // still in window
+    expect(a.status).toBe('healthy');
+    expect(b).toEqual(a);
+    expect(fetchImpl).toHaveBeenCalledTimes(1); // second call served from cache
+  });
+
+  it('re-probes after the TTL expires', async () => {
+    const fetchImpl = okFetch(200);
+    await probeProviderCached('FRONTIER', env, { fetchImpl, ttlMs: 30_000, now: 1000 });
+    await probeProviderCached('FRONTIER', env, { fetchImpl, ttlMs: 30_000, now: 1000 + 30_001 }); // past TTL
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches per tier independently', async () => {
+    const fetchImpl = okFetch(200);
+    await probeProviderCached('FRONTIER', env, { fetchImpl, now: 1000 });
+    await probeProviderCached('LOCAL', { LUMEY_LOCAL_MODEL: 'q' } as NodeJS.ProcessEnv, { fetchImpl, now: 1000 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2); // distinct tiers → distinct probes
   });
 });

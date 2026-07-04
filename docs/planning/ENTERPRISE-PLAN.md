@@ -247,6 +247,10 @@
   sweep auto-dispatches a run for every ready, agent-assigned task (reusing the DoR
   gate + "no run in flight"), off by default, governed by the policy kill-switch.
   See [`docs/modules/AGENT-SCHEDULER.md`](../modules/AGENT-SCHEDULER.md).
+  **Health-probed model fallback ✅ done (opt-in)** — if the chosen model tier is
+  unreachable, probe + fall through the other configured tiers (sovereign-first,
+  cached); off by default (frontier fallback is a cost/data-boundary choice).
+  See [`docs/modules/MODEL-ROUTING.md`](../modules/MODEL-ROUTING.md).
 - **Goal:** make it buyable.
 - **Backend/devex:** **audit export** (NDJSON of Activity+receipts), **SBOM +
   dependency scan** in CI (extend `ci.yml`; gitleaks already there), security

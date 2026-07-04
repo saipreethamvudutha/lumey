@@ -83,6 +83,30 @@ credential-stripped; the API key is never sent to the client. This is exactly th
 "connect any OpenAI-compatible model" story — e.g. GLM‑4.6 drops into the frontier
 (or self-hosted) tier with no code change.*
 
+## Health-probed fallback (opt-in)
+
+By default the router picks one tier and commits to it — if that endpoint is down,
+the run fails at its first model call. With `LUMEY_MODEL_FALLBACK=true`, the router
+instead **probes the chosen tier and falls through** the remaining *configured*
+tiers, in the same sovereign-first order, until one answers:
+
+1. Order the candidates — the selected tier first, then every other configured tier
+   (LOCAL → SELF_HOSTED → FRONTIER).
+2. `probeProviderCached` each in turn (a `/models` GET, memoized ~30s so a burst of
+   runs never storms the endpoints). A tier is *usable* if it answered at all;
+   `auth_failed` (wrong key) and `unreachable` fall through.
+3. Use the first usable tier. If none answer, use the primary anyway — so the run
+   surfaces a clear model error rather than stalling silently.
+
+A fallback is logged (`[model-router] primary tier unreachable — fell back`), and
+the run's `model` field records the tier that actually served it.
+
+> **Sovereignty is why it's opt-in.** Falling from a local/self-hosted tier to a
+> **frontier** API sends data across the trust boundary and may cost money — a
+> deliberate deployment choice, so it's **off by default**. It only ever falls to
+> tiers the deployment *configured*, and the sovereign-first order means frontier
+> is reached last.
+
 ## Testing
 
 Pure-function units cover the whole router: all-three-on-empty-env, configured +
@@ -95,9 +119,13 @@ The connectivity probe has its own units — 2xx→healthy (asserting it hits
 reachable, throw/timeout→unreachable, not-configured→unreachable (no fetch), and
 the local tier probing Ollama with no auth header. Verified live: Ollama →
 *unreachable*, a GLM endpoint with a bad key → *auth_failed · HTTP 401 · ~0.8s*.
+The fallback resolver + its cache have their own units (opt-in → no probe;
+healthy-primary → no fallback; unreachable/auth_failed primary → falls through;
+nothing reachable → primary anyway; cache probes once per TTL window, per tier).
+Verified live over real HTTP: a dead LOCAL endpoint + a reachable self-hosted mock
+→ fallback **off** chose `qwen2.5-coder:14b` (LOCAL) blindly, fallback **on** chose
+`mixtral-8x7b` (SELF_HOSTED) after probing LOCAL unreachable.
 
 ## Not yet built (Phase 5 remainder)
 
-Per-project / per-task-type routing policy (today routing is per-agent + default);
-health-checked **automatic** fallback (today fallback is config-order, not
-liveness-probed — though `probeProvider` is now the primitive that unblocks it).
+Per-project / per-task-type routing policy (today routing is per-agent + default).
