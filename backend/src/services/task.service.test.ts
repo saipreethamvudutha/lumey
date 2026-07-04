@@ -521,12 +521,18 @@ describe('listTasks', () => {
     const task = {
       id: 't1', status: 'IN_PROGRESS', createdAt: new Date(), statusHistory: [],
       assignee: null, creator: null, reviewer: null, reviewRequester: null, acceptanceCriteria: [],
-      agentRuns: [{ id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8' }],
+      agentRuns: [{
+        id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8',
+        pullRequests: [{ number: 473, url: 'https://gh/pr/473', state: 'OPEN' }],
+      }],
     };
     prismaMock.task.findMany.mockResolvedValue([task] as never);
 
     const visible = await listTasks('proj-1', { role: UserRole.ADMIN, canViewAgents: true });
-    expect((visible[0] as any).latestRun).toEqual({ id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8' });
+    expect((visible[0] as any).latestRun).toEqual({
+      id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8',
+      pullRequest: { number: 473, url: 'https://gh/pr/473', state: 'OPEN' },
+    });
 
     prismaMock.task.findMany.mockResolvedValue([task] as never);
     const masked = await listTasks('proj-1', { id: 'u2', role: UserRole.CLIENT, canViewAgents: false });

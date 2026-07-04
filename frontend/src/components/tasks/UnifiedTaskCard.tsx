@@ -1,4 +1,4 @@
-import { Bot } from 'lucide-react';
+import { Bot, GitPullRequest } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
@@ -20,6 +20,13 @@ const RUN_STATUS: Record<string, { label: string; dot: string; text: string }> =
   SUCCEEDED:       { label: 'Succeeded',   dot: 'bg-emerald-500',             text: 'text-emerald-600 dark:text-emerald-400' },
   FAILED:          { label: 'Failed',      dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
   CANCELLED:       { label: 'Cancelled',   dot: 'bg-gray-400',                text: 'text-gray-500 dark:text-obsidian-muted' },
+};
+
+/** The run's pull-request state → a coloured chip (on-brand, no purple). */
+const PR_STATE: Record<string, { label: string; text: string }> = {
+  OPEN:   { label: 'Open',   text: 'text-brand-600 dark:text-brand-400' },
+  MERGED: { label: 'Merged', text: 'text-emerald-600 dark:text-emerald-400' },
+  CLOSED: { label: 'Closed', text: 'text-gray-500 dark:text-obsidian-muted' },
 };
 
 /**
@@ -646,12 +653,25 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           for agent-visible viewers (backend nulls latestRun otherwise), so the
           board reads as an AI delivery surface, not just a task tracker. */}
       {task.latestRun && RUN_STATUS[task.latestRun.status] && (
-        <div className="mb-2 flex items-center gap-1.5 rounded-md border border-gray-200/70 dark:border-obsidian-border bg-gray-50/70 dark:bg-obsidian-raised/50 px-2 py-1">
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-gray-200/70 dark:border-obsidian-border bg-gray-50/70 dark:bg-obsidian-raised/50 px-2 py-1">
           <Bot size={11} className="shrink-0 text-gray-400 dark:text-obsidian-faded" />
           <span className={cn('inline-flex items-center gap-1 text-[10px] font-medium', RUN_STATUS[task.latestRun.status].text)}>
             <span className={cn('h-1.5 w-1.5 rounded-full', RUN_STATUS[task.latestRun.status].dot)} />
             {RUN_STATUS[task.latestRun.status].label}
           </span>
+          {task.latestRun.pullRequest && PR_STATE[task.latestRun.pullRequest.state] && (
+            <a
+              href={task.latestRun.pullRequest.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className={cn('inline-flex items-center gap-0.5 text-[10px] font-medium hover:underline', PR_STATE[task.latestRun.pullRequest.state].text)}
+              title={`Pull request — ${PR_STATE[task.latestRun.pullRequest.state].label}`}
+            >
+              <GitPullRequest size={10} />
+              {task.latestRun.pullRequest.number ? `#${task.latestRun.pullRequest.number}` : 'PR'} · {PR_STATE[task.latestRun.pullRequest.state].label}
+            </a>
+          )}
           {task.latestRun.model && (
             <span className="ml-auto truncate pl-1 font-mono text-[9.5px] text-gray-400 dark:text-obsidian-faded" title={task.latestRun.model}>
               {task.latestRun.model}

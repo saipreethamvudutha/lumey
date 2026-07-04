@@ -281,12 +281,22 @@ export async function listTasks(
         select: { changedAt: true, toStatus: true },
       },
       // Latest agent run — powers the "agentic execution" signals on the board
-      // card (run status + model). One batched sub-query; nulled below for
-      // viewers who can't see agents. Additive + backwards-compatible.
+      // card (run status + model + its PR). One batched sub-query; nulled below
+      // for viewers who can't see agents. Additive + backwards-compatible.
       agentRuns: {
         orderBy: { createdAt: 'desc' },
         take: 1,
-        select: { id: true, status: true, model: true },
+        select: {
+          id: true,
+          status: true,
+          model: true,
+          // The run's most recent pull request (delivery signal on the card).
+          pullRequests: {
+            orderBy: { openedAt: 'desc' },
+            take: 1,
+            select: { number: true, url: true, state: true },
+          },
+        },
       },
     },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
@@ -314,8 +324,16 @@ export async function listTasks(
       creator: maskAgentActor(rest.creator, canSeeAgents),
       reviewer: maskAgentActor(rest.reviewer, canSeeAgents),
       reviewRequester: maskAgentActor(rest.reviewRequester, canSeeAgents),
-      // Agent execution signal — only for viewers who can see agents.
-      latestRun: canSeeAgents ? (agentRuns?.[0] ?? null) : null,
+      // Agent execution signal — only for viewers who can see agents. Flatten
+      // the run's latest PR (if any) onto the run summary the card consumes.
+      latestRun: canSeeAgents && agentRuns?.[0]
+        ? {
+            id: agentRuns[0].id,
+            status: agentRuns[0].status,
+            model: agentRuns[0].model,
+            pullRequest: agentRuns[0].pullRequests?.[0] ?? null,
+          }
+        : null,
       enteredCurrentStatusAt,
       currentStatusAgeDays: ageDays,
     };
