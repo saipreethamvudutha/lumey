@@ -213,7 +213,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
         ref={panelRef}
         className={cn(
           'relative overflow-y-auto',
-          'bg-white dark:bg-obsidian-panel',
+          'bg-surface',
           'shadow-pop dark:shadow-pop-dark',
           isMobile
             // Bottom-sheet: full width, capped at ~92dvh so a sliver of
@@ -222,11 +222,11 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
             // bottom of the content above the iPhone home indicator.
             ? cn(
                 'w-full max-h-[92dvh] rounded-t-2xl',
-                'border-t border-gray-200 dark:border-obsidian-border',
+                'border-t border-line',
                 'pb-[env(safe-area-inset-bottom)]',
               )
             // Right slide-over (desktop)
-            : 'w-full max-w-lg border-l border-gray-200 dark:border-obsidian-border',
+            : 'w-full max-w-lg border-l border-line',
         )}
         style={{
           animation: isMobile
@@ -239,7 +239,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
             still the primary close path; this is a visual affordance. */}
         {isMobile && (
           <div className="flex justify-center pt-2 pb-1 shrink-0">
-            <span className="w-10 h-1 rounded-full bg-gray-200 dark:bg-obsidian-border" aria-hidden />
+            <span className="w-10 h-1 rounded-full bg-surface-muted" aria-hidden />
           </div>
         )}
         {isLoading ? (
@@ -253,18 +253,18 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
             <div className="skeleton h-24 rounded" />
           </div>
         ) : !task ? (
-          <div className="p-12 text-center text-gray-500 dark:text-obsidian-muted">Task not found.</div>
+          <div className="p-12 text-center text-content-secondary">Task not found.</div>
         ) : (
           <>
             {/* Sticky header */}
             <div className={cn(
               'sticky top-0 z-10 flex items-center justify-between px-6 py-3',
-              'bg-white/95 dark:bg-obsidian-panel/95 backdrop-blur',
-              'border-b border-gray-200 dark:border-obsidian-border',
+              'bg-surface backdrop-blur',
+              'border-b border-line',
             )}>
               <button
                 onClick={onClose}
-                className="flex items-center gap-1 text-[13px] text-gray-500 hover:text-gray-900 dark:text-obsidian-muted dark:hover:text-obsidian-fg transition-colors"
+                className="flex items-center gap-1 text-[13px] text-gray-500 hover:text-content-secondary dark:hover:text-content transition-colors"
               >
                 <X size={15} /> Close
               </button>
@@ -275,7 +275,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                 />
                 <button
                   onClick={() => { onClose(); navigate(`/projects/${projectId}/tasks/${taskId}`); }}
-                  className="inline-flex items-center justify-center h-7 w-7 rounded-md text-gray-500 dark:text-obsidian-muted hover:bg-gray-100 dark:hover:bg-obsidian-raised hover:text-gray-900 dark:hover:text-obsidian-fg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+                  className="inline-flex items-center justify-center h-7 w-7 rounded-md text-content-secondary hover:bg-surface-muted hover:text-content transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                   aria-label="Open in full page"
                   title="Open full page"
                 >
@@ -336,7 +336,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
               {/* Title */}
               <div>
                 <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
-                  <h2 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">{task.title}</h2>
+                  <h2 className="text-xl font-semibold tracking-tight text-content">{task.title}</h2>
                 }>
                   <input
                     type="text"
@@ -348,13 +348,13 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                     className={cn(
                       'text-xl font-semibold tracking-tight w-full rounded p-0 -ml-1 pl-1',
                       'bg-transparent border-0 outline-none',
-                      'text-gray-900 dark:text-obsidian-fg',
+                      'text-content',
                       'focus:ring-2 focus:ring-brand-500/40',
                     )}
                     style={{ boxShadow: 'none' }}
                   />
                 </Can>
-                <p className="text-[12px] text-gray-400 dark:text-obsidian-faded mt-1.5">
+                <p className="text-[12px] text-content-muted mt-1.5">
                   {(() => {
                     // Mirror UnifiedTaskCard:92 — show the human-readable key so
                     // the panel header matches what the user sees on the card.
@@ -365,7 +365,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                       <>
                         {key && (
                           <>
-                            <span className="font-mono text-gray-500 dark:text-obsidian-muted">{key}</span>
+                            <span className="font-mono text-content-secondary">{key}</span>
                             <span> · </span>
                           </>
                         )}
@@ -435,10 +435,10 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                       <GitFork size={13} className="text-rose-700 dark:text-rose-300" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[12.5px] font-medium text-gray-900 dark:text-obsidian-fg">
+                      <p className="text-[12.5px] font-medium text-content">
                         Spin off a task
                       </p>
-                      <p className="text-[11px] text-gray-500 dark:text-obsidian-muted">
+                      <p className="text-[11px] text-content-secondary">
                         Triaged this bug? Create a linked fix / test / docs task.
                       </p>
                     </div>
@@ -459,17 +459,17 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
                     <div className={cn(
                       'flex items-center gap-2 px-3 h-10 rounded-lg',
-                      'border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised',
+                      'border border-line bg-surface-raised',
                     )}>
                       {task.assignee ? (
                         <>
                           <div className="w-5 h-5 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-[10px] font-semibold text-white">
                             {task.assignee.name.charAt(0).toUpperCase()}
                           </div>
-                          <span className="text-sm text-gray-700 dark:text-obsidian-fg">{task.assignee.name}</span>
+                          <span className="text-sm text-content">{task.assignee.name}</span>
                         </>
                       ) : (
-                        <span className="text-sm text-gray-400 dark:text-obsidian-faded">Unassigned</span>
+                        <span className="text-sm text-content-muted">Unassigned</span>
                       )}
                     </div>
                   }>
@@ -488,13 +488,13 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
                     <div className={cn(
                       'flex items-center gap-2 px-3 h-10 rounded-lg text-sm',
-                      'border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised',
+                      'border border-line bg-surface-raised',
                     )}>
-                      <Calendar size={14} className="text-gray-400 dark:text-obsidian-faded" />
+                      <Calendar size={14} className="text-content-muted" />
                       <span className={cn(
                         task.dueDate && isOverdue(task.dueDate) && task.status !== 'DONE'
                           ? 'text-rose-600 dark:text-rose-400 font-medium'
-                          : 'text-gray-700 dark:text-obsidian-fg',
+                          : 'text-content',
                       )}>
                         {task.dueDate ? formatDate(task.dueDate) : 'No due date'}
                       </span>
@@ -524,9 +524,9 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                 <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
                   <div className={cn(
                     'flex items-center gap-2 px-3 h-10 rounded-lg text-sm',
-                    'border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised',
+                    'border border-line bg-surface-raised',
                   )}>
-                    <span className="text-gray-700 dark:text-obsidian-fg truncate">
+                    <span className="text-content truncate">
                       {task.sprint?.name || 'Backlog'}
                     </span>
                   </div>
@@ -583,10 +583,10 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   <Field label="Milestone">
                     <div className={cn(
                       'flex items-center gap-2 px-3 h-10 rounded-lg text-sm',
-                      'border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised',
+                      'border border-line bg-surface-raised',
                     )}>
-                      <Diamond size={12} className="text-gray-400 dark:text-obsidian-faded shrink-0" fill="currentColor" />
-                      <span className="text-gray-700 dark:text-obsidian-fg truncate">
+                      <Diamond size={12} className="text-content-muted shrink-0" fill="currentColor" />
+                      <span className="text-content truncate">
                         {milestones?.find((m: any) => m.id === (task as any).milestoneId)?.title ?? 'Linked to milestone'}
                       </span>
                     </div>
@@ -627,7 +627,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   'rounded-lg p-4',
                   task.clientVisible
                     ? 'bg-emerald-50 border border-emerald-200 dark:bg-emerald-500/[0.06] dark:border-emerald-500/30'
-                    : 'bg-gray-50 border border-gray-200 dark:bg-obsidian-sunken dark:border-obsidian-border',
+                    : 'bg-gray-50 border border-gray-200 dark:bg-surface dark:border-line',
                 )}>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -638,7 +638,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                     />
                     <span className={cn(
                       'text-sm font-medium inline-flex items-center gap-1.5',
-                      task.clientVisible ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-600 dark:text-obsidian-muted',
+                      task.clientVisible ? 'text-emerald-700 dark:text-emerald-300' : 'text-content-secondary',
                     )}>
                       {task.clientVisible ? <Eye size={14} /> : <EyeOff size={14} />}
                       Visible to client
@@ -646,7 +646,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   </label>
                   <p className={cn(
                     'text-[11.5px] mt-1.5 ml-6',
-                    task.clientVisible ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-gray-500 dark:text-obsidian-muted',
+                    task.clientVisible ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-content-secondary',
                   )}>
                     {task.clientVisible
                       ? 'This task shows up on the client status page and counts toward client-facing metrics.'
@@ -661,7 +661,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   'rounded-lg p-4',
                   task.isBlocked
                     ? 'bg-rose-50 border border-rose-200 dark:bg-rose-500/[0.06] dark:border-rose-500/30'
-                    : 'bg-gray-50 border border-gray-200 dark:bg-obsidian-sunken dark:border-obsidian-border',
+                    : 'bg-gray-50 border border-gray-200 dark:bg-surface dark:border-line',
                 )}>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -675,7 +675,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                     />
                     <span className={cn(
                       'text-sm font-medium inline-flex items-center gap-1',
-                      task.isBlocked ? 'text-rose-700 dark:text-rose-300' : 'text-gray-600 dark:text-obsidian-muted',
+                      task.isBlocked ? 'text-rose-700 dark:text-rose-300' : 'text-content-secondary',
                     )}>
                       <AlertTriangle size={14} />
                       Blocked
@@ -690,7 +690,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                       className={cn(
                         'mt-2.5 w-full text-sm rounded-md px-3 h-9',
                         'bg-white border border-rose-200 text-rose-700 placeholder:text-rose-300',
-                        'dark:bg-obsidian-raised dark:border-rose-500/30 dark:text-rose-300 dark:placeholder:text-rose-500/40',
+                        'dark:bg-surface-raised dark:border-rose-500/30 dark:text-rose-300 dark:placeholder:text-rose-500/40',
                         'focus:outline-none focus:border-rose-500 dark:focus:border-rose-400',
                       )}
                     />
@@ -701,7 +701,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
               {/* Labels */}
               {task.labels?.length > 0 && (
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted block mb-2">Labels</label>
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary block mb-2">Labels</label>
                   <div className="flex gap-1.5 flex-wrap">
                     {task.labels.map((label: string) => (
                       <span key={label} className="bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 text-[11px] px-2 py-0.5 rounded-full">{label}</span>
@@ -714,12 +714,12 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
               {(canEditTask || (task.acceptanceCriteria?.length ?? 0) > 0) && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted flex items-center gap-1.5">
+                    <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary flex items-center gap-1.5">
                       <ListChecks size={11} />
                       Acceptance Criteria
                     </label>
                     {(task.acceptanceCriteria?.length ?? 0) > 0 && task.status !== 'DONE' && (
-                      <span className="text-[10px] text-gray-400 dark:text-obsidian-faded">
+                      <span className="text-[10px] text-content-muted">
                         Required to mark Done
                       </span>
                     )}
@@ -739,7 +739,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
               {/* Subtasks */}
               {(canEditTask || (task.subtasks?.length ?? 0) > 0) && (
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-obsidian-muted block mb-2 flex items-center gap-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary block mb-2 flex items-center gap-1.5">
                     <ListTodo size={11} />
                     Subtasks
                   </label>
@@ -788,17 +788,17 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
               )}
 
               {/* Comments */}
-              <div className="border-t border-gray-200 dark:border-obsidian-border pt-6">
+              <div className="border-t border-line pt-6">
                 <TaskComments taskId={taskId} projectId={projectId} members={members || []} />
               </div>
 
               {/* Timestamps + nav hint */}
-              <div className="flex items-center justify-between text-[11px] text-gray-400 dark:text-obsidian-faded pt-2 border-t border-gray-100 dark:border-obsidian-border">
+              <div className="flex items-center justify-between text-[11px] text-content-muted pt-2 border-t border-line">
                 <span>Created {formatRelative(task.createdAt)} · Updated {formatRelative(task.updatedAt)}</span>
                 {siblings && siblings.length > 1 && onNavigate && (
                   <span className="hidden sm:inline-flex items-center gap-1.5">
-                    <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised text-gray-600 dark:text-obsidian-fg font-mono text-[10px] border border-gray-200 dark:border-obsidian-border">J</kbd>
-                    <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised text-gray-600 dark:text-obsidian-fg font-mono text-[10px] border border-gray-200 dark:border-obsidian-border">K</kbd>
+                    <kbd className="px-1.5 py-0.5 rounded bg-surface-muted text-content font-mono text-[10px] border border-line">J</kbd>
+                    <kbd className="px-1.5 py-0.5 rounded bg-surface-muted text-content font-mono text-[10px] border border-line">K</kbd>
                     next/prev
                   </span>
                 )}

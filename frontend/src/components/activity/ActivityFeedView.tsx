@@ -119,16 +119,16 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
       {/* ─── Header + stepper + Mine toggle ─── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-gray-400 dark:text-obsidian-faded">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-content-muted">
             {projectId ? 'Project activity' : 'Daily wrap-up'}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-content">
             {title ?? "What's happening"}
-            <span className="ml-2 text-[15px] font-normal text-gray-500 dark:text-obsidian-muted">
+            <span className="ml-2 text-[15px] font-normal text-content-secondary">
               {dayOffset === 0 ? 'today' : dayOffset === 1 ? 'yesterday' : prettyDate(dateIso)}
             </span>
           </h1>
-          <p className="mt-1.5 text-sm text-gray-500 dark:text-obsidian-muted max-w-2xl leading-relaxed">
+          <p className="mt-1.5 text-sm text-content-secondary max-w-2xl leading-relaxed">
             {subtitle}
           </p>
         </div>
@@ -145,7 +145,7 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
                 'border min-h-[36px]',
                 mine
                   ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-300'
-                  : 'border-gray-200 bg-white text-gray-600 dark:border-obsidian-border dark:bg-obsidian-raised dark:text-obsidian-muted hover:border-gray-300 dark:hover:border-obsidian-border-strong',
+                  : 'border-gray-200 bg-white text-gray-600 dark:border-line dark:bg-surface-raised dark:text-content-secondary hover:border-line-strong',
               )}
               aria-pressed={mine}
               title={mine ? 'Showing only tasks you completed' : 'Show only tasks you completed'}
@@ -156,11 +156,11 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
           )}
 
           {/* Date stepper. Forward arrow disables on offset=0 (no future days). */}
-          <div className="inline-flex items-center rounded-md border border-gray-200 dark:border-obsidian-border overflow-hidden bg-white dark:bg-obsidian-raised">
+          <div className="inline-flex items-center rounded-md border border-line overflow-hidden bg-surface-raised">
             <button
               type="button"
               onClick={() => setDayOffset((v) => v + 1)}
-              className="px-2 py-1.5 text-gray-500 dark:text-obsidian-muted hover:bg-gray-50 dark:hover:bg-obsidian-panel transition-colors min-h-[36px]"
+              className="px-2 py-1.5 text-content-secondary hover:bg-surface-muted transition-colors min-h-[36px]"
               aria-label="Previous day"
               title="Previous day"
             >
@@ -171,9 +171,9 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
               onClick={() => setDayOffset(0)}
               disabled={dayOffset === 0}
               className={cn(
-                'px-3 py-1.5 text-[12px] font-medium border-x border-gray-200 dark:border-obsidian-border min-h-[36px]',
-                'text-gray-700 dark:text-obsidian-fg',
-                dayOffset === 0 ? 'opacity-60 cursor-default' : 'hover:bg-gray-50 dark:hover:bg-obsidian-panel transition-colors',
+                'px-3 py-1.5 text-[12px] font-medium border-x border-line min-h-[36px]',
+                'text-content',
+                dayOffset === 0 ? 'opacity-60 cursor-default' : 'hover:bg-surface-muted transition-colors',
               )}
               title="Jump to today"
             >
@@ -184,10 +184,10 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
               onClick={() => setDayOffset((v) => Math.max(0, v - 1))}
               disabled={dayOffset === 0}
               className={cn(
-                'px-2 py-1.5 text-gray-500 dark:text-obsidian-muted transition-colors min-h-[36px]',
+                'px-2 py-1.5 text-content-secondary transition-colors min-h-[36px]',
                 dayOffset === 0
                   ? 'opacity-40 cursor-not-allowed'
-                  : 'hover:bg-gray-50 dark:hover:bg-obsidian-panel',
+                  : 'hover:bg-surface-muted',
               )}
               aria-label="Next day"
               title="Next day"
@@ -311,7 +311,7 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
                   <InFocusRow key={`focus-${task.id}`} task={task} role={role} hideProjectChip={!!projectId} />
                 ))}
                 {inFocus.length > 20 && (
-                  <li className="text-[11px] text-gray-400 dark:text-obsidian-faded pl-2">
+                  <li className="text-[11px] text-content-muted pl-2">
                     Showing 20 of {inFocus.length}. The rest live on the project board.
                   </li>
                 )}
@@ -374,25 +374,25 @@ function ProjectGroup({
   return (
     <section className={cn(
       'rounded-2xl border overflow-hidden',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       {!hideProjectHeader && (
-        <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-gray-100 dark:border-obsidian-border bg-gray-50/60 dark:bg-obsidian-sunken/40">
+        <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-line bg-gray-50/60 dark:bg-surface">
           <div className="min-w-0">
             <Link
               to={projectHref}
-              className="text-[14px] font-semibold text-gray-900 dark:text-obsidian-fg hover:text-brand-700 dark:hover:text-brand-300 transition-colors truncate"
+              className="text-[14px] font-semibold text-content hover:text-brand-700 dark:hover:text-brand-300 transition-colors truncate"
             >
               {group.project.name}
             </Link>
-            <p className="text-[11px] text-gray-400 dark:text-obsidian-faded mt-0.5">
+            <p className="text-[11px] text-content-muted mt-0.5">
               {group.tasks.length} {group.tasks.length === 1 ? 'task' : 'tasks'} closed
             </p>
           </div>
         </header>
       )}
-      <ul className="divide-y divide-gray-100 dark:divide-obsidian-border">
+      <ul className="divide-y divide-line">
         {group.tasks.map((task) => (
           <TaskRow
             key={task.id}
@@ -423,18 +423,18 @@ function TaskRow({
     : `/projects/${projectId}/tasks/${task.id}`;
 
   return (
-    <li className={cn('px-4 sm:px-5 transition-colors hover:bg-gray-50/60 dark:hover:bg-obsidian-raised/40', compact ? 'py-3' : 'py-4')}>
+    <li className={cn('px-4 sm:px-5 transition-colors hover:bg-surface-muted', compact ? 'py-3' : 'py-4')}>
       <div className="flex items-start gap-3">
         <CheckCircle2 size={15} className="mt-0.5 text-emerald-500 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <Link
               to={taskHref}
-              className="text-[13.5px] font-medium text-gray-900 dark:text-obsidian-fg hover:text-brand-700 dark:hover:text-brand-300 transition-colors line-clamp-2"
+              className="text-[13.5px] font-medium text-content hover:text-brand-700 dark:hover:text-brand-300 transition-colors line-clamp-2"
             >
               {task.title}
             </Link>
-            <span className="text-[11px] text-gray-400 dark:text-obsidian-faded shrink-0 tabular-nums">
+            <span className="text-[11px] text-content-muted shrink-0 tabular-nums">
               {formatRelative(task.timestamp)}
             </span>
           </div>
@@ -454,7 +454,7 @@ function TaskRow({
               </span>
             )}
             {task.actor && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-obsidian-muted">
+              <span className="inline-flex items-center gap-1 text-[11px] text-content-secondary">
                 <UserIcon size={11} />
                 {task.actor.name}
               </span>
@@ -464,11 +464,11 @@ function TaskRow({
           {/* Inline comments — daily-standup substance. Skipped in
               compact mode where the row needs to stay terse. */}
           {!compact && task.comments && task.comments.length > 0 && (
-            <ul className="mt-3 space-y-2 border-l-2 border-gray-100 dark:border-obsidian-border pl-3">
+            <ul className="mt-3 space-y-2 border-l-2 border-line pl-3">
               {task.comments.map((c) => (
-                <li key={c.id} className="text-[12.5px] text-gray-700 dark:text-obsidian-muted leading-relaxed">
+                <li key={c.id} className="text-[12.5px] text-content-secondary leading-relaxed">
                   <p className="whitespace-pre-wrap line-clamp-3">{c.content}</p>
-                  <p className="mt-0.5 text-[10.5px] text-gray-400 dark:text-obsidian-faded inline-flex items-center gap-1">
+                  <p className="mt-0.5 text-[10.5px] text-content-muted inline-flex items-center gap-1">
                     <MessageSquare size={10} />
                     {c.author?.name ?? 'Someone'}
                     <span aria-hidden>·</span>
@@ -516,7 +516,7 @@ function InFocusRow({
   return (
     <li className={cn(
       'flex items-start gap-3 p-3 rounded-xl border',
-      'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+      'bg-white border-gray-200 dark:bg-surface dark:border-line',
       'hover:border-brand-300 dark:hover:border-brand-500/40 transition-colors',
     )}>
       {isReview
@@ -526,7 +526,7 @@ function InFocusRow({
         <div className="flex items-start justify-between gap-3">
           <Link
             to={taskHref}
-            className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg hover:text-brand-700 dark:hover:text-brand-300 transition-colors line-clamp-2"
+            className="text-[13px] font-medium text-content hover:text-brand-700 dark:hover:text-brand-300 transition-colors line-clamp-2"
           >
             {task.title}
           </Link>
@@ -534,7 +534,7 @@ function InFocusRow({
             {statusChip.label}
           </span>
         </div>
-        <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px] text-gray-500 dark:text-obsidian-muted">
+        <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px] text-content-secondary">
           <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded" style={{ backgroundColor: priorityColor + '15', color: priorityColor }}>
             {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
           </span>
@@ -633,7 +633,7 @@ const FALLBACK_ACTION: ActionConfig = { verb: 'updated', tone: 'neutral', emoji:
 
 const TONE_RING: Record<ActionTone, string> = {
   positive:    'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
-  neutral:     'bg-gray-50 text-gray-700 ring-gray-200 dark:bg-obsidian-raised dark:text-obsidian-fg dark:ring-obsidian-border',
+  neutral:     'bg-gray-50 text-gray-700 ring-gray-200 dark:bg-surface-raised dark:text-content dark:ring-line',
   info:        'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30',
   destructive: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30',
   brand:       'bg-brand-50 text-brand-700 ring-brand-200 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/30',
@@ -668,7 +668,7 @@ function ActivityEventRow({
   return (
     <li className={cn(
       'flex items-start gap-3 px-3 py-2.5 rounded-lg',
-      'hover:bg-gray-50 dark:hover:bg-obsidian-raised/40 transition-colors',
+      'hover:bg-surface-muted transition-colors',
     )}>
       {/* Action chip — small badge with emoji on a tone-tinted ring */}
       <span
@@ -683,7 +683,7 @@ function ActivityEventRow({
 
       <div className="min-w-0 flex-1">
         {/* Top line — actor + verb + target */}
-        <p className="text-[13px] text-gray-800 dark:text-obsidian-fg leading-snug">
+        <p className="text-[13px] text-content leading-snug">
           <span className="font-semibold">{event.actor?.name ?? 'Someone'}</span>
           {/* Immutable audit attribution — an agent-driven action is flagged. */}
           {event.actorType === 'AGENT' && (
@@ -694,26 +694,26 @@ function ActivityEventRow({
               <Bot size={10} /> agent
             </span>
           )}{' '}
-          <span className="text-gray-600 dark:text-obsidian-muted">{cfg.verb}</span>{' '}
+          <span className="text-content-secondary">{cfg.verb}</span>{' '}
           {event.task && taskHref ? (
             <Link
               to={taskHref}
-              className="font-medium text-gray-900 dark:text-obsidian-fg hover:text-brand-700 dark:hover:text-brand-300 transition-colors underline-offset-2 hover:underline"
+              className="font-medium text-content hover:text-brand-700 dark:hover:text-brand-300 transition-colors underline-offset-2 hover:underline"
             >
               {event.task.title}
             </Link>
           ) : event.task ? (
-            <span className="font-medium text-gray-900 dark:text-obsidian-fg">{event.task.title}</span>
+            <span className="font-medium text-content">{event.task.title}</span>
           ) : (
-            <span className="italic text-gray-400 dark:text-obsidian-faded">a project resource</span>
+            <span className="italic text-content-muted">a project resource</span>
           )}
           {transitionSuffix && (
-            <span className="text-[11.5px] text-gray-500 dark:text-obsidian-muted ml-1">{transitionSuffix}</span>
+            <span className="text-[11.5px] text-content-secondary ml-1">{transitionSuffix}</span>
           )}
         </p>
 
         {/* Bottom line — meta: project, timestamp */}
-        <div className="mt-0.5 flex items-center gap-2 flex-wrap text-[11px] text-gray-500 dark:text-obsidian-muted">
+        <div className="mt-0.5 flex items-center gap-2 flex-wrap text-[11px] text-content-secondary">
           {!hideProjectChip && projectHref && event.project && (
             <Link
               to={projectHref}
@@ -742,13 +742,13 @@ function Section({
     <section>
       <div className="flex items-center gap-2 mb-3">
         {icon}
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-gray-700 dark:text-obsidian-muted">
+        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
           {title}
         </h2>
         {eyebrow && (
           <>
-            <span className="text-[11px] text-gray-300 dark:text-obsidian-faded">·</span>
-            <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">{eyebrow}</span>
+            <span className="text-[11px] text-content-muted">·</span>
+            <span className="text-[11px] text-content-muted">{eyebrow}</span>
           </>
         )}
       </div>
@@ -764,16 +764,16 @@ function Subsection({
     <div>
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="min-w-0">
-          <h3 className="text-[13px] font-semibold text-gray-900 dark:text-obsidian-fg">
+          <h3 className="text-[13px] font-semibold text-content">
             {title}
             {count != null && (
-              <span className="ml-2 text-[11px] font-normal text-gray-400 dark:text-obsidian-faded tabular-nums">
+              <span className="ml-2 text-[11px] font-normal text-content-muted tabular-nums">
                 {count}
               </span>
             )}
           </h3>
           {hint && (
-            <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted mt-0.5">{hint}</p>
+            <p className="text-[11.5px] text-content-secondary mt-0.5">{hint}</p>
           )}
         </div>
       </div>
@@ -814,21 +814,21 @@ function ThroughputStrip({
     <div
       className={cn(
         'rounded-xl border p-4 sm:p-5',
-        'bg-white border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+        'bg-white border-gray-200 dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}
     >
       <div className="flex items-baseline justify-between gap-3 flex-wrap mb-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-gray-500 dark:text-obsidian-muted">
+          <div className="flex items-center gap-1.5 text-content-secondary">
             <TrendingUp size={13} />
             <span className="text-[10px] font-semibold uppercase tracking-[0.1em]">Last 7 days</span>
           </div>
-          <p className="mt-1 text-[18px] font-semibold tabular-nums text-gray-900 dark:text-obsidian-fg leading-tight">
-            {isLoading ? '—' : total} <span className="text-[12px] font-normal text-gray-500 dark:text-obsidian-muted">task{total === 1 ? '' : 's'} shipped</span>
+          <p className="mt-1 text-[18px] font-semibold tabular-nums text-content leading-tight">
+            {isLoading ? '—' : total} <span className="text-[12px] font-normal text-content-secondary">task{total === 1 ? '' : 's'} shipped</span>
           </p>
         </div>
-        <p className="text-[11.5px] text-gray-500 dark:text-obsidian-muted max-w-md text-right">
+        <p className="text-[11.5px] text-content-secondary max-w-md text-right">
           {trendLine}
         </p>
       </div>
@@ -837,7 +837,7 @@ function ThroughputStrip({
           const pct = (b.count / max) * 100;
           return (
             <div key={b.iso} className="flex-1 flex flex-col items-center gap-1.5 min-w-0">
-              <div className="w-full bg-gray-100 dark:bg-obsidian-raised rounded-sm flex-1 flex items-end overflow-hidden">
+              <div className="w-full bg-surface-muted rounded-sm flex-1 flex items-end overflow-hidden">
                 <div
                   className={cn(
                     'w-full rounded-sm transition-all duration-500',
@@ -850,7 +850,7 @@ function ThroughputStrip({
               <span
                 className={cn(
                   'text-[10px] tabular-nums',
-                  b.isToday ? 'font-semibold text-brand-600 dark:text-brand-300' : 'text-gray-400 dark:text-obsidian-faded',
+                  b.isToday ? 'font-semibold text-brand-600 dark:text-brand-300' : 'text-content-muted',
                 )}
               >
                 {b.isToday ? 'Today' : b.weekdayShort}
@@ -867,12 +867,12 @@ function EmptyHint({ line, sub }: { line: string; sub?: string }) {
   return (
     <div className={cn(
       'rounded-xl border-2 border-dashed py-8 text-center',
-      'border-gray-200 dark:border-obsidian-border',
-      'bg-white/40 dark:bg-obsidian-panel/30',
+      'border-line',
+      'bg-surface',
     )}>
-      <p className="text-sm text-gray-500 dark:text-obsidian-muted">{line}</p>
+      <p className="text-sm text-content-secondary">{line}</p>
       {sub && (
-        <p className="text-xs text-gray-400 dark:text-obsidian-faded mt-1 max-w-md mx-auto px-4">
+        <p className="text-xs text-content-muted mt-1 max-w-md mx-auto px-4">
           {sub}
         </p>
       )}

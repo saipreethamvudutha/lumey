@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/authStore';
  * the two states that want a human's eye (RUNNING, AWAITING_INPUT).
  */
 const RUN_STATUS: Record<string, { label: string; dot: string; text: string }> = {
-  QUEUED:          { label: 'Queued',      dot: 'bg-gray-400',                text: 'text-gray-500 dark:text-obsidian-muted' },
+  QUEUED:          { label: 'Queued',      dot: 'bg-gray-400',                text: 'text-content-secondary' },
   RUNNING:         { label: 'Running',     dot: 'bg-brand-500 animate-pulse', text: 'text-brand-600 dark:text-brand-400' },
   PAUSED:          { label: 'Paused',      dot: 'bg-indigo-400',              text: 'text-indigo-600 dark:text-indigo-400' },
   AWAITING_REVIEW: { label: 'In review',   dot: 'bg-amber-500',               text: 'text-amber-600 dark:text-amber-400' },
@@ -19,14 +19,14 @@ const RUN_STATUS: Record<string, { label: string; dot: string; text: string }> =
   BLOCKED:         { label: 'Blocked',     dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
   SUCCEEDED:       { label: 'Succeeded',   dot: 'bg-emerald-500',             text: 'text-emerald-600 dark:text-emerald-400' },
   FAILED:          { label: 'Failed',      dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
-  CANCELLED:       { label: 'Cancelled',   dot: 'bg-gray-400',                text: 'text-gray-500 dark:text-obsidian-muted' },
+  CANCELLED:       { label: 'Cancelled',   dot: 'bg-gray-400',                text: 'text-content-secondary' },
 };
 
 /** The run's pull-request state → a coloured chip (on-brand, no purple). */
 const PR_STATE: Record<string, { label: string; text: string }> = {
   OPEN:   { label: 'Open',   text: 'text-brand-600 dark:text-brand-400' },
   MERGED: { label: 'Merged', text: 'text-emerald-600 dark:text-emerald-400' },
-  CLOSED: { label: 'Closed', text: 'text-gray-500 dark:text-obsidian-muted' },
+  CLOSED: { label: 'Closed', text: 'text-content-secondary' },
 };
 
 /**
@@ -179,7 +179,7 @@ const STATUS_PILL: Record<string, string> = {
   IN_PROGRESS: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   IN_REVIEW:   'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   DONE:        'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  BACKLOG:     'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted',
+  BACKLOG:     'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
 };
 
 export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact', showProject = true, isDone, className }: UnifiedTaskCardProps) {
@@ -212,10 +212,10 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
   if (variant === 'compact') {
     return (
       <div className={cn('flex items-center gap-3 py-2', className)}>
-        {taskId && <span className="text-[10px] font-mono text-gray-400 dark:text-obsidian-faded w-14 shrink-0">{taskId}</span>}
+        {taskId && <span className="text-[10px] font-mono text-content-muted w-14 shrink-0">{taskId}</span>}
         <span className={cn(
           'text-sm flex-1 truncate',
-          done ? 'text-gray-400 dark:text-obsidian-faded line-through' : 'text-gray-900 dark:text-obsidian-fg',
+          done ? 'text-content-muted line-through' : 'text-content',
         )}>{task.title}</span>
         <span className="text-[10px] font-semibold rounded px-1.5 py-0.5" style={{ backgroundColor: priorityColor + '15', color: priorityColor }}>
           {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
@@ -229,11 +229,11 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
     return (
       <div className={cn(
         'flex items-center gap-3 px-4 py-3 transition-colors',
-        'hover:bg-gray-50 dark:hover:bg-obsidian-raised',
+        'hover:bg-surface-muted',
         task.isBlocked && 'bg-rose-50/60 dark:bg-rose-500/[0.06]',
         className,
       )}>
-        {taskId && <span className="text-[10px] font-mono text-gray-400 dark:text-obsidian-faded w-16 shrink-0">{taskId}</span>}
+        {taskId && <span className="text-[10px] font-mono text-content-muted w-16 shrink-0">{taskId}</span>}
         <span className="w-6 h-5 text-[9px] font-bold rounded flex items-center justify-center shrink-0" style={{ backgroundColor: priorityColor + '15', color: priorityColor }}>
           {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
         </span>
@@ -245,9 +245,9 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         <div className="flex-1 min-w-0">
           <p className={cn(
             'text-sm font-medium truncate',
-            done ? 'text-gray-400 dark:text-obsidian-faded line-through' : 'text-gray-900 dark:text-obsidian-fg',
+            done ? 'text-content-muted line-through' : 'text-content',
           )}>{task.title}</p>
-          {showProject && <p className="text-[10px] text-gray-400 dark:text-obsidian-faded">{task.project?.name}</p>}
+          {showProject && <p className="text-[10px] text-content-muted">{task.project?.name}</p>}
         </div>
         {task.storyPoints && (
           <span className="text-[10px] font-bold text-brand-600 dark:text-brand-300 bg-brand-50 dark:bg-brand-500/15 rounded-full px-1.5 py-0.5 shrink-0">
@@ -302,12 +302,12 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         className={cn(
           'group/dense relative flex items-center gap-2 px-2 py-1.5 min-w-0 overflow-hidden',
           'rounded-md border transition-colors',
-          'bg-white dark:bg-obsidian-panel',
+          'bg-surface',
           task.isBlocked
             ? 'border-rose-200 dark:border-rose-500/30 bg-rose-50/40 dark:bg-rose-500/[0.04]'
-            : 'border-gray-200 dark:border-obsidian-border',
+            : 'border-line',
           'hover:border-brand-300 dark:hover:border-brand-500/40',
-          'hover:bg-gray-50/80 dark:hover:bg-obsidian-raised/60',
+          'hover:bg-surface-muted',
           className,
         )}
         title={taskId ? `${taskId} — ${task.title}` : task.title}
@@ -319,7 +319,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             row tooltip if anyone needs it. Tiny + tabular-nums so
             column alignment stays readable across rows. */}
         {shortId && (
-          <span className="text-[10.5px] font-mono text-gray-400 dark:text-obsidian-faded shrink-0 tabular-nums">
+          <span className="text-[10.5px] font-mono text-content-muted shrink-0 tabular-nums">
             {shortId}
           </span>
         )}
@@ -329,8 +329,8 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           className={cn(
             'flex-1 min-w-0 truncate text-[13px] font-medium leading-tight',
             done
-              ? 'text-gray-400 dark:text-obsidian-faded line-through'
-              : 'text-gray-800 dark:text-obsidian-fg',
+              ? 'text-content-muted line-through'
+              : 'text-content',
           )}
         >
           {task.title}
@@ -350,7 +350,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
                 ? 'bg-emerald-500'
                 : acGateBlocksDone
                 ? 'bg-amber-500'
-                : 'bg-gray-300 dark:bg-obsidian-faded',
+                : 'bg-gray-300 dark:bg-surface',
             )}
             title={
               acAllChecked
@@ -386,7 +386,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         ) : (
           <span className="flex items-center gap-1 shrink-0" title="Unassigned">
             <span
-              className="inline-flex rounded-full border border-dashed border-gray-300 dark:border-obsidian-border items-center justify-center text-[9.5px] text-gray-400 dark:text-obsidian-faded shrink-0"
+              className="inline-flex rounded-full border border-dashed border-line-strong items-center justify-center text-[9.5px] text-content-muted shrink-0"
               style={{ width: '18px', height: '18px' }}
             >
               ?
@@ -459,11 +459,11 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             )
           : cn(
               'rounded-xl',
-              'bg-white border dark:bg-obsidian-panel',
+              'bg-white border dark:bg-surface',
               'shadow-soft dark:shadow-soft-dark',
               task.isBlocked
                 ? 'border-rose-200 dark:border-rose-500/30 bg-rose-50/40 dark:bg-rose-500/[0.04]'
-                : 'border-gray-200 dark:border-obsidian-border',
+                : 'border-line',
             ),
         className,
       )}
@@ -524,7 +524,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
       {/* Task ID + Epic — slightly tighter spacing for sticky now too. */}
       {(taskId || task.epic) && (
         <div className={cn('flex items-center gap-2 min-w-0', isSticky ? 'mb-1' : 'mb-1')}>
-          {taskId && <span className="text-[10px] font-mono text-gray-400 dark:text-obsidian-faded shrink-0">{taskId}</span>}
+          {taskId && <span className="text-[10px] font-mono text-content-muted shrink-0">{taskId}</span>}
           {task.epic && (
             <span className="text-[10px] font-medium rounded px-1.5 py-0.5 truncate" style={{ backgroundColor: task.epic.color + '20', color: task.epic.color }}>
               {task.epic.title}
@@ -543,7 +543,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         isSticky
           ? 'text-[13.5px] font-semibold mb-1.5'
           : 'text-[13px] font-medium mb-1.5',
-        done ? 'text-gray-400 dark:text-obsidian-faded line-through' : 'text-gray-900 dark:text-obsidian-fg',
+        done ? 'text-content-muted line-through' : 'text-content',
       )}>
         {task.title}
       </h4>
@@ -598,7 +598,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             'text-[10px]',
             isOverdue(task.dueDate) && !done
               ? 'text-rose-600 dark:text-rose-400 font-medium'
-              : 'text-gray-400 dark:text-obsidian-faded',
+              : 'text-content-muted',
           )}>
             {formatDate(task.dueDate)}
           </span>
@@ -608,13 +608,13 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
       {/* Subtask progress bar */}
       {subtaskTotal > 0 && (
         <div className="mb-2">
-          <div className="w-full bg-gray-100 dark:bg-obsidian-raised rounded-full h-1 overflow-hidden">
+          <div className="w-full bg-surface-muted rounded-full h-1 overflow-hidden">
             <div
               className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400 transition-all duration-500"
               style={{ width: `${(subtasksDone / subtaskTotal) * 100}%` }}
             />
           </div>
-          <span className="text-[9px] text-gray-400 dark:text-obsidian-faded mt-1 inline-block tabular-nums">
+          <span className="text-[9px] text-content-muted mt-1 inline-block tabular-nums">
             {subtasksDone}/{subtaskTotal} subtasks
           </span>
         </div>
@@ -635,7 +635,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
                 : acGateBlocksDone
                 ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                : 'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted',
+                : 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
             )}
             title={
               acAllChecked
@@ -653,8 +653,8 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           for agent-visible viewers (backend nulls latestRun otherwise), so the
           board reads as an AI delivery surface, not just a task tracker. */}
       {task.latestRun && RUN_STATUS[task.latestRun.status] && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-gray-200/70 dark:border-obsidian-border bg-gray-50/70 dark:bg-obsidian-raised/50 px-2 py-1">
-          <Bot size={11} className="shrink-0 text-gray-400 dark:text-obsidian-faded" />
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-gray-200/70 dark:border-line bg-gray-50/70 dark:bg-surface-raised px-2 py-1">
+          <Bot size={11} className="shrink-0 text-content-muted" />
           <span className={cn('inline-flex items-center gap-1 text-[10px] font-medium', RUN_STATUS[task.latestRun.status].text)}>
             <span className={cn('h-1.5 w-1.5 rounded-full', RUN_STATUS[task.latestRun.status].dot)} />
             {RUN_STATUS[task.latestRun.status].label}
@@ -673,7 +673,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             </a>
           )}
           {task.latestRun.model && (
-            <span className="ml-auto truncate pl-1 font-mono text-[9.5px] text-gray-400 dark:text-obsidian-faded" title={task.latestRun.model}>
+            <span className="ml-auto truncate pl-1 font-mono text-[9.5px] text-content-muted" title={task.latestRun.model}>
               {task.latestRun.model}
             </span>
           )}
@@ -693,11 +693,11 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
               )}>
                 {displayedAssignee.isAnonymous ? '∗' : displayedAssignee.name.charAt(0).toUpperCase()}
               </div>
-              <span className="text-[10px] text-gray-500 dark:text-obsidian-muted truncate">{displayedAssignee.name}</span>
+              <span className="text-[10px] text-content-secondary truncate">{displayedAssignee.name}</span>
             </div>
           ) : <span />}
           {task.sprint && (
-            <span className="text-[9px] text-gray-400 dark:text-obsidian-faded shrink-0">Sprint {task.sprint.number}</span>
+            <span className="text-[9px] text-content-muted shrink-0">Sprint {task.sprint.number}</span>
           )}
         </div>
       )}

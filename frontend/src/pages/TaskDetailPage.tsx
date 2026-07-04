@@ -148,8 +148,8 @@ export function TaskDetailPage() {
     }
     return (
       <div className="max-w-md mx-auto text-center py-16 px-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-obsidian-fg">{title}</h2>
-        {detail && <p className="mt-2 text-sm text-gray-500 dark:text-obsidian-muted leading-relaxed">{detail}</p>}
+        <h2 className="text-base font-semibold text-content">{title}</h2>
+        {detail && <p className="mt-2 text-sm text-content-secondary leading-relaxed">{detail}</p>}
         <button
           onClick={() => navigate(getBackPath())}
           className="mt-6 inline-flex items-center gap-2 text-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
@@ -175,7 +175,7 @@ export function TaskDetailPage() {
 
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <button onClick={() => navigate(getBackPath())} className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 dark:text-obsidian-muted dark:hover:text-obsidian-fg">
+        <button onClick={() => navigate(getBackPath())} className="flex items-center gap-2 text-sm text-gray-500 hover:text-content-secondary dark:hover:text-content">
           <ArrowLeft size={16} /> Back to board
         </button>
         <div className="flex items-center gap-2">
@@ -211,8 +211,8 @@ export function TaskDetailPage() {
           </div>
 
           {/* Description — rich-text via TipTap. Saves on blur. */}
-          <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
-            <label className="text-xs font-medium text-gray-500 dark:text-obsidian-muted uppercase tracking-wide block mb-3">Description</label>
+          <div className="bg-surface rounded-xl border border-line p-6">
+            <label className="text-xs font-medium text-content-secondary uppercase tracking-wide block mb-3">Description</label>
             <Can
               permissions={['task.edit_any', 'task.edit_own']}
               fallback={<MarkdownView content={task.description || ''} />}
@@ -230,14 +230,14 @@ export function TaskDetailPage() {
 
           {/* Acceptance Criteria — gates Done */}
           {(canEditTask || (task.acceptanceCriteria?.length ?? 0) > 0) && (
-            <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
+            <div className="bg-surface rounded-xl border border-line p-6">
               <div className="flex items-center justify-between mb-3">
-                <label className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-obsidian-muted flex items-center gap-1.5">
+                <label className="text-xs font-medium uppercase tracking-wide text-content-secondary flex items-center gap-1.5">
                   <ListChecks size={12} />
                   Acceptance Criteria
                 </label>
                 {(task.acceptanceCriteria?.length ?? 0) > 0 && task.status !== 'DONE' && (
-                  <span className="text-[11px] text-gray-400 dark:text-obsidian-faded">
+                  <span className="text-[11px] text-content-muted">
                     Required to mark Done
                   </span>
                 )}
@@ -256,8 +256,8 @@ export function TaskDetailPage() {
 
           {/* Subtasks */}
           {(canEditTask || (task.subtasks?.length ?? 0) > 0) && (
-            <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
-              <label className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-obsidian-muted flex items-center gap-1.5 mb-3">
+            <div className="bg-surface rounded-xl border border-line p-6">
+              <label className="text-xs font-medium uppercase tracking-wide text-content-secondary flex items-center gap-1.5 mb-3">
                 <ListTodo size={12} />
                 Subtasks
               </label>
@@ -274,7 +274,7 @@ export function TaskDetailPage() {
           )}
 
           {/* Per-product custom fields */}
-          <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
+          <div className="bg-surface rounded-xl border border-line p-6">
             <TaskCustomFieldsSection
               taskId={taskId}
               projectId={projectId}
@@ -284,7 +284,7 @@ export function TaskDetailPage() {
           </div>
 
           {/* Linked Issues */}
-          <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
+          <div className="bg-surface rounded-xl border border-line p-6">
             <LinkedIssuesSection
               taskId={taskId}
               projectId={projectId}
@@ -293,17 +293,17 @@ export function TaskDetailPage() {
           </div>
 
           {/* Linked PRs (GitHub) — only renders when at least one PR is linked */}
-          <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6 empty:hidden">
+          <div className="bg-surface rounded-xl border border-line p-6 empty:hidden">
             <LinkedPRsSection taskId={taskId} />
           </div>
 
           {/* Agent runs — dispatch an agent and watch its run trace */}
-          <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
+          <div className="bg-surface rounded-xl border border-line p-6">
             <RunsSection taskId={taskId} />
           </div>
 
           {/* Comments */}
-          <div className="bg-white dark:bg-obsidian-panel rounded-xl border border-gray-200 dark:border-obsidian-border p-6">
+          <div className="bg-surface rounded-xl border border-line p-6">
             <TaskComments taskId={taskId} projectId={projectId} members={members || []} />
           </div>
         </div>

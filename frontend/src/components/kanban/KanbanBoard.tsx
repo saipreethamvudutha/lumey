@@ -784,7 +784,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                           item visible without scrolling. Pankaj
                           2026-05-22 ask.
               Choice persists per project via localStorage. */}
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-gray-100 dark:bg-obsidian-raised">
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-surface-muted">
             <ViewToggleButton
               active={view === 'sticky'}
               onClick={() => setView('sticky')}
@@ -810,10 +810,10 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
             onClick={() => setExpanded((v) => !v)}
             className={cn(
               'inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium transition-colors',
-              'border border-gray-200 dark:border-obsidian-border',
-              'bg-white dark:bg-obsidian-raised',
-              'text-gray-600 dark:text-obsidian-muted',
-              'hover:text-gray-900 dark:hover:text-obsidian-fg',
+              'border border-line',
+              'bg-surface-raised',
+              'text-content-secondary',
+              'hover:text-content',
               'hover:border-brand-300 dark:hover:border-brand-500/40',
             )}
             title={expanded ? 'Exit full screen (Esc or F)' : 'Full screen (F)'}
@@ -825,10 +825,10 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
           <button
             type="button"
             onClick={() => setShortcutsOpen(true)}
-            className="inline-flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-obsidian-faded hover:text-gray-800 dark:hover:text-obsidian-fg transition-colors"
+            className="inline-flex items-center gap-1.5 text-[11px] text-content-muted hover:text-content transition-colors"
             title="Keyboard shortcuts"
           >
-            <kbd className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded text-[10px] font-mono border border-gray-200 dark:border-obsidian-border bg-gray-100 dark:bg-obsidian-raised">
+            <kbd className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded text-[10px] font-mono border border-line bg-surface-muted">
               ?
             </kbd>
             shortcuts
@@ -863,7 +863,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                   'min-h-[44px]',
                   isActive
                     ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200'
-                    : 'bg-gray-100 text-gray-600 dark:bg-obsidian-raised dark:text-obsidian-muted hover:bg-gray-200 dark:hover:bg-obsidian-panel',
+                    : 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary hover:bg-surface-muted',
                 )}
                 aria-pressed={isActive}
               >
@@ -872,7 +872,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                   'text-[10px] font-bold rounded-full px-1.5 py-0.5 tabular-nums',
                   isActive
                     ? 'bg-brand-200 text-brand-800 dark:bg-brand-500/30 dark:text-brand-100'
-                    : 'bg-white dark:bg-obsidian-bg text-gray-500 dark:text-obsidian-fg',
+                    : 'bg-surface text-content',
                 )}>
                   {filterActive ? `${count}/${unfiltered}` : count}
                 </span>
@@ -924,7 +924,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                 <div className="w-full mb-2 animate-fade-in-down">
                   <div className={cn(
                     'rounded-lg p-3',
-                    'bg-white border border-brand-400 dark:bg-obsidian-raised dark:border-brand-500/50',
+                    'bg-white border border-brand-400 dark:bg-surface-raised dark:border-brand-500/50',
                     'shadow-lift dark:shadow-lift-dark',
                   )}>
                     <input
@@ -937,13 +937,13 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                       }}
                       onBlur={() => handleQuickAdd(status)}
                       placeholder={clientCreateMode ? 'What do you need? Briefly…' : 'Task title…'}
-                      className="w-full text-sm bg-transparent border-0 outline-none p-0 text-gray-900 dark:text-obsidian-fg placeholder:text-gray-400 dark:placeholder:text-obsidian-faded focus:ring-0"
+                      className="w-full text-sm bg-transparent border-0 outline-none p-0 text-content placeholder:text-content-muted focus:ring-0"
                       style={{ boxShadow: 'none' }}
                     />
-                    <p className="mt-2 text-[10px] text-gray-400 dark:text-obsidian-faded">
-                      <kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-obsidian-panel text-gray-600 dark:text-obsidian-muted font-mono">↵</kbd> {clientCreateMode ? 'send to team' : 'add'}
+                    <p className="mt-2 text-[10px] text-content-muted">
+                      <kbd className="px-1 py-0.5 rounded bg-surface-muted text-content-secondary font-mono">↵</kbd> {clientCreateMode ? 'send to team' : 'add'}
                       <span className="mx-1.5">·</span>
-                      <kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-obsidian-panel text-gray-600 dark:text-obsidian-muted font-mono">Esc</kbd> cancel
+                      <kbd className="px-1 py-0.5 rounded bg-surface-muted text-content-secondary font-mono">Esc</kbd> cancel
                     </p>
                     {quickAddError && quickAdd?.column === status && (
                       <p className="mt-2 text-[11px] text-rose-600 dark:text-rose-400 leading-snug">
@@ -1007,9 +1007,9 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
               disabled={isFetchingNextPage}
               className={cn(
                 'inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-[11px] font-medium transition-colors',
-                'border border-gray-200 dark:border-obsidian-border',
-                'bg-white dark:bg-obsidian-raised',
-                'text-gray-700 dark:text-obsidian-fg',
+                'border border-line',
+                'bg-surface-raised',
+                'text-content',
                 'hover:border-brand-300 dark:hover:border-brand-500/40',
                 'disabled:opacity-60 disabled:cursor-not-allowed',
               )}
@@ -1048,11 +1048,11 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   return (
     <>
       {/* Keep the spot in the page so the layout doesn't jump on exit. */}
-      <div className="rounded-2xl border border-dashed border-gray-200 dark:border-obsidian-border bg-gray-50/40 dark:bg-obsidian-panel/30 py-10 text-center text-[12px] text-gray-400 dark:text-obsidian-faded">
-        Board is in focus mode — press <kbd className="mx-1 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-obsidian-raised font-mono">Esc</kbd> or click <span className="font-medium text-gray-600 dark:text-obsidian-muted">Exit</span> to return.
+      <div className="rounded-2xl border border-dashed border-line bg-gray-50/40 dark:bg-surface py-10 text-center text-[12px] text-content-muted">
+        Board is in focus mode — press <kbd className="mx-1 px-1.5 py-0.5 rounded bg-surface-muted font-mono">Esc</kbd> or click <span className="font-medium text-content-secondary">Exit</span> to return.
       </div>
       <div
-        className="fixed inset-0 z-[55] bg-gray-50 dark:bg-obsidian-bg overflow-hidden p-5 flex flex-col"
+        className="fixed inset-0 z-[55] bg-surface-muted overflow-hidden p-5 flex flex-col"
         role="dialog"
         aria-modal="true"
         aria-label="Project board — full screen"
@@ -1081,14 +1081,14 @@ function DragOverlayCard({ task, cardStyle }: { task: any; cardStyle: 'compact' 
   return (
     <div className={cn(
       'w-72 rounded-xl p-3 rotate-2',
-      'bg-white border-2 dark:bg-obsidian-raised',
+      'bg-white border-2 dark:bg-surface-raised',
       'shadow-pop dark:shadow-pop-dark',
       'ring-2 ring-brand-400/60 dark:ring-brand-400/50',
       task.isBlocked
         ? 'border-rose-300 dark:border-rose-500/40'
         : 'border-brand-300 dark:border-brand-500/40',
     )}>
-      <h4 className="text-[13px] font-medium text-gray-900 dark:text-obsidian-fg line-clamp-2 mb-2">{task.title}</h4>
+      <h4 className="text-[13px] font-medium text-content line-clamp-2 mb-2">{task.title}</h4>
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded"
           style={{ backgroundColor: priorityColor + '20', color: priorityColor }}>
@@ -1102,7 +1102,7 @@ function DragOverlayCard({ task, cardStyle }: { task: any; cardStyle: 'compact' 
         {task.dueDate && (
           <span className={cn(
             'text-[10px]',
-            isOverdue(task.dueDate) ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-gray-400 dark:text-obsidian-faded',
+            isOverdue(task.dueDate) ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-content-muted',
           )}>
             {formatDate(task.dueDate)}
           </span>
@@ -1125,8 +1125,8 @@ function ViewToggleButton({
       className={cn(
         'inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-medium transition-colors',
         active
-          ? 'bg-white dark:bg-obsidian-bg text-gray-900 dark:text-obsidian-fg shadow-sm'
-          : 'text-gray-500 dark:text-obsidian-muted hover:text-gray-700 dark:hover:text-obsidian-fg',
+          ? 'bg-surface text-content shadow-sm'
+          : 'text-content-secondary hover:text-content',
       )}
       aria-pressed={active}
       title={`${label} view`}
