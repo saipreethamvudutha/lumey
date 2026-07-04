@@ -13,35 +13,62 @@ export default {
           passion: '#f59e0b', consulting: '#6366f1', social: '#ec4899',
         },
 
-        // Brand — violet/purple. Obsidian's signature accent.
+        // Brand — Lumey cobalt. Sovereign, precise, operational (not purple-AI).
         // Used for: primary buttons, active nav, focus rings, links.
+        //   600 = cobalt #2563EB (primary) · 500 = electric blue #3B82F6
         brand: {
-          50:  '#f5f3ff',
-          100: '#ede9fe',
-          200: '#ddd6fe',
-          300: '#c4b5fd',
-          400: '#a78bfa',
-          500: '#8b5cf6',
-          600: '#7c3aed',
-          700: '#6d28d9',
-          800: '#5b21b6',
-          900: '#4c1d95',
-          950: '#2e1065',
+          50:  '#eff6ff',
+          100: '#dbeafe',
+          200: '#c7d8fe',
+          300: '#a5c0fb',
+          400: '#6ea1f8',
+          500: '#3b82f6', // electric blue
+          600: '#2563eb', // cobalt — primary
+          700: '#1d4ed8',
+          800: '#1e40af',
+          900: '#1e3a8a',
+          950: '#172554',
         },
 
-        // Obsidian dark surfaces — near-neutral, slight warmth.
-        // Use these as the dark-mode building blocks instead of gray-* (which is bluish).
+        // ── Semantic, theme-aware tokens (backed by CSS vars in index.css) ──
+        // Prefer these on new/rebuilt surfaces so a component reads the same in
+        // both themes: bg-app, bg-surface, text-content, border-line, bg-accent…
+        app:      'var(--bg-app)',
+        surface: {
+          DEFAULT: 'var(--bg-surface)',
+          raised:  'var(--bg-surface-raised)',
+          muted:   'var(--bg-surface-muted)',
+        },
+        content: {
+          DEFAULT:   'var(--text-primary)',
+          secondary: 'var(--text-secondary)',
+          muted:     'var(--text-muted)',
+        },
+        line: {
+          DEFAULT: 'var(--border-subtle)',
+          strong:  'var(--border-strong)',
+        },
+        accent: {
+          DEFAULT: 'var(--accent-primary)',
+          strong:  'var(--accent-primary-strong)',
+          soft:    'var(--accent-soft)',
+        },
+        signal:  '#f59e0b', // amber — attention/approval, not an everyday accent
+
+        // Obsidian dark surfaces — cool graphite-navy (enterprise-luxury, not
+        // gamer-neon). Dark-mode building blocks; kept named `obsidian` for
+        // compatibility with the existing dark: variants across the app.
         obsidian: {
-          bg:           '#1e1e1e', // canvas / main content area
-          panel:        '#262626', // cards, popovers, modal sheets
-          raised:       '#2c2c2c', // hover states on panels, dropdowns
-          sunken:       '#181818', // sidebar, deeper recessed regions
-          deep:         '#141414', // page background behind everything
-          border:       '#2f2f2f', // default divider
-          'border-strong': '#3a3a3a', // emphasized divider
-          fg:           '#dcddde', // primary text
-          muted:        '#a3a3a3', // secondary text
-          faded:        '#737373', // tertiary / placeholder
+          bg:           '#111827', // canvas / main content area  (obsidian panel)
+          panel:        '#151d2e', // cards, popovers, modal sheets
+          raised:       '#172033', // hover states on panels, dropdowns
+          sunken:       '#0d1526', // sidebar, deeper recessed regions
+          deep:         '#0b1220', // page background behind everything
+          border:       '#243041', // default divider
+          'border-strong': '#314057', // emphasized divider
+          fg:           '#e5eef9', // primary text  (cool mist)
+          muted:        '#94a3b8', // secondary text
+          faded:        '#64748b', // tertiary / placeholder
         },
 
         success: { 50: '#f0fdf4', 100: '#dcfce7', 500: '#22c55e', 600: '#16a34a', 700: '#15803d' },
@@ -52,8 +79,10 @@ export default {
 
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        // Editorial display — used sparingly for hero/marketing headlines (login,
+        // empty states). Falls back to a serif so it degrades gracefully.
+        display: ['"Instrument Serif"', 'Georgia', 'Times New Roman', 'serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       fontSize: {
         // +1px per tier compared to the original ladder. Team feedback #2:
@@ -80,8 +109,8 @@ export default {
         lift:      '0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.04)',
         pop:       '0 16px 40px -8px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
         innerSoft: 'inset 0 1px 2px 0 rgba(15, 23, 42, 0.04)',
-        focus:     '0 0 0 3px rgba(139, 92, 246, 0.30)',
-        'glow-brand': '0 0 0 1px rgba(139, 92, 246, 0.35), 0 0 24px -4px rgba(139, 92, 246, 0.30)',
+        focus:     '0 0 0 3px rgba(37, 99, 235, 0.28)',
+        'glow-brand': '0 0 0 1px rgba(37, 99, 235, 0.35), 0 0 24px -4px rgba(37, 99, 235, 0.30)',
         // Dark-tuned: subtle inner top highlight + outer drop. Reads on #1e1e1e.
         'soft-dark':  'inset 0 1px 0 0 rgba(255,255,255,0.04), 0 1px 2px 0 rgba(0,0,0,0.4)',
         'lift-dark':  'inset 0 1px 0 0 rgba(255,255,255,0.05), 0 6px 16px -4px rgba(0,0,0,0.5)',
@@ -102,8 +131,8 @@ export default {
         'slide-in-right': { '0%': { opacity: '0', transform: 'translateX(24px)' }, '100%': { opacity: '1', transform: 'translateX(0)' } },
         'shimmer':    { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
         'pulse-glow': {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgba(139, 92, 246, 0.0)' },
-          '50%':      { boxShadow: '0 0 0 6px rgba(139, 92, 246, 0.18)' },
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(37, 99, 235, 0.0)' },
+          '50%':      { boxShadow: '0 0 0 6px rgba(37, 99, 235, 0.18)' },
         },
       },
       animation: {

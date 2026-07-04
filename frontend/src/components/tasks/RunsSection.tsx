@@ -135,11 +135,11 @@ function ApprovalPanel({ taskId, runId }: { taskId: string; runId: string }) {
   if (!pending) return null;
 
   return (
-    <div className="mt-2 rounded-md border border-violet-300/70 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/[0.08] p-2.5">
+    <div className="mt-2 rounded-md border border-blue-300/70 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/[0.08] p-2.5">
       <div className="flex items-start gap-2">
-        <ShieldAlert size={14} className="mt-0.5 shrink-0 text-violet-600 dark:text-violet-400" />
+        <ShieldAlert size={14} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-violet-600 dark:text-violet-400">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-blue-600 dark:text-blue-400">
             Approval needed
           </p>
           <p className="mt-0.5 text-[12px] text-gray-800 dark:text-obsidian-fg">{pending.summary}</p>
@@ -147,7 +147,7 @@ function ApprovalPanel({ taskId, runId }: { taskId: string; runId: string }) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (optional; sent to the agent on reject)"
-            className="mt-2 w-full rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[12px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-violet-400"
+            className="mt-2 w-full rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[12px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
           />
           <div className="mt-1.5 flex justify-end gap-2">
             <Button

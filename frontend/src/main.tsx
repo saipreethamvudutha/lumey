@@ -23,12 +23,13 @@ if (typeof window !== 'undefined') {
   registerSW({ immediate: true });
 }
 
-// Apply dark class synchronously, before first render — prevents the
-// light-mode flash on /login (which renders outside AppShell, where the
-// reactive useEffect lives). Default: dark, matching Obsidian's identity.
+// Apply the theme class synchronously, before first render — prevents a
+// flash on /login (which renders outside AppShell, where the reactive
+// useEffect lives). Default: light — Lumey's primary identity. Dark is a
+// fully-supported opt-in that persists once chosen.
 (() => {
   const stored = localStorage.getItem('darkMode');
-  const isDark = stored !== null ? stored === 'true' : true;
+  const isDark = stored !== null ? stored === 'true' : false;
   document.documentElement.classList.toggle('dark', isDark);
 })();
 

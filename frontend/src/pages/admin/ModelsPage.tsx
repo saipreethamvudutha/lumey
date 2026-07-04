@@ -17,7 +17,7 @@ export function ModelsPage() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       <header className="mb-1 flex items-center gap-2">
-        <Cpu size={20} className="text-violet-500" />
+        <Cpu size={20} className="text-blue-500" />
         <h1 className="text-xl font-semibold text-gray-900 dark:text-obsidian-fg">Models</h1>
       </header>
       <p className="mb-5 text-[13px] text-gray-500 dark:text-obsidian-muted">
@@ -63,7 +63,7 @@ function ProviderCard({ provider }: { provider: ModelProvider }) {
       )}
     >
       <div className="flex items-start gap-3">
-        <span className={cn('mt-0.5 rounded-md p-1.5', provider.configured ? 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300' : 'bg-gray-100 text-gray-400 dark:bg-white/5 dark:text-obsidian-muted')}>
+        <span className={cn('mt-0.5 rounded-md p-1.5', provider.configured ? 'bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300' : 'bg-gray-100 text-gray-400 dark:bg-white/5 dark:text-obsidian-muted')}>
           <Icon size={16} />
         </span>
         <div className="min-w-0 flex-1">

@@ -21,7 +21,7 @@ export function InboxPage() {
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
       <header className="mb-5">
         <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900 dark:text-obsidian-fg">
-          <InboxIcon size={20} className="text-violet-500" />
+          <InboxIcon size={20} className="text-blue-500" />
           Inbox
         </h1>
         <p className="mt-1 text-[13px] text-gray-500 dark:text-obsidian-muted">
@@ -69,7 +69,7 @@ function InboxCard({ item }: { item: InboxItem }) {
   const isClarification = item.kind === 'clarification';
   const accent = isClarification
     ? 'border-amber-300/70 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/[0.06]'
-    : 'border-violet-300/70 dark:border-violet-500/30 bg-violet-50/60 dark:bg-violet-500/[0.06]';
+    : 'border-blue-300/70 dark:border-blue-500/30 bg-blue-50/60 dark:bg-blue-500/[0.06]';
 
   return (
     <div className={`rounded-lg border ${accent} p-4`}>
@@ -77,7 +77,7 @@ function InboxCard({ item }: { item: InboxItem }) {
         {isClarification ? (
           <MessageCircleQuestion size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
         ) : (
-          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-violet-600 dark:text-violet-400" />
+          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
         )}
         <div className="min-w-0 flex-1">
           {/* Context: project · task number · title (clickable) */}
@@ -90,7 +90,7 @@ function InboxCard({ item }: { item: InboxItem }) {
           </div>
           <Link
             to={`/projects/${item.projectId}/tasks/${item.taskId}`}
-            className="group mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-gray-900 dark:text-obsidian-fg hover:text-violet-600 dark:hover:text-violet-400"
+            className="group mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-gray-900 dark:text-obsidian-fg hover:text-blue-600 dark:hover:text-blue-400"
           >
             {item.taskTitle}
             <ArrowRight size={12} className="opacity-0 transition group-hover:opacity-100" />
@@ -126,7 +126,7 @@ function InboxCard({ item }: { item: InboxItem }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Reason (optional; sent to the agent on reject)"
-                className="w-full rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[13px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-violet-400"
+                className="w-full rounded border border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-base px-2 py-1.5 text-[13px] text-gray-800 dark:text-obsidian-fg placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
               />
               <div className="mt-1.5 flex justify-end gap-2">
                 <Button

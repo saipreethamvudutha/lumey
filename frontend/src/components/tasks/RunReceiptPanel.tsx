@@ -65,7 +65,7 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
               href={work.pullRequest.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-1 inline-flex items-center gap-0.5 text-violet-600 hover:underline dark:text-violet-400"
+              className="ml-1 inline-flex items-center gap-0.5 text-blue-600 hover:underline dark:text-blue-400"
             >
               <GitPullRequest size={11} /> {work.pullRequest.number ? `PR #${work.pullRequest.number}` : 'PR'}
             </a>

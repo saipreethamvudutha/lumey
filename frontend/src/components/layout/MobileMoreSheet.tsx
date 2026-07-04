@@ -74,7 +74,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
   const handleLogout = async () => {
     const ok = await confirm({
       title: 'Sign out?',
-      body: 'You will need to sign in again to access the Command Center.',
+      body: 'You will need to sign in again to access Lumey.',
       confirmLabel: 'Sign out',
       cancelLabel: 'Stay signed in',
       tone: 'brand',

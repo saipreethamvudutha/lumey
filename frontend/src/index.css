@@ -3,6 +3,48 @@
 @tailwind utilities;
 
 /* ────────────────────────────────────────────────────────────────────
+   SEMANTIC DESIGN TOKENS  —  the single source of truth for both themes.
+   Light is the primary identity (`:root`); `.dark` is a first-class,
+   deliberately-designed navy theme (not an auto-inversion). New / rebuilt
+   surfaces consume these via Tailwind (bg-app, bg-surface, text-content,
+   border-line, bg-accent…) so a component reads the same in either theme.
+   ──────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Surfaces — cloud white canvas, white cards */
+  --bg-app:            #f8fafc; /* cloud white */
+  --bg-surface:        #ffffff;
+  --bg-surface-raised: #ffffff;
+  --bg-surface-muted:  #f1f5f9;
+  /* Text — graphite → slate ladder */
+  --text-primary:      #0f172a; /* graphite */
+  --text-secondary:    #475569; /* slate */
+  --text-muted:        #94a3b8;
+  /* Lines */
+  --border-subtle:     #e6eaf1;
+  --border-strong:     #cbd5e1;
+  /* Accent — Lumey cobalt */
+  --accent-primary:        #2563eb;
+  --accent-primary-strong: #1d4ed8;
+  --accent-soft:           #eff6ff;
+}
+
+.dark {
+  --bg-app:            #0b1220; /* obsidian deep */
+  --bg-surface:        #111827;
+  --bg-surface-raised: #172033;
+  --bg-surface-muted:  #0d1526;
+  --text-primary:      #e5eef9; /* cool mist */
+  --text-secondary:    #94a3b8;
+  --text-muted:        #64748b;
+  --border-subtle:     #243041;
+  --border-strong:     #314057;
+  --accent-primary:        #3b82f6; /* electric blue reads brighter on navy */
+  --accent-primary-strong: #60a5fa;
+  --accent-soft:           #172033;
+}
+
+/* ────────────────────────────────────────────────────────────────────
    FOUNDATIONS
    ──────────────────────────────────────────────────────────────────── */
 
@@ -15,33 +57,31 @@ html {
 }
 
 body {
-  @apply text-gray-900;
+  color: var(--text-primary);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 16px; /* synced with tailwind.config base — team feedback #2 */
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11'; /* Inter alternates */
-  background-color: #fafbfc;
+  background-color: var(--bg-app);
 }
 
-.dark body, html.dark body {
-  background-color: #141414; /* obsidian.deep — page canvas */
-  color: #dcddde;            /* obsidian.fg — primary text */
-}
-
-/* Focus ring — violet, soft glow. Visible without being aggressive. */
+/* Focus ring — cobalt, soft glow. Visible without being aggressive. */
 *:focus-visible {
   @apply outline-none;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.32);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.32);
   transition: box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   border-radius: inherit;
 }
+.dark *:focus-visible {
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.40);
+}
 
 ::selection {
-  background-color: #ddd6fe; /* brand-200 */
-  color: #4c1d95;            /* brand-900 */
+  background-color: #dbeafe; /* brand-100 (mist) */
+  color: #1e3a8a;            /* brand-900 */
 }
 .dark ::selection {
-  background-color: rgba(109, 40, 217, 0.6); /* brand-700/60 */
-  color: #f5f3ff;             /* brand-50 */
+  background-color: rgba(37, 99, 235, 0.55); /* cobalt/55 */
+  color: #eff6ff;             /* brand-50 */
 }
 
 /* Scrollbar — near-invisible until hover. Obsidian-style. */
@@ -94,15 +134,15 @@ main { animation: pageIn 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
   .dark input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
   .dark textarea,
   .dark select {
-    color: #dcddde;             /* obsidian text */
-    background-color: #262626;  /* obsidian panel */
-    border-color: #2f2f2f;      /* obsidian border */
+    color: #e5eef9;             /* cool mist text */
+    background-color: #151d2e;  /* obsidian panel */
+    border-color: #243041;      /* obsidian border */
   }
   .dark input:focus,
   .dark textarea:focus,
   .dark select:focus {
-    background-color: #2c2c2c;  /* obsidian raised */
-    border-color: #6d28d9;      /* brand-700 */
+    background-color: #172033;  /* obsidian raised */
+    border-color: #3b82f6;      /* electric blue */
   }
 }
 
@@ -110,18 +150,18 @@ input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
-  -webkit-text-fill-color: rgb(17 24 39);
+  -webkit-text-fill-color: rgb(15 23 42);
   -webkit-box-shadow: 0 0 0 1000px white inset;
-  caret-color: rgb(17 24 39);
+  caret-color: rgb(15 23 42);
   transition: background-color 5000s ease-in-out 0s;
 }
 .dark input:-webkit-autofill,
 .dark input:-webkit-autofill:hover,
 .dark input:-webkit-autofill:focus,
 .dark input:-webkit-autofill:active {
-  -webkit-text-fill-color: #dcddde;
-  -webkit-box-shadow: 0 0 0 1000px #262626 inset;
-  caret-color: #dcddde;
+  -webkit-text-fill-color: #e5eef9;
+  -webkit-box-shadow: 0 0 0 1000px #151d2e inset;
+  caret-color: #e5eef9;
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -144,26 +184,28 @@ input:-webkit-autofill:active {
 }
 
 /* ────────────────────────────────────────────────────────────────────
-   DARK MODE BLANKET OVERRIDES — coverage for pages still on legacy classes.
-   Long-term goal: replace these with proper dark: variants everywhere.
-   Tuned to Obsidian palette (#1e1e1e canvas, #262626 panel).
+   DARK MODE BLANKET OVERRIDES — a safety net for surfaces not yet migrated
+   to semantic tokens / `dark:` variants. Tuned to the Obsidian navy palette
+   (#0b1220 canvas, #111827 panel). Progressive migration to bg-surface /
+   text-content retires these per-surface; they keep un-touched pages correct
+   in the meantime, so nothing renders white-on-white in dark mode.
    ──────────────────────────────────────────────────────────────────── */
 
-.dark .bg-white         { background-color: #262626; }   /* panel */
-.dark .bg-gray-50       { background-color: #1e1e1e; }   /* canvas */
-.dark .bg-gray-100      { background-color: #2c2c2c; }   /* raised */
-.dark .border-gray-200  { border-color: #2f2f2f; }
-.dark .border-gray-100  { border-color: #2a2a2a; }
-.dark .border-gray-300  { border-color: #3a3a3a; }
-.dark .text-gray-900    { color: #ececec; }
-.dark .text-gray-800    { color: #dcddde; }
-.dark .text-gray-700    { color: #c8c8c8; }
-.dark .text-gray-600    { color: #a3a3a3; }
-.dark .text-gray-500    { color: #999999; }
-.dark .text-gray-400    { color: #737373; }
-.dark .text-gray-300    { color: #5a5a5a; }
-.dark .hover\:bg-gray-50:hover  { background-color: #2c2c2c; }
-.dark .hover\:bg-gray-100:hover { background-color: #2c2c2c; }
+.dark .bg-white         { background-color: #111827; }   /* panel */
+.dark .bg-gray-50       { background-color: #0d1526; }   /* canvas */
+.dark .bg-gray-100      { background-color: #172033; }   /* raised */
+.dark .border-gray-200  { border-color: #243041; }
+.dark .border-gray-100  { border-color: #1c2637; }
+.dark .border-gray-300  { border-color: #314057; }
+.dark .text-gray-900    { color: #f1f6fc; }
+.dark .text-gray-800    { color: #e5eef9; }
+.dark .text-gray-700    { color: #cbd7e6; }
+.dark .text-gray-600    { color: #94a3b8; }
+.dark .text-gray-500    { color: #8798ac; }
+.dark .text-gray-400    { color: #64748b; }
+.dark .text-gray-300    { color: #55647a; }
+.dark .hover\:bg-gray-50:hover  { background-color: #172033; }
+.dark .hover\:bg-gray-100:hover { background-color: #172033; }
 
 /* ────────────────────────────────────────────────────────────────────
    MOTION UTILITIES
@@ -220,14 +262,36 @@ input:-webkit-autofill:active {
    SEMANTIC SURFACE CLASSES — readable shorthand for Obsidian layers
    ──────────────────────────────────────────────────────────────────── */
 
-/* Use on cards/panels that want the canonical "raised surface" treatment */
-.surface         { background-color: #ffffff; border: 1px solid #e5e7eb; }
-.surface-raised  { background-color: #ffffff; border: 1px solid #e5e7eb; }
-.surface-sunken  { background-color: #f9fafb; border: 1px solid #e5e7eb; }
-.dark .surface         { background-color: #262626; border-color: #2f2f2f; }
-.dark .surface-raised  { background-color: #2c2c2c; border-color: #3a3a3a; }
-.dark .surface-sunken  { background-color: #181818; border-color: #2f2f2f; }
+/* Use on cards/panels that want the canonical "raised surface" treatment.
+   These read from the semantic tokens so they track the theme automatically. */
+.surface         { background-color: var(--bg-surface); border: 1px solid var(--border-subtle); }
+.surface-raised  { background-color: var(--bg-surface-raised); border: 1px solid var(--border-subtle); }
+.surface-sunken  { background-color: var(--bg-surface-muted); border: 1px solid var(--border-subtle); }
 
 /* Subtle horizontal divider (replaces border-t/border-b for "in-card" splits) */
-.divider       { border-top: 1px solid #f3f4f6; }
-.dark .divider { border-top-color: #2f2f2f; }
+.divider       { border-top: 1px solid var(--border-subtle); }
+
+/* ────────────────────────────────────────────────────────────────────
+   BRAND UTILITIES
+   ──────────────────────────────────────────────────────────────────── */
+
+/* The Lumey cobalt gradient — used on the mark, primary CTAs, active rails. */
+.brand-gradient {
+  background-image: linear-gradient(135deg, #3b82f6 0%, #2563eb 55%, #1d4ed8 100%);
+}
+/* Editorial serif number/heading treatment for hero surfaces. */
+.font-display { font-feature-settings: 'liga' 1, 'dlig' 1; }
+
+/* Ambient login/hero backdrop — soft cobalt aurora on the app canvas. */
+.brand-aurora {
+  background:
+    radial-gradient(60% 55% at 18% 12%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0) 60%),
+    radial-gradient(50% 50% at 88% 8%, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0) 55%),
+    radial-gradient(70% 60% at 75% 95%, rgba(37, 99, 235, 0.10) 0%, rgba(37, 99, 235, 0) 60%);
+}
+.dark .brand-aurora {
+  background:
+    radial-gradient(60% 55% at 18% 12%, rgba(59, 130, 246, 0.20) 0%, rgba(59, 130, 246, 0) 60%),
+    radial-gradient(50% 50% at 88% 8%, rgba(37, 99, 235, 0.18) 0%, rgba(37, 99, 235, 0) 55%),
+    radial-gradient(70% 60% at 75% 95%, rgba(37, 99, 235, 0.16) 0%, rgba(37, 99, 235, 0) 60%);
+}

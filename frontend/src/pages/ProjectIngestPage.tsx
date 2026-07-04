@@ -342,7 +342,7 @@ function ParseModeCard({
         'text-left rounded-xl border p-3 transition-colors',
         selected
           ? accent
-            ? 'border-violet-400 bg-violet-50/60 ring-1 ring-violet-300 dark:border-violet-400/60 dark:bg-violet-500/[0.08] dark:ring-violet-500/30'
+            ? 'border-blue-400 bg-blue-50/60 ring-1 ring-blue-300 dark:border-blue-400/60 dark:bg-blue-500/[0.08] dark:ring-blue-500/30'
             : 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-300 dark:border-brand-400/60 dark:bg-brand-500/[0.08] dark:ring-brand-500/30'
           : 'border-gray-200 bg-white hover:border-gray-300 dark:border-obsidian-border dark:bg-obsidian-panel dark:hover:border-obsidian-faded',
       )}
@@ -353,7 +353,7 @@ function ParseModeCard({
             'inline-flex items-center justify-center w-6 h-6 rounded-md',
             selected
               ? accent
-                ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
+                ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
                 : 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
               : 'bg-gray-100 text-gray-500 dark:bg-obsidian-sunken dark:text-obsidian-muted',
           )}
@@ -406,7 +406,7 @@ function PreviewPanel({
       {/* Parse-meta badge — only shows for Smart Parse, with model + cost.
           Regex parsing is free + instant so a meta strip would be noise. */}
       {parseMeta?.mode === 'llm' && (
-        <div className="flex flex-wrap items-center gap-2 text-[11px] rounded-lg px-3 py-2 bg-violet-50 border border-violet-200 text-violet-800 dark:bg-violet-500/[0.08] dark:border-violet-500/30 dark:text-violet-200">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] rounded-lg px-3 py-2 bg-blue-50 border border-blue-200 text-blue-800 dark:bg-blue-500/[0.08] dark:border-blue-500/30 dark:text-blue-200">
           <Brain size={13} className="shrink-0" />
           <span><strong>Smart Parse</strong>{parseMeta.model ? ` (${parseMeta.model})` : ''}</span>
           {typeof parseMeta.durationMs === 'number' && (

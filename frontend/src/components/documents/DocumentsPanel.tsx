@@ -36,7 +36,7 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
   const handleDelete = async (doc: ProjectDocument) => {
     const ok = await confirm({
       title: `Delete "${doc.title}"?`,
-      body: 'The document is removed from this project. The team will no longer see it on Command Center, and AI agents will lose access to it on the next task.',
+      body: 'The document is removed from this project. The team will no longer see it in Lumey, and AI agents will lose access to it on the next task.',
       confirmLabel: 'Delete',
       tone: 'danger',
     });
@@ -201,7 +201,7 @@ function EmptyState({ canUpload, onUpload }: { canUpload: boolean; onUpload: () 
       </div>
       <p className="text-sm font-medium text-gray-900 dark:text-obsidian-fg">No documents yet</p>
       <p className="mt-1.5 text-[12px] text-gray-500 dark:text-obsidian-muted max-w-md mx-auto leading-relaxed">
-        Upload specs, designs, contracts, runbooks, or any other project context here. The team will see them on Command Center, and AI agents working on this project can read them as they pick up tasks.
+        Upload specs, designs, contracts, runbooks, or any other project context here. The team will see them in Lumey, and AI agents working on this project can read them as they pick up tasks.
       </p>
       {canUpload && (
         <div className="mt-4">

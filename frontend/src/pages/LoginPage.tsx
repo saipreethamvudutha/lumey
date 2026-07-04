@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui';
+import { LumeyMark } from '@/components/brand';
 import { cn } from '@/lib/cn';
 
 export function LoginPage() {
@@ -26,39 +27,68 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gray-50 dark:bg-obsidian-deep px-4 py-10 overflow-hidden">
-      {/* Subtle violet ambient glows — top-left and bottom-right.
-          They give the page depth without distracting from the form. */}
-      <div className="pointer-events-none absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-brand-500/15 dark:bg-brand-500/[0.18] blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 w-[28rem] h-[28rem] rounded-full bg-fuchsia-500/10 dark:bg-fuchsia-500/[0.10] blur-3xl" />
-      {/* Grid texture — barely-there in dark, invisible in light */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)',
-          backgroundSize: '32px 32px',
-        }}
-      />
+    <div className="relative min-h-screen grid lg:grid-cols-2 bg-app overflow-hidden">
+      {/* Ambient cobalt aurora across the whole page. */}
+      <div className="brand-aurora pointer-events-none absolute inset-0" />
 
+      {/* ── Left: brand narrative (desktop) ─────────────────────────────── */}
+      <div className="relative hidden lg:flex flex-col justify-between px-14 py-12 border-r border-line/70">
+        <div className="flex items-center gap-2.5">
+          <LumeyMark size={34} />
+          <span className="flex flex-col leading-none">
+            <span className="text-[19px] font-semibold tracking-[-0.01em] text-content">Lumey</span>
+            <span className="text-[11px] font-medium text-content-muted">by <span className="text-accent">Exargen</span></span>
+          </span>
+        </div>
+
+        <div className="max-w-md">
+          <h2 className="font-display text-[46px] leading-[1.05] text-content">
+            AI operations.<br />Autonomous delivery.<br />
+            <span className="text-accent">Sovereign by design.</span>
+          </h2>
+          <p className="mt-5 text-[15px] leading-relaxed text-content-secondary">
+            Plan, build, verify, and ship with governed AI agents — on your models,
+            in your workspaces, under your approvals.
+          </p>
+          <ul className="mt-8 space-y-3">
+            {[
+              { icon: ShieldCheck, text: 'Human approvals, tamper-evident receipts, and full audit trails' },
+              { icon: GitBranch, text: 'GitHub & SDLC transparency — every commit, PR, and check' },
+              { icon: Cpu, text: 'Local, self-hosted, or frontier models — routed sovereign-first' },
+            ].map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-start gap-3 text-[13.5px] text-content-secondary">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
+                  <Icon size={14} />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="text-xs text-content-muted">© {new Date().getFullYear()} Exargen · Secured & operated by Exargen</p>
+      </div>
+
+      {/* ── Right: sign-in ──────────────────────────────────────────────── */}
+      <div className="relative flex items-center justify-center px-4 py-10">
       <div className="relative w-full max-w-md animate-fade-in-up">
-        {/* Brand mark + heading */}
-        <div className="text-center mb-7">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl overflow-hidden ring-1 ring-black/5 dark:ring-white/10 shadow-lift dark:shadow-lift-dark mb-4 bg-brand-600 text-white text-2xl font-bold">
-            L
+        {/* Compact brand header (mobile shows the mark; desktop leans on the left panel) */}
+        <div className="mb-7 text-center lg:text-left">
+          <div className="mb-5 inline-flex lg:hidden">
+            <LumeyMark size={40} />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg">
+          <h1 className="text-[26px] font-semibold tracking-tight text-content">
             Welcome back
           </h1>
-          <p className="text-sm text-gray-500 dark:text-obsidian-muted mt-1.5">
-            Sign in to your Command Center
+          <p className="mt-1.5 text-sm text-content-secondary">
+            Sign in to your Lumey workspace
           </p>
         </div>
 
         {/* Card */}
         <div className={cn(
           'rounded-2xl p-7',
-          'bg-white border border-gray-200 dark:bg-obsidian-panel dark:border-obsidian-border',
+          'bg-surface border border-line',
           'shadow-lift dark:shadow-pop-dark',
         )}>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -116,9 +146,10 @@ export function LoginPage() {
         </div>
 
         {/* Footer */}
-        <p className="mt-6 text-center text-xs text-gray-400 dark:text-obsidian-faded">
+        <p className="mt-6 text-center text-xs text-content-muted">
           Trouble signing in? Contact your workspace admin.
         </p>
+      </div>
       </div>
     </div>
   );

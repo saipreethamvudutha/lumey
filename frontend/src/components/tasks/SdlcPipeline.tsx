@@ -90,7 +90,7 @@ function Connector() {
 
 const PR_STYLE: Record<RunPullRequest['state'], { label: string; dot: string; text: string; Icon: typeof GitPullRequest }> = {
   OPEN: { label: 'open', dot: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', Icon: GitPullRequest },
-  MERGED: { label: 'merged', dot: 'bg-violet-500', text: 'text-violet-600 dark:text-violet-400', Icon: GitMerge },
+  MERGED: { label: 'merged', dot: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', Icon: GitMerge },
   CLOSED: { label: 'closed', dot: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400', Icon: GitPullRequest },
 };
 

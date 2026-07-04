@@ -36,7 +36,7 @@ export function FleetPage() {
     <div className="mx-auto w-full max-w-4xl px-4 py-6">
       <header className="mb-1 flex items-center justify-between gap-2">
         <span className="flex items-center gap-2">
-          <Radio size={20} className="text-violet-500" />
+          <Radio size={20} className="text-blue-500" />
           <h1 className="text-xl font-semibold text-gray-900 dark:text-obsidian-fg">Fleet</h1>
         </span>
         <Button variant="secondary" size="xs" leadingIcon={<Download size={12} />} loading={exporting} onClick={exportAudit}>
@@ -85,7 +85,7 @@ export function FleetPage() {
               <tbody>
                 {overview.agents.map((a) => (
                   <tr key={a.agentId} className="border-t border-gray-100 dark:border-obsidian-border">
-                    <Td><span className="inline-flex items-center gap-1.5 font-medium text-gray-800 dark:text-obsidian-fg"><Bot size={12} className="text-violet-500" />{a.name}</span></Td>
+                    <Td><span className="inline-flex items-center gap-1.5 font-medium text-gray-800 dark:text-obsidian-fg"><Bot size={12} className="text-blue-500" />{a.name}</span></Td>
                     <Td right>{a.runs}</Td>
                     <Td right>{a.active > 0 ? <span className="text-blue-600 dark:text-blue-400">{a.active}</span> : '—'}</Td>
                     <Td right>{a.failed > 0 ? <span className="text-rose-600 dark:text-rose-400">{a.failed}</span> : '—'}</Td>
@@ -130,7 +130,7 @@ export function FleetPage() {
                       </span>
                     </Td>
                     <Td>
-                      <Link to={`/projects/${r.task.projectId}/tasks/${r.task.id}`} className="group inline-flex items-center gap-1 text-gray-800 hover:text-violet-600 dark:text-obsidian-fg dark:hover:text-violet-400">
+                      <Link to={`/projects/${r.task.projectId}/tasks/${r.task.id}`} className="group inline-flex items-center gap-1 text-gray-800 hover:text-blue-600 dark:text-obsidian-fg dark:hover:text-blue-400">
                         <span className="max-w-[180px] truncate">{r.task.title}</span>
                         <ArrowRight size={11} className="opacity-0 transition group-hover:opacity-100" />
                       </Link>
@@ -152,7 +152,7 @@ export function FleetPage() {
 
 function Stat({ icon, label, value, accent, loading }: { icon: React.ReactNode; label: string; value: number; accent?: 'violet'; loading?: boolean }) {
   return (
-    <div className={cn('rounded-lg border p-3', accent === 'violet' ? 'border-violet-200 dark:border-violet-500/30 bg-violet-50/50 dark:bg-violet-500/[0.06]' : 'border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised')}>
+    <div className={cn('rounded-lg border p-3', accent === 'violet' ? 'border-blue-200 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/[0.06]' : 'border-gray-200 dark:border-obsidian-border bg-white dark:bg-obsidian-raised')}>
       <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-obsidian-muted">{icon}{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-obsidian-fg">{loading ? '—' : value.toLocaleString()}</p>
     </div>

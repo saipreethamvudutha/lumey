@@ -688,7 +688,7 @@ function ActivityEventRow({
           {/* Immutable audit attribution — an agent-driven action is flagged. */}
           {event.actorType === 'AGENT' && (
             <span
-              className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-px align-middle text-[10px] font-medium text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
+              className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-blue-100 px-1.5 py-px align-middle text-[10px] font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
               title="Performed by an AI agent"
             >
               <Bot size={10} /> agent

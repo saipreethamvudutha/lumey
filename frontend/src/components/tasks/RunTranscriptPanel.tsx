@@ -52,7 +52,7 @@ function TranscriptCard({ transcript, open, onToggle }: { transcript: RunTranscr
 const ROLE: Record<TranscriptMessage['role'], { label: string; Icon: typeof User; cls: string }> = {
   system: { label: 'system', Icon: Cog, cls: 'text-gray-400 dark:text-obsidian-muted' },
   user: { label: 'user', Icon: User, cls: 'text-sky-600 dark:text-sky-400' },
-  assistant: { label: 'assistant', Icon: Bot, cls: 'text-violet-600 dark:text-violet-400' },
+  assistant: { label: 'assistant', Icon: Bot, cls: 'text-blue-600 dark:text-blue-400' },
   tool: { label: 'tool', Icon: Wrench, cls: 'text-amber-600 dark:text-amber-400' },
 };
 

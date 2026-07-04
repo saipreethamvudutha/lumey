@@ -5,6 +5,7 @@ import { useUIStore } from '@/stores/uiStore';
 import { cn } from '@/lib/cn';
 import { SIDEBAR_NAV } from '@/lib/constants';
 import { Tooltip, useConfirm, UserAvatar } from '@/components/ui';
+import { LumeyMark } from '@/components/brand';
 import { ROLE_LABELS } from '@exargen/shared';
 import { UserRole } from '@exargen/shared';
 
@@ -42,12 +43,12 @@ export function Sidebar() {
   const handleLogout = async () => {
     if (await confirm({
       title: 'Sign out?',
-      body: 'You will need to sign in again to access the Command Center.',
+      body: 'You will need to sign in again to access Lumey.',
       confirmLabel: 'Sign out',
       cancelLabel: 'Stay signed in',
-      // Brand tone (purple) — signing out is a routine confirmation, not
-      // a danger or warning. Team feedback #1: the orange/amber accent
-      // looked alarming for what's basically "see you tomorrow".
+      // Brand tone (cobalt) — signing out is a routine confirmation, not a
+      // danger. Team feedback #1: the amber accent looked alarming for what's
+      // basically "see you tomorrow".
       tone: 'brand',
     })) {
       clearAuth();
@@ -73,10 +74,13 @@ export function Sidebar() {
         {sidebarOpen ? (
           <>
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg overflow-hidden ring-1 ring-black/5 dark:ring-white/10 shrink-0 flex items-center justify-center bg-brand-600 text-white text-[13px] font-bold">
-                L
-              </div>
-              <span className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-obsidian-fg truncate">Lumey</span>
+              <LumeyMark size={28} />
+              <span className="flex flex-col min-w-0 leading-none">
+                <span className="text-[15px] font-semibold tracking-[-0.01em] text-gray-900 dark:text-obsidian-fg truncate">Lumey</span>
+                <span className="text-[10px] font-medium tracking-tight text-gray-400 dark:text-obsidian-faded truncate">
+                  by <span className="text-brand-600 dark:text-brand-400">Exargen</span>
+                </span>
+              </span>
             </div>
             <Tooltip content="Collapse sidebar" side="right">
               <button
@@ -92,11 +96,11 @@ export function Sidebar() {
           <Tooltip content="Expand sidebar" side="right">
             <button
               onClick={toggleSidebar}
-              className="w-9 h-9 rounded-lg overflow-hidden ring-1 ring-black/5 dark:ring-white/10 group relative flex items-center justify-center bg-brand-600 text-white text-[15px] font-bold"
+              className="group relative flex h-9 w-9 items-center justify-center rounded-lg"
               aria-label="Expand sidebar"
             >
-              <span className="transition-opacity group-hover:opacity-40">L</span>
-              <ChevronRight size={14} className="absolute inset-0 m-auto text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+              <LumeyMark size={30} className="transition-opacity group-hover:opacity-30" />
+              <ChevronRight size={15} className="absolute inset-0 m-auto text-brand-600 dark:text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity" />
             </button>
           </Tooltip>
         )}
