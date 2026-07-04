@@ -1,13 +1,42 @@
 import { useState, useRef, useEffect } from 'react';
-import { Moon, Sun, Search, LogOut, UserCircle, ChevronDown } from 'lucide-react';
+import { Moon, Sun, Search, LogOut, UserCircle, ChevronDown, Radio } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
+import { useFleetOverview } from '@/hooks/useFleet';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Tooltip, UserAvatar, useConfirm } from '@/components/ui';
 import { ROLE_LABELS, UserRole } from '@exargen/shared';
 import { cn } from '@/lib/cn';
 import { Z } from '@/lib/zIndex';
+
+/**
+ * Global fleet status — the always-on "AI operations cockpit" cue. Shows the
+ * number of agent runs currently in flight (polled ~10s) with a live pulse, and
+ * jumps to the Fleet console. Mounted only for staff, so clients never poll it.
+ */
+function FleetStatusPill() {
+  const { data } = useFleetOverview();
+  const navigate = useNavigate();
+  const active = data?.totals.active ?? 0;
+  return (
+    <Tooltip content="Agent fleet — runs in flight" side="bottom">
+      <button
+        onClick={() => navigate('/fleet')}
+        className={cn(
+          'hidden sm:inline-flex items-center gap-1.5 h-8 rounded-md px-2.5 text-[12px] font-medium transition-colors',
+          active > 0
+            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/12 dark:text-brand-300'
+            : 'text-gray-500 hover:bg-gray-100 dark:text-obsidian-muted dark:hover:bg-obsidian-panel',
+        )}
+        aria-label="Agent fleet status"
+      >
+        <Radio size={13} className={active > 0 ? 'animate-pulse' : ''} />
+        {active > 0 ? <span>{active} active</span> : <span className="hidden lg:inline">Fleet idle</span>}
+      </button>
+    </Tooltip>
+  );
+}
 
 export function TopBar() {
   const user = useAuthStore((s) => s.user);
@@ -86,6 +115,7 @@ export function TopBar() {
 
       {/* Right actions */}
       <div className="flex items-center gap-1 shrink-0">
+        {user && user.role !== UserRole.CLIENT && <FleetStatusPill />}
         <Tooltip content={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} side="bottom">
           <button
             onClick={toggleDarkMode}
