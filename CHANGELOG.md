@@ -1,4 +1,4 @@
-# Changelog — Lumey (Command Center v2.0)
+# Changelog — Lumey by Exargen
 
 An enterprise-grade, modular, **agentic** software-engineering platform: AI agents
 pick up kanban tasks, write & test code, open PRs, and tag humans for review —

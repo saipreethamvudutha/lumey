@@ -1,6 +1,6 @@
 # Lumey — Product Status
 
-**Lumey (Command Center v2.0)** is an enterprise-grade, modular, **agentic
+**Lumey by Exargen** is an enterprise-grade, modular, **agentic
 software-engineering platform**: AI agents pick up kanban tasks, write & test
 code, open pull requests, and tag humans for review — running entirely on a
 team's **own local models**, with a built-from-scratch runtime and SDK and **no
@@ -189,7 +189,7 @@ Illustrated deep-dives:
 
 - **Monorepo** (npm workspaces): `shared` · `sdk` · `backend` · `frontend`.
 - **Backend:** TypeScript (strict), Express, Prisma + PostgreSQL (34 models),
-  Vitest. **Frontend:** React + Vite + Tailwind (obsidian dark theme).
+  Vitest. **Frontend:** React + Vite + Tailwind (cobalt light + navy dark theme).
 - **SDK:** TypeScript core (zod) + generated Python (`urllib`, dependency-free).
 - **Models:** local via Ollama (`qwen2.5-coder:7b`, `nomic-embed-text`, …).
 - **Repo:** `Exargen-AI/lumey` (private), `~/LUMEY/lumey`.

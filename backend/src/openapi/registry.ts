@@ -124,10 +124,10 @@ export function buildOpenApiDocument() {
   return generator.generateDocument({
     openapi: '3.0.0',
     info: {
-      title: 'Exargen Command Center API',
+      title: 'Lumey by Exargen API',
       version: '1.0.0',
       description: [
-        'REST API for the Exargen Command Center platform.',
+        'REST API for the Lumey by Exargen platform.',
         '',
         '## Layers',
         '',

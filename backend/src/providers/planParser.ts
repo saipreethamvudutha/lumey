@@ -164,7 +164,7 @@ const PLAN_JSON_SCHEMA = {
  *  prompt below ~4500 tokens would silently disable caching and roughly
  *  double the per-parse input cost. If you need to trim, verify caching
  *  still kicks in via `scripts/smoke-smart-parse.ts`. */
-const SYSTEM_PROMPT = `You convert markdown project plans into structured Epic / Sprint / Task trees for a project-management tool called "Command Center". The tree you produce will be committed to a Postgres database, displayed on a Kanban board, and tracked through completion — so accuracy matters more than fluency.
+const SYSTEM_PROMPT = `You convert markdown project plans into structured Epic / Sprint / Task trees for an agentic delivery platform called "Lumey". The tree you produce will be committed to a Postgres database, displayed on a Kanban board, and tracked through completion — so accuracy matters more than fluency.
 
 # How the tree is shaped
 

@@ -1,8 +1,8 @@
-# Exargen Command Center — Product Documentation
+# Lumey by Exargen — Product Documentation
 
 ## Overview
 
-Exargen Command Center is an enterprise-grade internal project management and productivity platform built for tracking development progress across multiple projects. It replaces daily standup meetings, status update calls, and scattered communication tools with a single unified platform.
+Lumey by Exargen is an enterprise-grade internal project management and productivity platform built for tracking development progress across multiple projects. It replaces daily standup meetings, status update calls, and scattered communication tools with a single unified platform.
 
 **Tech Stack:** React 18 + Vite + Tailwind CSS (frontend) | Express + Prisma + PostgreSQL (backend) | TypeScript throughout
 
@@ -75,7 +75,7 @@ exargen-command-center/
 ### Super Admin / Admin
 | Feature | Route | Description |
 |---------|-------|-------------|
-| Command Center Dashboard | `/dashboard` | Blockers, EOD status, project health, at-risk projects |
+| Portfolio Dashboard | `/dashboard` | Blockers, EOD status, project health, at-risk projects |
 | Projects | `/projects` | CRUD with category/phase/health filters |
 | Project Detail | `/projects/:id` | 5 tabs: Board, Sprints, Timeline, Decisions, Analytics |
 | Standup View | `/standup` | Daily team updates — replaces standup meetings |
@@ -178,7 +178,7 @@ One component renders tasks consistently everywhere:
 - Displayed as fire badge on engineer dashboard
 - Motivational messages based on performance trend
 
-### Engineer Dashboard (Obsidian-inspired)
+### Engineer Dashboard
 - **Split-view:** Active tasks (left) ↔ Completed (right)
 - **Drag to complete:** Move task from Active to Done zone
 - **Compact stats:** Tasks this week, velocity, daily sparkline
@@ -475,10 +475,10 @@ npm run dev:frontend           # Terminal 2
 | `cd18fda` | Sprint frontend — board UI, unified task card, task detail enhancements |
 | `005e28a` | Sprint/Epic system — schema, backend APIs, human-readable task IDs |
 | `f315eeb` | Dark mode + PM command center dashboard |
-| `244ff4f` | V3 — Obsidian-inspired UI overhaul with split-view dashboard |
+| `244ff4f` | V3 — dark-theme UI overhaul with split-view dashboard |
 | `b8b3b95` | Use original Exargen logo (JPEG) |
 | `80bf0a0` | V2 features — timesheet approval, resource allocation, @mentions |
-| `5c017c5` | V1 Command Center — complete feature build with enterprise security |
+| `5c017c5` | V1 — complete feature build with enterprise security |
 
 ---
 
@@ -506,4 +506,4 @@ npm run dev:frontend           # Terminal 2
 
 ---
 
-*Built with enterprise-grade security, Obsidian-inspired design, and a focus on reducing meetings through async communication.*
+*Built with enterprise-grade security, a premium dual-theme design, and a focus on reducing meetings through async communication.*

@@ -31,13 +31,13 @@ export default defineConfig({
         'logo.jpeg',
       ],
       manifest: {
-        name: 'Lumey Command Center',
+        name: 'Lumey by Exargen',
         short_name: 'Lumey',
-        description: 'Portfolio + project management for the Lumey studio. Track work, sign off deliverables, and submit bugs from anywhere.',
+        description: 'AI operations. Autonomous delivery. Sovereign by design.',
         // Match the iOS / Android theme-color metas in index.html so the
         // status-bar matches the app surface on launch.
-        theme_color: '#fafbfc',
-        background_color: '#fafbfc',
+        theme_color: '#f8fafc',
+        background_color: '#f8fafc',
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',

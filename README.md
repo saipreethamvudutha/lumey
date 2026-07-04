@@ -1,4 +1,4 @@
-# Lumey — Command Center v2.0
+# Lumey by Exargen
 
 **A kanban-native, agentic software-engineering platform.** Humans and AI agents
 work from one board: an agent picks up a task, works in an isolated git workspace,
