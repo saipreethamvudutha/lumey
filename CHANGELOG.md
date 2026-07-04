@@ -460,7 +460,29 @@ The payoff of the queue + transcript slices: a paused run survives a restart.
   delta). **The resume epic is complete** — every park type resumes conversation +
   workspace across a restart. Docs: [`docs/modules/RUN-RESUME.md`](docs/modules/RUN-RESUME.md).
 
+## Autonomy — agent task scheduler
+
+The board goes autonomous: assign a ready task to an agent and a run starts on its
+own, no human dispatch.
+
+- **Agent task scheduler** ✅ (opt-in) — a periodic sweep auto-dispatches a run for
+  every **ready, agent-assigned** task. "Ready" reuses the pull picker's exact gate
+  (actionable + unblocked + active-agent-assigned + blocking deps DONE + Definition
+  of Ready) **plus** "no run already in flight", so it never double-dispatches or
+  steps on a paused/awaiting run. Dispatch goes through `startRun`, so the policy
+  kill-switch still applies and the [durable queue](docs/modules/DURABLE-QUEUE.md)
+  executes it. Off by default (`LUMEY_SCHEDULER_ENABLED`), tunable interval/batch;
+  started at boot, stopped first on shutdown; a failed sweep is non-fatal.
+  `agentScheduler.service` (findDispatchableTasks / dispatchDueTasks) +
+  `agentScheduler.ts` (the runner). Verified by 9 new units (readiness/dependency/
+  no-in-flight-run filters, batch cap, dispatch tally + kill-switch skip; runner
+  sweep/stop/idempotent-start/survives-failure) + **live** (a task assigned to an
+  agent auto-dispatched a run within one sweep — `[scheduler] auto-dispatched agent
+  runs` — with no duplicate on the next sweep). Docs:
+  [`docs/modules/AGENT-SCHEDULER.md`](docs/modules/AGENT-SCHEDULER.md).
+  *Single-instance for now; pool auto-claim + multi-instance locking are follow-ons.*
+
 ## Health (current)
 
-1274 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1283 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

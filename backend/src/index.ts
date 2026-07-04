@@ -51,6 +51,7 @@ import { notificationsModule } from './modules/notifications';
 import { agentRuntimeModule } from './modules/agent-runtime';
 import { recoverInterruptedRuns } from './modules/agent-runtime/runQueue.service';
 import { runWorkerPool } from './modules/agent-runtime/runWorker';
+import { agentScheduler } from './modules/agent-runtime/agentScheduler';
 import { warmLocalModel } from './modules/agent-runtime/runtime/model/warmup';
 
 const app = express();
@@ -246,6 +247,7 @@ const shutdown = async (signal?: string) => {
   // Stop the worker pool from claiming new runs and let in-flight ones drain,
   // bounded to 5s so a long run can't block the deploy. Anything still executing
   // when we exit is recovered (failed) on the next boot — no lie left behind.
+  await agentScheduler.stop();
   await Promise.race([
     runWorkerPool.stop(),
     new Promise<void>((resolve) => { const t = setTimeout(resolve, 5_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
@@ -311,6 +313,15 @@ async function bootstrap() {
   const leaseMs = Math.max(5_000, Number(process.env.LUMEY_RUN_LEASE_MS ?? 60_000) || 60_000);
   const pollIntervalMs = Math.max(100, Number(process.env.LUMEY_RUN_POLL_MS ?? 1_000) || 1_000);
   runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs });
+
+  // Autonomous dispatch (opt-in): auto-start runs for ready, agent-assigned tasks.
+  // Off by default so enabling it is a deliberate choice; governance still gates
+  // each dispatch and the worker pool executes them.
+  if (process.env.LUMEY_SCHEDULER_ENABLED === 'true') {
+    const schedulerIntervalMs = Math.max(1_000, Number(process.env.LUMEY_SCHEDULER_INTERVAL_MS ?? 15_000) || 15_000);
+    const schedulerBatchSize = Math.max(1, Number(process.env.LUMEY_SCHEDULER_BATCH ?? 5) || 5);
+    agentScheduler.start({ intervalMs: schedulerIntervalMs, batchSize: schedulerBatchSize });
+  }
 
   // Warm the local model in the background so the first agent run isn't cold.
   // Fire-and-forget — never blocks the listener; no-op without a local model.

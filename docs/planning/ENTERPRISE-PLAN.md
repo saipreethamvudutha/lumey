@@ -243,6 +243,10 @@
   the **git worktree** (committed *and* uncommitted edits, via a git-ref snapshot
   overlaid onto the run branch), running the gated tool on an approved action.
   See [`docs/modules/RUN-RESUME.md`](../modules/RUN-RESUME.md).
+  **Agent task scheduler ✅ done (opt-in)** — the board goes autonomous: a periodic
+  sweep auto-dispatches a run for every ready, agent-assigned task (reusing the DoR
+  gate + "no run in flight"), off by default, governed by the policy kill-switch.
+  See [`docs/modules/AGENT-SCHEDULER.md`](../modules/AGENT-SCHEDULER.md).
 - **Goal:** make it buyable.
 - **Backend/devex:** **audit export** (NDJSON of Activity+receipts), **SBOM +
   dependency scan** in CI (extend `ci.yml`; gitleaks already there), security
