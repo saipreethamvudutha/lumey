@@ -519,15 +519,30 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
 - **Control plane** ✅ — platform-grade **Models & Routing** page (routing chain,
   posture chips, connectivity test); **run detail** header (model + duration) over
   cohesive trust panels; a global **fleet status pill** in the top bar.
-- **Agentic board** ✅ `986bd49` — task cards surface their latest run's execution
-  state: status dot + label, model, and the run's **pull request** (state-coloured
-  `#nnn` chip), all agent-visibility gated on a batched `latestRun` sub-query.
-- **Token migration (in progress)** ✅ `966eb0d` — the **Fleet cockpit** is the
-  first page fully migrated off the blanket `dark:` overrides onto the semantic
-  tokens (cobalt accents on chrome, signal hues kept literal) — the template for
-  progressively migrating the remaining pages.
+- **Agentic board** ✅ `986bd49`, `f12263f` — the board card is an execution
+  surface, not a task tracker: a **LIVE** badge while the run executes, an
+  **acceptance-criteria progress bar**, run **status + duration** (live/elapsed),
+  the **model**, the run's **pull request** (state-coloured `#nnn` chip), and an
+  **amber "needs a decision"** strip when a run is parked on a human — all
+  agent-visibility gated on a batched `latestRun` sub-query (with `startedAt`/
+  `endedAt` for duration).
+- **Token migration (DONE app-wide)** ✅ `966eb0d`, `aed8c85`, `6dfdafb` — every
+  page migrated off the blanket `dark:` overrides onto the semantic tokens;
+  **zero `obsidian-*` class references remain** (~1,880 light/dark pairs folded by
+  a deterministic, pixel-neutral transform). The obsidian palette stays in
+  tailwind.config as the internal navy source the tokens' dark values point at.
+- **AI-operations cockpit** ✅ `9b3c567` — the studio home opens on an agentic band
+  (active / queued / shipped-24h / waiting-on-you tiles + a human-in-the-loop
+  queue), above the portfolio bands.
+- **Global create** ✅ `b4b10ab` — a cobalt "+ New ▾" in the top bar (context-aware
+  New task + New project), completing the shell's platform affordances.
 - Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey by
   Exargen"; redundancy sweep left zero dead brand code.
+
+The revamp plan's **Definition of Done is met**: flagship identity, excellent
+light + dark themes with shared tokens, agentic execution visible on the board,
+trust/governance visible in run details, model routing as a differentiator, and
+no stale "Command Center / Obsidian" branding in user-facing surfaces.
 
 ## Health (current)
 
