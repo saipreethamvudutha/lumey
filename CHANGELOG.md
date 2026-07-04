@@ -501,7 +501,35 @@ own, no human dispatch.
   reachable self-hosted mock → off chose local blindly, on fell over to
   self-hosted). Docs: [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md).
 
+## Product — Lumey brand & UI revamp
+
+The platform grew up: "Command Center / Obsidian" became **Lumey by Exargen**, and
+the interface was re-cut around a cobalt identity and a first-class light theme.
+
+- **Brand foundation** ✅ `927d2d0` — a **semantic dual-theme token system**
+  (`bg-app/surface/surface-muted/-raised`, `text-content/-secondary/-muted`,
+  `border-line/-strong`, `bg-accent/-strong/-soft`): one class resolves in both
+  themes via CSS vars, retiring the blanket `dark:` overrides over time. Brand
+  scale repointed **violet → cobalt** (`#2563EB`/`#3B82F6`); the obsidian dark
+  palette re-cut to a cool navy (`#0b1220` canvas). Instrument Serif display +
+  JetBrains Mono. **Light is now the default** theme.
+- **Brand identity** ✅ — `LumeyMark` (L folded-ribbon + spark), `LumeyWordmark`,
+  `LumeyLockup` ("by Exargen" endorsement) + favicon; wired into the sidebar,
+  a split brand login, and the app shell.
+- **Control plane** ✅ — platform-grade **Models & Routing** page (routing chain,
+  posture chips, connectivity test); **run detail** header (model + duration) over
+  cohesive trust panels; a global **fleet status pill** in the top bar.
+- **Agentic board** ✅ `986bd49` — task cards surface their latest run's execution
+  state: status dot + label, model, and the run's **pull request** (state-coloured
+  `#nnn` chip), all agent-visibility gated on a batched `latestRun` sub-query.
+- **Token migration (in progress)** ✅ `966eb0d` — the **Fleet cockpit** is the
+  first page fully migrated off the blanket `dark:` overrides onto the semantic
+  tokens (cobalt accents on chrome, signal hues kept literal) — the template for
+  progressively migrating the remaining pages.
+- Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey by
+  Exargen"; redundancy sweep left zero dead brand code.
+
 ## Health (current)
 
-1292 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
+1293 backend tests + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.
