@@ -516,6 +516,23 @@ describe('listTasks', () => {
     expect(where.clientVisible).toBeUndefined();
   });
 
+  it('surfaces the task\'s latestRun for agent-visible viewers and nulls it otherwise', async () => {
+    checkPermissionSpy.mockResolvedValue(true);
+    const task = {
+      id: 't1', status: 'IN_PROGRESS', createdAt: new Date(), statusHistory: [],
+      assignee: null, creator: null, reviewer: null, reviewRequester: null, acceptanceCriteria: [],
+      agentRuns: [{ id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8' }],
+    };
+    prismaMock.task.findMany.mockResolvedValue([task] as never);
+
+    const visible = await listTasks('proj-1', { role: UserRole.ADMIN, canViewAgents: true });
+    expect((visible[0] as any).latestRun).toEqual({ id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8' });
+
+    prismaMock.task.findMany.mockResolvedValue([task] as never);
+    const masked = await listTasks('proj-1', { id: 'u2', role: UserRole.CLIENT, canViewAgents: false });
+    expect((masked[0] as any).latestRun).toBeNull(); // agent execution hidden from non-agent-visible viewers
+  });
+
   it('respects all the optional filters (status, priority, assigneeId, isBlocked, search, productId, taskType)', async () => {
     checkPermissionSpy.mockResolvedValue(true);
 

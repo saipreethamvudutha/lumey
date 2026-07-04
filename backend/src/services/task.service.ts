@@ -280,6 +280,14 @@ export async function listTasks(
         take: 5,
         select: { changedAt: true, toStatus: true },
       },
+      // Latest agent run — powers the "agentic execution" signals on the board
+      // card (run status + model). One batched sub-query; nulled below for
+      // viewers who can't see agents. Additive + backwards-compatible.
+      agentRuns: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true, status: true, model: true },
+      },
     },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     take,
@@ -295,7 +303,7 @@ export async function listTasks(
     const enteredCurrentStatusAt = lastEntry?.changedAt ?? t.createdAt;
     const ageMs = now - enteredCurrentStatusAt.getTime();
     const ageDays = Math.max(0, Math.floor(ageMs / 86_400_000));
-    const { statusHistory, ...rest } = t;
+    const { statusHistory, agentRuns, ...rest } = t;
     // Mask agent identities on the people fields for unauthorised
     // viewers. (Agent-ASSIGNED tasks are already filtered out above, so
     // assignee here is human; this catches a human-assigned task that an
@@ -306,6 +314,8 @@ export async function listTasks(
       creator: maskAgentActor(rest.creator, canSeeAgents),
       reviewer: maskAgentActor(rest.reviewer, canSeeAgents),
       reviewRequester: maskAgentActor(rest.reviewRequester, canSeeAgents),
+      // Agent execution signal — only for viewers who can see agents.
+      latestRun: canSeeAgents ? (agentRuns?.[0] ?? null) : null,
       enteredCurrentStatusAt,
       currentStatusAgeDays: ageDays,
     };

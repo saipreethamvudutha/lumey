@@ -1,8 +1,26 @@
+import { Bot } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
 import { getAcceptanceCriterionStatus } from '@/lib/acceptanceCriteria';
 import { useAuthStore } from '@/stores/authStore';
+
+/**
+ * Agent-run status → a compact dot + label for the board card, so a task shows
+ * its *execution* state, not just its column. Cobalt for live work; a pulse on
+ * the two states that want a human's eye (RUNNING, AWAITING_INPUT).
+ */
+const RUN_STATUS: Record<string, { label: string; dot: string; text: string }> = {
+  QUEUED:          { label: 'Queued',      dot: 'bg-gray-400',                text: 'text-gray-500 dark:text-obsidian-muted' },
+  RUNNING:         { label: 'Running',     dot: 'bg-brand-500 animate-pulse', text: 'text-brand-600 dark:text-brand-400' },
+  PAUSED:          { label: 'Paused',      dot: 'bg-indigo-400',              text: 'text-indigo-600 dark:text-indigo-400' },
+  AWAITING_REVIEW: { label: 'In review',   dot: 'bg-amber-500',               text: 'text-amber-600 dark:text-amber-400' },
+  AWAITING_INPUT:  { label: 'Needs input', dot: 'bg-amber-500 animate-pulse', text: 'text-amber-600 dark:text-amber-400' },
+  BLOCKED:         { label: 'Blocked',     dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
+  SUCCEEDED:       { label: 'Succeeded',   dot: 'bg-emerald-500',             text: 'text-emerald-600 dark:text-emerald-400' },
+  FAILED:          { label: 'Failed',      dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
+  CANCELLED:       { label: 'Cancelled',   dot: 'bg-gray-400',                text: 'text-gray-500 dark:text-obsidian-muted' },
+};
 
 /**
  * 2026-05-22 Pankaj policy: CLIENT viewers don't see the identity of
@@ -621,6 +639,24 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             AC {acDone}/{acTotal}
             {acAllChecked && ' ✓'}
           </span>
+        </div>
+      )}
+
+      {/* Agentic execution strip — the latest run's status + model. Only present
+          for agent-visible viewers (backend nulls latestRun otherwise), so the
+          board reads as an AI delivery surface, not just a task tracker. */}
+      {task.latestRun && RUN_STATUS[task.latestRun.status] && (
+        <div className="mb-2 flex items-center gap-1.5 rounded-md border border-gray-200/70 dark:border-obsidian-border bg-gray-50/70 dark:bg-obsidian-raised/50 px-2 py-1">
+          <Bot size={11} className="shrink-0 text-gray-400 dark:text-obsidian-faded" />
+          <span className={cn('inline-flex items-center gap-1 text-[10px] font-medium', RUN_STATUS[task.latestRun.status].text)}>
+            <span className={cn('h-1.5 w-1.5 rounded-full', RUN_STATUS[task.latestRun.status].dot)} />
+            {RUN_STATUS[task.latestRun.status].label}
+          </span>
+          {task.latestRun.model && (
+            <span className="ml-auto truncate pl-1 font-mono text-[9.5px] text-gray-400 dark:text-obsidian-faded" title={task.latestRun.model}>
+              {task.latestRun.model}
+            </span>
+          )}
         </div>
       )}
 
