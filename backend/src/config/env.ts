@@ -56,6 +56,10 @@ const envSchema = z.object({
   // explicit connect-src the browser falls back to default-src 'self'
   // and blocks every XHR.
   BACKEND_PUBLIC_URL: z.string().url().optional(),
+  // SCIM 2.0 provisioning bearer token (PR2). UNSET = the whole /scim/v2
+  // surface answers 404 (provisioning off unless deliberately enabled).
+  // ≥32 chars enforced — this token can create and deactivate users.
+  LUMEY_SCIM_TOKEN: z.string().min(32).optional(),
   // Number of reverse-proxy hops in front of this app. Default 1 matches
   // Railway / Render / Heroku. Bump to 2 if you put Cloudflare or
   // another CDN in front. Express's `trust proxy` is set to this value

@@ -25,6 +25,7 @@ import { UserManagementPage } from '@/pages/admin/UserManagementPage';
 import { RBACPage } from '@/pages/admin/RBACPage';
 import { SystemSettingsPage } from '@/pages/admin/SystemSettingsPage';
 import { OrganizationPage } from '@/pages/admin/OrganizationPage';
+import { IdentityProvidersPage } from '@/pages/admin/IdentityProvidersPage';
 import { StandupViewPage } from '@/pages/admin/StandupViewPage';
 import { ModelsPage } from '@/pages/admin/ModelsPage';
 import { GatewayPage } from '@/pages/admin/GatewayPage';
@@ -221,6 +222,8 @@ export function App() {
           <Route path="/settings" element={<SystemSettingsPage />} />
           {/* Tenant boundary: identity, usage, module entitlements (PR1). */}
           <Route path="/organization" element={<OrganizationPage />} />
+          {/* SSO configuration — the org's identity providers (PR2). */}
+          <Route path="/identity-providers" element={<IdentityProvidersPage />} />
         </Route>
       </Route>
 

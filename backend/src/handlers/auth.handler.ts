@@ -3,7 +3,9 @@ import type { CookieOptions } from 'express';
 import * as authService from '../services/auth.service';
 import { env } from '../config/env';
 
-function getRefreshCookieOptions(): CookieOptions {
+// Exported so the SSO callback (sso.handler) sets the EXACT same cookie —
+// one session mechanism, two entry points.
+export function getRefreshCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',

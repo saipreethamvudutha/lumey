@@ -580,7 +580,35 @@ Lumey moved from implicit single-tenant assumptions to an explicit tenant model
   hydrated from DB". **1,314 backend unit tests** green (+18 for tenancy:
   cross-org 404s, org claim, entitlement resolution, org service).
 
+## Enterprise — OIDC SSO + SCIM-ready identity plane (PR2)
+
+Enterprise identity without touching password auth (docs:
+[`docs/modules/SSO.md`](docs/modules/SSO.md)).
+
+- **OIDC relying party** (`integrations/oidc.ts`) — raw HTTP + node:crypto, no
+  vendor SDK: discovery, code exchange, ID-token validation via the issuer
+  JWKS (RS256 pinned; rotation-tolerant key cache). Tests run against a REAL
+  local HTTP IdP with generated RSA keys and pin the RS/HS confusion attack,
+  wrong iss/aud/nonce, expiry, and key rotation.
+- **Login flow** — "Continue with SSO" on the login page, routed by email
+  domain (`/auth/sso/discover` → `/start` → IdP → `/callback`). The callback
+  reuses the SAME `issueSession` as password login and hands the session over
+  via the standard httpOnly refresh cookie — zero tokens in URLs.
+- **Provisioning** — AuthIdentity linking, verified-email linking (org-bound;
+  cross-org refused), JIT user creation with role mapping under a hard
+  **SUPER_ADMIN ceiling** and an unusable random password.
+- **Admin surface** — org-scoped IdP CRUD (SUPER_ADMIN, audited; secrets are
+  env-var NAMES only) + an **Identity** page under System.
+- **SCIM 2.0 skeleton** — `/scim/v2/Users` (create / filter / replace / patch),
+  bearer-gated by `LUMEY_SCIM_TOKEN` (unset ⇒ 404), RFC-shaped envelopes;
+  **deactivation bumps tokenVersion** so deprovisioning kills live sessions.
+- **Verified live end-to-end in the browser** against
+  `backend/scripts/mock-oidc.ts` (a committed mini-IdP dev tool): discovery →
+  IdP → callback → JIT-provisioned "SSO Dev" (ENGINEER) landed on the
+  dashboard; password login unchanged. **1,353 backend tests** green
+  (+39 for PR2: oidc 11 · sso 15 · scim/idp 13).
+
 ## Health (current)
 
-1314 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1353 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

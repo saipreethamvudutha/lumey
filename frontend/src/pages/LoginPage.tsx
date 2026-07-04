@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu, KeyRound } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useSsoDiscover } from '@/hooks/useSso';
+import { ssoStartUrl } from '@/api/sso';
 import { Button } from '@/components/ui';
 import { LumeyMark, LumeyLockup } from '@/components/brand';
 import { cn } from '@/lib/cn';
@@ -12,6 +15,32 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // SSO (PR2). The callback bounces here with ?sso=success (the boot refresh
+  // then picks up the cookie session and RoleRedirect takes over) or
+  // ?sso=error (details live in server logs only).
+  const [searchParams] = useSearchParams();
+  const ssoResult = searchParams.get('sso');
+  const ssoDiscover = useSsoDiscover();
+
+  const handleSso = async () => {
+    setError('');
+    if (!email.trim() || !email.includes('@')) {
+      setError('Enter your work email first — SSO is routed by its domain.');
+      return;
+    }
+    try {
+      const provider = await ssoDiscover.mutateAsync(email.trim());
+      if (!provider) {
+        setError('No SSO provider is configured for this email domain.');
+        return;
+      }
+      // Top-level navigation: the backend 302s to the identity provider.
+      window.location.href = ssoStartUrl(provider.id);
+    } catch {
+      setError('SSO discovery failed. Try again or use your password.');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +115,32 @@ export function LoginPage() {
           'shadow-lift dark:shadow-pop-dark',
         )}>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {ssoResult === 'success' && (
+              <div
+                role="status"
+                className={cn(
+                  'flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm animate-fade-in',
+                  'bg-brand-50 border border-brand-200 text-brand-700',
+                  'dark:bg-brand-500/[0.08] dark:border-brand-500/30 dark:text-brand-300',
+                )}
+              >
+                <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+                <span className="leading-snug">Signed in with SSO — taking you in…</span>
+              </div>
+            )}
+            {ssoResult === 'error' && !error && (
+              <div
+                role="alert"
+                className={cn(
+                  'flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm animate-fade-in',
+                  'bg-rose-50 border border-rose-200 text-rose-700',
+                  'dark:bg-rose-500/[0.08] dark:border-rose-500/30 dark:text-rose-300',
+                )}
+              >
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                <span className="leading-snug">SSO sign-in didn't complete. Try again, or use your password.</span>
+              </div>
+            )}
             {error && (
               <div
                 role="alert"
@@ -135,6 +190,25 @@ export function LoginPage() {
 
             <Button type="submit" loading={loading} fullWidth size="lg" className="mt-2">
               {loading ? 'Signing in…' : 'Sign In'}
+            </Button>
+
+            {/* SSO (PR2): routed by the email's domain — type it above first. */}
+            <div className="relative py-1" aria-hidden>
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-line" /></div>
+              <div className="relative flex justify-center">
+                <span className="bg-surface px-2 text-[11px] uppercase tracking-wide text-content-muted">or</span>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              size="lg"
+              loading={ssoDiscover.isPending}
+              leadingIcon={<KeyRound size={15} />}
+              onClick={() => void handleSso()}
+            >
+              Continue with SSO
             </Button>
           </form>
         </div>

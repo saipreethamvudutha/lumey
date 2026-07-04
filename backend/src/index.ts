@@ -45,6 +45,7 @@ import currentSprintRoutes from './routes/currentSprint.routes';
 import todayRoutes from './routes/today.routes';
 import openapiRoutes from './routes/openapi.routes';
 import organizationRoutes from './routes/organization.routes';
+import scimRoutes from './routes/scim.routes';
 
 import { ModuleRegistry, DbEntitlements } from './kernel';
 import { getDefaultOrganizationId } from './services/organization.service';
@@ -219,6 +220,10 @@ app.use('/api/v1', activityRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/organization', organizationRoutes);
+// SCIM 2.0 provisioning (PR2). IdPs send Content-Type application/scim+json,
+// which the global JSON parser ignores — parse both types here. Bearer-token
+// gated inside the router; 404s wholesale when LUMEY_SCIM_TOKEN is unset.
+app.use('/scim/v2', express.json({ limit: '256kb', type: ['application/json', 'application/scim+json'] }), scimRoutes);
 app.use('/api/v1', dailyUpdateRoutes);
 app.use('/api/v1', sprintRoutes);
 app.use('/api/v1', customFieldRoutes);

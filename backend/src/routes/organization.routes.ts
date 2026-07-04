@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate';
 import { requireRoles } from '../middleware/requireRoles';
 import { validate } from '../middleware/validate';
-import { updateOrganizationSchema, setEntitlementSchema } from '../validators/organization.schema';
+import { updateOrganizationSchema, setEntitlementSchema, createIdpSchema, updateIdpSchema } from '../validators/organization.schema';
 import * as handler from '../handlers/organization.handler';
 
 const router = Router();
@@ -14,5 +14,12 @@ router.get('/', authenticate, handler.getMyOrganizationHandler);
 router.patch('/', authenticate, requireRoles('SUPER_ADMIN'), validate(updateOrganizationSchema), handler.updateOrganizationHandler);
 router.get('/entitlements', authenticate, requireRoles('SUPER_ADMIN'), handler.listEntitlementsHandler);
 router.put('/entitlements/:moduleKey', authenticate, requireRoles('SUPER_ADMIN'), validate(setEntitlementSchema), handler.setEntitlementHandler);
+
+// Identity providers (PR2) — the org's SSO configuration. SUPER_ADMIN only;
+// reads too (issuer/clientId/domains are auth-surface configuration).
+router.get('/identity-providers', authenticate, requireRoles('SUPER_ADMIN'), handler.listIdpsHandler);
+router.post('/identity-providers', authenticate, requireRoles('SUPER_ADMIN'), validate(createIdpSchema), handler.createIdpHandler);
+router.patch('/identity-providers/:id', authenticate, requireRoles('SUPER_ADMIN'), validate(updateIdpSchema), handler.updateIdpHandler);
+router.delete('/identity-providers/:id', authenticate, requireRoles('SUPER_ADMIN'), handler.deleteIdpHandler);
 
 export default router;

@@ -37,3 +37,45 @@ export async function setEntitlement(moduleKey: string, enabled: boolean) {
   const { data } = await api.put(`/organization/entitlements/${encodeURIComponent(moduleKey)}`, { enabled });
   return data.data as { moduleKey: string; enabled: boolean };
 }
+
+// ─── Identity providers (PR2) — org SSO configuration ──────────────────────
+
+export interface IdentityProvider {
+  id: string;
+  type: 'OIDC' | 'SAML';
+  name: string;
+  issuer: string | null;
+  discoveryUrl: string | null;
+  clientId: string | null;
+  /** Env-var NAME on the backend host — never the secret value. */
+  clientSecretRef: string | null;
+  domains: string[];
+  jitProvisioning: boolean;
+  roleMapping: Record<string, unknown>;
+  isEnabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IdpInput = Partial<
+  Pick<IdentityProvider, 'type' | 'name' | 'issuer' | 'discoveryUrl' | 'clientId' | 'clientSecretRef' | 'domains' | 'jitProvisioning' | 'roleMapping' | 'isEnabled'>
+>;
+
+export async function listIdentityProviders(): Promise<IdentityProvider[]> {
+  const { data } = await api.get('/organization/identity-providers');
+  return data.data;
+}
+
+export async function createIdentityProvider(input: IdpInput & { name: string }): Promise<IdentityProvider> {
+  const { data } = await api.post('/organization/identity-providers', input);
+  return data.data;
+}
+
+export async function updateIdentityProvider(id: string, input: IdpInput): Promise<IdentityProvider> {
+  const { data } = await api.patch(`/organization/identity-providers/${id}`, input);
+  return data.data;
+}
+
+export async function deleteIdentityProvider(id: string): Promise<void> {
+  await api.delete(`/organization/identity-providers/${id}`);
+}

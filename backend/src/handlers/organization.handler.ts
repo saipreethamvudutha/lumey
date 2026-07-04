@@ -12,6 +12,12 @@ import {
   setEntitlement,
 } from '../services/organization.service';
 import { ConfigEntitlements } from '../kernel';
+import {
+  listIdentityProviders,
+  createIdentityProvider,
+  updateIdentityProvider,
+  deleteIdentityProvider,
+} from '../services/identityProvider.service';
 import { logActivity } from '../services/activity.service';
 
 /**
@@ -81,6 +87,63 @@ export async function setEntitlementHandler(req: Request, res: Response, next: N
       details: { moduleKey: row.moduleKey, enabled: row.enabled },
     });
     res.json({ success: true, data: row });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ─── Identity providers (PR2) — org-scoped, SUPER_ADMIN (gated at route) ────
+
+export async function listIdpsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await listIdentityProviders(req.user!.organizationId) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function createIdpHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const idp = await createIdentityProvider(req.user!.organizationId, req.body);
+    await logActivity({
+      userId: req.user!.id,
+      action: 'created_identity_provider',
+      targetType: 'identity_provider',
+      targetId: idp.id,
+      details: { name: idp.name, type: idp.type },
+    });
+    res.status(201).json({ success: true, data: idp });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateIdpHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const idp = await updateIdentityProvider(req.user!.organizationId, req.params.id, req.body);
+    await logActivity({
+      userId: req.user!.id,
+      action: 'updated_identity_provider',
+      targetType: 'identity_provider',
+      targetId: idp.id,
+      details: { fields: Object.keys(req.body) },
+    });
+    res.json({ success: true, data: idp });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteIdpHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    await deleteIdentityProvider(req.user!.organizationId, req.params.id);
+    await logActivity({
+      userId: req.user!.id,
+      action: 'deleted_identity_provider',
+      targetType: 'identity_provider',
+      targetId: req.params.id,
+    });
+    res.json({ success: true, data: { deleted: true } });
   } catch (err) {
     next(err);
   }

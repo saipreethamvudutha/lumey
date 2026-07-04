@@ -5,6 +5,7 @@ import { buildOpenApiDocument } from '../openapi/registry';
 // global registry. Add new path files here as more endpoints are documented.
 import '../openapi/agent.paths';
 import '../openapi/organization.paths';
+import '../openapi/sso.paths';
 
 /**
  * 2026-05-23 — OpenAPI spec serving routes.

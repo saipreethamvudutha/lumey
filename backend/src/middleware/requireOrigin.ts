@@ -24,6 +24,10 @@ import { Request, Response, NextFunction } from 'express';
 // has to satisfy Origin like every other mutation.
 const PUBLIC_PATH_PREFIXES = [
   '/api/v1/integrations/github/webhook',
+  // SCIM provisioning (PR2) is server-to-server — IdP directory syncs send
+  // no Origin. The trust boundary is the constant-time bearer check inside
+  // scim.routes (and the surface 404s entirely when LUMEY_SCIM_TOKEN is unset).
+  '/scim/v2',
 ];
 
 export function requireOrigin(req: Request, res: Response, next: NextFunction) {

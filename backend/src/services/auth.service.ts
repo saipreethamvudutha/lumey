@@ -1,4 +1,4 @@
-import { UserRole } from '@prisma/client';
+import { UserRole, type User } from '@prisma/client';
 import prisma from '../config/database';
 import { hashPassword, comparePassword } from '../utils/password';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/jwt';
@@ -151,7 +151,23 @@ export async function login(
     throw new UnauthorizedError('Invalid email or password');
   }
 
-  // Successful login: clear any pending lockout state, mint a refresh row.
+  // Successful login: shared session mint (also clears lockout state).
+  return issueSession(user, context);
+}
+
+/**
+ * Mint a full session for an ALREADY-AUTHENTICATED user: the refresh-token
+ * row (+ lastLoginAt stamp, lockout clear) and the access/refresh token pair.
+ *
+ * Shared by password login and the SSO callback (PR2) so both entry points
+ * issue byte-identical sessions with the same forensics — do NOT call this
+ * from any path that hasn't fully verified the principal first.
+ */
+export async function issueSession(
+  user: User,
+  context: { userAgent?: string; ip?: string } = {},
+  opts: { event?: 'login_success' | 'sso_login_success' } = {},
+) {
   const jti = randomUUID();
   const expiresAt = refreshExpiryDate();
 
@@ -186,8 +202,8 @@ export async function login(
   const refreshToken = generateRefreshToken({ userId: user.id, jti, tv: user.tokenVersion });
 
   securityLogger.info(
-    { event: 'login_success', userId: user.id, email: user.email, ip: context.ip, role: user.role },
-    'login success',
+    { event: opts.event ?? 'login_success', userId: user.id, email: user.email, ip: context.ip, role: user.role },
+    opts.event === 'sso_login_success' ? 'sso login success' : 'login success',
   );
 
   const { passwordHash: _, ...userWithoutPassword } = user;

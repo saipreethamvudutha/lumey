@@ -181,6 +181,8 @@ export const SIDEBAR_NAV = {
     { label: 'Access', path: '/rbac', icon: 'Shield', permission: 'rbac.manage' },
     // Tenant boundary — identity + module entitlements (SUPER_ADMIN route).
     { label: 'Organization', path: '/organization', icon: 'Building2', permission: 'rbac.manage' },
+    // SSO configuration — identity providers (SUPER_ADMIN route).
+    { label: 'Identity', path: '/identity-providers', icon: 'Fingerprint', permission: 'rbac.manage' },
     { label: 'System', path: '/settings', icon: 'Settings' },
   ],
   pm: [
