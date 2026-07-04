@@ -11,6 +11,7 @@ import {
 } from '@/api/analytics';
 import { getMyProductivityStats } from '@/api/dailyUpdates';
 import { useAuthStore } from '@/stores/authStore';
+import { AgentOpsBand } from '@/components/portfolio/AgentOpsBand';
 import { ProductHealthGrid } from '@/components/portfolio/ProductHealthGrid';
 import { ActiveSprintStream } from '@/components/portfolio/ActiveSprintStream';
 import { CapacityVelocityRow } from '@/components/portfolio/CapacityVelocityRow';
@@ -114,6 +115,16 @@ export function StudioPortfolioPage() {
           />
         </div>
       </div>
+
+      {/* ─── Band 0: AI operations cockpit ─── */}
+      <Section
+        eyebrow="Agents"
+        title="AI operations"
+        subtitle="Live agent runs across the studio, and the runs parked on your decision."
+        accent
+      >
+        <AgentOpsBand />
+      </Section>
 
       {/* ─── Band 1: Product Health Grid ─── */}
       <Section
