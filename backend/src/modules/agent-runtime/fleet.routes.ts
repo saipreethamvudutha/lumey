@@ -8,6 +8,7 @@ const router = Router();
 // the service scopes results to what the viewer may see (agent-visibility +
 // project membership), so an unauthorised caller just gets an empty fleet.
 router.get('/fleet/overview', authenticate, handler.fleetOverviewHandler);
+router.get('/fleet/activity', authenticate, handler.fleetActivityHandler);
 router.get('/fleet/runs', authenticate, handler.fleetRunsHandler);
 
 export default router;

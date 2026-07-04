@@ -12,6 +12,7 @@ import {
 import { getMyProductivityStats } from '@/api/dailyUpdates';
 import { useAuthStore } from '@/stores/authStore';
 import { AgentOpsBand } from '@/components/portfolio/AgentOpsBand';
+import { FleetInsightsBand } from '@/components/portfolio/FleetInsightsBand';
 import { ProductHealthGrid } from '@/components/portfolio/ProductHealthGrid';
 import { ActiveSprintStream } from '@/components/portfolio/ActiveSprintStream';
 import { CapacityVelocityRow } from '@/components/portfolio/CapacityVelocityRow';
@@ -124,6 +125,15 @@ export function StudioPortfolioPage() {
         accent
       >
         <AgentOpsBand />
+      </Section>
+
+      {/* ─── Band 0.5: Fleet analytics (activity chart · model routing · recent runs) ─── */}
+      <Section
+        eyebrow="Fleet"
+        title="Fleet analytics"
+        subtitle="14-day run throughput, the model routing mix, and the latest runs across the studio."
+      >
+        <FleetInsightsBand />
       </Section>
 
       {/* ─── Band 1: Product Health Grid ─── */}

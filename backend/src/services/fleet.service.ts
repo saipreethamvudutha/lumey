@@ -35,11 +35,12 @@ export interface FleetOverview {
   totals: { total: number; active: number; succeeded: number; failed: number };
   tokens: number;
   byStatus: { status: RunStatus; count: number }[];
+  byModel: { model: string; runs: number }[];
   last24h: { runs: number; tokens: number };
   agents: { agentId: string; name: string; runs: number; active: number; failed: number; tokens: number }[];
 }
 
-const EMPTY: FleetOverview = { totals: { total: 0, active: 0, succeeded: 0, failed: 0 }, tokens: 0, byStatus: [], last24h: { runs: 0, tokens: 0 }, agents: [] };
+const EMPTY: FleetOverview = { totals: { total: 0, active: 0, succeeded: 0, failed: 0 }, tokens: 0, byStatus: [], byModel: [], last24h: { runs: 0, tokens: 0 }, agents: [] };
 
 /**
  * Resolve the run-visibility filter for a viewer: `{}` (everything) for an admin
@@ -61,13 +62,18 @@ export async function getFleetOverview(viewer: FleetViewer): Promise<FleetOvervi
   if (!where) return EMPTY;
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [byStatusRows, agentRows, recentRows] = await Promise.all([
+  const [byStatusRows, agentRows, recentRows, byModelRows] = await Promise.all([
     prisma.agentRun.groupBy({ by: ['status'], where, _count: { _all: true }, _sum: { totalTokens: true } }),
     prisma.agentRun.groupBy({ by: ['agentId', 'status'], where, _count: { _all: true }, _sum: { totalTokens: true } }),
     prisma.agentRun.groupBy({ by: ['status'], where: { ...where, createdAt: { gte: since } }, _count: { _all: true }, _sum: { totalTokens: true } }),
+    prisma.agentRun.groupBy({ by: ['model'], where, _count: { _all: true } }),
   ]);
 
   const byStatus = byStatusRows.map((r) => ({ status: r.status, count: r._count._all }));
+  // Model routing mix — which models the fleet actually ran on, busiest first.
+  const byModel = byModelRows
+    .map((r) => ({ model: r.model ?? 'unspecified', runs: r._count._all }))
+    .sort((a, b) => b.runs - a.runs);
   const countOf = (s: RunStatus) => byStatusRows.find((r) => r.status === s)?._count._all ?? 0;
   const total = byStatusRows.reduce((n, r) => n + r._count._all, 0);
   const active = byStatusRows.filter((r) => ACTIVE_STATUSES.includes(r.status)).reduce((n, r) => n + r._count._all, 0);
@@ -95,6 +101,7 @@ export async function getFleetOverview(viewer: FleetViewer): Promise<FleetOvervi
     totals: { total, active, succeeded: countOf(RunStatus.SUCCEEDED), failed: countOf(RunStatus.FAILED) },
     tokens,
     byStatus,
+    byModel,
     last24h: {
       runs: recentRows.reduce((n, r) => n + r._count._all, 0),
       tokens: recentRows.reduce((n, r) => n + (r._sum.totalTokens ?? 0), 0),
@@ -147,4 +154,56 @@ export async function listFleetRuns(
     task: { id: r.task.id, title: r.task.title, taskNumber: r.task.taskNumber, projectId: r.task.projectId, projectName: r.task.project.name },
     agent: { id: r.agent.id, name: r.agent.name },
   }));
+}
+
+export interface FleetActivityDay {
+  date: string;      // YYYY-MM-DD
+  runs: number;      // runs created that day
+  completed: number; // runs that ended SUCCEEDED that day
+  failed: number;    // runs that ended FAILED that day
+}
+
+/**
+ * Daily fleet activity over the last `days` days (default 14, clamped 1–90) —
+ * the time-series behind the dashboard's fleet-activity chart. Buckets are
+ * pre-seeded across the whole span so the line has no gaps on quiet days.
+ * "runs" counts by createdAt; completions/failures count by endedAt so a
+ * throughput line reflects when work actually finished.
+ */
+export async function getFleetActivity(viewer: FleetViewer, days = 14): Promise<FleetActivityDay[]> {
+  const where = await runScope(viewer);
+  if (!where) return [];
+  const span = Math.min(Math.max(Math.floor(days) || 14, 1), 90);
+
+  // Work in UTC days so bucket keys and run keys (both toISOString-derived) line
+  // up regardless of the server's timezone.
+  const now = new Date();
+  const startMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - (span - 1) * 86_400_000;
+  const start = new Date(startMs);
+
+  const rows = await prisma.agentRun.findMany({
+    where: { ...where, OR: [{ createdAt: { gte: start } }, { endedAt: { gte: start } }] },
+    select: { createdAt: true, endedAt: true, status: true },
+  });
+
+  const key = (d: Date) => d.toISOString().slice(0, 10);
+  const buckets = new Map<string, FleetActivityDay>();
+  for (let i = 0; i < span; i++) {
+    const dayKey = key(new Date(startMs + i * 86_400_000));
+    buckets.set(dayKey, { date: dayKey, runs: 0, completed: 0, failed: 0 });
+  }
+
+  for (const r of rows) {
+    const created = buckets.get(key(r.createdAt));
+    if (created) created.runs++;
+    if (r.endedAt) {
+      const ended = buckets.get(key(r.endedAt));
+      if (ended) {
+        if (r.status === RunStatus.SUCCEEDED) ended.completed++;
+        else if (r.status === RunStatus.FAILED) ended.failed++;
+      }
+    }
+  }
+
+  return [...buckets.values()];
 }

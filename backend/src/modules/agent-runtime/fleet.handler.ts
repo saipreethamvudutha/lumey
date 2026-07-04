@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { RunStatus } from '@prisma/client';
-import { getFleetOverview, listFleetRuns } from '../../services/fleet.service';
+import { getFleetOverview, listFleetRuns, getFleetActivity } from '../../services/fleet.service';
 
 function viewer(req: Request) {
   return { id: req.user!.id, role: req.user!.role, canViewAgents: req.user!.canViewAgents };
@@ -11,6 +11,17 @@ function viewer(req: Request) {
 export async function fleetOverviewHandler(req: Request, res: Response, next: NextFunction) {
   try {
     res.json({ success: true, data: await getFleetOverview(viewer(req)) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/fleet/activity?days= — daily runs / completions / failures for the
+// fleet-activity chart. Empty for a viewer who can't see the fleet.
+export async function fleetActivityHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const days = Number(req.query.days) || 14;
+    res.json({ success: true, data: await getFleetActivity(viewer(req), days) });
   } catch (err) {
     next(err);
   }
