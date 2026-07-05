@@ -50,7 +50,7 @@ describe('deriveReceiptKey', () => {
 describe('getActiveSigningKey', () => {
   it('returns the existing active key', async () => {
     prismaMock.receiptSigningKey.findFirst.mockResolvedValue(activeKey as never);
-    expect((await getActiveSigningKey()).kid).toBe('rk-aaaaaaaaaaaa');
+    expect((await getActiveSigningKey('org1')).kid).toBe('rk-aaaaaaaaaaaa');
     expect(prismaMock.receiptSigningKey.create).not.toHaveBeenCalled();
   });
 
@@ -59,7 +59,7 @@ describe('getActiveSigningKey', () => {
     prismaMock.receiptSigningKey.create.mockImplementation(
       (({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'k-new', ...data })) as never,
     );
-    const key = await getActiveSigningKey();
+    const key = await getActiveSigningKey('org1');
     expect(key.kid).toMatch(/^rk-[0-9a-f]{12}$/);
     expect(key.status).toBe('ACTIVE');
     expect(key.algorithm).toBe(KEYRING_ALGO);
@@ -74,7 +74,7 @@ describe('rotateSigningKey', () => {
       (({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'k2', ...data })) as never,
     );
 
-    const { retired, active } = await rotateSigningKey();
+    const { retired, active } = await rotateSigningKey('org1');
 
     expect(prismaMock.receiptSigningKey.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['k1'] } },
@@ -93,7 +93,7 @@ describe('rotateSigningKey', () => {
     prismaMock.receiptSigningKey.create.mockImplementation(
       (({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'k1', ...data })) as never,
     );
-    const { retired, active } = await rotateSigningKey();
+    const { retired, active } = await rotateSigningKey('org1');
     expect(retired).toEqual([]);
     expect(active.status).toBe('ACTIVE');
     expect(prismaMock.receiptSigningKey.updateMany).not.toHaveBeenCalled();
@@ -113,7 +113,24 @@ describe('keyForKid', () => {
 describe('listSigningKeys', () => {
   it('lists newest first', async () => {
     prismaMock.receiptSigningKey.findMany.mockResolvedValue([activeKey] as never);
-    await listSigningKeys();
-    expect(prismaMock.receiptSigningKey.findMany).toHaveBeenCalledWith({ orderBy: { createdAt: 'desc' } });
+    await listSigningKeys('org1');
+    expect(prismaMock.receiptSigningKey.findMany).toHaveBeenCalledWith({ where: { organizationId: 'org1' }, orderBy: { createdAt: 'desc' } });
+  });
+});
+
+describe('per-org scoping', () => {
+  it('rotation retires ONLY the org\'s active keys (a neighbour is untouched)', async () => {
+    prismaMock.$transaction.mockImplementation(async (fn: unknown) =>
+      (fn as (tx: typeof prismaMock) => Promise<unknown>)(prismaMock),
+    );
+    prismaMock.receiptSigningKey.findMany.mockResolvedValue([activeKey] as never);
+    prismaMock.receiptSigningKey.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.receiptSigningKey.create.mockImplementation(
+      (({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'k2', ...data })) as never,
+    );
+    const { active } = await rotateSigningKey('org1');
+    // The retire query and the mint are both org-scoped.
+    expect(prismaMock.receiptSigningKey.findMany).toHaveBeenCalledWith({ where: { status: 'ACTIVE', organizationId: 'org1' } });
+    expect((active as { organizationId?: string }).organizationId).toBe('org1');
   });
 });

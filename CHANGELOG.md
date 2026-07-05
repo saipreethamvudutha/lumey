@@ -832,6 +832,19 @@ The user's pinned end goal: make Lumey look like the three reference images.
   budget that can't fully bind is a visible configuration state, not a
   silent hole. **1,442 backend tests** green.
 
+## Enterprise sprint — per-org receipt keyrings
+
+- `ReceiptSigningKey.organizationId`: signing keys are now tenant-scoped —
+  an org's rotation retires only ITS active keys, and each run's receipt is
+  signed by its own org's keyring (resolved from the run row). Derivation is
+  deliberately unchanged (HKDF over the globally-unique kid), so **every
+  historical receipt keeps verifying byte-for-byte**; existing keys backfill
+  to the default org. Verification stays global by kid. Closes the review's
+  M3 tenancy finding for real (was: documented limitation). Migration
+  `20260705140000`. Verified live: backfilled keys listed under the org,
+  rotation minted an org-stamped kid, a pre-migration kid-signed receipt
+  still verified `true`. **1,443 backend tests** green.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

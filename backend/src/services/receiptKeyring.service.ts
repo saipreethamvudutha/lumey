@@ -51,17 +51,20 @@ function mintKid(): string {
 }
 
 /**
- * The key new receipts sign with. Auto-creates the first key on a fresh
- * install so callers never deal with an empty keyring.
+ * The key THIS ORG's new receipts sign with. Auto-creates the org's first key
+ * on demand so callers never deal with an empty keyring. Scoping is per-org
+ * (a tenant's rotation never touches a neighbour); derivation stays
+ * HKDF(master, kid) — kids are globally unique, so org separation is already
+ * cryptographic.
  */
-export async function getActiveSigningKey(): Promise<ReceiptSigningKey> {
+export async function getActiveSigningKey(organizationId: string): Promise<ReceiptSigningKey> {
   const active = await prisma.receiptSigningKey.findFirst({
-    where: { status: 'ACTIVE' },
+    where: { status: 'ACTIVE', organizationId },
     orderBy: { createdAt: 'desc' },
   });
   if (active) return active;
   return prisma.receiptSigningKey.create({
-    data: { kid: mintKid(), status: 'ACTIVE', algorithm: KEYRING_ALGO, activatedAt: new Date() },
+    data: { organizationId, kid: mintKid(), status: 'ACTIVE', algorithm: KEYRING_ALGO, activatedAt: new Date() },
   });
 }
 
@@ -69,9 +72,9 @@ export async function getActiveSigningKey(): Promise<ReceiptSigningKey> {
  * Rotate: retire whatever is active, mint a new active key. Historical
  * receipts are untouched — they keep verifying through their own kid.
  */
-export async function rotateSigningKey(): Promise<{ retired: ReceiptSigningKey[]; active: ReceiptSigningKey }> {
+export async function rotateSigningKey(organizationId: string): Promise<{ retired: ReceiptSigningKey[]; active: ReceiptSigningKey }> {
   return prisma.$transaction(async (tx) => {
-    const current = await tx.receiptSigningKey.findMany({ where: { status: 'ACTIVE' } });
+    const current = await tx.receiptSigningKey.findMany({ where: { status: 'ACTIVE', organizationId } });
     if (current.length > 0) {
       await tx.receiptSigningKey.updateMany({
         where: { id: { in: current.map((k) => k.id) } },
@@ -79,7 +82,7 @@ export async function rotateSigningKey(): Promise<{ retired: ReceiptSigningKey[]
       });
     }
     const active = await tx.receiptSigningKey.create({
-      data: { kid: mintKid(), status: 'ACTIVE', algorithm: KEYRING_ALGO, activatedAt: new Date() },
+      data: { organizationId, kid: mintKid(), status: 'ACTIVE', algorithm: KEYRING_ALGO, activatedAt: new Date() },
     });
     return {
       retired: current.map((k) => ({ ...k, status: 'RETIRED' as const })),
@@ -99,7 +102,7 @@ export async function keyForKid(kid: string): Promise<ReceiptSigningKey> {
   return key;
 }
 
-/** All keys, newest first — the admin rotation UI's list. */
-export async function listSigningKeys(): Promise<ReceiptSigningKey[]> {
-  return prisma.receiptSigningKey.findMany({ orderBy: { createdAt: 'desc' } });
+/** The org's keys, newest first — the admin rotation UI's list. */
+export async function listSigningKeys(organizationId: string): Promise<ReceiptSigningKey[]> {
+  return prisma.receiptSigningKey.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } });
 }

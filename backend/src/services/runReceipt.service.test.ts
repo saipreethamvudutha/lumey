@@ -24,7 +24,7 @@ const activeKey = {
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.agentRun.findUnique.mockResolvedValue({
-    id: 'r1', taskId: 't1', agentId: 'a1', model: 'qwen2.5-coder:14b', status: 'AWAITING_REVIEW',
+    id: 'r1', taskId: 't1', agentId: 'a1', organizationId: 'org1', model: 'qwen2.5-coder:14b', status: 'AWAITING_REVIEW',
     summary: 'done', startedAt: new Date('2026-06-28T09:00:00Z'), endedAt: null,
     inputTokens: 1200, outputTokens: 800, totalTokens: 2000,
   } as never);
@@ -203,7 +203,7 @@ describe('end-to-end rotation invariant', () => {
     prismaMock.receiptSigningKey.create.mockImplementation(
       (({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'k2', ...data })) as never,
     );
-    const { active: newActive } = await rotateSigningKey();
+    const { active: newActive } = await rotateSigningKey('org1');
     expect(newActive.kid).not.toBe(kid);
 
     // …and the old receipt still verifies via its own (now-retired) kid.

@@ -61,9 +61,9 @@ export async function updateOrganizationHandler(req: Request, res: Response, nex
 
 // GET /api/v1/organization/receipt-keys — the receipt signing keyring
 // (metadata only: kid, status, timestamps — never key material).
-export async function listReceiptKeysHandler(_req: Request, res: Response, next: NextFunction) {
+export async function listReceiptKeysHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    res.json({ success: true, data: await listSigningKeys() });
+    res.json({ success: true, data: await listSigningKeys(req.user!.organizationId) });
   } catch (err) {
     next(err);
   }
@@ -74,7 +74,7 @@ export async function listReceiptKeysHandler(_req: Request, res: Response, next:
 // kid; only receipts issued from now on use the new key. Audited.
 export async function rotateReceiptKeyHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await rotateSigningKey();
+    const result = await rotateSigningKey(req.user!.organizationId);
     await logActivity({
       userId: req.user!.id,
       action: 'rotated_receipt_key',

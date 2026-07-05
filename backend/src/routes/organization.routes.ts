@@ -18,12 +18,9 @@ router.put('/entitlements/:moduleKey', authenticate, requireRoles('SUPER_ADMIN')
 // Receipt signing keys (PR4) — the keyring behind run-receipt digests.
 // SUPER_ADMIN only: rotation is a security-posture action. Rows are metadata
 // (kid/status/timestamps) — key material never exists at rest.
-// KNOWN LIMITATION (single-org posture): the keyring is SERVER-WIDE — keys
-// derive from the server master secret, not per-org. In a multi-org
-// deployment a SUPER_ADMIN's rotation affects every org (harmless to
-// history, but a shared control). Per-org keyrings need an organizationId
-// on ReceiptSigningKey + an org-aware issue path — tracked for the
-// multi-tenancy hardening pass.
+// Keys are PER-ORG (organizationId on ReceiptSigningKey): a tenant's
+// rotation never touches a neighbour's keyring; verification stays global
+// by kid so history is untouched.
 router.get('/receipt-keys', authenticate, requireRoles('SUPER_ADMIN'), handler.listReceiptKeysHandler);
 router.post('/receipt-keys/rotate', authenticate, requireRoles('SUPER_ADMIN'), handler.rotateReceiptKeyHandler);
 

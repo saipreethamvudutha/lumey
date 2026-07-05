@@ -54,12 +54,13 @@ function computeKidDigest(content: unknown, kid: string): { digest: string; algo
 }
 
 /** Assemble the receipt snapshot for a run, or null if the run is gone. */
-async function buildReceiptContent(runId: string): Promise<Record<string, unknown> | null> {
+async function buildReceiptContent(runId: string): Promise<{ content: Record<string, unknown>; organizationId: string } | null> {
   const run = await prisma.agentRun.findUnique({
     where: { id: runId },
     select: {
       id: true, taskId: true, agentId: true, model: true, status: true, summary: true,
       startedAt: true, endedAt: true, inputTokens: true, outputTokens: true, totalTokens: true,
+      organizationId: true, // the org whose keyring signs this receipt
     },
   });
   if (!run) return null;
@@ -79,7 +80,7 @@ async function buildReceiptContent(runId: string): Promise<Record<string, unknow
 
   const durationMs = run.startedAt && run.endedAt ? run.endedAt.getTime() - run.startedAt.getTime() : null;
 
-  return {
+  return { organizationId: run.organizationId, content: {
     version: 1,
     run: { id: run.id, taskId: run.taskId, agentId: run.agentId, model: run.model },
     outcome: { status: run.status, summary: run.summary },
@@ -94,7 +95,7 @@ async function buildReceiptContent(runId: string): Promise<Record<string, unknow
         : null,
       checks,
     },
-  };
+  } };
 }
 
 /**
@@ -105,12 +106,13 @@ async function buildReceiptContent(runId: string): Promise<Record<string, unknow
 export async function issueRunReceipt(runId: string) {
   // Observability (PR3): receipts are a trust artifact — span + counter.
   return withSpan('receipt.issue', { 'lumey.run_id': runId }, async () => {
-    const content = await buildReceiptContent(runId);
-    if (!content) return null;
-    // Sign with the CURRENT active key and stamp its kid on the receipt, so a
+    const built = await buildReceiptContent(runId);
+    if (!built) return null;
+    const { content, organizationId } = built;
+    // Sign with the RUN'S ORG's current active key and stamp its kid, so a
     // later rotation never orphans this record — verification always uses the
     // key the receipt itself names.
-    const key = await getActiveSigningKey();
+    const key = await getActiveSigningKey(organizationId);
     const { digest, algo } = computeKidDigest(content, key.kid);
     const receipt = await prisma.runReceipt.upsert({
       where: { runId },

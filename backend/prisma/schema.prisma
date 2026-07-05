@@ -1763,6 +1763,12 @@ enum ReceiptKeyStatus {
 // `publicJwk` is reserved for a future asymmetric scheme.
 model ReceiptSigningKey {
   id          String           @id @default(uuid())
+  // Which org's receipts this key signs (PR: per-org keyring). Null only on
+  // keys minted before tenanting — they stay verifiable via their kid but are
+  // never picked for new signatures. Derivation is UNCHANGED either way:
+  // kids are globally-unique random values, so HKDF(master, kid) already
+  // separates orgs cryptographically; this column is scoping, not crypto.
+  organizationId String?
   kid         String           @unique
   status      ReceiptKeyStatus @default(ACTIVE)
   algorithm   String           @default("hmac-sha256-hkdf")
@@ -1771,6 +1777,7 @@ model ReceiptSigningKey {
   activatedAt DateTime?
   retiredAt   DateTime?
 
+  @@index([organizationId, status])
   @@map("receipt_signing_keys")
 }
 
