@@ -802,6 +802,19 @@ The user's pinned end goal: make Lumey look like the three reference images.
   and revised it back to review, and the transcript carried the reviewer's
   feedback verbatim. **1,439 backend tests** green.
 
+## Enterprise sprint — per-repo sandbox setup
+
+- **Real repos work out of the box**: `ProjectGitHubIntegration` gained
+  `setupCommands` (shell-free argv strings run in the fresh worktree before
+  the agent's first step — `npm ci`, `make deps`) and `setupEnvRefs`
+  (sandbox env-var NAME → backend-host env-var NAME; values resolved at run
+  time, never stored — the clientSecretRef pattern). Commands run through
+  the sandbox's bounded exec (10-min ceiling, output caps); a failed setup
+  fails the run loudly with the command + exit code instead of letting the
+  agent flail in a half-set-up repo. `ExecOptions.env` (per-command env
+  merge) is the seam, pinned by a real-process test. Migration
+  `20260705130000`.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

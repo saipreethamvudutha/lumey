@@ -35,6 +35,12 @@ export interface ExecOptions {
   readonly maxOutputBytes?: number;
   /** Cooperative cancellation — aborting kills the process. */
   readonly signal?: AbortSignal;
+  /**
+   * Extra environment variables for THIS command (merged over the inherited
+   * env). Used by per-repo setup commands to inject resolved secrets — the
+   * values come from the backend host's environment, never from the DB.
+   */
+  readonly env?: Record<string, string>;
 }
 
 export interface Sandbox {

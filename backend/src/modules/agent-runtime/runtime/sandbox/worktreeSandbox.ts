@@ -134,7 +134,13 @@ export class WorktreeSandbox implements Sandbox {
     const maxBytes = opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
 
     return new Promise<ExecResult>((resolve, reject) => {
-      const child = spawn(command, args, { cwd, shell: false });
+      const child = spawn(command, args, {
+        cwd,
+        shell: false,
+        // Per-command env injection (setup commands): merged over the inherited
+        // env; values are resolved on the backend host, never stored.
+        env: opts.env ? { ...process.env, ...opts.env } : process.env,
+      });
       let stdout = '';
       let stderr = '';
       let truncated = false;

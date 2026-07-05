@@ -179,3 +179,20 @@ describe('WorktreeSandbox (uncommitted-state snapshot / restore)', () => {
     }
   });
 });
+
+describe('exec env injection (per-repo setup)', () => {
+  it('merges opts.env over the inherited environment for that command only', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-env-'));
+    const sandbox = new WorktreeSandbox(dir, { owned: true });
+    try {
+      const withEnv = await sandbox.exec('printenv', ['LUMEY_SETUP_PROBE'], { env: { LUMEY_SETUP_PROBE: 'injected-42' } });
+      expect(withEnv.exitCode).toBe(0);
+      expect(withEnv.stdout.trim()).toBe('injected-42');
+      // The injection is per-command — a later exec without opts.env sees nothing.
+      const without = await sandbox.exec('printenv', ['LUMEY_SETUP_PROBE']);
+      expect(without.exitCode).not.toBe(0);
+    } finally {
+      await sandbox.dispose();
+    }
+  });
+});

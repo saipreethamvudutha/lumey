@@ -11,6 +11,10 @@ export interface RunRepoConfig {
   readonly owner: string;
   readonly repo: string;
   readonly baseBranch: string;
+  /** Shell-free argv strings run in the worktree before the agent's first step. */
+  setupCommands: string[];
+  /** sandbox env-var NAME → backend-host env-var NAME (values resolved at run time). */
+  setupEnvRefs: Record<string, string>;
 }
 
 /** The project's repo identity for a task, or null if it has no GitHub integration. */
@@ -20,12 +24,18 @@ export async function resolveRunRepoConfig(taskId: string): Promise<RunRepoConfi
     select: {
       project: {
         select: {
-          githubIntegration: { select: { repoOwner: true, repoName: true, defaultBranch: true } },
+          githubIntegration: { select: { repoOwner: true, repoName: true, defaultBranch: true, setupCommands: true, setupEnvRefs: true } },
         },
       },
     },
   });
   const gh = task?.project?.githubIntegration;
   if (!gh) return null;
-  return { owner: gh.repoOwner, repo: gh.repoName, baseBranch: gh.defaultBranch };
+  return {
+    owner: gh.repoOwner,
+    repo: gh.repoName,
+    baseBranch: gh.defaultBranch,
+    setupCommands: gh.setupCommands ?? [],
+    setupEnvRefs: (gh.setupEnvRefs ?? {}) as Record<string, string>,
+  };
 }

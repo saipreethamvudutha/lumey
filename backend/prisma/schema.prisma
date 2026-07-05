@@ -401,6 +401,12 @@ model ProjectGitHubIntegration {
   // Work intake (competitive PR-A): auto-assign issues imported via the
   // `agent` label to this agent user; the scheduler dispatches from Ready.
   intakeAssignAgentId String?
+  // Per-repo sandbox setup (competitive PR-C): commands run in the worktree
+  // before the agent's first step ("npm ci", "make deps"), shell-free argv
+  // strings; setupEnvRefs maps env-var names IN the sandbox to env-var names
+  // ON the backend host (values are resolved at run time — never stored).
+  setupCommands String[] @default([])
+  setupEnvRefs  Json     @default("{}")
   // Last SUCCESSFUL webhook delivery (event accepted + processed without
   // throwing). Surfaced in the settings UI as "last heard from GitHub: X
   // minutes ago". Round 2 follow-up #11: previously this was stamped at the

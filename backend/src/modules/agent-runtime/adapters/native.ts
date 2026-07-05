@@ -123,12 +123,47 @@ async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {
         cacheKey: `${cfg.owner}/${cfg.repo}`,
         authHeader: `Authorization: Bearer ${token}`,
       });
-      return WorktreeSandbox.create({ repoPath, ref: `origin/${cfg.baseBranch}`, ...wip });
+      const sandbox = await WorktreeSandbox.create({ repoPath, ref: `origin/${cfg.baseBranch}`, ...wip });
+      await runSandboxSetup(sandbox, cfg.setupCommands, cfg.setupEnvRefs);
+      return sandbox;
     }
   }
   const repoPath = process.env.LUMEY_RUN_REPO_PATH;
   if (repoPath) return WorktreeSandbox.create({ repoPath, ref: process.env.LUMEY_RUN_REF, ...wip });
   return tempDirSandbox();
+}
+
+/**
+ * Per-repo setup (competitive PR-C): run the project's configured setup
+ * commands in the fresh worktree before the agent's first step, so real
+ * repos have their dependencies installed and their tests runnable. Commands
+ * are shell-free argv strings through the sandbox's bounded exec (same
+ * discipline as agent tools); env values are resolved from the BACKEND
+ * HOST's environment by name — secrets never live in the database. A failed
+ * setup fails the run loudly with the command + exit code, because an agent
+ * flailing in a half-set-up repo wastes tokens and trust.
+ */
+async function runSandboxSetup(
+  sandbox: Sandbox,
+  setupCommands: readonly string[] | undefined,
+  setupEnvRefs: Record<string, string> | undefined,
+): Promise<void> {
+  if (!setupCommands?.length) return;
+  const env: Record<string, string> = {};
+  for (const [inner, hostName] of Object.entries(setupEnvRefs ?? {})) {
+    const value = process.env[hostName];
+    if (value) env[inner] = value;
+    else logger.warn({ inner, hostName }, '[agent-runtime] setup env ref not set on this host — skipped');
+  }
+  for (const raw of setupCommands) {
+    const argv = raw.trim().split(/\s+/);
+    if (!argv[0]) continue;
+    const result = await sandbox.exec(argv[0], argv.slice(1), { env, timeoutMs: 600_000, maxOutputBytes: 200_000 });
+    if (result.exitCode !== 0) {
+      throw new Error(`sandbox setup failed: \`${raw}\` exited ${result.exitCode}: ${result.stderr.slice(0, 400)}`);
+    }
+    logger.info({ command: raw }, '[agent-runtime] sandbox setup command ok');
+  }
 }
 
 /** Lazily build the GitHub App token source from env (once). */
