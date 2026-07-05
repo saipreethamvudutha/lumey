@@ -13,6 +13,7 @@ import { ClientLayout } from '@/components/layout/ClientLayout';
 
 // Admin pages
 import { StudioPortfolioPage } from '@/pages/admin/StudioPortfolioPage';
+import { HomeDashboardPage } from '@/pages/admin/HomeDashboardPage';
 import { TriageInboxPage } from '@/pages/admin/TriageInboxPage';
 import { ProjectListPage } from '@/pages/admin/ProjectListPage';
 import { ProjectDetailPage } from '@/pages/admin/ProjectDetailPage';
@@ -161,7 +162,10 @@ export function App() {
 
       <Route element={<ProtectedRoute permissions={['analytics.view_portfolio']} />}>
         <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<StudioPortfolioPage />} />
+          {/* The reference-image cockpit is home; the studio portfolio view
+              stays reachable for the deeper sprint/capacity drilldown. */}
+          <Route path="/dashboard" element={<HomeDashboardPage />} />
+          <Route path="/studio" element={<StudioPortfolioPage />} />
           {/* Triage Inbox — the morning ritual screen. Same RBAC gate as the
               portfolio dashboard since both surface the studio-wide attention items. */}
           <Route path="/inbox" element={<TriageInboxPage />} />
