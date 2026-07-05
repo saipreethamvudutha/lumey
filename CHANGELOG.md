@@ -773,6 +773,20 @@ The user's pinned end goal: make Lumey look like the three reference images.
   surfaces can't drift.
 - Verified live in both themes; 126 frontend tests + typecheck green.
 
+## Enterprise sprint — work intake from GitHub
+
+- **Issue → board** (`githubIntake.service`): an issue labeled `agent` on a
+  wired repo becomes a task in **Ready** on that project's board — title,
+  body, labels, and a link back; task type inferred (bug/chore/feature); the
+  label is the per-issue opt-in. Idempotent via a `gh-issue:<n>` marker label
+  (redelivery/label-flapping create nothing). Events ride the existing
+  HMAC-verified webhook (`issues` event); attribution falls to a senior
+  project member, else an org SUPER_ADMIN. Optional
+  `ProjectGitHubIntegration.intakeAssignAgentId` auto-assigns the imported
+  task to an agent — the scheduler dispatches from Ready. Migration
+  `20260705120000`. Verified live: signed delivery created the task,
+  redelivery no-op'd, a bad signature 401'd.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

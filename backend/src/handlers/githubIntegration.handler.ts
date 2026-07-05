@@ -102,6 +102,14 @@ export async function webhookHandler(req: Request, res: Response, next: NextFunc
       res.json({ success: true, data: { pong: true } });
       return;
     }
+    if (event === 'issues') {
+      // Work intake: an issue labeled `agent` becomes a task on this
+      // project's board (idempotent on redelivery). The label is the opt-in.
+      const { processIssueEvent } = await import('../services/githubIntake.service');
+      const result = await processIssueEvent(projectId, req.body);
+      res.json({ success: true, data: result });
+      return;
+    }
     if (event === 'check_run') {
       // CI status for a run's PR — attach it to the SDLC pipeline (idempotent).
       const check = await processCheckRunEvent(projectId, req.body as GitHubCheckRunEvent);

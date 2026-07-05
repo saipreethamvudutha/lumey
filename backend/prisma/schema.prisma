@@ -398,6 +398,9 @@ model ProjectGitHubIntegration {
   // the task to DONE (still gated by AC done-gate). Off by default — admins
   // opt in once they trust the linkage.
   autoCloseOnMerge   Boolean   @default(false)
+  // Work intake (competitive PR-A): auto-assign issues imported via the
+  // `agent` label to this agent user; the scheduler dispatches from Ready.
+  intakeAssignAgentId String?
   // Last SUCCESSFUL webhook delivery (event accepted + processed without
   // throwing). Surfaced in the settings UI as "last heard from GitHub: X
   // minutes ago". Round 2 follow-up #11: previously this was stamped at the
