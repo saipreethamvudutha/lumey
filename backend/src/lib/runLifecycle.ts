@@ -42,7 +42,8 @@ const LEGAL: Readonly<Record<RunStatus, readonly RunStatus[]>> = {
   // is the *durable* resume path — a run parked by a now-dead process goes back on
   // the queue for a worker to rehydrate from its stored transcript and continue.
   [RunStatus.PAUSED]: [RunStatus.RUNNING, RunStatus.QUEUED, RunStatus.CANCELLED, RunStatus.FAILED],
-  [RunStatus.AWAITING_REVIEW]: [RunStatus.RUNNING, RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED],
+  // QUEUED: PR-review feedback re-engages the run durably (rehydrate + revise).
+  [RunStatus.AWAITING_REVIEW]: [RunStatus.RUNNING, RunStatus.QUEUED, RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED],
   // AWAITING_INPUT resumes to RUNNING in-process, or — for a clarification parked
   // by a now-dead process — re-enqueues (QUEUED) once the human answers, to be
   // rehydrated from the stored transcript with the answer folded in.

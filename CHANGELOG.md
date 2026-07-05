@@ -787,6 +787,21 @@ The user's pinned end goal: make Lumey look like the three reference images.
   `20260705120000`. Verified live: signed delivery created the task,
   redelivery no-op'd, a bad signature 401'd.
 
+## Enterprise sprint — the PR feedback loop
+
+- **Reviews re-engage the run** (`githubFeedback.service`): a
+  changes-requested review (or any review with a body, or a PR comment
+  mentioning `@lumey`) on an agent's PR appends the reviewer's words to the
+  run's durable transcript as a user turn and re-queues the run
+  (new lifecycle edge AWAITING_REVIEW → QUEUED); a worker rehydrates the
+  loop, the agent revises on the SAME branch/PR. Guards: only parked
+  (AWAITING_REVIEW) runs re-engage; bot comments never trigger it; an
+  idempotency marker inside the transcript makes redelivery a no-op; PRs not
+  opened by an agent are ignored. Verified live: a signed
+  `pull_request_review` delivery re-queued the parked run, a worker claimed
+  and revised it back to review, and the transcript carried the reviewer's
+  feedback verbatim. **1,439 backend tests** green.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

@@ -102,6 +102,13 @@ export async function webhookHandler(req: Request, res: Response, next: NextFunc
       res.json({ success: true, data: { pong: true } });
       return;
     }
+    if (event === 'pull_request_review' || event === 'issue_comment') {
+      // The feedback loop: a human's review re-engages the agent's run.
+      const { processFeedbackEvent } = await import('../services/githubFeedback.service');
+      const result = await processFeedbackEvent(event, req.body);
+      res.json({ success: true, data: result });
+      return;
+    }
     if (event === 'issues') {
       // Work intake: an issue labeled `agent` becomes a task on this
       // project's board (idempotent on redelivery). The label is the opt-in.

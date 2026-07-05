@@ -130,3 +130,23 @@ export async function getTranscript(runId: string): Promise<StoredTranscript | n
     updatedAt: row.updatedAt,
   };
 }
+
+/**
+ * Append PR-review feedback as a user turn — the reviewer talks directly into
+ * the run's conversation, and the rehydrated loop revises. The `marker`
+ * (e.g. "[gh-comment:123]") makes webhook redelivery idempotent: if any
+ * stored message already carries it, nothing is appended.
+ */
+export async function appendReviewFeedback(runId: string, feedback: string, marker: string): Promise<boolean> {
+  const stored = await getTranscript(runId);
+  if (!stored || stored.messages.length === 0) return false;
+  if (stored.messages.some((m) => typeof m.content === 'string' && m.content.includes(marker))) return false;
+
+  await saveTranscript(runId, {
+    messages: [...stored.messages, { role: 'user', content: `${feedback}\n\n${marker}` }],
+    turns: stored.turns,
+    revisions: stored.revisions,
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+  });
+  return true;
+}

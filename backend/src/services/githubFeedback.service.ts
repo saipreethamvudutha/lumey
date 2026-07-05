@@ -1,0 +1,109 @@
+/**
+ * PR feedback loop — the reviewer's comment re-engages the run.
+ *
+ * When a human reviews an agent's PR (a review with a body, or a comment
+ * mentioning @lumey), the feedback is appended to the run's durable
+ * transcript as a user turn and the run is re-enqueued
+ * (AWAITING_REVIEW → QUEUED). A worker rehydrates the loop from the
+ * transcript, the agent reads the feedback, revises, and pushes to the SAME
+ * branch/PR — the loop closes without a human copying anything anywhere.
+ *
+ * Guards: only runs parked in AWAITING_REVIEW re-engage (a running or dead
+ * run is left alone); each comment re-engages at most once (an idempotency
+ * marker rides inside the transcript, so redelivery is a no-op); the agent's
+ * own comments never trigger it (bot-loop protection).
+ */
+import { RunStatus } from '@prisma/client';
+import prisma from '../config/database';
+import { logger } from '../lib/logger';
+import { transitionRun } from './agentRun.service';
+import { appendReviewFeedback } from './runTranscript.service';
+
+/** Mentioning this handle in a plain PR comment addresses the agent. */
+export const AGENT_MENTION = '@lumey';
+
+export interface GitHubFeedbackEvent {
+  action: string;
+  review?: { id: number; state?: string; body?: string | null; user?: { login?: string; type?: string } } | null;
+  comment?: { id: number; body?: string | null; user?: { login?: string; type?: string } } | null;
+  issue?: { number?: number; pull_request?: unknown } | null;
+  pull_request?: { number?: number } | null;
+  repository?: { full_name?: string } | null;
+}
+
+/** Extract (prNumber, feedback, commentId) if this event addresses the agent. */
+function extractFeedback(kind: 'pull_request_review' | 'issue_comment', payload: GitHubFeedbackEvent):
+  | { prNumber: number; feedback: string; markerId: string }
+  | null {
+  if (kind === 'pull_request_review') {
+    if (payload.action !== 'submitted') return null;
+    const review = payload.review;
+    const prNumber = payload.pull_request?.number;
+    if (!review || !prNumber) return null;
+    if (review.user?.type === 'Bot') return null; // never loop on bot reviews
+    // A changes-requested review always re-engages; a plain comment review
+    // only when it has something to say.
+    const body = review.body?.trim();
+    if (review.state !== 'changes_requested' && !body) return null;
+    const feedback = [
+      `The reviewer ${review.user?.login ?? 'a human'} ${review.state === 'changes_requested' ? 'requested changes' : 'commented'} on your pull request:`,
+      body || '(no written comment — re-check the acceptance criteria and CI results)',
+      'Revise the work on the same branch and update the pull request.',
+    ].join('\n\n');
+    return { prNumber, feedback, markerId: `gh-review:${review.id}` };
+  }
+
+  // issue_comment: only PR comments (issue.pull_request present) that mention the agent.
+  if (payload.action !== 'created') return null;
+  const comment = payload.comment;
+  const prNumber = payload.issue?.pull_request ? payload.issue?.number : undefined;
+  if (!comment?.body || !prNumber) return null;
+  if (comment.user?.type === 'Bot') return null;
+  if (!comment.body.toLowerCase().includes(AGENT_MENTION)) return null;
+  const feedback = [
+    `${comment.user?.login ?? 'A human'} commented on your pull request:`,
+    comment.body,
+    'Address the comment on the same branch and update the pull request.',
+  ].join('\n\n');
+  return { prNumber, feedback, markerId: `gh-comment:${comment.id}` };
+}
+
+/** Handle a review/comment webhook event for this project's repo. */
+export async function processFeedbackEvent(
+  kind: 'pull_request_review' | 'issue_comment',
+  payload: GitHubFeedbackEvent,
+): Promise<{ runId?: string; requeued?: boolean; ignored?: string }> {
+  const extracted = extractFeedback(kind, payload);
+  if (!extracted) return { ignored: 'not agent-addressed feedback' };
+  const repo = payload.repository?.full_name;
+  if (!repo) return { ignored: 'no repository in payload' };
+
+  // The PR the reviewer is talking about → the run that opened it.
+  const link = await prisma.runPullRequest.findUnique({
+    where: { externalId: `${repo}#${extracted.prNumber}` },
+    select: { runId: true },
+  });
+  if (!link) return { ignored: 'PR is not from an agent run' };
+
+  const run = await prisma.agentRun.findUnique({
+    where: { id: link.runId },
+    select: { id: true, status: true },
+  });
+  if (!run) return { ignored: 'run gone' };
+  if (run.status !== RunStatus.AWAITING_REVIEW) {
+    return { runId: run.id, ignored: `run is ${run.status} — only AWAITING_REVIEW re-engages` };
+  }
+
+  // Idempotent append; false = redelivery (marker already present) or no transcript.
+  const marker = `[${extracted.markerId}]`;
+  const appended = await appendReviewFeedback(run.id, extracted.feedback, marker);
+  if (!appended) return { runId: run.id, ignored: 'feedback already applied or no transcript' };
+
+  await transitionRun(run.id, RunStatus.QUEUED, { summary: 'PR review feedback — re-queued to revise.' });
+  await prisma.agentRun.update({
+    where: { id: run.id },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+  });
+  logger.info({ runId: run.id, marker: extracted.markerId }, '[github-feedback] run re-engaged by review feedback');
+  return { runId: run.id, requeued: true };
+}
