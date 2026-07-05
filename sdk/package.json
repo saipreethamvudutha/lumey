@@ -14,7 +14,7 @@
     "gen:python": "tsx scripts/gen-python.cli.ts"
   },
   "dependencies": {
-    "zod": "^3.23.0"
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "tsx": "^4.16.0",
