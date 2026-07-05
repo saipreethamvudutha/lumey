@@ -90,8 +90,8 @@ export function TimelinePage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Portfolio Timeline</h1>
-        <div className="h-96 bg-gray-100 rounded-xl animate-pulse" />
+        <h1 className="text-2xl font-bold text-content">Portfolio Timeline</h1>
+        <div className="h-96 bg-surface-muted rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -104,17 +104,17 @@ export function TimelinePage() {
       />
       <div className="flex items-center gap-3">
         <GanttChart size={24} className="text-brand-600" />
-        <h1 className="text-2xl font-bold text-gray-900">Portfolio Timeline</h1>
+        <h1 className="text-2xl font-bold text-content">Portfolio Timeline</h1>
       </div>
 
       {!projects?.length ? (
-        <div className="text-center py-16 bg-white rounded-xl border border-gray-200">
-          <p className="text-gray-500">No projects to display.</p>
+        <div className="text-center py-16 bg-surface rounded-xl border border-line">
+          <p className="text-content-muted">No projects to display.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+        <div className="bg-surface rounded-xl border border-line overflow-x-auto">
           {/* Legend */}
-          <div className="flex items-center gap-4 px-6 py-3 border-b border-gray-200 text-xs text-gray-500">
+          <div className="flex items-center gap-4 px-6 py-3 border-b border-line text-xs text-content-muted">
             <span className="flex items-center gap-1">
               <Diamond size={10} className="text-green-600" fill="currentColor" /> Completed
             </span>
@@ -128,14 +128,14 @@ export function TimelinePage() {
 
           <div className="min-w-[800px]">
             {/* Month headers */}
-            <div className="relative h-8 border-b border-gray-200 bg-gray-50">
+            <div className="relative h-8 border-b border-line bg-surface-muted">
               {monthMarkers.map((marker, i) => (
                 <div
                   key={i}
-                  className="absolute top-0 h-full border-l border-gray-200 flex items-center pl-2"
+                  className="absolute top-0 h-full border-l border-line flex items-center pl-2"
                   style={{ left: `${Math.max(0, Math.min(98, marker.position))}%` }}
                 >
-                  <span className="text-[10px] text-gray-400 whitespace-nowrap">{marker.label}</span>
+                  <span className="text-[10px] text-content-muted whitespace-nowrap">{marker.label}</span>
                 </div>
               ))}
             </div>
@@ -146,12 +146,12 @@ export function TimelinePage() {
               const healthColor = HEALTH_COLORS[project.healthStatus as keyof typeof HEALTH_COLORS];
 
               return (
-                <div key={project.id} className="relative flex items-center border-b border-gray-100 hover:bg-gray-50">
+                <div key={project.id} className="relative flex items-center border-b border-line hover:bg-surface-muted">
                   {/* Project name column */}
-                  <div className="flex-shrink-0 w-52 px-4 py-3 border-r border-gray-200">
+                  <div className="flex-shrink-0 w-52 px-4 py-3 border-r border-line">
                     <Link to={`/projects/${project.id}`} className="group flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: healthColor }} />
-                      <span className="text-sm font-medium text-gray-900 group-hover:text-brand-600 truncate">
+                      <span className="text-sm font-medium text-content group-hover:text-brand-600 truncate">
                         {project.name}
                       </span>
                     </Link>
@@ -185,7 +185,7 @@ export function TimelinePage() {
                           <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block z-10">
                             <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 whitespace-nowrap shadow-lg">
                               <div className="font-medium">{milestone.title}</div>
-                              <div className="text-gray-300">{formatDate(milestone.date)}</div>
+                              <div className="text-content-muted">{formatDate(milestone.date)}</div>
                             </div>
                           </div>
                         </div>
@@ -195,7 +195,7 @@ export function TimelinePage() {
                     {/* Empty state for no milestones */}
                     {projectMilestones.length === 0 && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="text-[10px] text-gray-300">No milestones</span>
+                        <span className="text-[10px] text-content-muted">No milestones</span>
                       </div>
                     )}
                   </div>

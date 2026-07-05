@@ -227,7 +227,7 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
         <button
           onClick={clear}
           aria-label="Clear selection"
-          className="p-1.5 rounded-md text-gray-500 hover:text-content-secondary dark:hover:text-content hover:bg-surface-muted transition-colors"
+          className="p-1.5 rounded-md text-content-muted hover:text-content-secondary dark:hover:text-content hover:bg-surface-muted transition-colors"
           title="Clear selection (Esc)"
         >
           <X size={14} />
@@ -241,7 +241,7 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
           <PopoverRow onClick={() => apply({ sprintId: null }, 'Move to backlog')}>Backlog (no sprint)</PopoverRow>
           {sprints?.filter((s: any) => s.status !== 'COMPLETED' && s.status !== 'CANCELLED').map((s: any) => (
             <PopoverRow key={s.id} onClick={() => apply({ sprintId: s.id }, `Move to ${s.name}`)}>
-              {s.name} <span className="text-[10px] text-gray-400">{s.status.toLowerCase()}</span>
+              {s.name} <span className="text-[10px] text-content-muted">{s.status.toLowerCase()}</span>
             </PopoverRow>
           ))}
         </PopoverList>
@@ -277,7 +277,7 @@ function BulkActionBarInner({ projectId }: BulkActionBarProps) {
                 {m.user.name.charAt(0)}
               </span>
               {m.user.name}
-              <span className="text-[10px] text-gray-400 ml-auto capitalize">{m.role?.toLowerCase().replace('_', ' ')}</span>
+              <span className="text-[10px] text-content-muted ml-auto capitalize">{m.role?.toLowerCase().replace('_', ' ')}</span>
             </PopoverRow>
           ))}
         </PopoverList>

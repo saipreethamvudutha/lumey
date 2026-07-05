@@ -228,7 +228,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                     {mine && (
                       <button
                         onClick={() => startEditPlain(comment)}
-                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-300 transition-all"
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] font-medium text-content-muted hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-300 transition-all"
                         title="Edit your comment"
                       >
                         <Pencil size={11} /> Edit

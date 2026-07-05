@@ -23,7 +23,7 @@ export function StreakHeatmap({
   return (
     <div className={cn(
       'rounded-2xl border p-5 shadow-soft dark:shadow-soft-dark',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:border-line',
       'animate-fade-in-up',
     )}>
       <div className="flex items-start justify-between mb-5 gap-4">

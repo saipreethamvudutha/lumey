@@ -150,7 +150,7 @@ function ProfileHero({ user }: { user: any }) {
           <button
             onClick={onRemove}
             disabled={uploading}
-            className="mt-2 text-[12px] text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 transition-colors disabled:opacity-60"
+            className="mt-2 text-[12px] text-content-muted hover:text-rose-600 dark:hover:text-rose-400 transition-colors disabled:opacity-60"
           >
             Remove photo
           </button>
@@ -471,7 +471,7 @@ function NotificationPreferencesCard() {
       </p>
 
       {isLoading || !data ? (
-        <div className="flex items-center gap-2 text-[12.5px] text-gray-400">
+        <div className="flex items-center gap-2 text-[12.5px] text-content-muted">
           <Loader2 size={13} className="animate-spin" /> Loading preferences…
         </div>
       ) : (
@@ -500,7 +500,7 @@ function NotificationPreferencesCard() {
                           className={cn(
                             'shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors',
                             muted
-                              ? 'bg-gray-200 text-gray-600 dark:bg-surface-muted dark:text-content-secondary'
+                              ? 'bg-gray-200 text-content-secondary dark:bg-surface-muted dark:text-content-secondary'
                               : 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200',
                           )}
                         >
@@ -529,7 +529,7 @@ function NotificationPreferencesCard() {
                 'inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
                 dirty && !bulkSave.isPending
                   ? 'bg-brand-600 text-white hover:bg-brand-700'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-surface-muted dark:text-content-muted',
+                  : 'bg-surface-muted text-content-muted cursor-not-allowed dark:bg-surface-muted dark:text-content-muted',
               )}
             >
               {bulkSave.isPending && <Loader2 size={13} className="animate-spin" />}
@@ -559,7 +559,7 @@ function Card({
   return (
     <section className={cn(
       'rounded-2xl border p-6',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-center gap-2 mb-5 text-content-secondary">

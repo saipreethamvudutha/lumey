@@ -328,7 +328,7 @@ function LinkPicker({
           aria-label="Search tasks to link"
         />
         {searching && (
-          <Loader2 size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 animate-spin" />
+          <Loader2 size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-content-muted animate-spin" />
         )}
       </div>
 

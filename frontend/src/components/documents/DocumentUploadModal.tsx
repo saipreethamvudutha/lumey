@@ -170,7 +170,7 @@ export function DocumentUploadModal({
                 <button
                   type="button"
                   onClick={(e) => { e.preventDefault(); setFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                  className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
+                  className="p-1.5 rounded-md text-content-muted hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
                   aria-label="Remove file"
                 >
                   <X size={14} />

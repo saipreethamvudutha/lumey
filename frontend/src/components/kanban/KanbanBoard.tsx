@@ -863,7 +863,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                   'min-h-[44px]',
                   isActive
                     ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200'
-                    : 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary hover:bg-surface-muted',
+                    : 'bg-surface-muted text-content-secondary dark:bg-surface-raised hover:bg-surface-muted',
                 )}
                 aria-pressed={isActive}
               >
@@ -924,7 +924,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
                 <div className="w-full mb-2 animate-fade-in-down">
                   <div className={cn(
                     'rounded-lg p-3',
-                    'bg-white border border-brand-400 dark:bg-surface-raised dark:border-brand-500/50',
+                    'bg-surface border border-brand-400 dark:bg-surface-raised dark:border-brand-500/50',
                     'shadow-lift dark:shadow-lift-dark',
                   )}>
                     <input
@@ -1081,7 +1081,7 @@ function DragOverlayCard({ task, cardStyle }: { task: any; cardStyle: 'compact' 
   return (
     <div className={cn(
       'w-72 rounded-xl p-3 rotate-2',
-      'bg-white border-2 dark:bg-surface-raised',
+      'bg-surface border-2 dark:bg-surface-raised',
       'shadow-pop dark:shadow-pop-dark',
       'ring-2 ring-brand-400/60 dark:ring-brand-400/50',
       task.isBlocked

@@ -14,7 +14,7 @@ interface Props {
 }
 
 const toneClasses: Record<Tone, string> = {
-  neutral: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  neutral: 'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-muted',
   brand:   'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300',
   success: 'bg-success-100 text-success-700 dark:bg-success-500/15 dark:text-success-500',
   warning: 'bg-warning-100 text-warning-700 dark:bg-warning-500/15 dark:text-warning-500',
@@ -23,7 +23,7 @@ const toneClasses: Record<Tone, string> = {
 };
 
 const dotClasses: Record<Tone, string> = {
-  neutral: 'bg-gray-400',
+  neutral: 'bg-content-muted',
   brand:   'bg-brand-500',
   success: 'bg-success-500',
   warning: 'bg-warning-500',
@@ -38,7 +38,7 @@ const sizeClasses: Record<Size, string> = {
 
 /**
  * Compact, semantic status pill. Use everywhere you'd otherwise write
- * `<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">`.
+ * `<span class="text-xs bg-surface-muted text-content-secondary rounded-full px-2 py-0.5">`.
  *
  * Examples:
  *   <Badge tone="success">Done</Badge>

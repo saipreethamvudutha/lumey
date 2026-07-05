@@ -214,7 +214,7 @@ const LINE_COLORS = [
 function ChartCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <div className={cn(
-      'rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line',
+      'rounded-xl bg-surface border border-line dark:border-line',
       'p-4 hover:border-line-strong transition-colors',
     )}>
       <div className="mb-3">

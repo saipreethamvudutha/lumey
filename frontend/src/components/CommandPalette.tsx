@@ -143,11 +143,11 @@ export function CommandPalette() {
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh]" onClick={() => setOpen(false)}>
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" />
       <div onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+        className="relative w-full max-w-lg bg-surface dark:bg-gray-900 rounded-2xl shadow-2xl border border-line dark:border-gray-700 overflow-hidden"
         style={{ animation: 'scaleIn 0.12s ease-out' }}>
         {/* Search input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
-          <Search size={18} className="text-gray-400 shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-line">
+          <Search size={18} className="text-content-muted shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -157,17 +157,17 @@ export function CommandPalette() {
             placeholder="Search tasks, projects, actions..."
             className="flex-1 text-sm bg-transparent outline-none placeholder-gray-400"
           />
-          <kbd className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 font-mono">ESC</kbd>
+          <kbd className="text-[10px] text-content-muted bg-surface-muted rounded px-1.5 py-0.5 font-mono">ESC</kbd>
         </div>
 
         {/* Results */}
         <div className="max-h-80 overflow-y-auto py-2">
           {flatFiltered.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">No results for "{query}"</p>
+            <p className="text-sm text-content-muted text-center py-8">No results for "{query}"</p>
           ) : (
             Array.from(grouped.entries()).map(([category, items]) => (
               <div key={category}>
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider px-4 pt-3 pb-1">{category}</p>
+                <p className="text-[10px] text-content-muted uppercase tracking-wider px-4 pt-3 pb-1">{category}</p>
                 {items.map((item) => {
                   const globalIndex = flatFiltered.indexOf(item);
                   const isSelected = globalIndex === selectedIndex;
@@ -178,12 +178,12 @@ export function CommandPalette() {
                       onClick={item.action}
                       onMouseEnter={() => setSelectedIndex(globalIndex)}
                       className={cn('w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors',
-                        isSelected ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50')}
+                        isSelected ? 'bg-brand-50 text-brand-700' : 'text-content-secondary hover:bg-surface-muted')}
                     >
-                      <Icon size={16} className={isSelected ? 'text-brand-500' : 'text-gray-400'} />
+                      <Icon size={16} className={isSelected ? 'text-brand-500' : 'text-content-muted'} />
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{item.label}</p>
-                        {item.description && <p className="text-xs text-gray-400 truncate">{item.description}</p>}
+                        {item.description && <p className="text-xs text-content-muted truncate">{item.description}</p>}
                       </div>
                       {isSelected && <ArrowRight size={14} className="text-brand-400 shrink-0" />}
                     </button>
@@ -195,7 +195,7 @@ export function CommandPalette() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-4 py-2 bg-gray-50 border-t border-gray-100 text-[10px] text-gray-400">
+        <div className="flex items-center justify-between px-4 py-2 bg-surface-muted border-t border-line text-[10px] text-content-muted">
           <span>Navigate with <kbd className="bg-gray-200 rounded px-1 mx-0.5 font-mono">↑↓</kbd> and <kbd className="bg-gray-200 rounded px-1 mx-0.5 font-mono">Enter</kbd></span>
           <span><kbd className="bg-gray-200 rounded px-1 mx-0.5 font-mono">Ctrl+K</kbd> to toggle</span>
         </div>

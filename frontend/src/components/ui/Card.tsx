@@ -27,7 +27,7 @@ const accentClasses = {
 
 /**
  * The standard surface for grouping content. Use everywhere you'd otherwise
- * write `bg-white rounded-xl border border-gray-200 p-N`.
+ * write `bg-surface rounded-xl border border-line p-N`.
  *
  * Examples:
  *   <Card>plain content</Card>
@@ -42,9 +42,9 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
     <div
       ref={ref}
       className={cn(
-        'rounded-xl border bg-white dark:bg-gray-900',
+        'rounded-xl border bg-surface',
         accent === 'none'
-          ? 'border-gray-200 dark:border-gray-800'
+          ? 'border-line'
           : accentClasses[accent],
         'shadow-soft',
         interactive && 'cursor-pointer hover-lift hover:shadow-lift focus-within:shadow-lift',
@@ -70,8 +70,8 @@ export function CardHeader({ title, subtitle, actions, className, children, ...r
   return (
     <div className={cn('flex items-start justify-between gap-3 mb-4', className)} {...rest}>
       <div className="min-w-0 flex-1">
-        {title && <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">{title}</h3>}
-        {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+        {title && <h3 className="text-base font-semibold text-content truncate">{title}</h3>}
+        {subtitle && <p className="text-xs text-content-muted mt-0.5">{subtitle}</p>}
         {children}
       </div>
       {actions && <div className="shrink-0 flex items-center gap-2">{actions}</div>}

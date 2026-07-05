@@ -159,7 +159,7 @@ function PortfolioTile({
   return (
     <div className={cn(
       'relative overflow-hidden rounded-2xl border p-4',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <span className={cn('absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full', bar[tone])} />
@@ -218,7 +218,7 @@ function ClientProjectCard({ project }: { project: any }) {
       to={`/client/projects/${project.id}`}
       className={cn(
         'group relative block rounded-2xl border p-6 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',

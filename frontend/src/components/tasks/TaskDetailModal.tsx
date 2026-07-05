@@ -264,7 +264,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
             )}>
               <button
                 onClick={onClose}
-                className="flex items-center gap-1 text-[13px] text-gray-500 hover:text-content-secondary dark:hover:text-content transition-colors"
+                className="flex items-center gap-1 text-[13px] text-content-muted hover:text-content-secondary dark:hover:text-content transition-colors"
               >
                 <X size={15} /> Close
               </button>
@@ -627,7 +627,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   'rounded-lg p-4',
                   task.clientVisible
                     ? 'bg-emerald-50 border border-emerald-200 dark:bg-emerald-500/[0.06] dark:border-emerald-500/30'
-                    : 'bg-gray-50 border border-gray-200 dark:bg-surface dark:border-line',
+                    : 'bg-surface-muted border border-line dark:bg-surface dark:border-line',
                 )}>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -661,7 +661,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   'rounded-lg p-4',
                   task.isBlocked
                     ? 'bg-rose-50 border border-rose-200 dark:bg-rose-500/[0.06] dark:border-rose-500/30'
-                    : 'bg-gray-50 border border-gray-200 dark:bg-surface dark:border-line',
+                    : 'bg-surface-muted border border-line dark:bg-surface dark:border-line',
                 )}>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -689,7 +689,7 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                       placeholder="What's blocking this task?"
                       className={cn(
                         'mt-2.5 w-full text-sm rounded-md px-3 h-9',
-                        'bg-white border border-rose-200 text-rose-700 placeholder:text-rose-300',
+                        'bg-surface border border-rose-200 text-rose-700 placeholder:text-rose-300',
                         'dark:bg-surface-raised dark:border-rose-500/30 dark:text-rose-300 dark:placeholder:text-rose-500/40',
                         'focus:outline-none focus:border-rose-500 dark:focus:border-rose-400',
                       )}

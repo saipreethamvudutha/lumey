@@ -20,7 +20,7 @@ type Deliverable = {
 };
 
 const STATUS_CONFIG: Record<Deliverable['status'], { label: string; color: string; ring: string; icon: typeof Circle }> = {
-  PENDING:     { label: 'Pending',     color: 'bg-gray-100 text-gray-700',     ring: 'ring-gray-300',     icon: Circle },
+  PENDING:     { label: 'Pending',     color: 'bg-surface-muted text-content-secondary',     ring: 'ring-gray-300',     icon: Circle },
   IN_PROGRESS: { label: 'In Progress', color: 'bg-brand-100 text-brand-700', ring: 'ring-brand-300',   icon: Circle },
   DELIVERED:   { label: 'Delivered',   color: 'bg-amber-100 text-amber-700',   ring: 'ring-amber-300',    icon: CheckCircle2 },
   SIGNED_OFF:  { label: 'Signed Off',  color: 'bg-green-100 text-green-700',   ring: 'ring-green-400',    icon: ShieldCheck },
@@ -86,7 +86,7 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
   const list = (deliverables as Deliverable[] | undefined) || [];
   const counts = list.reduce((acc, d) => { acc[d.status] = (acc[d.status] || 0) + 1; return acc; }, {} as Record<string, number>);
 
-  if (isLoading) return <div className="text-sm text-gray-400 py-4">Loading deliverables…</div>;
+  if (isLoading) return <div className="text-sm text-content-muted py-4">Loading deliverables…</div>;
 
   return (
     <div className="space-y-4">
@@ -94,9 +94,9 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <FileSignature size={20} className="text-brand-600" />
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Agreed Deliverables</h3>
+          <h3 className="text-base font-semibold text-content">Agreed Deliverables</h3>
           {list.length > 0 && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-content-muted">
               {counts.SIGNED_OFF || 0} signed off · {counts.DELIVERED || 0} pending review · {(counts.PENDING || 0) + (counts.IN_PROGRESS || 0)} in flight
             </span>
           )}
@@ -113,45 +113,45 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
 
       {/* Add / edit form */}
       {manage && showForm && (
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+        <form onSubmit={handleSubmit} className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4 space-y-3">
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wide text-gray-500 mb-1">Title</label>
+            <label className="block text-xs font-medium uppercase tracking-wide text-content-muted mb-1">Title</label>
             <input
               type="text"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               required
               placeholder="e.g. Phase 1: Real-time inventory dashboard"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-line-strong dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wide text-gray-500 mb-1">Description (what is being delivered)</label>
+            <label className="block text-xs font-medium uppercase tracking-wide text-content-muted mb-1">Description (what is being delivered)</label>
             <textarea
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               rows={2}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+              className="w-full px-3 py-2 border border-line-strong dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wide text-gray-500 mb-1">Acceptance criteria (what client expects to see)</label>
+            <label className="block text-xs font-medium uppercase tracking-wide text-content-muted mb-1">Acceptance criteria (what client expects to see)</label>
             <textarea
               value={draft.acceptanceCriteria}
               onChange={(e) => setDraft({ ...draft, acceptanceCriteria: e.target.value })}
               rows={2}
               placeholder="Bullet points or a single-paragraph definition of done"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+              className="w-full px-3 py-2 border border-line-strong dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
             />
           </div>
           <div className="flex items-end gap-3">
             <div className="flex-1">
-              <label className="block text-xs font-medium uppercase tracking-wide text-gray-500 mb-1">Target date</label>
+              <label className="block text-xs font-medium uppercase tracking-wide text-content-muted mb-1">Target date</label>
               <input
                 type="date"
                 value={draft.targetDate}
                 onChange={(e) => setDraft({ ...draft, targetDate: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full px-3 py-2 border border-line-strong dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <button
@@ -161,7 +161,7 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
             >
               {editingId ? 'Save' : 'Create'}
             </button>
-            <button type="button" onClick={resetDraft} className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700">
+            <button type="button" onClick={resetDraft} className="px-3 py-2 text-sm text-content-muted hover:text-content-secondary">
               Cancel
             </button>
           </div>
@@ -173,9 +173,9 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
 
       {/* List */}
       {list.length === 0 ? (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 py-10 text-center">
-          <FileSignature size={28} className="mx-auto text-gray-300 mb-2" />
-          <p className="text-sm text-gray-500">No agreed deliverables yet.</p>
+        <div className="bg-surface dark:bg-gray-900 rounded-xl border border-dashed border-line-strong dark:border-gray-700 py-10 text-center">
+          <FileSignature size={28} className="mx-auto text-content-muted mb-2" />
+          <p className="text-sm text-content-muted">No agreed deliverables yet.</p>
           {manage && canCreate && !showForm && (
             <button onClick={() => setShowForm(true)} className="mt-3 text-sm text-brand-600 hover:text-brand-700">
               Add the first deliverable
@@ -193,22 +193,22 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
               <div
                 key={d.id}
                 className={cn(
-                  'bg-white dark:bg-gray-900 rounded-xl border p-5 ring-1 ring-inset',
+                  'bg-surface dark:bg-gray-900 rounded-xl border p-5 ring-1 ring-inset',
                   cfg.ring,
-                  'border-gray-200 dark:border-gray-700',
+                  'border-line dark:border-gray-700',
                   isSignedOff && 'bg-green-50/30 dark:bg-green-950/10'
                 )}
               >
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <StatusIcon size={20} className={cn('mt-0.5 shrink-0', isSignedOff ? 'text-green-600' : 'text-gray-400')} />
+                    <StatusIcon size={20} className={cn('mt-0.5 shrink-0', isSignedOff ? 'text-green-600' : 'text-content-muted')} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className={cn('font-semibold text-gray-900 dark:text-gray-100', isSignedOff && 'text-green-900 dark:text-green-200')}>{d.title}</h4>
+                        <h4 className={cn('font-semibold text-content', isSignedOff && 'text-green-900 dark:text-green-200')}>{d.title}</h4>
                         <span className={cn('text-[11px] font-medium rounded-full px-2 py-0.5', cfg.color)}>{cfg.label}</span>
                       </div>
                       {d.targetDate && (
-                        <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+                        <div className="flex items-center gap-1.5 text-xs text-content-muted mt-0.5">
                           <Calendar size={12} /> Target: {formatDate(d.targetDate)}
                         </div>
                       )}
@@ -221,7 +221,7 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
                       {canEdit && (
                         <button
                           onClick={() => startEdit(d)}
-                          className="text-xs px-2 py-1 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800"
+                          className="text-xs px-2 py-1 rounded text-content-muted hover:text-content-secondary hover:bg-surface-muted dark:hover:bg-gray-800"
                           title="Edit"
                         >
                           Edit
@@ -281,12 +281,12 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
                 </div>
 
                 {d.description && (
-                  <p className="text-sm text-gray-600 dark:text-gray-300 ml-8 mb-2 whitespace-pre-wrap">{d.description}</p>
+                  <p className="text-sm text-content-secondary dark:text-content-muted ml-8 mb-2 whitespace-pre-wrap">{d.description}</p>
                 )}
                 {d.acceptanceCriteria && (
-                  <div className="ml-8 bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3 text-xs">
-                    <p className="font-medium text-gray-500 uppercase tracking-wide mb-1">Acceptance criteria</p>
-                    <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{d.acceptanceCriteria}</p>
+                  <div className="ml-8 bg-surface-muted dark:bg-gray-800/50 rounded-lg p-3 text-xs">
+                    <p className="font-medium text-content-muted uppercase tracking-wide mb-1">Acceptance criteria</p>
+                    <p className="text-content-secondary dark:text-content-muted whitespace-pre-wrap">{d.acceptanceCriteria}</p>
                   </div>
                 )}
                 {d.rejectionNote && d.status === 'REJECTED' && (
@@ -306,7 +306,7 @@ export function DeliverablesPanel({ projectId, manage = false }: Props) {
                   </div>
                 )}
                 {isDelivered && d.deliveredAt && (
-                  <div className="ml-8 mt-2 text-xs text-gray-500">
+                  <div className="ml-8 mt-2 text-xs text-content-muted">
                     Marked delivered on {formatDate(d.deliveredAt)} — awaiting client sign-off
                   </div>
                 )}

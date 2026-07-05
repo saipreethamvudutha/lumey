@@ -65,7 +65,7 @@ export function TaskDetailPage() {
   const confirm = useConfirm();
 
   // Now that every hook has been declared, it's safe to early-return.
-  if (!projectId || !taskId) return <div className="text-center py-12 text-gray-500">Invalid task URL.</div>;
+  if (!projectId || !taskId) return <div className="text-center py-12 text-content-muted">Invalid task URL.</div>;
 
   // Role-aware back navigation
   const getBackPath = () => getProjectRoute(user?.role || 'ADMIN', projectId, permissions);
@@ -165,17 +165,17 @@ export function TaskDetailPage() {
   return (
     <div className="max-w-5xl mx-auto">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-gray-500 mb-4">
+      <div className="flex items-center gap-2 text-sm text-content-muted mb-4">
         <button onClick={() => navigate(getProjectsPath())} className="hover:text-brand-600">{projectsLabel}</button>
         <ChevronRight size={14} />
         <button onClick={() => navigate(getBackPath())} className="hover:text-brand-600">{project?.name || 'Project'}</button>
         <ChevronRight size={14} />
-        <span className="text-gray-900 font-medium truncate max-w-[200px]">{task.title}</span>
+        <span className="text-content font-medium truncate max-w-[200px]">{task.title}</span>
       </div>
 
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <button onClick={() => navigate(getBackPath())} className="flex items-center gap-2 text-sm text-gray-500 hover:text-content-secondary dark:hover:text-content">
+        <button onClick={() => navigate(getBackPath())} className="flex items-center gap-2 text-sm text-content-muted hover:text-content-secondary dark:hover:text-content">
           <ArrowLeft size={16} /> Back to board
         </button>
         <div className="flex items-center gap-2">
@@ -196,7 +196,7 @@ export function TaskDetailPage() {
           {/* Title */}
           <div>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
-              <h1 className="text-2xl font-bold text-gray-900">{task.title}</h1>
+              <h1 className="text-2xl font-bold text-content">{task.title}</h1>
             }>
               <input
                 type="text"
@@ -205,7 +205,7 @@ export function TaskDetailPage() {
                   const val = e.target.value.trim();
                   if (val && val !== task.title) handleUpdate({ title: val });
                 }}
-                className="text-2xl font-bold text-gray-900 w-full border-0 focus:ring-2 focus:ring-brand-500 rounded px-1 -ml-1"
+                className="text-2xl font-bold text-content w-full border-0 focus:ring-2 focus:ring-brand-500 rounded px-1 -ml-1"
               />
             </Can>
           </div>
@@ -312,7 +312,7 @@ export function TaskDetailPage() {
         <div className="space-y-4">
           {/* Task ID */}
           {task.taskNumber > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+            <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
               <span className="text-lg font-mono font-bold text-brand-600 dark:text-brand-400">
                 {task.project?.slug?.toUpperCase()}-{task.taskNumber}
               </span>
@@ -320,8 +320,8 @@ export function TaskDetailPage() {
           )}
 
           {/* Task Type */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Type</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Type</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
               <div className="px-3 py-2 text-sm font-medium rounded-lg"
                 style={{ backgroundColor: (TASK_TYPE_COLORS[task.taskType as keyof typeof TASK_TYPE_COLORS] || '#6b7280') + '15', color: TASK_TYPE_COLORS[task.taskType as keyof typeof TASK_TYPE_COLORS] }}>
@@ -329,15 +329,15 @@ export function TaskDetailPage() {
               </div>
             }>
               <select value={task.taskType || 'FEATURE'} onChange={(e) => handleUpdate({ taskType: e.target.value })}
-                className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
                 {TASK_TYPES.map((t) => <option key={t} value={t}>{TASK_TYPE_LABELS[t as keyof typeof TASK_TYPE_LABELS]}</option>)}
               </select>
             </Can>
           </div>
 
           {/* Story Points */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Story Points</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Story Points</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
               <div className="text-sm font-bold text-brand-600">{task.storyPoints || '—'}</div>
             }>
@@ -345,7 +345,7 @@ export function TaskDetailPage() {
                 {STORY_POINT_OPTIONS.map((pt) => (
                   <button key={pt} onClick={() => handleUpdate({ storyPoints: task.storyPoints === pt ? null : pt })}
                     className={cn('w-9 h-9 rounded-lg text-sm font-bold transition-colors',
-                      task.storyPoints === pt ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-brand-50')}>
+                      task.storyPoints === pt ? 'bg-brand-600 text-white' : 'bg-surface-muted dark:bg-gray-800 text-content-secondary dark:text-content-muted hover:bg-brand-50')}>
                     {pt}
                   </button>
                 ))}
@@ -354,13 +354,13 @@ export function TaskDetailPage() {
           </div>
 
           {/* Sprint */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Sprint</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Sprint</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
-              <div className="text-sm text-gray-700 dark:text-gray-300">{task.sprint?.name || 'Backlog'}</div>
+              <div className="text-sm text-content-secondary dark:text-content-muted">{task.sprint?.name || 'Backlog'}</div>
             }>
               <select value={task.sprintId || ''} onChange={(e) => handleUpdate({ sprintId: e.target.value || null })}
-                className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="">Backlog (no sprint)</option>
                 {sprints?.filter((s: any) => s.status !== 'COMPLETED').map((s: any) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
@@ -370,13 +370,13 @@ export function TaskDetailPage() {
           </div>
 
           {/* Epic */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Epic</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Epic</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
-              <div className="text-sm text-gray-700 dark:text-gray-300">{task.epic?.title || 'None'}</div>
+              <div className="text-sm text-content-secondary dark:text-content-muted">{task.epic?.title || 'None'}</div>
             }>
               <select value={task.epicId || ''} onChange={(e) => handleUpdate({ epicId: e.target.value || null })}
-                className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="">No epic</option>
                 {epics?.map((e: any) => (
                   <option key={e.id} value={e.id}>{e.title}</option>
@@ -386,8 +386,8 @@ export function TaskDetailPage() {
           </div>
 
           {/* Status */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Status</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Status</label>
             <Can permission="task.move_status" fallback={
               <div className="px-3 py-2 bg-brand-50 text-brand-700 text-sm font-medium rounded-lg">
                 {TASK_STATUS_LABELS[task.status as keyof typeof TASK_STATUS_LABELS]}
@@ -396,7 +396,7 @@ export function TaskDetailPage() {
               <select
                 value={task.status}
                 onChange={(e) => handleStatusChange(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 {TASK_STATUS_ORDER.map((s) => (
                   <option key={s} value={s}>{TASK_STATUS_LABELS[s]}</option>
@@ -412,8 +412,8 @@ export function TaskDetailPage() {
           </div>
 
           {/* Priority */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Priority</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Priority</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
               <div className="px-3 py-2 text-sm font-medium rounded-lg"
                 style={{ backgroundColor: priorityColor + '15', color: priorityColor }}>
@@ -423,7 +423,7 @@ export function TaskDetailPage() {
               <select
                 value={task.priority}
                 onChange={(e) => handleUpdate({ priority: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>{PRIORITY_LABELS[p as keyof typeof PRIORITY_LABELS]}</option>
@@ -438,8 +438,8 @@ export function TaskDetailPage() {
           <ReviewSection task={task} members={members ?? []} />
 
           {/* Assignee */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Assignee</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Assignee</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
               <div className="flex items-center gap-2">
                 {task.assignee ? (
@@ -447,17 +447,17 @@ export function TaskDetailPage() {
                     <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center text-xs font-semibold text-brand-600">
                       {task.assignee.name.charAt(0)}
                     </div>
-                    <span className="text-sm text-gray-700">{task.assignee.name}</span>
+                    <span className="text-sm text-content-secondary">{task.assignee.name}</span>
                   </>
                 ) : (
-                  <span className="text-sm text-gray-400">Unassigned</span>
+                  <span className="text-sm text-content-muted">Unassigned</span>
                 )}
               </div>
             }>
               <select
                 value={task.assigneeId || ''}
                 onChange={(e) => handleUpdate({ assigneeId: e.target.value || null })}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full border border-line-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 <option value="">Unassigned</option>
                 {members?.map((m: any) => (
@@ -468,12 +468,12 @@ export function TaskDetailPage() {
           </div>
 
           {/* Due Date */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Due Date</label>
+          <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+            <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Due Date</label>
             <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
               <div className="flex items-center gap-2 text-sm">
-                <Calendar size={14} className="text-gray-400" />
-                <span className={cn(task.dueDate && isOverdue(task.dueDate) && task.status !== 'DONE' ? 'text-red-600 font-medium' : 'text-gray-700')}>
+                <Calendar size={14} className="text-content-muted" />
+                <span className={cn(task.dueDate && isOverdue(task.dueDate) && task.status !== 'DONE' ? 'text-red-600 font-medium' : 'text-content-secondary')}>
                   {task.dueDate ? formatDate(task.dueDate) : 'No due date'}
                 </span>
               </div>
@@ -482,7 +482,7 @@ export function TaskDetailPage() {
                 type="date"
                 value={toDateInputValue(task.dueDate)}
                 onChange={(e) => handleUpdate({ dueDate: e.target.value || null })}
-                className={cn('w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
+                className={cn('w-full border border-line-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
                   task.dueDate && isOverdue(task.dueDate) && task.status !== 'DONE' ? 'text-red-600' : '')}
               />
             </Can>
@@ -490,7 +490,7 @@ export function TaskDetailPage() {
 
           {/* Blocked */}
           <Can permission="task.mark_blocked">
-            <div className={cn('rounded-xl border p-4', task.isBlocked ? 'bg-red-50 border-red-200' : 'bg-white border-gray-200')}>
+            <div className={cn('rounded-xl border p-4', task.isBlocked ? 'bg-red-50 border-red-200' : 'bg-surface border-line')}>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -501,7 +501,7 @@ export function TaskDetailPage() {
                   })}
                   className="w-4 h-4 rounded text-red-500 accent-red-500"
                 />
-                <span className={cn('text-sm font-medium', task.isBlocked ? 'text-red-700' : 'text-gray-600')}>
+                <span className={cn('text-sm font-medium', task.isBlocked ? 'text-red-700' : 'text-content-secondary')}>
                   <AlertTriangle size={14} className="inline mr-1" />
                   Blocked
                 </span>
@@ -512,7 +512,7 @@ export function TaskDetailPage() {
                   defaultValue={task.blockerNote || ''}
                   onBlur={(e) => handleUpdate({ blockerNote: e.target.value })}
                   placeholder="What's blocking this task?"
-                  className="mt-3 w-full text-sm border border-red-200 rounded-lg px-3 py-2 bg-white text-red-600 placeholder-red-300 focus:outline-none focus:ring-2 focus:ring-red-500"
+                  className="mt-3 w-full text-sm border border-red-200 rounded-lg px-3 py-2 bg-surface text-red-600 placeholder-red-300 focus:outline-none focus:ring-2 focus:ring-red-500"
                 />
               )}
             </div>
@@ -520,8 +520,8 @@ export function TaskDetailPage() {
 
           {/* Labels */}
           {task.labels?.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wide block mb-2">Labels</label>
+            <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 p-4">
+              <label className="text-xs font-medium text-content-muted uppercase tracking-wide block mb-2">Labels</label>
               <div className="flex gap-2 flex-wrap">
                 {task.labels.map((label: string) => (
                   <span key={label} className="bg-brand-50 text-brand-700 text-xs px-2.5 py-1 rounded-full">{label}</span>
@@ -531,7 +531,7 @@ export function TaskDetailPage() {
           )}
 
           {/* Timestamps */}
-          <div className="text-xs text-gray-400 px-4 space-y-1">
+          <div className="text-xs text-content-muted px-4 space-y-1">
             <p>Created {formatRelative(task.createdAt)}</p>
             <p>Updated {formatRelative(task.updatedAt)}</p>
           </div>

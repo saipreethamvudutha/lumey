@@ -80,13 +80,13 @@ function DecisionCard({ decision }: { decision: any }) {
   const statusColor =
     decision.status === 'ACCEPTED' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
     : decision.status === 'REJECTED' ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-    : decision.status === 'SUPERSEDED' ? 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary'
+    : decision.status === 'SUPERSEDED' ? 'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary'
     : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
 
   return (
     <div className={cn(
       'rounded-2xl border p-6',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-start gap-4">

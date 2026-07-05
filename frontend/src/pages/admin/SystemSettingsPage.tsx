@@ -41,12 +41,12 @@ export function SystemSettingsPage() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <Settings size={24} className="text-brand-600" />
-        <h1 className="text-2xl font-bold text-gray-900">System Settings</h1>
+        <h1 className="text-2xl font-bold text-content">System Settings</h1>
       </div>
 
       {/* System Stats */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">System Statistics</h2>
+      <div className="bg-surface rounded-xl border border-line p-6">
+        <h2 className="text-lg font-semibold text-content mb-4">System Statistics</h2>
         {statsLoading ? (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
@@ -64,14 +64,14 @@ export function SystemSettingsPage() {
             <StatBox icon={<Database size={18} className="text-orange-600" />} label="Milestones" value={stats.milestones ?? stats.totalMilestones ?? 0} />
           </div>
         ) : (
-          <p className="text-sm text-gray-500">Unable to load system stats.</p>
+          <p className="text-sm text-content-muted">Unable to load system stats.</p>
         )}
       </div>
 
       {/* Export Data */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-2">Export Data</h2>
-        <p className="text-sm text-gray-500 mb-4">Download all system data as a JSON file for backup or migration.</p>
+      <div className="bg-surface rounded-xl border border-line p-6">
+        <h2 className="text-lg font-semibold text-content mb-2">Export Data</h2>
+        <p className="text-sm text-content-muted mb-4">Download all system data as a JSON file for backup or migration.</p>
         <button
           onClick={() => exportMutation.mutate()}
           disabled={exportMutation.isPending}
@@ -89,7 +89,7 @@ export function SystemSettingsPage() {
       </div>
 
       {/* Danger Zone */}
-      <div className="bg-white rounded-xl border border-red-200 p-6">
+      <div className="bg-surface rounded-xl border border-red-200 p-6">
         <div className="flex items-center gap-2 mb-2">
           <AlertTriangle size={18} className="text-red-600" />
           <h2 className="text-lg font-semibold text-red-900">Danger Zone</h2>
@@ -102,7 +102,7 @@ export function SystemSettingsPage() {
           </div>
         ) : (
           <>
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="text-sm text-content-secondary mb-4">
               Clear all seed data from the system. This action removes all demo/seed data but preserves manually created records.
               This cannot be undone.
             </p>
@@ -144,7 +144,7 @@ export function SystemSettingsPage() {
                       setShowClearConfirm(false);
                       setConfirmText('');
                     }}
-                    className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900"
+                    className="px-4 py-2 text-sm text-content-secondary hover:text-content"
                   >
                     Cancel
                   </button>
@@ -166,10 +166,10 @@ export function SystemSettingsPage() {
 
 function StatBox({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="text-center p-4 bg-gray-50 rounded-lg">
+    <div className="text-center p-4 bg-surface-muted rounded-lg">
       <div className="flex items-center justify-center mb-2">{icon}</div>
-      <div className="text-2xl font-bold text-gray-900">{value}</div>
-      <div className="text-xs text-gray-500">{label}</div>
+      <div className="text-2xl font-bold text-content">{value}</div>
+      <div className="text-xs text-content-muted">{label}</div>
     </div>
   );
 }

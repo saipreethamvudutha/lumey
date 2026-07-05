@@ -184,28 +184,10 @@ input:-webkit-autofill:active {
 }
 
 /* ────────────────────────────────────────────────────────────────────
-   DARK MODE BLANKET OVERRIDES — a safety net for surfaces not yet migrated
-   to semantic tokens / `dark:` variants. Tuned to the Obsidian navy palette
-   (#0b1220 canvas, #111827 panel). Progressive migration to bg-surface /
-   text-content retires these per-surface; they keep un-touched pages correct
-   in the meantime, so nothing renders white-on-white in dark mode.
+   PR7: the dark-mode blanket overrides (.dark .bg-white → panel, etc.) are
+   GONE — every surface now uses the semantic tokens directly (bg-surface /
+   text-content / border-line…), so dark mode is designed, not patched.
    ──────────────────────────────────────────────────────────────────── */
-
-.dark .bg-white         { background-color: #111827; }   /* panel */
-.dark .bg-gray-50       { background-color: #0d1526; }   /* canvas */
-.dark .bg-gray-100      { background-color: #172033; }   /* raised */
-.dark .border-gray-200  { border-color: #243041; }
-.dark .border-gray-100  { border-color: #1c2637; }
-.dark .border-gray-300  { border-color: #314057; }
-.dark .text-gray-900    { color: #f1f6fc; }
-.dark .text-gray-800    { color: #e5eef9; }
-.dark .text-gray-700    { color: #cbd7e6; }
-.dark .text-gray-600    { color: #94a3b8; }
-.dark .text-gray-500    { color: #8798ac; }
-.dark .text-gray-400    { color: #64748b; }
-.dark .text-gray-300    { color: #55647a; }
-.dark .hover\:bg-gray-50:hover  { background-color: #172033; }
-.dark .hover\:bg-gray-100:hover { background-color: #172033; }
 
 /* ────────────────────────────────────────────────────────────────────
    MOTION UTILITIES

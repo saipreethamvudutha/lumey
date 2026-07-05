@@ -38,7 +38,7 @@ export function ProductHealthGrid({ cards, isLoading }: ProductHealthGridProps) 
         {Array.from({ length: 8 }).map((_, i) => (
           <div
             key={i}
-            className="h-[152px] rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line animate-pulse"
+            className="h-[152px] rounded-xl bg-surface border border-line animate-pulse"
           />
         ))}
       </div>
@@ -81,7 +81,7 @@ function ProductCard({ card }: { card: ProductHealthCard }) {
         to={`/projects/${card.id}`}
         className={cn(
           'group block relative overflow-hidden rounded-xl p-4 transition-all duration-200',
-          'bg-white border border-gray-200',
+          'bg-surface border border-line',
           'dark:bg-surface dark:border-line',
           'hover:border-brand-400/60 dark:hover:border-brand-500/40',
           'hover:shadow-[0_2px_16px_-4px_rgba(124,58,237,0.18)]',

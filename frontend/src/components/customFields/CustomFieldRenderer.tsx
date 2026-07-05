@@ -146,7 +146,7 @@ export function CustomFieldInput({ definition, value, onChange, disabled, error 
                       'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
                       active
                         ? 'border-brand-500/50 bg-brand-500/10 text-brand-700 dark:text-brand-200'
-                        : 'border-line text-content-secondary hover:border-gray-300',
+                        : 'border-line text-content-secondary hover:border-line-strong',
                       disabled && 'opacity-60 cursor-not-allowed',
                     )}
                     style={active && opt.color ? { borderColor: `${opt.color}80`, background: `${opt.color}1f`, color: opt.color } : undefined}

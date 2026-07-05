@@ -60,7 +60,7 @@ function DefaultFallback({ error, reset }: { error: Error; reset: () => void }) 
     <div className="min-h-screen flex items-center justify-center p-6 bg-[#fafbfc] dark:bg-app">
       <div className={cn(
         'max-w-md w-full rounded-2xl p-7 text-center',
-        'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border border-line dark:border-line',
         'shadow-pop dark:shadow-pop-dark',
         'animate-fade-in-up',
       )}>

@@ -66,12 +66,12 @@ export function StandupViewPage() {
       {/* ─── Date navigation ─── */}
       <div className={cn(
         'flex items-center justify-between rounded-xl p-3',
-        'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}>
         <button
           onClick={() => setDayOffset(dayOffset - 1)}
-          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
+          className="w-9 h-9 inline-flex items-center justify-center rounded-md text-content-muted hover:text-content hover:bg-surface-muted dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
           title="Previous day"
         >
           <ChevronLeft size={18} />
@@ -85,8 +85,8 @@ export function StandupViewPage() {
           disabled={dayOffset >= 0}
           className={cn(
             'w-9 h-9 inline-flex items-center justify-center rounded-md transition-colors',
-            'text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
-            'disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-500',
+            'text-content-muted hover:text-content hover:bg-surface-muted dark:hover:text-content dark:hover:bg-surface-muted',
+            'disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-content-muted',
           )}
           title="Next day"
         >
@@ -111,7 +111,7 @@ export function StandupViewPage() {
             'rounded-2xl border p-5 shadow-soft dark:shadow-soft-dark',
             blockers.length > 0
               ? 'bg-rose-50/70 border-rose-200 dark:bg-rose-500/[0.06] dark:border-rose-500/30'
-              : 'bg-white border-gray-200 dark:bg-surface dark:border-line',
+              : 'bg-surface border-line dark:border-line',
           )}>
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle size={14} className={blockers.length > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-content-muted'} />
@@ -125,7 +125,7 @@ export function StandupViewPage() {
                 'text-[10px] font-bold rounded-full px-2 py-0.5 ml-auto',
                 blockers.length > 0
                   ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                  : 'bg-gray-100 text-gray-500 dark:bg-surface-raised dark:text-content-secondary',
+                  : 'bg-surface-muted text-content-muted dark:bg-surface-raised dark:text-content-secondary',
               )}>
                 {blockers.length}
               </span>
@@ -174,7 +174,7 @@ export function StandupViewPage() {
                 key={update.id}
                 className={cn(
                   'rounded-2xl overflow-hidden border-l-4 border-l-brand-500',
-                  'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+                  'bg-surface border border-line dark:border-line',
                   'shadow-soft dark:shadow-soft-dark',
                 )}
               >

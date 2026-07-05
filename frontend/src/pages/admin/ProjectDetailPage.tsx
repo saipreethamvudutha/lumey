@@ -37,8 +37,8 @@ export function ProjectDetailPage() {
   const { data: visibleTasks } = useTasks(id!);
   const taskSiblings = (visibleTasks ?? []).map((t: any) => t.id);
 
-  if (isLoading) return <div className="text-center py-12 text-gray-400">Loading project...</div>;
-  if (!project) return <div className="text-center py-12 text-gray-500">Project not found.</div>;
+  if (isLoading) return <div className="text-center py-12 text-content-muted">Loading project...</div>;
+  if (!project) return <div className="text-center py-12 text-content-muted">Project not found.</div>;
 
   const healthColor = HEALTH_COLORS[project.healthStatus as keyof typeof HEALTH_COLORS];
   const categoryColor = CATEGORY_COLORS[project.category as keyof typeof CATEGORY_COLORS];
@@ -222,8 +222,8 @@ export function ProjectDetailPage() {
 function ProjectAnalyticsTab({ projectId }: { projectId: string }) {
   const { data, isLoading } = useProjectAnalytics(projectId);
 
-  if (isLoading) return <div className="space-y-3 animate-pulse"><div className="h-32 bg-gray-100 rounded-lg" /><div className="h-32 bg-gray-100 rounded-lg" /></div>;
-  if (!data) return <div className="text-center py-8 text-gray-400">No analytics data.</div>;
+  if (isLoading) return <div className="space-y-3 animate-pulse"><div className="h-32 bg-surface-muted rounded-lg" /><div className="h-32 bg-surface-muted rounded-lg" /></div>;
+  if (!data) return <div className="text-center py-8 text-content-muted">No analytics data.</div>;
 
   const statuses = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'];
   const statusLabels: Record<string, string> = { BACKLOG: 'Backlog', TODO: 'To Do', IN_PROGRESS: 'In Progress', IN_REVIEW: 'In Review', DONE: 'Done' };
@@ -234,8 +234,8 @@ function ProjectAnalyticsTab({ projectId }: { projectId: string }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h3 className="font-semibold text-gray-900 mb-4">Task Distribution</h3>
+      <div className="bg-surface rounded-xl border border-line p-6">
+        <h3 className="font-semibold text-content mb-4">Task Distribution</h3>
         <div className="space-y-3">
           {statuses.map((status) => {
             const count = data.tasksByStatus?.[status] || 0;
@@ -243,10 +243,10 @@ function ProjectAnalyticsTab({ projectId }: { projectId: string }) {
             return (
               <div key={status}>
                 <div className="flex items-center justify-between text-sm mb-1">
-                  <span className="text-gray-600">{statusLabels[status]}</span>
-                  <span className="text-gray-900 font-medium">{count} ({pct}%)</span>
+                  <span className="text-content-secondary">{statusLabels[status]}</span>
+                  <span className="text-content font-medium">{count} ({pct}%)</span>
                 </div>
-                <div className="w-full bg-gray-100 rounded-full h-2">
+                <div className="w-full bg-surface-muted rounded-full h-2">
                   <div className="rounded-full h-2 transition-all" style={{ width: `${pct}%`, backgroundColor: statusColors[status] }} />
                 </div>
               </div>
@@ -256,13 +256,13 @@ function ProjectAnalyticsTab({ projectId }: { projectId: string }) {
       </div>
 
       <div className="space-y-4">
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h3 className="font-semibold text-gray-900 mb-2">Completion</h3>
+        <div className="bg-surface rounded-xl border border-line p-6">
+          <h3 className="font-semibold text-content mb-2">Completion</h3>
           <div className="flex items-end gap-3">
-            <span className="text-4xl font-bold text-gray-900">{completionPct}%</span>
-            <span className="text-sm text-gray-500 mb-1">{doneCount} of {total} tasks done</span>
+            <span className="text-4xl font-bold text-content">{completionPct}%</span>
+            <span className="text-sm text-content-muted mb-1">{doneCount} of {total} tasks done</span>
           </div>
-          <div className="w-full bg-gray-100 rounded-full h-3 mt-3">
+          <div className="w-full bg-surface-muted rounded-full h-3 mt-3">
             <div className="bg-green-500 rounded-full h-3 transition-all" style={{ width: `${completionPct}%` }} />
           </div>
         </div>

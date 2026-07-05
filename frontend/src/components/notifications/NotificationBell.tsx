@@ -56,7 +56,7 @@ const TYPE_ICONS: Record<string, string> = {
  * Bug history fixed in this rewrite:
  *
  *  - Dark-mode bleed-through: every surface, divider, and text colour was
- *    light-mode-only (`bg-white`, `text-gray-*`, `border-gray-*`). On a dark
+ *    light-mode-only (`bg-surface`, `text-gray-*`, `border-gray-*`). On a dark
  *    dashboard the panel looked like it was overlapping/transparent because
  *    the white panel sat over dark cards with no contrast contract. Every
  *    surface now rides the semantic dual-theme tokens (bg-surface / border-line
@@ -152,7 +152,7 @@ export function NotificationBell() {
         onClick={() => setOpen(!open)}
         className={cn(
           'relative w-8 h-8 inline-flex items-center justify-center rounded-md transition-colors',
-          'text-gray-500 hover:text-gray-900 hover:bg-gray-100',
+          'text-content-muted hover:text-content hover:bg-surface-muted',
           'dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
         )}
         aria-haspopup="dialog"
@@ -205,8 +205,8 @@ export function NotificationBell() {
             'fixed top-14 right-3',
             'w-[22rem] max-w-[calc(100vw-1.5rem)]',
             'rounded-xl overflow-hidden',
-            'bg-white border border-gray-200 shadow-xl',
-            'dark:bg-surface dark:border-line dark:shadow-pop-dark',
+            'bg-surface border border-line shadow-xl',
+            ' dark:shadow-pop-dark',
             'animate-fade-in',
           )}
           style={{ zIndex: Z.popover }}
@@ -308,7 +308,7 @@ export function NotificationBell() {
                     className={cn(
                       'self-stretch px-2.5 flex items-center justify-center',
                       'opacity-0 group-hover:opacity-100 focus:opacity-100',
-                      'text-gray-400 hover:text-rose-500',
+                      'text-content-muted hover:text-rose-500',
                       'dark:text-content-muted dark:hover:text-rose-400',
                       'transition-opacity',
                     )}

@@ -108,7 +108,7 @@ export function EpicDetailPanel({ epicId, onClose, onEdit }: EpicDetailPanelProp
         ref={panelRef}
         className={cn(
           'absolute top-0 right-0 h-full w-full max-w-[560px] pointer-events-auto',
-          'bg-white border-l border-gray-200 dark:bg-surface dark:border-line',
+          'bg-surface border-l border-line dark:bg-surface dark:border-line',
           'shadow-[0_0_60px_-15px_rgba(0,0,0,0.6)] flex flex-col animate-slide-in-right',
         )}
       >
@@ -319,7 +319,7 @@ function PanelSkeleton({ onClose }: { onClose: () => void }) {
           <div className="skeleton h-4 w-24 rounded" />
           <div className="skeleton h-6 w-3/4 rounded" />
         </div>
-        <button onClick={onClose} className="p-1.5 rounded-md text-gray-500 hover:text-gray-900" aria-label="Close">
+        <button onClick={onClose} className="p-1.5 rounded-md text-content-muted hover:text-content" aria-label="Close">
           <X size={16} />
         </button>
       </div>

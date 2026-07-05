@@ -40,7 +40,7 @@ export function TodayVibeCard() {
   const quote = pickQuote(dateKey);
 
   return (
-    <div className="bg-gradient-to-br from-brand-50 via-white to-amber-50 rounded-xl border border-gray-200 p-5 space-y-4">
+    <div className="bg-gradient-to-br from-brand-50 via-white to-amber-50 rounded-xl border border-line p-5 space-y-4">
       {/* Row 1 — standup streak chip */}
       {streak !== undefined && streak > 0 && (
         <div className="flex flex-wrap gap-2 text-xs">
@@ -52,14 +52,14 @@ export function TodayVibeCard() {
       )}
 
       {/* Row 2 — encouragement */}
-      <p className="text-sm text-gray-700">{encouragement(streak)}</p>
+      <p className="text-sm text-content-secondary">{encouragement(streak)}</p>
 
       {/* Row 3 — quote */}
-      <div className="border-t border-gray-200 pt-4 flex items-start gap-3">
-        <QuoteIcon size={16} className="text-gray-400 mt-0.5 shrink-0" />
+      <div className="border-t border-line pt-4 flex items-start gap-3">
+        <QuoteIcon size={16} className="text-content-muted mt-0.5 shrink-0" />
         <div>
-          <p className="text-sm italic text-gray-700">"{quote.text}"</p>
-          <p className="text-xs text-gray-500 mt-1">— {quote.author}</p>
+          <p className="text-sm italic text-content-secondary">"{quote.text}"</p>
+          <p className="text-xs text-content-muted mt-1">— {quote.author}</p>
         </div>
       </div>
     </div>

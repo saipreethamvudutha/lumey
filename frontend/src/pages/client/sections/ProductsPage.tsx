@@ -81,7 +81,7 @@ function ClientProductCard({ projectId, product }: { projectId: string; product:
       to={`/client/projects/${projectId}/products/${product.id}`}
       className={cn(
         'group relative block rounded-2xl border p-5 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',

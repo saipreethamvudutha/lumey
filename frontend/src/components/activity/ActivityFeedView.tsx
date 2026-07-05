@@ -145,7 +145,7 @@ export function ActivityFeedView({ projectId, title }: ActivityFeedViewProps) {
                 'border min-h-[36px]',
                 mine
                   ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-300'
-                  : 'border-gray-200 bg-white text-gray-600 dark:border-line dark:bg-surface-raised dark:text-content-secondary hover:border-line-strong',
+                  : 'border-line bg-surface text-content-secondary dark:border-line dark:bg-surface-raised dark:text-content-secondary hover:border-line-strong',
               )}
               aria-pressed={mine}
               title={mine ? 'Showing only tasks you completed' : 'Show only tasks you completed'}
@@ -374,7 +374,7 @@ function ProjectGroup({
   return (
     <section className={cn(
       'rounded-2xl border overflow-hidden',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       {!hideProjectHeader && (
@@ -516,7 +516,7 @@ function InFocusRow({
   return (
     <li className={cn(
       'flex items-start gap-3 p-3 rounded-xl border',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       'hover:border-brand-300 dark:hover:border-brand-500/40 transition-colors',
     )}>
       {isReview
@@ -633,7 +633,7 @@ const FALLBACK_ACTION: ActionConfig = { verb: 'updated', tone: 'neutral', emoji:
 
 const TONE_RING: Record<ActionTone, string> = {
   positive:    'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
-  neutral:     'bg-gray-50 text-gray-700 ring-gray-200 dark:bg-surface-raised dark:text-content dark:ring-line',
+  neutral:     'bg-surface-muted text-content-secondary ring-gray-200 dark:bg-surface-raised dark:text-content dark:ring-line',
   info:        'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30',
   destructive: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30',
   brand:       'bg-brand-50 text-brand-700 ring-brand-200 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/30',
@@ -814,7 +814,7 @@ function ThroughputStrip({
     <div
       className={cn(
         'rounded-xl border p-4 sm:p-5',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}
     >

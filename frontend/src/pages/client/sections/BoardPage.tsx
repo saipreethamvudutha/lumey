@@ -155,12 +155,12 @@ function StatusTile({ label, count, tone }: { label: string; count: number; tone
     IN_PROGRESS: { bar: 'bg-brand-500',                         text: 'text-brand-600 dark:text-brand-300' },
     IN_REVIEW:   { bar: 'bg-amber-500',                         text: 'text-amber-600 dark:text-amber-300' },
     DONE:        { bar: 'bg-emerald-500',                       text: 'text-emerald-600 dark:text-emerald-400' },
-  } as Record<string, { bar: string; text: string }>)[tone] ?? { bar: 'bg-gray-300', text: 'text-gray-500' };
+  } as Record<string, { bar: string; text: string }>)[tone] ?? { bar: 'bg-gray-300', text: 'text-content-muted' };
 
   return (
     <div className={cn(
       'rounded-xl border p-3 flex items-center gap-3',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <span className={cn('w-1 rounded-full self-stretch shrink-0', accent.bar)} />

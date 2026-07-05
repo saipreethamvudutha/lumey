@@ -105,7 +105,7 @@ export function PulsePanel({ projectId }: PulsePanelProps) {
 
   if (loading || !project) {
     return (
-      <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
+      <div className="rounded-2xl border p-6 bg-surface border-line dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
         <div className="skeleton h-6 rounded w-1/3 mb-5" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
           <div className="skeleton h-16 rounded" />
@@ -132,7 +132,7 @@ export function PulsePanel({ projectId }: PulsePanelProps) {
       aria-label="Project pulse"
       className={cn(
         'rounded-2xl border p-5 sm:p-6 overflow-hidden',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}
     >

@@ -9,7 +9,7 @@ interface PhasePipelineProps {
 
 export function PhasePipeline({ data }: PhasePipelineProps) {
   const total = data.reduce((sum, d) => sum + d.count, 0);
-  if (total === 0) return <div className="h-48 flex items-center justify-center text-sm text-gray-400">No project data</div>;
+  if (total === 0) return <div className="h-48 flex items-center justify-center text-sm text-content-muted">No project data</div>;
 
   return (
     <div className="space-y-3">
@@ -18,8 +18,8 @@ export function PhasePipeline({ data }: PhasePipelineProps) {
         const label = PHASE_LABELS[d.phase as keyof typeof PHASE_LABELS] || d.phase;
         return (
           <div key={d.phase} className="flex items-center gap-3">
-            <span className="text-[10px] text-gray-500 dark:text-gray-400 w-20 text-right truncate">{label}</span>
-            <div className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-full h-5 relative overflow-hidden">
+            <span className="text-[10px] text-content-muted dark:text-content-muted w-20 text-right truncate">{label}</span>
+            <div className="flex-1 bg-surface-muted dark:bg-gray-800 rounded-full h-5 relative overflow-hidden">
               <div
                 className="h-5 rounded-full transition-all flex items-center justify-end pr-2"
                 style={{ width: `${Math.max(pct, d.count > 0 ? 15 : 0)}%`, backgroundColor: PHASE_COLORS[i] }}

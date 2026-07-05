@@ -62,8 +62,8 @@ export function Tabs<T extends string = string>({
                 'inline-flex items-center gap-2 h-8 px-3 rounded-md text-[13px] font-medium transition-colors',
                 'disabled:opacity-50 disabled:cursor-not-allowed',
                 isActive
-                  ? 'bg-white text-gray-900 shadow-soft dark:bg-surface dark:text-content dark:shadow-soft-dark'
-                  : 'text-gray-600 hover:text-content-secondary dark:hover:text-content',
+                  ? 'bg-surface text-content shadow-soft dark:bg-surface dark:text-content dark:shadow-soft-dark'
+                  : 'text-content-secondary hover:text-content-secondary dark:hover:text-content',
               )}
             >
               {Icon && <Icon size={13} />}
@@ -73,7 +73,7 @@ export function Tabs<T extends string = string>({
                   'text-[10px] font-bold rounded-full px-1.5 py-0.5 -mr-1',
                   isActive
                     ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'bg-gray-200 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
+                    : 'bg-surface-muted text-content-secondary dark:bg-surface-raised',
                 )}>
                   {tab.count}
                 </span>
@@ -105,7 +105,7 @@ export function Tabs<T extends string = string>({
                 'disabled:opacity-50 disabled:cursor-not-allowed',
                 isActive
                   ? 'text-brand-600 dark:text-brand-400'
-                  : 'text-gray-500 hover:text-content-secondary dark:hover:text-content',
+                  : 'text-content-muted hover:text-content-secondary dark:hover:text-content',
               )}
             >
               {Icon && <Icon size={14} />}
@@ -115,7 +115,7 @@ export function Tabs<T extends string = string>({
                   'text-[10px] font-bold rounded-full px-1.5 py-0.5',
                   isActive
                     ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
+                    : 'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',
                 )}>
                   {tab.count}
                 </span>

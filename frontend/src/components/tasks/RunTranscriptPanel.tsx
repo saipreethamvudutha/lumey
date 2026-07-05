@@ -27,7 +27,7 @@ function TranscriptCard({ transcript, open, onToggle }: { transcript: RunTranscr
         className="flex w-full items-center gap-2 px-2.5 py-2 text-left"
         aria-expanded={open}
       >
-        <ChevronRight size={12} className={cn('shrink-0 text-gray-400 transition-transform', open && 'rotate-90')} />
+        <ChevronRight size={12} className={cn('shrink-0 text-content-muted transition-transform', open && 'rotate-90')} />
         <MessagesSquare size={12} className="shrink-0 text-content-secondary" />
         <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
           Conversation

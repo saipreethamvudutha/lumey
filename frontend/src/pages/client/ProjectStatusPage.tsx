@@ -119,7 +119,7 @@ export function ClientProjectStatusPage() {
              the hero stays clean and identity-focused. */}
         <div className={cn(
           'relative overflow-hidden rounded-2xl border p-6 sm:p-7',
-          'bg-white border-gray-200 dark:bg-surface dark:border-line',
+          'bg-surface border-line dark:border-line',
           'shadow-soft dark:shadow-soft-dark',
           'animate-fade-in-up',
         )}>
@@ -276,7 +276,7 @@ function PreviewPanel({
   return (
     <div className={cn(
       'rounded-2xl border p-5 flex flex-col',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-center justify-between gap-2 mb-4">

@@ -27,7 +27,7 @@ function FleetStatusPill() {
           'hidden sm:inline-flex items-center gap-1.5 h-8 rounded-md px-2.5 text-[12px] font-medium transition-colors',
           active > 0
             ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/12 dark:text-brand-300'
-            : 'text-gray-500 hover:bg-gray-100 dark:text-content-secondary dark:hover:bg-surface-muted',
+            : 'text-content-muted hover:bg-surface-muted dark:hover:bg-surface-muted',
         )}
         aria-label="Agent fleet status"
       >
@@ -128,7 +128,7 @@ export function TopBar() {
       <button
         onClick={openCommandPalette}
         className="group flex items-center gap-2.5 h-8 px-3 max-w-md w-full rounded-md
-                   bg-gray-100 hover:bg-gray-200/80 dark:bg-surface dark:hover:bg-surface-muted
+                   bg-surface-muted hover:bg-gray-200/80 dark:bg-surface dark:hover:bg-surface-muted
                    border border-transparent hover:border-line-strong
                    text-content-secondary transition-colors"
         title="Open command palette"
@@ -190,8 +190,8 @@ export function TopBar() {
           <button
             onClick={toggleDarkMode}
             className="w-8 h-8 inline-flex items-center justify-center rounded-md
-                       text-gray-500 hover:text-gray-900 hover:bg-gray-100
-                       dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted
+                       text-content-muted hover:text-content hover:bg-surface-muted
+                       dark:hover:text-content dark:hover:bg-surface-muted
                        transition-colors"
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
           >

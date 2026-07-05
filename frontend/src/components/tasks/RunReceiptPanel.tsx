@@ -94,7 +94,7 @@ function ReceiptCard({ taskId, receipt }: { taskId: string; receipt: RunReceipt 
           )}
         </Row>
         <Row label="Digest">
-          <button onClick={copy} className="group inline-flex items-center gap-1 font-mono text-[10px] text-gray-600 hover:text-content-secondary dark:hover:text-content" title="Copy full digest">
+          <button onClick={copy} className="group inline-flex items-center gap-1 font-mono text-[10px] text-content-secondary hover:text-content-secondary dark:hover:text-content" title="Copy full digest">
             {digest.slice(0, 12)}…{digest.slice(-6)}
             {copied ? <Check size={10} className="text-emerald-500" /> : <Copy size={10} className="opacity-0 transition group-hover:opacity-100" />}
           </button>

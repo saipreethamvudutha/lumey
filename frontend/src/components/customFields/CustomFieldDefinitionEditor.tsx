@@ -136,7 +136,7 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
                   <button
                     type="button"
                     onClick={() => setEditing(def)}
-                    className="p-1.5 rounded text-gray-400 hover:bg-surface-muted hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+                    className="p-1.5 rounded text-content-muted hover:bg-surface-muted hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
                     aria-label="Edit field"
                     title="Edit"
                   >
@@ -145,7 +145,7 @@ export function CustomFieldDefinitionEditor({ projectId }: CustomFieldDefinition
                   <button
                     type="button"
                     onClick={() => handleDelete(def)}
-                    className="p-1.5 rounded text-gray-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                    className="p-1.5 rounded text-content-muted hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                     aria-label="Delete field"
                     title="Delete"
                   >
@@ -461,7 +461,7 @@ function SelectOptionsEditor({
           <div key={o.value} className="flex items-center gap-2 px-2 py-1 rounded bg-surface-muted border border-line">
             <code className="text-[10px] font-mono text-content-muted shrink-0 w-32 truncate">{o.value}</code>
             <span className="flex-1 text-[12px] text-content truncate">{o.label}</span>
-            <button type="button" onClick={() => remove(o.value)} className="p-0.5 rounded text-gray-400 hover:text-rose-500" aria-label={`Remove ${o.label}`}>
+            <button type="button" onClick={() => remove(o.value)} className="p-0.5 rounded text-content-muted hover:text-rose-500" aria-label={`Remove ${o.label}`}>
               <X size={11} />
             </button>
           </div>

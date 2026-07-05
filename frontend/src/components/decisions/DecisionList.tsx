@@ -18,7 +18,7 @@ const STATUS_TONE: Record<string, { pill: string; dot: string; label: string }> 
     label: 'Accepted',
   },
   SUPERSEDED: {
-    pill:  'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
+    pill:  'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',
     dot:   'bg-gray-400 dark:bg-surface',
     label: 'Superseded',
   },
@@ -140,7 +140,7 @@ export function DecisionList({ projectId }: { projectId: string }) {
       {showForm && (
         <div className={cn(
           'rounded-2xl p-6 space-y-4 animate-fade-in-down',
-          'bg-white border border-brand-300/60 dark:bg-surface dark:border-brand-500/30',
+          'bg-surface border border-brand-300/60 dark:border-brand-500/30',
           'shadow-lift dark:shadow-lift-dark',
         )}>
           <h3 className="text-[14px] font-semibold tracking-tight text-content">
@@ -265,7 +265,7 @@ export function DecisionList({ projectId }: { projectId: string }) {
                     key={decision.id}
                     className={cn(
                       'rounded-xl overflow-hidden transition-shadow',
-                      'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+                      'bg-surface border border-line dark:border-line',
                       'shadow-soft dark:shadow-soft-dark',
                       isExpanded && 'shadow-lift dark:shadow-lift-dark border-brand-200 dark:border-brand-500/30',
                     )}
@@ -295,7 +295,7 @@ export function DecisionList({ projectId }: { projectId: string }) {
                       <Can permission="decision.edit">
                         <button
                           onClick={(e) => { e.stopPropagation(); handleEdit(decision); }}
-                          className="p-1.5 rounded-md text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-400 hover:bg-surface-muted transition-colors"
+                          className="p-1.5 rounded-md text-content-muted hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-400 hover:bg-surface-muted transition-colors"
                           title="Edit"
                         >
                           <Edit2 size={14} />
@@ -362,8 +362,8 @@ export function DecisionList({ projectId }: { projectId: string }) {
 
 const fieldClass = cn(
   'w-full text-sm rounded-lg px-3 py-2',
-  'border border-gray-200 hover:border-gray-300',
-  'dark:border-line dark:hover:border-line-strong',
+  'border border-line hover:border-line-strong',
+  ' dark:hover:border-line-strong',
   'focus:outline-none focus:border-brand-500 dark:focus:border-brand-400',
   'transition-colors',
 );

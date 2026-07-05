@@ -82,7 +82,7 @@ export function ClientTimelinePage() {
                   'w-2.5 h-2.5 rounded-full border-2 transition-colors',
                   reached
                     ? 'bg-brand-500 border-brand-500 dark:bg-brand-400 dark:border-brand-400'
-                    : 'bg-white border-gray-300 dark:bg-surface dark:border-line-strong',
+                    : 'bg-surface border-line-strong dark:bg-surface dark:border-line-strong',
                 )} />
                 <span className={cn(
                   'text-[10px] mt-1.5',
@@ -182,7 +182,7 @@ export function ClientTimelinePage() {
 
 function Panel({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
+    <div className="rounded-2xl border p-6 bg-surface border-line dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
       {title && (
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-4">{title}</h2>
       )}

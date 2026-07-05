@@ -276,7 +276,7 @@ export function TriageInboxPage() {
                         {list.length}
                       </span>
                     </div>
-                    <ul role="list" className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
+                    <ul role="list" className="rounded-xl bg-surface border border-line dark:bg-surface dark:border-line overflow-hidden">
                       {list.map((item) => (
                         <Row
                           key={item.id}
@@ -386,7 +386,7 @@ function TaskPreview({ taskId, kind }: { taskId: string; kind: AttentionKind }) 
   const meta = KIND_META[kind];
   if (isLoading) {
     return (
-      <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line p-4 space-y-2">
+      <div className="rounded-xl bg-surface border border-line p-4 space-y-2">
         <div className="skeleton h-3 rounded w-1/3" />
         <div className="skeleton h-5 rounded w-3/4" />
         <div className="skeleton h-16 rounded" />
@@ -395,8 +395,8 @@ function TaskPreview({ taskId, kind }: { taskId: string; kind: AttentionKind }) 
   }
   if (!task) return null;
   return (
-    <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
-      <div className="px-4 py-2 border-b border-line/60 bg-gray-50/40 dark:bg-surface">
+    <div className="rounded-xl bg-surface border border-line overflow-hidden">
+      <div className="px-4 py-2 border-b border-line/60 bg-gray-50/40">
         <p className={cn('inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[9px] uppercase tracking-[0.1em] font-semibold', TONE_PILL[meta.tone])}>
           {meta.icon}
           {meta.shortLabel}

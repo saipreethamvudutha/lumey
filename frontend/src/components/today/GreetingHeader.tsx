@@ -78,12 +78,12 @@ export function GreetingHeader() {
   return (
     <header className="flex items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">
+        <h1 className="text-2xl font-bold text-content">
           Good {parts.word}, {name} {parts.emoji}
         </h1>
-        <p className="text-sm text-gray-500 mt-1">{parts.subtitle}</p>
+        <p className="text-sm text-content-muted mt-1">{parts.subtitle}</p>
       </div>
-      <div className="text-xs text-gray-400 text-right shrink-0">{today}</div>
+      <div className="text-xs text-content-muted text-right shrink-0">{today}</div>
     </header>
   );
 }

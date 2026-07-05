@@ -52,7 +52,7 @@ export function SprintBoard({ projectId, onTaskClick }: SprintBoardProps) {
     setExpandedSprints(next);
   };
 
-  if (isLoading) return <div className="space-y-3 animate-pulse">{[1,2,3].map(i => <div key={i} className="h-24 bg-gray-100 dark:bg-gray-800 rounded-xl" />)}</div>;
+  if (isLoading) return <div className="space-y-3 animate-pulse">{[1,2,3].map(i => <div key={i} className="h-24 bg-surface-muted dark:bg-gray-800 rounded-xl" />)}</div>;
 
   return (
     <div className="space-y-6">
@@ -84,10 +84,10 @@ export function SprintBoard({ projectId, onTaskClick }: SprintBoardProps) {
       ))}
 
       {/* Backlog */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            Backlog <span className="text-xs font-normal text-gray-400">({pluralize(backlog?.length || 0, 'task')})</span>
+      <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-700 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-line dark:border-gray-800">
+          <h3 className="text-sm font-semibold text-content flex items-center gap-2">
+            Backlog <span className="text-xs font-normal text-content-muted">({pluralize(backlog?.length || 0, 'task')})</span>
           </h3>
           <Can permission="project.edit">
             <button onClick={() => setShowCreate(true)} className="flex items-center gap-1 text-xs text-brand-600 hover:text-brand-700 font-medium">
@@ -104,14 +104,14 @@ export function SprintBoard({ projectId, onTaskClick }: SprintBoardProps) {
             ))}
           </div>
         ) : (
-          <div className="py-8 text-center text-sm text-gray-400">No tasks in backlog</div>
+          <div className="py-8 text-center text-sm text-content-muted">No tasks in backlog</div>
         )}
       </div>
 
       {/* Completed Sprints */}
       {completedSprints.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Completed Sprints</h3>
+          <h3 className="text-xs font-semibold text-content-muted uppercase tracking-wide mb-3">Completed Sprints</h3>
           <div className="space-y-2">
             {completedSprints.map((sprint: any) => (
               <SprintCard
@@ -158,18 +158,18 @@ function SprintCard({ sprint, isActive, isCompleted, onStart, onComplete, onUpda
   return (
     <div className={cn('rounded-xl border overflow-hidden',
       isActive ? 'border-brand-200 dark:border-brand-800 bg-brand-50/30 dark:bg-brand-950/20' :
-      isCompleted ? 'border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/50' :
-      'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900')}>
+      isCompleted ? 'border-line dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/50' :
+      'border-line dark:border-gray-700 bg-surface dark:bg-gray-900')}>
       {/* Header */}
       <div className="flex items-center gap-3 px-5 py-4 cursor-pointer" onClick={onToggle}>
-        {onToggle && (expanded ? <ChevronDown size={16} className="text-gray-400" /> : <ChevronRight size={16} className="text-gray-400" />)}
+        {onToggle && (expanded ? <ChevronDown size={16} className="text-content-muted" /> : <ChevronRight size={16} className="text-content-muted" />)}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-gray-900 dark:text-gray-100">{sprint.name}</h3>
+            <h3 className="font-semibold text-content">{sprint.name}</h3>
             <span className={cn('text-[10px] font-medium rounded-full px-2 py-0.5',
               isActive ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-400' :
               isCompleted ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400' :
-              'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400')}>
+              'bg-surface-muted text-content-secondary dark:bg-gray-800 dark:text-content-muted')}>
               {SPRINT_STATUS_LABELS[sprint.status]}
             </span>
             {/* Scope creep — only meaningful for active/completed sprints, and only worth showing if it's >0 */}
@@ -183,7 +183,7 @@ function SprintCard({ sprint, isActive, isCompleted, onStart, onComplete, onUpda
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+          <div className="flex items-center gap-3 mt-1 text-xs text-content-muted">
             <span className="flex items-center gap-1"><Calendar size={11} /> {formatDate(sprint.startDate)} — {formatDate(sprint.endDate)}</span>
             <span>{pluralize(sprint.totalTasks, 'task')} · {sprint.totalPoints || 0} pts</span>
           </div>
@@ -192,8 +192,8 @@ function SprintCard({ sprint, isActive, isCompleted, onStart, onComplete, onUpda
         {/* Progress */}
         <div className="w-32 shrink-0">
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-gray-500">{sprint.doneTasks}/{sprint.totalTasks}</span>
-            <span className={cn('font-semibold', progressPct === 100 ? 'text-green-600' : 'text-gray-900 dark:text-gray-100')}>{progressPct}%</span>
+            <span className="text-content-muted">{sprint.doneTasks}/{sprint.totalTasks}</span>
+            <span className={cn('font-semibold', progressPct === 100 ? 'text-green-600' : 'text-content dark:text-content')}>{progressPct}%</span>
           </div>
           <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
             <div className={cn('rounded-full h-1.5 transition-all', isCompleted ? 'bg-green-500' : 'bg-brand-500')} style={{ width: `${progressPct}%` }} />
@@ -217,13 +217,13 @@ function SprintCard({ sprint, isActive, isCompleted, onStart, onComplete, onUpda
 
       {/* Sprint goal — editable for non-completed sprints when caller supplies onUpdateGoal */}
       {expanded && (sprint.goal || onUpdateGoal) && !isCompleted && (
-        <div className="px-5 pb-3 border-b border-gray-100 dark:border-gray-800">
+        <div className="px-5 pb-3 border-b border-line dark:border-gray-800">
           <SprintGoal goal={sprint.goal} canEdit={!!onUpdateGoal && !!canEditProject} onSave={onUpdateGoal} />
         </div>
       )}
       {expanded && isCompleted && sprint.goal && (
-        <div className="px-5 pb-3 border-b border-gray-100 dark:border-gray-800">
-          <p className="text-xs text-gray-500 flex items-center gap-1"><Target size={11} /> {sprint.goal}</p>
+        <div className="px-5 pb-3 border-b border-line dark:border-gray-800">
+          <p className="text-xs text-content-muted flex items-center gap-1"><Target size={11} /> {sprint.goal}</p>
         </div>
       )}
 
@@ -239,14 +239,14 @@ function SprintTasks({ sprintId, onClickTask }: { sprintId: string; onClickTask:
   const { data: detail, isLoading } = useSprintDetail(sprintId);
   const tasks = detail?.tasks ?? [];
   return (
-    <div className="px-5 py-3 border-b border-gray-100 dark:border-gray-800">
+    <div className="px-5 py-3 border-b border-line dark:border-gray-800">
       <div className="text-[10px] uppercase tracking-[0.1em] font-semibold text-content-secondary mb-2">
         Tasks ({tasks.length})
       </div>
       {isLoading ? (
-        <div className="text-xs text-gray-400">Loading…</div>
+        <div className="text-xs text-content-muted">Loading…</div>
       ) : tasks.length === 0 ? (
-        <div className="text-xs text-gray-400">No tasks in this sprint.</div>
+        <div className="text-xs text-content-muted">No tasks in this sprint.</div>
       ) : (
         <div className="divide-y divide-gray-50 dark:divide-gray-800 -mx-5">
           {tasks.map((task: any) => (
@@ -279,7 +279,7 @@ function SprintGoal({ goal, canEdit, onSave }: { goal: string | null; canEdit: b
   if (editing) {
     return (
       <div className="flex items-start gap-2">
-        <Target size={11} className="text-gray-400 mt-1.5 shrink-0" />
+        <Target size={11} className="text-content-muted mt-1.5 shrink-0" />
         <input
           autoFocus
           type="text"
@@ -307,7 +307,7 @@ function SprintGoal({ goal, canEdit, onSave }: { goal: string | null; canEdit: b
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={cancel}
-          className="p-1 rounded text-gray-400 hover:bg-surface-muted"
+          className="p-1 rounded text-content-muted hover:bg-surface-muted"
           aria-label="Cancel"
           title="Cancel (Esc)"
         >
@@ -319,9 +319,9 @@ function SprintGoal({ goal, canEdit, onSave }: { goal: string | null; canEdit: b
 
   return (
     <div className="group flex items-center gap-1.5">
-      <Target size={11} className="text-gray-400 shrink-0" />
+      <Target size={11} className="text-content-muted shrink-0" />
       {goal ? (
-        <p className="text-xs text-gray-500 flex-1 min-w-0">{goal}</p>
+        <p className="text-xs text-content-muted flex-1 min-w-0">{goal}</p>
       ) : (
         <p className="text-xs italic text-content-muted flex-1 min-w-0">No goal set.</p>
       )}
@@ -367,26 +367,26 @@ function CreateSprintForm({ projectId, onClose }: { projectId: string; onClose: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Create Sprint</h2>
+      <form onSubmit={handleSubmit} className="bg-surface dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+        <h2 className="text-lg font-semibold text-content">Create Sprint</h2>
         <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Sprint name (e.g., Sprint 14)"
-          className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" autoFocus />
+          className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" autoFocus />
         <input type="text" value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} placeholder="Sprint goal (optional)"
-          className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-gray-500 mb-1 block">Start date</label>
+            <label className="text-xs text-content-muted mb-1 block">Start date</label>
             <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-              className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
           <div>
-            <label className="text-xs text-gray-500 mb-1 block">End date</label>
+            <label className="text-xs text-content-muted mb-1 block">End date</label>
             <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-              className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              className="w-full border border-line-strong dark:border-gray-600 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-content-secondary hover:text-content">Cancel</button>
           <button type="submit" disabled={createSprint.isPending || !form.name}
             className="px-5 py-2 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700 disabled:opacity-50">
             {createSprint.isPending ? 'Creating...' : 'Create Sprint'}

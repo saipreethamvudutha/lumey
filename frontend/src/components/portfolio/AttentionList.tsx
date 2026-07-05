@@ -41,7 +41,7 @@ const SEV_ICON_BG: Record<AttentionItem['severity'], string> = {
 export function AttentionList({ items, isLoading }: AttentionListProps) {
   if (isLoading) {
     return (
-      <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line p-4">
+      <div className="rounded-xl bg-surface border border-line dark:bg-surface dark:border-line p-4">
         <div className="space-y-2 animate-pulse">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-10 rounded-md bg-surface-muted" />
@@ -70,7 +70,7 @@ export function AttentionList({ items, isLoading }: AttentionListProps) {
   }
 
   return (
-    <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
+    <div className="rounded-xl bg-surface border border-line dark:bg-surface dark:border-line overflow-hidden">
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-line/60 bg-gray-50/60 dark:bg-surface">
         <h3 className="text-[10px] uppercase tracking-[0.1em] font-semibold text-content-secondary">
           Attention required
@@ -122,7 +122,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
       <li className="border-b border-line/60 last:border-b-0">
         <Link
           to={item.action.href}
-          className="block hover:bg-surface-muted transition-colors focus:outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-surface-raised/60"
+          className="block hover:bg-surface-muted transition-colors focus:outline-none focus-visible:bg-surface-muted dark:focus-visible:bg-surface-raised/60"
         >
           {Inner}
         </Link>

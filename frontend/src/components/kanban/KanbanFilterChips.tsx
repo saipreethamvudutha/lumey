@@ -421,7 +421,7 @@ function AssigneeChip({
           className={cn(
             'absolute top-full left-0 mt-1.5 z-50 w-60',
             'rounded-lg border shadow-pop dark:shadow-pop-dark',
-            'bg-white border-gray-200 dark:bg-surface dark:border-line',
+            'bg-surface border-line dark:border-line',
             'animate-fade-in-down',
           )}
         >

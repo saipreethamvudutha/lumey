@@ -119,7 +119,7 @@ function ClarificationPanel({ taskId, runId }: { taskId: string; runId: string }
             }}
             rows={2}
             placeholder="Type your answer… (⌘/Ctrl+Enter to send)"
-            className="mt-2 w-full resize-y rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+            className="mt-2 w-full resize-y rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-content placeholder:text-content-muted focus:outline-none focus:ring-1 focus:ring-amber-400"
           />
           <div className="mt-1.5 flex justify-end">
             <Button size="xs" variant="primary" loading={answer.isPending} disabled={!text.trim()} onClick={send}>
@@ -158,7 +158,7 @@ function ApprovalPanel({ taskId, runId }: { taskId: string; runId: string }) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (optional; sent to the agent on reject)"
-            className="mt-2 w-full rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+            className="mt-2 w-full rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-content placeholder:text-content-muted focus:outline-none focus:ring-1 focus:ring-blue-400"
           />
           <div className="mt-1.5 flex justify-end gap-2">
             <Button
@@ -213,9 +213,9 @@ function RunRow({
     <div className="rounded-md border border-line bg-surface-raised">
       <button
         onClick={onToggle}
-        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-white/[0.02] rounded-md"
+        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-surface-muted dark:hover:bg-white/[0.02] rounded-md"
       >
-        {open ? <ChevronDown size={13} className="text-gray-400" /> : <ChevronRight size={13} className="text-gray-400" />}
+        {open ? <ChevronDown size={13} className="text-content-muted" /> : <ChevronRight size={13} className="text-content-muted" />}
         <StatusPill status={shownStatus} />
         {open && connected && active && (
           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-500" title="Streaming live">
@@ -230,7 +230,7 @@ function RunRow({
       {open && (
         <div className="px-3 pb-3 pt-1 border-t border-line">
           {isLoading ? (
-            <div className="h-4 mt-2 w-32 bg-gray-100 dark:bg-white/[0.04] rounded animate-pulse" />
+            <div className="h-4 mt-2 w-32 bg-surface-muted dark:bg-white/[0.04] rounded animate-pulse" />
           ) : detail ? (
             <>
               {/* Run header — the control-plane summary line: model + duration.

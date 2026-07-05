@@ -75,7 +75,7 @@ export function Tooltip({ content, side = 'top', delay = 250, children, disabled
             'absolute z-[60] pointer-events-none',
             'whitespace-nowrap text-[11px] font-medium',
             'px-2 py-1 rounded-md',
-            'bg-gray-900 text-white dark:bg-surface-raised dark:text-content dark:ring-1 dark:ring-line-strong',
+            'bg-gray-900 text-white dark:bg-surface-raised dark:ring-1 dark:ring-line-strong',
             'shadow-pop',
             'animate-fade-in',
             SIDE_CLASS[side],

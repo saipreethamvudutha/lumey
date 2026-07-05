@@ -60,9 +60,9 @@ export function AnalyticsPage() {
       <div className="flex items-center gap-3">
         <BarChart3 size={24} className="text-brand-600" />
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{pageTitle}</h1>
+          <h1 className="text-2xl font-bold text-content">{pageTitle}</h1>
           {!canViewPortfolio && canViewProject && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p className="text-sm text-content-muted dark:text-content-muted mt-1">
               Showing analytics derived from the projects you can access.
             </p>
           )}
@@ -120,7 +120,7 @@ export function AnalyticsPage() {
           {canViewPortfolio || canViewProject ? (
             <HealthPieChart data={healthDistribution} />
           ) : (
-            <p className="text-sm text-gray-400 py-4 text-center">Project-level analytics access is required for health distribution.</p>
+            <p className="text-sm text-content-muted py-4 text-center">Project-level analytics access is required for health distribution.</p>
           )}
         </Card>
         <TeamUtilizationCard team={team ?? []} loading={teamLoading} canView={canViewTeam} />
@@ -129,7 +129,7 @@ export function AnalyticsPage() {
       {/* Row 5: Blocker Aging Table */}
       <Card title="Active Blockers" icon={<AlertTriangle size={16} className="text-red-500" />} loading={blockersLoading}>
         {!showPortfolioSections ? (
-          <div className="flex items-center gap-3 py-6 justify-center text-gray-500">
+          <div className="flex items-center gap-3 py-6 justify-center text-content-muted">
             <AlertTriangle size={18} /> <span className="text-sm font-medium">Detailed blocker aging requires portfolio analytics access.</span>
           </div>
         ) : !blockers?.length ? (
@@ -140,24 +140,24 @@ export function AnalyticsPage() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 dark:border-gray-800">
-                  <th className="text-left text-[10px] font-medium text-gray-500 uppercase tracking-wide py-2 px-3">Task</th>
-                  <th className="text-left text-[10px] font-medium text-gray-500 uppercase tracking-wide py-2 px-3">Project</th>
-                  <th className="text-left text-[10px] font-medium text-gray-500 uppercase tracking-wide py-2 px-3">Blocker</th>
-                  <th className="text-right text-[10px] font-medium text-gray-500 uppercase tracking-wide py-2 px-3">Days</th>
-                  <th className="text-center text-[10px] font-medium text-gray-500 uppercase tracking-wide py-2 px-3">Severity</th>
+                <tr className="border-b border-line dark:border-gray-800">
+                  <th className="text-left text-[10px] font-medium text-content-muted uppercase tracking-wide py-2 px-3">Task</th>
+                  <th className="text-left text-[10px] font-medium text-content-muted uppercase tracking-wide py-2 px-3">Project</th>
+                  <th className="text-left text-[10px] font-medium text-content-muted uppercase tracking-wide py-2 px-3">Blocker</th>
+                  <th className="text-right text-[10px] font-medium text-content-muted uppercase tracking-wide py-2 px-3">Days</th>
+                  <th className="text-center text-[10px] font-medium text-content-muted uppercase tracking-wide py-2 px-3">Severity</th>
                 </tr>
               </thead>
               <tbody>
                 {blockers.map((b: any) => {
                   const days = b.daysBlocked ?? 0;
                   return (
-                    <tr key={b.taskId} className="border-b border-gray-50 dark:border-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800/30">
-                      <td className="py-2.5 px-3 text-sm font-medium text-gray-900 dark:text-gray-100">{b.taskTitle}</td>
-                      <td className="py-2.5 px-3 text-xs text-gray-500">{b.projectName}</td>
+                    <tr key={b.taskId} className="border-b border-gray-50 dark:border-gray-800/50 hover:bg-surface-muted dark:hover:bg-gray-800/30">
+                      <td className="py-2.5 px-3 text-sm font-medium text-content">{b.taskTitle}</td>
+                      <td className="py-2.5 px-3 text-xs text-content-muted">{b.projectName}</td>
                       <td className="py-2.5 px-3 text-xs text-red-600 dark:text-red-400 max-w-xs truncate">{b.blockerNote}</td>
                       <td className="py-2.5 px-3 text-right">
-                        <span className={cn('text-xs font-bold', days > 7 ? 'text-red-600' : days > 3 ? 'text-amber-600' : 'text-gray-500')}>
+                        <span className={cn('text-xs font-bold', days > 7 ? 'text-red-600' : days > 3 ? 'text-amber-600' : 'text-content-muted')}>
                           {days}d
                         </span>
                       </td>
@@ -181,15 +181,15 @@ export function AnalyticsPage() {
 
 function Card({ title, icon, children, loading, headerExtras }: { title: string; icon?: React.ReactNode; children: React.ReactNode; loading?: boolean; headerExtras?: React.ReactNode }) {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-5 transition-colors">
+    <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-800 p-5 transition-colors">
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2 min-w-0">
           {icon}
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{title}</h2>
+          <h2 className="text-sm font-semibold text-content truncate">{title}</h2>
         </div>
         {headerExtras && <div className="shrink-0">{headerExtras}</div>}
       </div>
-      {loading ? <div className="h-48 bg-gray-100 dark:bg-gray-800 rounded-lg animate-pulse" /> : children}
+      {loading ? <div className="h-48 bg-surface-muted dark:bg-gray-800 rounded-lg animate-pulse" /> : children}
     </div>
   );
 }
@@ -200,21 +200,21 @@ function MetricCard({ icon, title, value, trend, variant = 'default', loading }:
   icon: React.ReactNode; title: string; value: string | number; trend?: number; variant?: 'default' | 'danger'; loading?: boolean;
 }) {
   if (loading) return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-4 animate-pulse">
+    <div className="bg-surface dark:bg-gray-900 rounded-xl border border-line dark:border-gray-800 p-4 animate-pulse">
       <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mb-2" />
       <div className="h-7 bg-gray-200 dark:bg-gray-700 rounded w-1/3" />
     </div>
   );
 
   return (
-    <div className={cn('bg-white dark:bg-gray-900 rounded-xl border p-4 transition-all hover:shadow-sm',
-      variant === 'danger' && Number(value) > 0 ? 'border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/20' : 'border-gray-100 dark:border-gray-800')}>
+    <div className={cn('bg-surface dark:bg-gray-900 rounded-xl border p-4 transition-all hover:shadow-sm',
+      variant === 'danger' && Number(value) > 0 ? 'border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/20' : 'border-line dark:border-gray-800')}>
       <div className="flex items-center gap-1.5 mb-1">
         {icon}
-        <p className="text-[11px] text-gray-500 dark:text-gray-400">{title}</p>
+        <p className="text-[11px] text-content-muted dark:text-content-muted">{title}</p>
       </div>
       <div className="flex items-baseline gap-2">
-        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{value}</span>
+        <span className="text-2xl font-bold text-content">{value}</span>
         {trend !== undefined && trend !== 0 && (
           <span className={cn('flex items-center text-xs font-medium', trend > 0 ? 'text-green-600' : 'text-red-500')}>
             {trend > 0 ? <TrendingUp size={12} className="mr-0.5" /> : <TrendingDown size={12} className="mr-0.5" />}
@@ -289,7 +289,7 @@ function TeamUtilizationCard({
         onClick={() => setPickerOpen((v) => !v)}
         className={cn(
           'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors',
-          'border-dashed border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400',
+          'border-dashed border-line-strong dark:border-gray-700 text-content-secondary dark:text-content-muted',
           'hover:border-brand-400 hover:text-brand-700 dark:hover:text-brand-300',
         )}
         title="Pick which team members to monitor"
@@ -299,22 +299,22 @@ function TeamUtilizationCard({
         <ChevronDown size={11} className={cn('transition-transform', pickerOpen && 'rotate-180')} />
       </button>
       {pickerOpen && (
-        <div className="absolute right-0 top-full mt-1.5 z-30 w-64 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-lg">
-          <div className="p-2 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2">
-            <Search size={11} className="text-gray-400" />
+        <div className="absolute right-0 top-full mt-1.5 z-30 w-64 rounded-lg border border-line dark:border-gray-800 bg-surface dark:bg-gray-900 shadow-lg">
+          <div className="p-2 border-b border-line dark:border-gray-800 flex items-center gap-2">
+            <Search size={11} className="text-content-muted" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter team…"
               autoFocus
-              className="flex-1 bg-transparent text-[11.5px] outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+              className="flex-1 bg-transparent text-[11.5px] outline-none text-content placeholder:text-content-muted"
             />
             {selected.size > 0 && (
               <button
                 type="button"
                 onClick={() => setSelected(new Set())}
-                className="text-[10px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+                className="text-[10px] text-content-muted hover:text-content dark:hover:text-content"
               >
                 Clear
               </button>
@@ -337,16 +337,16 @@ function TeamUtilizationCard({
                   }}
                   className={cn(
                     'w-full flex items-center gap-2 px-3 py-1.5 text-left text-[12px] transition-colors',
-                    'hover:bg-gray-50 dark:hover:bg-gray-800/60',
+                    'hover:bg-surface-muted dark:hover:bg-gray-800/60',
                     isPicked && 'bg-brand-50/60 dark:bg-brand-500/[0.08]',
                   )}
                 >
                   <span className="inline-flex w-5 h-5 rounded-full bg-brand-100 dark:bg-brand-900 items-center justify-center text-[10px] font-semibold text-brand-700 dark:text-brand-300 shrink-0">
                     {(m.userName ?? '?').charAt(0).toUpperCase()}
                   </span>
-                  <span className="flex-1 min-w-0 truncate text-gray-800 dark:text-gray-200">{m.userName}</span>
+                  <span className="flex-1 min-w-0 truncate text-content">{m.userName}</span>
                   {m.role && (
-                    <span className="text-[9.5px] text-gray-400 dark:text-gray-500 capitalize shrink-0">
+                    <span className="text-[9.5px] text-content-muted dark:text-content-muted capitalize shrink-0">
                       {String(m.role).toLowerCase().replace('_', ' ')}
                     </span>
                   )}
@@ -355,7 +355,7 @@ function TeamUtilizationCard({
               );
             })}
             {filtered.length === 0 && (
-              <p className="text-[11px] text-gray-400 text-center py-3">No matches.</p>
+              <p className="text-[11px] text-content-muted text-center py-3">No matches.</p>
             )}
           </div>
         </div>
@@ -366,11 +366,11 @@ function TeamUtilizationCard({
   return (
     <Card title="Team Utilization" loading={loading} headerExtras={headerExtras}>
       {!canView ? (
-        <p className="text-sm text-gray-400 py-4 text-center">Team utilization requires team analytics access.</p>
+        <p className="text-sm text-content-muted py-4 text-center">Team utilization requires team analytics access.</p>
       ) : !team?.length ? (
-        <p className="text-sm text-gray-400 py-4 text-center">No team data</p>
+        <p className="text-sm text-content-muted py-4 text-center">No team data</p>
       ) : !visible.length ? (
-        <p className="text-sm text-gray-400 py-4 text-center">
+        <p className="text-sm text-content-muted py-4 text-center">
           {selected.size} members selected, but none match the current team data.
         </p>
       ) : (
@@ -383,13 +383,13 @@ function TeamUtilizationCard({
                 <div className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center text-[10px] font-medium text-brand-700 dark:text-brand-300 shrink-0">
                   {(member.userName ?? '?').charAt(0)}
                 </div>
-                <span className="text-sm text-gray-700 dark:text-gray-300 w-28 truncate" title={member.userName}>{member.userName}</span>
-                <div className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-full h-2.5">
+                <span className="text-sm text-content-secondary dark:text-content-muted w-28 truncate" title={member.userName}>{member.userName}</span>
+                <div className="flex-1 bg-surface-muted dark:bg-gray-800 rounded-full h-2.5">
                   <div className={cn('rounded-full h-2.5 transition-all',
                     utilization > 80 ? 'bg-red-500' : utilization > 60 ? 'bg-yellow-500' : 'bg-green-500')}
                     style={{ width: `${utilization}%` }} />
                 </div>
-                <span className="text-xs text-gray-500 w-16 text-right shrink-0">{activeTasks} tasks</span>
+                <span className="text-xs text-content-muted w-16 text-right shrink-0">{activeTasks} tasks</span>
               </div>
             );
           })}

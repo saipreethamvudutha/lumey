@@ -117,7 +117,7 @@ export function ProductDetailPage() {
                 </span>
               )}
               {product.status === 'ARCHIVED' && (
-                <span className="text-[10px] font-semibold uppercase tracking-wider rounded-full bg-gray-100 text-gray-500 dark:bg-surface-raised dark:text-content-secondary px-2 py-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider rounded-full bg-surface-muted text-content-muted dark:bg-surface-raised px-2 py-0.5">
                   Archived
                 </span>
               )}
@@ -146,7 +146,7 @@ export function ProductDetailPage() {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
+              className="p-1.5 rounded-md text-content-muted hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
               aria-label="Edit product"
               title="Edit product"
             >
@@ -157,7 +157,7 @@ export function ProductDetailPage() {
             <button
               type="button"
               onClick={handleDelete}
-              className="p-1.5 rounded-md text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+              className="p-1.5 rounded-md text-content-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
               aria-label="Delete product"
               title="Delete product"
             >
@@ -231,7 +231,7 @@ function Stat({
   return (
     <div className={cn(
       'relative rounded-xl border p-3 overflow-hidden',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <span className={cn('absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full', accent[tone].bar)} />

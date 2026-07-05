@@ -61,7 +61,7 @@ export function StoryUpdateForm({ onSubmit, onCancel, submitting, initial }: Sto
         </h5>
         <button
           onClick={onCancel}
-          className="text-gray-400 hover:text-content-muted dark:hover:text-content transition-colors"
+          className="text-content-muted hover:text-content-muted dark:hover:text-content transition-colors"
           aria-label="Cancel update"
         >
           <X size={14} />

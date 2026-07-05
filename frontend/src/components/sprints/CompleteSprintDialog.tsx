@@ -208,7 +208,7 @@ export function CompleteSprintDialog({ open, onClose, sprint, projectId }: Compl
             </p>
           ) : (
             <>
-              <div className="rounded-lg border border-line bg-gray-50/40 dark:bg-surface max-h-56 overflow-y-auto divide-y divide-line/60">
+              <div className="rounded-lg border border-line bg-gray-50/40 max-h-56 overflow-y-auto divide-y divide-line/60">
                 {incomplete.map((t) => {
                   const checked = carryOverIds.has(t.id);
                   return (

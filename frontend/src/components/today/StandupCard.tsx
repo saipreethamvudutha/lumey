@@ -36,16 +36,16 @@ export function StandupCard() {
   });
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
+    <div className="bg-surface rounded-xl border border-line p-5 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+        <h2 className="text-sm font-semibold text-content-secondary uppercase tracking-wide flex items-center gap-2">
           <ClipboardList size={16} className="text-brand-600" />
           Today's standup
         </h2>
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500 py-4">
+        <div className="flex items-center gap-2 text-sm text-content-muted py-4">
           <Loader2 size={14} className="animate-spin" />
           Loading…
         </div>
@@ -72,7 +72,7 @@ export function StandupCard() {
             placeholder="What did you ship today? Required."
             rows={3}
             maxLength={5000}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm resize-y"
+            className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm resize-y"
           />
           <textarea
             value={blockers}
@@ -80,7 +80,7 @@ export function StandupCard() {
             placeholder="Any blockers? (optional)"
             rows={2}
             maxLength={5000}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm resize-y"
+            className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm resize-y"
           />
           <textarea
             value={plans}
@@ -88,7 +88,7 @@ export function StandupCard() {
             placeholder="Tomorrow's plan? (optional)"
             rows={2}
             maxLength={5000}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm resize-y"
+            className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm resize-y"
           />
           {submitMutation.error && (
             <p className="text-xs text-rose-600">

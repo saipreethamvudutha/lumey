@@ -128,9 +128,9 @@ export function EpicList({ projectId, inset }: EpicListProps) {
           onCreate={() => setCreateOpen(true)}
         />
       ) : (
-        <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
+        <div className="rounded-xl bg-surface border border-line overflow-hidden">
           <div
-            className="grid items-center gap-3 px-4 py-2 border-b border-line/60 bg-gray-50/60 dark:bg-surface text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary"
+            className="grid items-center gap-3 px-4 py-2 border-b border-line/60 bg-gray-50/60 text-[10px] font-semibold uppercase tracking-[0.1em] text-content-secondary"
             style={{ gridTemplateColumns: '4px 1fr 110px 200px 80px 80px' }}
             aria-hidden
           >

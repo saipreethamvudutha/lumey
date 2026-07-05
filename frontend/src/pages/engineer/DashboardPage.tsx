@@ -287,7 +287,7 @@ function StatCard({ label, value, unit, trend, custom }: {
   return (
     <div className={cn(
       'rounded-xl border p-5 hover-lift',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:border-line',
       'shadow-soft dark:shadow-soft-dark hover:shadow-lift dark:hover:shadow-lift-dark',
     )}>
       <div className="flex items-center justify-between">
@@ -323,7 +323,7 @@ function DroppableZone({ id, title, count, accent, children }: {
   return (
     <div ref={setNodeRef} className={cn(
       'rounded-2xl border p-4 min-h-[300px] transition-all duration-200',
-      'bg-white/70 border-gray-200 dark:bg-surface dark:border-line',
+      'bg-white/70 border-line dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
       isOver && overRing,
     )}>
@@ -371,9 +371,9 @@ function DraggableTaskCard({ task, isDone, onClick }: { task: any; isDone?: bool
           ? 'bg-emerald-50/60 hover:bg-emerald-50 dark:bg-emerald-500/[0.05] dark:hover:bg-emerald-500/[0.08]'
           : task.isBlocked
             ? 'bg-rose-50/70 hover:bg-rose-100/60 dark:bg-rose-500/[0.06] dark:hover:bg-rose-500/[0.10] hover:border-rose-200 dark:hover:border-rose-500/30'
-            : 'bg-gray-50 hover:bg-surface dark:hover:bg-surface-muted hover:border-line-strong',
+            : 'bg-surface-muted hover:bg-surface dark:hover:bg-surface-muted hover:border-line-strong',
       )}>
-      <div className="text-content-muted group-hover:text-gray-500 dark:group-hover:text-content-secondary shrink-0 transition-colors">
+      <div className="text-content-muted group-hover:text-content-muted dark:group-hover:text-content-secondary shrink-0 transition-colors">
         {isDone ? <CheckCircle2 size={16} className="text-emerald-500" /> : <GripVertical size={14} />}
       </div>
       <div className="flex-1 min-w-0">

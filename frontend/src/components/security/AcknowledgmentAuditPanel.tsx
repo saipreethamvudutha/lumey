@@ -26,7 +26,7 @@ export function AcknowledgmentAuditPanel({ projectId }: { projectId: string }) {
   return (
     <div className={cn(
       'rounded-2xl overflow-hidden',
-      'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border border-line dark:bg-surface dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       {/* Header */}

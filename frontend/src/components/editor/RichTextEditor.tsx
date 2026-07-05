@@ -135,14 +135,14 @@ export function RichTextEditor({
           '[&_ul]:my-1 [&_ul]:pl-5 [&_ul]:list-disc',
           '[&_ol]:my-1 [&_ol]:pl-5 [&_ol]:list-decimal',
           '[&_li]:my-0.5',
-          '[&_blockquote]:border-l-2 [&_blockquote]:border-brand-500/50 [&_blockquote]:pl-3 [&_blockquote]:text-gray-600 dark:[&_blockquote]:text-content-secondary [&_blockquote]:italic',
-          '[&_code]:bg-gray-100 dark:[&_code]:bg-surface-raised [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[12px] [&_code]:font-mono',
+          '[&_blockquote]:border-l-2 [&_blockquote]:border-brand-500/50 [&_blockquote]:pl-3 [&_blockquote]:text-content-secondary dark:[&_blockquote]:text-content-secondary [&_blockquote]:italic',
+          '[&_code]:bg-surface-muted dark:[&_code]:bg-surface-raised [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[12px] [&_code]:font-mono',
           '[&_pre]:my-2',
           '[&_pre_code]:bg-transparent [&_pre_code]:p-0',
           // Mention chip styling — applied via the .mention class set in MentionExtension.
           '[&_.mention]:bg-brand-500/10 [&_.mention]:text-brand-700 dark:[&_.mention]:text-brand-300 [&_.mention]:px-1 [&_.mention]:py-0.5 [&_.mention]:rounded [&_.mention]:font-medium',
           // Empty-editor placeholder.
-          '[&_.is-empty]:before:text-gray-400 dark:[&_.is-empty]:before:text-content-muted [&_.is-empty]:before:content-[attr(data-placeholder)] [&_.is-empty]:before:float-left [&_.is-empty]:before:pointer-events-none [&_.is-empty]:before:h-0',
+          '[&_.is-empty]:before:text-content-muted dark:[&_.is-empty]:before:text-content-muted [&_.is-empty]:before:content-[attr(data-placeholder)] [&_.is-empty]:before:float-left [&_.is-empty]:before:pointer-events-none [&_.is-empty]:before:h-0',
         ),
       },
     },

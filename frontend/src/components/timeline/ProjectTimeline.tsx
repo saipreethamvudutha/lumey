@@ -141,7 +141,7 @@ export function ProjectTimeline({ projectId }: { projectId: string }) {
       {/* Timeline header with month markers + today */}
       <div className={cn(
         'relative h-9 rounded-lg border overflow-hidden',
-        'bg-gray-50 border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface-muted border-line dark:border-line',
       )}>
         {generateMonthMarkers(minDate, maxDate, totalDays).map((marker, i) => (
           <div

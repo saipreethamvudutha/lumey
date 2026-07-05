@@ -144,7 +144,7 @@ function ProductCard({
       }}
       className={cn(
         'group relative block rounded-2xl border p-5 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',
@@ -186,7 +186,7 @@ function ProductCard({
                 type="button"
                 data-card-action
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
-                className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
+                className="p-1.5 rounded-md text-content-muted hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
                 aria-label="Edit product"
                 title="Edit product"
               >
@@ -198,7 +198,7 @@ function ProductCard({
                 type="button"
                 data-card-action
                 onClick={handleDelete}
-                className="p-1.5 rounded-md text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                className="p-1.5 rounded-md text-content-muted hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                 aria-label="Delete product"
                 title="Delete product"
               >
@@ -244,7 +244,7 @@ function ProductCard({
               <span className={cn(
                 'inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full',
                 isArchived
-                  ? 'bg-gray-100 text-gray-500 dark:bg-surface-raised dark:text-content-secondary'
+                  ? 'bg-surface-muted text-content-muted dark:bg-surface-raised dark:text-content-secondary'
                   : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
               )}>
                 {isArchived ? 'Archived' : <><PauseCircle size={10} /> Paused</>}

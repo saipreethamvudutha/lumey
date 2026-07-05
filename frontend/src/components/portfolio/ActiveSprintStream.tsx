@@ -72,7 +72,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
 
   if (isLoading) {
     return (
-      <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line p-4">
+      <div className="rounded-xl bg-surface border border-line dark:bg-surface dark:border-line p-4">
         <div className="space-y-2 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-9 rounded-md bg-surface-muted" />
@@ -95,7 +95,7 @@ export function ActiveSprintStream({ tasks, isLoading }: ActiveSprintStreamProps
   const hasFilter = productFilter || priorityFilter || showBlockedOnly;
 
   return (
-    <div className="rounded-xl bg-white border border-gray-200 dark:bg-surface dark:border-line overflow-hidden">
+    <div className="rounded-xl bg-surface border border-line dark:bg-surface dark:border-line overflow-hidden">
       {/* Filter row */}
       <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-line/60 bg-gray-50/60 dark:bg-surface">
         <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.1em] text-content-muted">

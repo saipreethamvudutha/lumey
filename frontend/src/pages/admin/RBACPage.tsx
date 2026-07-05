@@ -111,8 +111,8 @@ export function RBACPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">Roles & Permissions</h1>
-        <div className="h-64 bg-gray-100 rounded-xl animate-pulse" />
+        <h1 className="text-2xl font-bold text-content">Roles & Permissions</h1>
+        <div className="h-64 bg-surface-muted rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -126,7 +126,7 @@ export function RBACPage() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Shield size={24} className="text-brand-600" />
-          <h1 className="text-2xl font-bold text-gray-900">Roles & Permissions</h1>
+          <h1 className="text-2xl font-bold text-content">Roles & Permissions</h1>
         </div>
         <button
           onClick={handleSave}
@@ -145,15 +145,15 @@ export function RBACPage() {
       </div>
 
       {/* Permission Matrix */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+      <div className="bg-surface rounded-xl border border-line overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50">
-              <th className="text-left text-xs font-medium text-gray-500 uppercase px-4 py-3 sticky left-0 bg-gray-50 min-w-[200px]">
+            <tr className="border-b border-line bg-surface-muted">
+              <th className="text-left text-xs font-medium text-content-muted uppercase px-4 py-3 sticky left-0 bg-surface-muted min-w-[200px]">
                 Permission
               </th>
               {roleKeys.map((roleKey: string) => (
-                <th key={roleKey} className="text-center text-xs font-medium text-gray-500 uppercase px-4 py-3 min-w-[120px]">
+                <th key={roleKey} className="text-center text-xs font-medium text-content-muted uppercase px-4 py-3 min-w-[120px]">
                   {ROLE_LABELS[roleKey as keyof typeof ROLE_LABELS] ?? roleKey}
                 </th>
               ))}
@@ -163,19 +163,19 @@ export function RBACPage() {
             {Object.entries(permissionGroups).map(([category, categoryPerms]) => (
               <>
                 {/* Category header row */}
-                <tr key={`cat-${category}`} className="bg-gray-50">
+                <tr key={`cat-${category}`} className="bg-surface-muted">
                   <td colSpan={roleKeys.length + 1} className="px-4 py-2">
-                    <span className="text-xs font-semibold text-gray-600 uppercase">{category}</span>
+                    <span className="text-xs font-semibold text-content-secondary uppercase">{category}</span>
                   </td>
                 </tr>
                 {categoryPerms.map((perm: any) => {
                   const permKey = perm.key ?? perm.name ?? '';
                   const permLabel = permKey.split('.').slice(1).join('.').replace(/_/g, ' ');
                   return (
-                    <tr key={perm.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="px-4 py-2 text-sm text-gray-700 sticky left-0 bg-white">
+                    <tr key={perm.id} className="border-b border-line hover:bg-surface-muted">
+                      <td className="px-4 py-2 text-sm text-content-secondary sticky left-0 bg-surface">
                         <span className="capitalize">{permLabel}</span>
-                        <span className="block text-[10px] text-gray-400">{permKey}</span>
+                        <span className="block text-[10px] text-content-muted">{permKey}</span>
                       </td>
                       {roleKeys.map((roleKey: string) => {
                         const checked = matrix[roleKey]?.has(perm.id) ?? false;
@@ -185,7 +185,7 @@ export function RBACPage() {
                               type="checkbox"
                               checked={checked}
                               onChange={() => togglePermission(roleKey, perm.id)}
-                              className="w-4 h-4 text-brand-600 rounded border-gray-300 focus:ring-brand-500 cursor-pointer"
+                              className="w-4 h-4 text-brand-600 rounded border-line-strong focus:ring-brand-500 cursor-pointer"
                             />
                           </td>
                         );

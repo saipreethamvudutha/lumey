@@ -192,7 +192,7 @@ function Stat({
   return (
     <div className={cn(
       'flex flex-col gap-0.5 px-3 py-2 rounded-lg border min-w-[88px]',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:bg-surface dark:border-line',
       tone === 'highlight' && 'border-orange-300/40 dark:border-orange-500/25 bg-orange-50/40 dark:bg-orange-500/[0.04]',
     )}>
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-content-muted">

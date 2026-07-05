@@ -727,6 +727,25 @@ Routing became a governed, explainable, billable product surface (docs:
   rollup → page). Migration `20260705010000`. **1,423 backend tests** green
   (+38: pricing 6 · client audit 2 · routing 19 · budget 7 · audit reads 4).
 
+## Enterprise — premium UI pass & dark-mode completion (PR7)
+
+Dark mode is now DESIGNED, not patched.
+
+- **Safety net retired** — the `.dark .bg-white → panel` blanket overrides in
+  `index.css` are GONE. All ~900 remaining legacy gray utilities across 105
+  files were migrated to the semantic tokens (`bg-surface`, `bg-surface-muted`,
+  `text-content/-secondary/-muted`, `border-line/-strong`, `divide-line`), with
+  now-redundant `dark:` duplicates dropped. Every surface reads its theme from
+  the token system directly.
+- **Primitives truly themed** — Button (secondary/ghost), Card, Badge
+  (neutral tone + dot), and Tabs count-chips dropped their hand-rolled
+  `dark:gray-*` values for the navy tokens, so primitives and pages share one
+  palette source.
+- **Verified both themes live** — automated computed-style sweeps across 9
+  admin/workspace routes: zero white-on-white in dark, zero navy leftovers in
+  light; screenshots confirm Fleet/Gateway/Observability read demo-worthy in
+  both. 126 frontend tests + typecheck green.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

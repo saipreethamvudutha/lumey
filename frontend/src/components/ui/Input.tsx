@@ -8,8 +8,8 @@ import { cn } from '@/lib/cn';
 // field surface — change once, every form field updates.
 const fieldShellBase = cn(
   'w-full text-sm rounded-lg transition-colors',
-  'bg-white border border-gray-200 hover:border-gray-300',
-  'dark:bg-surface-raised dark:border-line dark:hover:border-line-strong',
+  'bg-surface border border-line hover:border-line-strong',
+  'dark:bg-surface-raised dark:hover:border-line-strong',
   'focus:outline-none focus:border-brand-500 dark:focus:border-brand-400',
   'placeholder:text-content-muted',
   'text-content',

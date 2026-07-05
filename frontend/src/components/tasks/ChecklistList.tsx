@@ -201,7 +201,7 @@ export function ChecklistList({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={handleCancelEdit}
-                    className="p-1 rounded text-gray-400 hover:bg-surface-muted"
+                    className="p-1 rounded text-content-muted hover:bg-surface-muted"
                     aria-label="Cancel"
                     title="Cancel (Esc)"
                   >

@@ -17,7 +17,7 @@ interface HealthPieChartProps {
 }
 
 export function HealthPieChart({ data }: HealthPieChartProps) {
-  if (!data) return <div className="h-48 bg-gray-100 rounded-lg animate-pulse" />;
+  if (!data) return <div className="h-48 bg-surface-muted rounded-lg animate-pulse" />;
 
   const chartData = Object.entries(data)
     .filter(([, count]) => count > 0)
@@ -29,7 +29,7 @@ export function HealthPieChart({ data }: HealthPieChartProps) {
 
   const total = chartData.reduce((sum, d) => sum + d.value, 0);
 
-  if (total === 0) return <div className="h-48 flex items-center justify-center text-sm text-gray-400">No project data</div>;
+  if (total === 0) return <div className="h-48 flex items-center justify-center text-sm text-content-muted">No project data</div>;
 
   return (
     <div className="flex items-center gap-6">
@@ -57,16 +57,16 @@ export function HealthPieChart({ data }: HealthPieChartProps) {
           </PieChart>
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-2xl font-bold text-gray-900">{total}</span>
-          <span className="text-xs text-gray-400">projects</span>
+          <span className="text-2xl font-bold text-content">{total}</span>
+          <span className="text-xs text-content-muted">projects</span>
         </div>
       </div>
       <div className="space-y-3">
         {chartData.map((entry) => (
           <div key={entry.name} className="flex items-center gap-3">
             <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
-            <span className="text-sm text-gray-600 w-16">{entry.name}</span>
-            <span className="text-sm font-bold text-gray-900">{entry.value}</span>
+            <span className="text-sm text-content-secondary w-16">{entry.name}</span>
+            <span className="text-sm font-bold text-content">{entry.value}</span>
           </div>
         ))}
       </div>

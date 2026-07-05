@@ -5,7 +5,7 @@ interface CompletionTrendChartProps {
 }
 
 export function CompletionTrendChart({ data }: CompletionTrendChartProps) {
-  if (!data?.length) return <div className="h-64 flex items-center justify-center text-sm text-gray-400">No completion data</div>;
+  if (!data?.length) return <div className="h-64 flex items-center justify-center text-sm text-content-muted">No completion data</div>;
 
   const chartData = data.map((d) => ({
     ...d,

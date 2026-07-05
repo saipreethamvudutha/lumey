@@ -143,7 +143,7 @@ export function EODUpdatePage() {
       <div className="flex items-center justify-between mb-6">
         <button
           onClick={() => navigate('/eng/dashboard')}
-          className="inline-flex items-center gap-1.5 text-[13px] text-gray-500 hover:text-content-secondary dark:hover:text-content transition-colors group"
+          className="inline-flex items-center gap-1.5 text-[13px] text-content-muted hover:text-content-secondary dark:hover:text-content transition-colors group"
         >
           <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" /> Back to dashboard
         </button>
@@ -166,7 +166,7 @@ export function EODUpdatePage() {
       {/* Card with brand-violet accent header */}
       <div className={cn(
         'rounded-2xl overflow-hidden',
-        'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}>
         {/* Accent header */}
@@ -255,8 +255,8 @@ export function EODUpdatePage() {
                             placeholder="What did you do on this task?"
                             className={cn(
                               'w-full text-[13px] rounded-md px-3 h-9',
-                              'bg-white border border-gray-200 hover:border-gray-300',
-                              'dark:bg-surface-raised dark:border-line dark:hover:border-line-strong',
+                              'bg-surface border border-line hover:border-line-strong',
+                              'dark:bg-surface-raised dark:hover:border-line-strong',
                               'text-content',
                               'placeholder:text-content-muted',
                               'focus:outline-none focus:border-brand-500 dark:focus:border-brand-400',
@@ -337,7 +337,7 @@ export function EODUpdatePage() {
 
             <div className={cn(
               'rounded-xl p-5 space-y-3 mb-5',
-              'bg-gray-50 border border-gray-100 dark:bg-surface dark:border-line',
+              'bg-surface-muted border border-line dark:border-line',
             )}>
               <ReviewRow label="Tasks updated" value={<span className="font-semibold text-content tabular-nums">{selectedCount}</span>} />
               <ReviewRow label="Summary" value={<span className="text-[13px] text-content leading-relaxed">{summary}</span>} />

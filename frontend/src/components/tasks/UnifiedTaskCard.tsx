@@ -199,7 +199,7 @@ const STATUS_PILL: Record<string, string> = {
   IN_PROGRESS: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   IN_REVIEW:   'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   DONE:        'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  BACKLOG:     'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',
+  BACKLOG:     'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',
 };
 
 export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact', showProject = true, isDone, className }: UnifiedTaskCardProps) {
@@ -479,7 +479,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             )
           : cn(
               'rounded-xl',
-              'bg-white border dark:bg-surface',
+              'bg-surface border dark:bg-surface',
               'shadow-soft dark:shadow-soft-dark',
               task.isBlocked
                 ? 'border-rose-200 dark:border-rose-500/30 bg-rose-50/40 dark:bg-rose-500/[0.04]'

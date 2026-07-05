@@ -76,7 +76,7 @@ interface KanbanColumnProps {
 // Status → accent colour for the column count pill. Keeps each column visually
 // distinct so the eye can scan the board horizontally without reading labels.
 const STATUS_TONE: Record<string, { dot: string; pill: string }> = {
-  BACKLOG:     { dot: 'bg-gray-400 dark:bg-surface', pill: 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary' },
+  BACKLOG:     { dot: 'bg-gray-400 dark:bg-surface', pill: 'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary' },
   TODO:        { dot: 'bg-blue-500',      pill: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' },
   IN_PROGRESS: { dot: 'bg-brand-500',     pill: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   IN_REVIEW:   { dot: 'bg-amber-500',     pill: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -198,7 +198,7 @@ export function KanbanColumn({
                   selectAllPending && 'opacity-50 cursor-wait',
                   allSelected
                     ? 'text-brand-600 hover:text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10'
-                    : 'text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:text-content-muted dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
+                    : 'text-content-muted hover:text-brand-600 hover:bg-brand-50 dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
                 )}
               >
                 {allSelected ? <CheckSquare size={14} /> : <Square size={14} />}
@@ -211,8 +211,8 @@ export function KanbanColumn({
               onClick={onQuickAdd}
               className={cn(
                 'inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors',
-                'text-gray-400 hover:text-brand-600 hover:bg-brand-50',
-                'dark:text-content-muted dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
+                'text-content-muted hover:text-brand-600 hover:bg-brand-50',
+                ' dark:hover:text-brand-400 dark:hover:bg-brand-500/10',
               )}
               aria-label={quickAddLabel}
             >

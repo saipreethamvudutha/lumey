@@ -141,7 +141,7 @@ export function ClientSprintsPage() {
 
 function Panel({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark">
+    <div className="rounded-2xl border p-6 bg-surface border-line shadow-soft dark:shadow-soft-dark">
       {title && (
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-content-secondary mb-4">{title}</h2>
       )}
@@ -208,7 +208,7 @@ function AllSprintsPanel({ projectId, tasks }: { projectId: string; tasks: any[]
 const SPRINT_STATUS: Record<string, { label: string; badge: string; bar: string }> = {
   ACTIVE:    { label: 'Active',    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', bar: 'bg-emerald-500 dark:bg-emerald-400' },
   PLANNING:  { label: 'Planned',   badge: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',            bar: 'bg-blue-500 dark:bg-blue-400' },
-  COMPLETED: { label: 'Completed', badge: 'bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary',  bar: 'bg-gray-400 dark:bg-surface' },
+  COMPLETED: { label: 'Completed', badge: 'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',  bar: 'bg-gray-400 dark:bg-surface' },
   CANCELLED: { label: 'Cancelled', badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',            bar: 'bg-rose-400 dark:bg-rose-400' },
 };
 

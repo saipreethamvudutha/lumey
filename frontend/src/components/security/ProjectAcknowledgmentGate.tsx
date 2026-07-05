@@ -129,7 +129,7 @@ export function ProjectAcknowledgmentGate({ projectId, refuseRedirect, projectNa
 
         <div className={cn(
           'rounded-lg p-4 max-h-64 overflow-y-auto',
-          'bg-gray-50 border border-gray-200 dark:bg-surface dark:border-line',
+          'bg-surface-muted border border-line dark:bg-surface dark:border-line',
         )}>
           <pre className="whitespace-pre-wrap font-sans text-[13px] text-content leading-relaxed">
             {data?.text || 'Loading…'}

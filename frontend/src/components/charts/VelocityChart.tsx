@@ -7,8 +7,8 @@ const COLORS = ['#818cf8', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#a78bfa'
 export function VelocityChart({ weeks = 8 }: { weeks?: number }) {
   const { data: rawData, isLoading } = useVelocityData(weeks);
 
-  if (isLoading) return <div className="h-64 bg-gray-100 dark:bg-gray-800 rounded-lg animate-pulse" />;
-  if (!rawData?.length) return <div className="h-64 flex items-center justify-center text-sm text-gray-400">No velocity data yet</div>;
+  if (isLoading) return <div className="h-64 bg-surface-muted dark:bg-gray-800 rounded-lg animate-pulse" />;
+  if (!rawData?.length) return <div className="h-64 flex items-center justify-center text-sm text-content-muted">No velocity data yet</div>;
 
   const weekMap = new Map<string, Record<string, number>>();
   const projectSet = new Set<string>();

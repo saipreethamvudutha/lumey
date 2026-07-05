@@ -117,27 +117,27 @@ export function ProjectFormPage() {
   };
 
   if (isEditing && projectLoading) {
-    return <div className="text-center py-12 text-gray-400">Loading project details...</div>;
+    return <div className="text-center py-12 text-content-muted">Loading project details...</div>;
   }
 
   if (isEditing && !project) {
-    return <div className="text-center py-12 text-gray-500">Project not found.</div>;
+    return <div className="text-center py-12 text-content-muted">Project not found.</div>;
   }
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Link to="/projects" className="p-2 rounded-lg hover:bg-gray-100 text-gray-400">
+        <Link to="/projects" className="p-2 rounded-lg hover:bg-surface-muted text-content-muted">
           <ArrowLeft size={20} />
         </Link>
-        <h1 className="text-2xl font-bold text-gray-900">{isEditing ? 'Edit Project' : 'New Project'}</h1>
+        <h1 className="text-2xl font-bold text-content">{isEditing ? 'Edit Project' : 'New Project'}</h1>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
+      <form onSubmit={handleSubmit(onSubmit)} className="bg-surface rounded-xl border border-line p-6 space-y-5">
         {/* Name */}
         <div>
-          <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="name" className="block text-sm font-medium text-content-secondary mb-1">
             Project Name <span className="text-red-500">*</span>
           </label>
           <input
@@ -146,7 +146,7 @@ export function ProjectFormPage() {
             {...register('name', { required: 'Project name is required' })}
             className={cn(
               'w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
-              errors.name ? 'border-red-300' : 'border-gray-300',
+              errors.name ? 'border-red-300' : 'border-line-strong',
             )}
             placeholder="Enter project name"
           />
@@ -155,14 +155,14 @@ export function ProjectFormPage() {
 
         {/* Description */}
         <div>
-          <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="description" className="block text-sm font-medium text-content-secondary mb-1">
             Description
           </label>
           <textarea
             id="description"
             rows={3}
             {...register('description')}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+            className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
             placeholder="Brief project description"
           />
         </div>
@@ -170,13 +170,13 @@ export function ProjectFormPage() {
         {/* Category + Phase row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="category" className="block text-sm font-medium text-content-secondary mb-1">
               Category <span className="text-red-500">*</span>
             </label>
             <select
               id="category"
               {...register('category', { required: 'Category is required' })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             >
               {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -187,13 +187,13 @@ export function ProjectFormPage() {
           </div>
 
           <div>
-            <label htmlFor="phase" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="phase" className="block text-sm font-medium text-content-secondary mb-1">
               Phase
             </label>
             <select
               id="phase"
               {...register('phase')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             >
               {Object.entries(PHASE_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -206,41 +206,41 @@ export function ProjectFormPage() {
 
         {/* Tags */}
         <div>
-          <label htmlFor="tags" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="tags" className="block text-sm font-medium text-content-secondary mb-1">
             Tags
           </label>
           <input
             id="tags"
             type="text"
             {...register('tags')}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             placeholder="Comma-separated tags (e.g. react, mobile, v2)"
           />
-          <p className="mt-1 text-xs text-gray-400">Separate tags with commas</p>
+          <p className="mt-1 text-xs text-content-muted">Separate tags with commas</p>
         </div>
 
         {/* Dates */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="startDate" className="block text-sm font-medium text-content-secondary mb-1">
               Start Date
             </label>
             <input
               id="startDate"
               type="date"
               {...register('startDate')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
-            <label htmlFor="targetDate" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="targetDate" className="block text-sm font-medium text-content-secondary mb-1">
               Target Date
             </label>
             <input
               id="targetDate"
               type="date"
               {...register('targetDate')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
         </div>
@@ -248,14 +248,14 @@ export function ProjectFormPage() {
         {/* Members */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-gray-700">Project Members</label>
-            <span className="text-xs text-gray-400">You will be added automatically as the creator</span>
+            <label className="block text-sm font-medium text-content-secondary">Project Members</label>
+            <span className="text-xs text-content-muted">You will be added automatically as the creator</span>
           </div>
-          <div className="border border-gray-200 rounded-xl divide-y divide-gray-100 max-h-72 overflow-y-auto">
+          <div className="border border-line rounded-xl divide-y divide-line max-h-72 overflow-y-auto">
             {usersLoading ? (
-              <div className="px-4 py-6 text-sm text-gray-400">Loading users...</div>
+              <div className="px-4 py-6 text-sm text-content-muted">Loading users...</div>
             ) : (users?.length ?? 0) === 0 ? (
-              <div className="px-4 py-6 text-sm text-gray-400">No active users available.</div>
+              <div className="px-4 py-6 text-sm text-content-muted">No active users available.</div>
             ) : (
               users!.map((user: any) => {
                 const isSelected = !!selectedMembers[user.id];
@@ -266,18 +266,18 @@ export function ProjectFormPage() {
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleMember(user.id, user.role)}
-                        className="w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                        className="w-4 h-4 rounded border-line-strong text-brand-600 focus:ring-brand-500"
                       />
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 truncate">{user.name}</div>
-                        <div className="text-xs text-gray-500 truncate">{user.email}</div>
+                        <div className="text-sm font-medium text-content truncate">{user.name}</div>
+                        <div className="text-xs text-content-muted truncate">{user.email}</div>
                       </div>
                     </div>
                     <select
                       value={selectedMembers[user.id] || user.role}
                       onChange={(e) => updateMemberRole(user.id, e.target.value)}
                       disabled={!isSelected}
-                      className="w-40 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-gray-50 disabled:text-gray-400"
+                      className="w-40 px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-surface-muted disabled:text-content-muted"
                     >
                       {Object.entries(ROLE_LABELS).map(([roleKey, label]) => (
                         <option key={roleKey} value={roleKey}>
@@ -290,7 +290,7 @@ export function ProjectFormPage() {
               })
             )}
           </div>
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="mt-2 text-xs text-content-muted">
             Assignees and mentions come from project members, so adding the team here keeps task workflows working correctly.
           </p>
         </div>
@@ -302,7 +302,7 @@ export function ProjectFormPage() {
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Link to="/projects" className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">
+          <Link to="/projects" className="px-4 py-2 text-sm text-content-secondary hover:text-content">
             Cancel
           </Link>
           <button

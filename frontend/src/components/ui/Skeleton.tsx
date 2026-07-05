@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
  */
 const PULSE_BAR = 'bg-surface-muted rounded animate-pulse';
 const CARD_SURFACE =
-  'bg-white border border-gray-200 dark:bg-surface dark:border-line rounded-xl';
+  'bg-surface border border-line dark:bg-surface dark:border-line rounded-xl';
 
 interface SkeletonProps {
   className?: string;

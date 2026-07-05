@@ -102,7 +102,7 @@ function PrStage({ pr }: { pr: RunPullRequest }) {
       target="_blank"
       rel="noopener noreferrer"
       title={pr.title}
-      className="group inline-flex max-w-[260px] items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2 py-1 text-[11px] text-content hover:border-gray-300 dark:hover:border-white/20"
+      className="group inline-flex max-w-[260px] items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2 py-1 text-[11px] text-content hover:border-line-strong dark:hover:border-white/20"
     >
       <s.Icon size={13} className={s.text} />
       <span className="font-medium">{pr.number ? `PR #${pr.number}` : 'PR'}</span>
@@ -111,7 +111,7 @@ function PrStage({ pr }: { pr: RunPullRequest }) {
         {s.label}
       </span>
       <span className="truncate text-content-secondary">· {pr.title}</span>
-      <ExternalLink size={10} className="shrink-0 text-gray-300 opacity-0 transition group-hover:opacity-100 dark:text-content-secondary" />
+      <ExternalLink size={10} className="shrink-0 text-content-muted opacity-0 transition group-hover:opacity-100 dark:text-content-secondary" />
     </a>
   );
 }

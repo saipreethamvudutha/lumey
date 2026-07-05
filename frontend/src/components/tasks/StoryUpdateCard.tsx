@@ -72,7 +72,7 @@ export function StoryUpdateCard({ data, authorName, createdAt, pinned, edited, o
           {onEdit && (
             <button
               onClick={onEdit}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-300 transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-content-muted hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
               title="Edit this update"
             >
               <Pencil size={11} /> Edit

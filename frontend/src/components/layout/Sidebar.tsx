@@ -85,7 +85,7 @@ export function Sidebar() {
             <Tooltip content="Collapse sidebar" side="right">
               <button
                 onClick={toggleSidebar}
-                className="p-1.5 rounded-md text-gray-400 hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
+                className="p-1.5 rounded-md text-content-muted hover:text-content-muted dark:hover:text-content hover:bg-surface-muted transition-colors"
                 aria-label="Collapse sidebar"
               >
                 <ChevronLeft size={16} />
@@ -163,7 +163,7 @@ export function Sidebar() {
             <Tooltip content="Sign out" side="top">
               <button
                 onClick={handleLogout}
-                className="p-1.5 rounded-md text-gray-400 hover:text-danger-600 dark:text-content-muted dark:hover:text-danger-500 hover:bg-surface-muted transition-colors shrink-0"
+                className="p-1.5 rounded-md text-content-muted hover:text-danger-600 dark:text-content-muted dark:hover:text-danger-500 hover:bg-surface-muted transition-colors shrink-0"
                 aria-label="Sign out"
               >
                 <LogOut size={16} />
@@ -184,7 +184,7 @@ export function Sidebar() {
             <Tooltip content="Sign out" side="right">
               <button
                 onClick={handleLogout}
-                className="w-full flex justify-center items-center h-8 rounded-md text-gray-400 hover:text-danger-600 dark:text-content-muted dark:hover:text-danger-500 hover:bg-surface-muted transition-colors"
+                className="w-full flex justify-center items-center h-8 rounded-md text-content-muted hover:text-danger-600 dark:text-content-muted dark:hover:text-danger-500 hover:bg-surface-muted transition-colors"
                 aria-label="Sign out"
               >
                 <LogOut size={16} />
@@ -210,7 +210,7 @@ function NavItem({ to, Icon, label, collapsed, showDot }: {
           collapsed ? 'h-9 justify-center' : 'h-9 px-2.5 gap-3',
           isActive
             ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
+            : 'text-content-secondary hover:text-content hover:bg-surface-muted dark:hover:text-content dark:hover:bg-surface-muted',
         )}>
           {/* Active accent bar on the left */}
           {isActive && (

@@ -90,7 +90,7 @@ function ClientActionRow({ item }: { item: ClientActionItem }) {
           href="#deliverables-panel"
           className={cn(
             baseClass,
-            'group hover:bg-white hover:border-gray-200',
+            'group hover:bg-surface hover:border-line',
             'dark:hover:bg-surface-muted dark:hover:border-line',
             'transition-colors',
           )}

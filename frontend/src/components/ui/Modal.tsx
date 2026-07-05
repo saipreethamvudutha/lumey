@@ -181,7 +181,7 @@ export function Modal({
                   'relative shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-md transition-colors',
                   headerOnAccent
                     ? 'text-white/80 hover:text-white hover:bg-white/15'
-                    : 'text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted',
+                    : 'text-content-muted hover:text-content hover:bg-surface-muted dark:hover:text-content dark:hover:bg-surface-muted',
                 )}
                 title="Close"
               >

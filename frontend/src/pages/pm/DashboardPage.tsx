@@ -86,7 +86,7 @@ export function PMDashboardPage() {
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="rounded-2xl border bg-white border-gray-200 dark:bg-surface dark:border-line p-5">
+              <div key={i} className="rounded-2xl border bg-surface border-line dark:bg-surface dark:border-line p-5">
                 <div className="skeleton h-5 rounded w-3/4 mb-3" />
                 <div className="skeleton h-4 rounded w-1/2 mb-4" />
                 <div className="skeleton h-3 rounded w-full" />
@@ -123,7 +123,7 @@ function StatCard({ icon, label, value, loading, tone }: {
   return (
     <div className={cn(
       'rounded-xl border p-5 hover-lift',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:border-line',
       'shadow-soft dark:shadow-soft-dark hover:shadow-lift dark:hover:shadow-lift-dark',
     )}>
       <div className="flex items-center gap-2.5 mb-2.5">
@@ -160,7 +160,7 @@ function PMProjectCard({ project }: { project: any }) {
       to={`/pm/projects/${project.id}`}
       className={cn(
         'group relative block rounded-2xl border p-5 transition-all duration-200',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'hover:shadow-lift dark:hover:shadow-lift-dark hover:border-brand-300/60 dark:hover:border-brand-500/30',
         'hover:-translate-y-0.5',

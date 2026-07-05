@@ -140,7 +140,7 @@ function DocumentRow({
         <button
           onClick={handleDownload}
           disabled={downloading}
-          className="p-2 rounded-md text-gray-500 hover:text-brand-700 dark:text-content-secondary dark:hover:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-colors disabled:opacity-50"
+          className="p-2 rounded-md text-content-muted hover:text-brand-700 dark:hover:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-colors disabled:opacity-50"
           aria-label={`Download ${doc.title}`}
           title="Download"
         >
@@ -149,7 +149,7 @@ function DocumentRow({
         {canDelete && (
           <button
             onClick={onDelete}
-            className="p-2 rounded-md text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+            className="p-2 rounded-md text-content-muted hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
             aria-label={`Delete ${doc.title}`}
             title="Delete"
           >
@@ -170,7 +170,7 @@ const CATEGORY_STYLES: Record<DocCategory, string> = {
   REFERENCE: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
   RUNBOOK:   'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   SECURITY:  'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  OTHER:     'bg-gray-100 text-gray-700 dark:bg-surface-raised dark:text-content-secondary',
+  OTHER:     'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',
 };
 
 function CategoryPill({ category }: { category: DocCategory }) {

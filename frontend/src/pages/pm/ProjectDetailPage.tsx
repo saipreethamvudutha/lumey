@@ -57,7 +57,7 @@ export function PMProjectDetailPage() {
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <button
               onClick={() => navigate('/pm/projects')}
-              className="mt-1 p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors shrink-0"
+              className="mt-1 p-2 rounded-md text-content-muted hover:text-content hover:bg-surface-muted dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors shrink-0"
               title="Back to projects"
             >
               <ArrowLeft size={18} />
@@ -83,7 +83,7 @@ export function PMProjectDetailPage() {
                 >
                   {CATEGORY_LABELS[project.category as keyof typeof CATEGORY_LABELS]}
                 </span>
-                <span className="px-2 py-0.5 text-[10px] rounded-md bg-gray-100 text-gray-600 dark:bg-surface-raised dark:text-content-secondary">
+                <span className="px-2 py-0.5 text-[10px] rounded-md bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary">
                   {PHASE_LABELS[project.phase as keyof typeof PHASE_LABELS]}
                 </span>
                 {project.startDate && (
@@ -124,7 +124,7 @@ export function PMProjectDetailPage() {
                 key={member.id}
                 className={cn(
                   'flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-[12px]',
-                  'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+                  'bg-surface border border-line dark:border-line',
                   'hover:border-brand-300 dark:hover:border-brand-500/40 transition-colors',
                 )}
               >

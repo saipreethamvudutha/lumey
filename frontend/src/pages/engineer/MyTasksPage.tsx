@@ -86,7 +86,7 @@ export function MyTasksPage() {
 
               <div className={cn(
                 'rounded-2xl overflow-hidden divide-y',
-                'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+                'bg-surface border border-line dark:bg-surface dark:border-line',
                 'divide-line/60',
                 'shadow-soft dark:shadow-soft-dark',
               )}>

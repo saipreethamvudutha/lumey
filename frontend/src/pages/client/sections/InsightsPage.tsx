@@ -154,7 +154,7 @@ export function ClientInsightsPage() {
       <section
         className={cn(
           'rounded-2xl border p-5 flex items-center gap-5 flex-wrap',
-          'bg-white border-gray-200 dark:bg-surface dark:border-line',
+          'bg-surface border-line dark:border-line',
           'shadow-soft dark:shadow-soft-dark',
         )}
       >
@@ -612,7 +612,7 @@ function Panel({
   return (
     <div className={cn(
       'rounded-2xl border p-5',
-      'bg-white border-gray-200 dark:bg-surface dark:border-line',
+      'bg-surface border-line dark:border-line',
       'shadow-soft dark:shadow-soft-dark',
     )}>
       <div className="flex items-center gap-2 mb-4">

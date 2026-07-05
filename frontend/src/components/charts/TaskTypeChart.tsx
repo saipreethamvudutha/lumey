@@ -22,7 +22,7 @@ export function TaskTypeChart({ data }: TaskTypeChartProps) {
   }));
 
   const total = chartData.reduce((sum, d) => sum + d.count, 0);
-  if (total === 0) return <div className="h-48 flex items-center justify-center text-sm text-gray-400">No task data</div>;
+  if (total === 0) return <div className="h-48 flex items-center justify-center text-sm text-content-muted">No task data</div>;
 
   return (
     <ResponsiveContainer width="100%" height={180}>

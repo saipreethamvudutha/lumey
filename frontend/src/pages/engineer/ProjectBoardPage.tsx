@@ -21,7 +21,7 @@ export function EngProjectBoardPage() {
         <div className="flex items-center gap-3 animate-fade-in-down">
           <button
             onClick={() => navigate('/eng/dashboard')}
-            className="p-2 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
+            className="p-2 rounded-md text-content-muted hover:text-content hover:bg-surface-muted dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
             title="Back to dashboard"
           >
             <ArrowLeft size={18} />

@@ -179,7 +179,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="p-1 rounded text-gray-400 hover:text-content-muted dark:hover:text-content transition-colors"
+                  className="p-1 rounded text-content-muted hover:text-content-muted dark:hover:text-content transition-colors"
                   tabIndex={-1}
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
@@ -245,8 +245,8 @@ function Field({ label, icon, type, value, onChange, placeholder, autoComplete, 
       </label>
       <div className={cn(
         'group flex items-center gap-2 px-3 h-10 rounded-lg transition-colors',
-        'bg-white border border-gray-200 hover:border-gray-300',
-        'dark:bg-surface-raised dark:border-line dark:hover:border-line-strong',
+        'bg-surface border border-line hover:border-line-strong',
+        'dark:bg-surface-raised dark:hover:border-line-strong',
         'focus-within:border-brand-500 dark:focus-within:border-brand-400',
       )}>
         <span className="text-content-muted shrink-0 group-focus-within:text-brand-500 dark:group-focus-within:text-brand-400 transition-colors">

@@ -134,7 +134,7 @@ export function UserManagementPage() {
       {/* ─── User table ─── */}
       <div className={cn(
         'rounded-2xl overflow-hidden',
-        'bg-white border border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
       )}>
         <table className="w-full">
@@ -223,7 +223,7 @@ export function UserManagementPage() {
                         <Tooltip content="Edit user" side="top">
                           <button
                             onClick={() => setEditingUser(user)}
-                            className="p-1.5 rounded-md hover:bg-surface-muted text-gray-400 hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-400 transition-colors"
+                            className="p-1.5 rounded-md hover:bg-surface-muted text-content-muted hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-400 transition-colors"
                             aria-label="Edit user"
                           >
                             <Edit2 size={14} />
@@ -237,8 +237,8 @@ export function UserManagementPage() {
                             className={cn(
                               'p-1.5 rounded-md hover:bg-surface-muted transition-colors',
                               user.isActive
-                                ? 'text-gray-400 hover:text-rose-600 dark:text-content-muted dark:hover:text-rose-400'
-                                : 'text-gray-400 hover:text-emerald-600 dark:text-content-muted dark:hover:text-emerald-400',
+                                ? 'text-content-muted hover:text-rose-600 dark:hover:text-rose-400'
+                                : 'text-content-muted hover:text-emerald-600 dark:hover:text-emerald-400',
                             )}
                             aria-label={user.isActive ? 'Deactivate user' : 'Reactivate user'}
                           >
@@ -677,7 +677,7 @@ function EditUserModal({ user, isSuperAdmin, onClose, onOpenReset, onSuccess }: 
             access". This pointer keeps super-admins from hunting for the
             old checkbox. */}
         {isSuperAdmin && form.role === 'CLIENT' && (
-          <div className="rounded-lg border border-line bg-gray-50/60 dark:bg-surface px-3 py-3 text-[12px] text-content-secondary">
+          <div className="rounded-lg border border-line bg-gray-50/60 px-3 py-3 text-[12px] text-content-secondary">
             To let this client see a project's full internal view (board,
             decisions, internal tasks, comments), open that{' '}
             <span className="font-medium text-content">project → Settings → Client full access</span>{' '}

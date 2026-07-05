@@ -150,7 +150,7 @@ function paletteFor(status: ProjectForecastStatus, delivery: DeliveryStatus | un
   // BASELINING / NO_TARGET → neutral
   if (status === 'BASELINING' || status === 'NO_TARGET') {
     return {
-      container: 'bg-gray-50 border-gray-200 dark:bg-surface dark:border-line',
+      container: 'bg-surface-muted border-line dark:bg-surface dark:border-line',
       text: 'text-content',
       icon: 'text-content-secondary',
     };

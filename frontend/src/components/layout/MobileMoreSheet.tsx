@@ -135,7 +135,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-md text-content-muted hover:text-content hover:bg-surface-muted dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
             aria-label="Close"
           >
             <X size={18} />
@@ -163,7 +163,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
                     'min-h-[44px]',
                     isActive
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-                      : 'text-gray-700 hover:bg-gray-50 dark:text-content dark:hover:bg-surface-muted',
+                      : 'text-content-secondary hover:bg-surface-muted dark:text-content dark:hover:bg-surface-muted',
                   )}
                 >
                   <item.Icon size={18} className="shrink-0" />
@@ -191,7 +191,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
                 'min-h-[44px]',
                 isActive
                   ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-                  : 'text-gray-700 hover:bg-gray-50 dark:text-content dark:hover:bg-surface-muted',
+                  : 'text-content-secondary hover:bg-surface-muted dark:hover:bg-surface-muted',
               )}
             >
               <UserCircle size={18} className="shrink-0" />

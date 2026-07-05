@@ -40,7 +40,7 @@ export function ClientDeliverablesPage() {
 
       <div
         id="deliverables-panel"
-        className="scroll-mt-16 rounded-2xl border p-6 bg-white border-gray-200 dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark"
+        className="scroll-mt-16 rounded-2xl border p-6 bg-surface border-line dark:bg-surface dark:border-line shadow-soft dark:shadow-soft-dark"
       >
         <DeliverablesPanel projectId={id!} />
       </div>

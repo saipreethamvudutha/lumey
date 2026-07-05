@@ -55,7 +55,7 @@ export function ClientLayout() {
             <Tooltip content={darkMode ? 'Switch to light mode' : 'Switch to dark mode'} side="bottom">
               <button
                 onClick={toggleDarkMode}
-                className="w-9 h-9 inline-flex items-center justify-center rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-content-secondary dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-md text-content-muted hover:text-content hover:bg-surface-muted dark:hover:text-content dark:hover:bg-surface-muted transition-colors"
                 aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               >
                 {darkMode ? <Sun size={16} /> : <Moon size={16} />}

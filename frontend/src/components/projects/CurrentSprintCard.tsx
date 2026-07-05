@@ -28,7 +28,7 @@ export function CurrentSprintCard({ projectId }: Props) {
     <section
       className={cn(
         'rounded-2xl border p-5',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:bg-surface dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'animate-fade-in-up',
       )}
@@ -64,7 +64,7 @@ export function CurrentSprintCard({ projectId }: Props) {
 
       {s.goal && (
         <p className="text-[12px] text-content-secondary mb-4 leading-relaxed line-clamp-2">
-          <Target size={11} className="inline-block -translate-y-0.5 mr-1 text-gray-400" />
+          <Target size={11} className="inline-block -translate-y-0.5 mr-1 text-content-muted" />
           {s.goal}
         </p>
       )}
@@ -154,7 +154,7 @@ const PACE_CONFIG: Record<
   TOO_EARLY: {
     label: 'Just started',
     tooltip: 'Sprint just started — pace verdict appears once it has some history.',
-    chip: 'bg-gray-100 text-gray-700 dark:bg-surface-raised dark:text-content-secondary',
+    chip: 'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',
     bar: 'bg-brand-500 dark:bg-brand-400',
     Icon: Clock,
   },

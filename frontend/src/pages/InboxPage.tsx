@@ -112,7 +112,7 @@ function InboxCard({ item }: { item: InboxItem }) {
                 onChange={(e) => setText(e.target.value)}
                 rows={2}
                 placeholder="Type your answer…"
-                className="w-full resize-y rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                className="w-full resize-y rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-content placeholder:text-content-muted focus:outline-none focus:ring-1 focus:ring-amber-400"
               />
               <div className="mt-1.5 flex justify-end">
                 <Button size="sm" variant="primary" loading={answer.isPending} disabled={!text.trim()} onClick={() => answer.mutate()}>
@@ -126,7 +126,7 @@ function InboxCard({ item }: { item: InboxItem }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Reason (optional; sent to the agent on reject)"
-                className="w-full rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-content placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                className="w-full rounded border border-line bg-surface px-2 py-1.5 text-[13px] text-content placeholder:text-content-muted focus:outline-none focus:ring-1 focus:ring-blue-400"
               />
               <div className="mt-1.5 flex justify-end gap-2">
                 <Button

@@ -21,12 +21,12 @@ const variantClasses: Record<Variant, string> = {
     'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 ' +
     'shadow-soft hover:shadow-lift',
   secondary:
-    'bg-white text-gray-900 border border-gray-200 hover:bg-gray-50 active:bg-gray-100 ' +
-    'dark:bg-gray-900 dark:text-gray-100 dark:border-gray-700 dark:hover:bg-gray-800 ' +
+    'bg-surface text-content border border-line hover:bg-surface-muted active:bg-surface-muted ' +
+    'dark:hover:bg-surface-raised dark:active:bg-surface-raised ' +
     'shadow-soft',
   ghost:
-    'bg-transparent text-gray-700 hover:bg-gray-100 active:bg-gray-200 ' +
-    'dark:text-gray-300 dark:hover:bg-gray-800 dark:active:bg-gray-700',
+    'bg-transparent text-content-secondary hover:bg-surface-muted active:bg-surface-muted ' +
+    ' dark:hover:bg-surface-raised dark:active:bg-surface-raised',
   danger:
     'bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-700 ' +
     'shadow-soft hover:shadow-lift',

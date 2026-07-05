@@ -75,7 +75,7 @@ export function ProjectIngestPage() {
     onError: (err: any) => setError(err?.response?.data?.error?.message || 'Failed to commit plan'),
   });
 
-  if (!projectId) return <div className="text-center py-12 text-gray-500">Invalid URL.</div>;
+  if (!projectId) return <div className="text-center py-12 text-content-muted">Invalid URL.</div>;
   const backToBoard = () => navigate(getProjectRoute(user?.role || 'ADMIN', projectId, permissions));
 
   // ─── File upload handler ────────────────────────────────────────────────
@@ -344,7 +344,7 @@ function ParseModeCard({
           ? accent
             ? 'border-blue-400 bg-blue-50/60 ring-1 ring-blue-300 dark:border-blue-400/60 dark:bg-blue-500/[0.08] dark:ring-blue-500/30'
             : 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-300 dark:border-brand-400/60 dark:bg-brand-500/[0.08] dark:ring-brand-500/30'
-          : 'border-gray-200 bg-white hover:border-line-strong dark:bg-surface dark:hover:border-line',
+          : 'border-line bg-surface hover:border-line-strong dark:bg-surface dark:hover:border-line',
       )}
     >
       <div className="flex items-center gap-2 mb-1">
@@ -355,7 +355,7 @@ function ParseModeCard({
               ? accent
                 ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
                 : 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-              : 'bg-gray-100 text-gray-500 dark:bg-surface dark:text-content-secondary',
+              : 'bg-surface-muted text-content-muted dark:bg-surface dark:text-content-secondary',
           )}
         >
           {icon}
@@ -687,7 +687,7 @@ function PhasePills({ phase }: { phase: Phase }) {
               ? 'bg-brand-600 text-white'
               : order.indexOf(phase) > i
                 ? 'bg-emerald-500 text-white'
-                : 'bg-gray-200 text-gray-500 dark:bg-surface-raised dark:text-content-secondary',
+                : 'bg-gray-200 text-content-muted dark:bg-surface-raised dark:text-content-secondary',
           )}>
             {order.indexOf(phase) > i ? '✓' : i + 1}
           </span>

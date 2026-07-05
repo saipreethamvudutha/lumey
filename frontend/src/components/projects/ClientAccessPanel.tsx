@@ -100,7 +100,7 @@ export function ClientAccessPanel({ projectId }: { projectId: string }) {
       )}
 
       {clientMembers.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-content-muted dark:text-content-muted">
           No client members on this project yet. Add a CLIENT to the project to grant them full access.
         </p>
       ) : (
@@ -143,7 +143,7 @@ export function ClientAccessPanel({ projectId }: { projectId: string }) {
                 >
                   <span
                     className={cn(
-                      'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform',
+                      'inline-block h-5 w-5 transform rounded-full bg-surface shadow transition-transform',
                       m.fullAccess ? 'translate-x-5' : 'translate-x-0.5',
                     )}
                   />

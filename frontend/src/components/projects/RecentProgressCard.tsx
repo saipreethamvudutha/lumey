@@ -28,7 +28,7 @@ export function RecentProgressCard({ projectId }: Props) {
     <section
       className={cn(
         'rounded-2xl border p-5',
-        'bg-white border-gray-200 dark:bg-surface dark:border-line',
+        'bg-surface border-line dark:border-line',
         'shadow-soft dark:shadow-soft-dark',
         'animate-fade-in-up',
       )}
