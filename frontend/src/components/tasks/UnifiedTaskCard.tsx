@@ -4,6 +4,7 @@ import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
 import { getAcceptanceCriterionStatus } from '@/lib/acceptanceCriteria';
 import { useAuthStore } from '@/stores/authStore';
+import { useRunDrawerStore } from '@/stores/runDrawerStore';
 
 /**
  * Agent-run status → a compact dot + label for the board card, so a task shows
@@ -23,10 +24,10 @@ const RUN_STATUS: Record<string, { label: string; dot: string; text: string }> =
 };
 
 /** The run's pull-request state → a coloured chip (on-brand, no purple). */
-const PR_STATE: Record<string, { label: string; text: string }> = {
-  OPEN:   { label: 'Open',   text: 'text-brand-600 dark:text-brand-400' },
-  MERGED: { label: 'Merged', text: 'text-emerald-600 dark:text-emerald-400' },
-  CLOSED: { label: 'Closed', text: 'text-content-secondary' },
+const PR_STATE: Record<string, { label: string; text: string; chip: string }> = {
+  OPEN:   { label: 'Open',   text: 'text-brand-600 dark:text-brand-400', chip: 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' },
+  MERGED: { label: 'Merged', text: 'text-emerald-600 dark:text-emerald-400', chip: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' },
+  CLOSED: { label: 'Closed', text: 'text-content-secondary', chip: 'bg-surface-muted text-content-secondary' },
 };
 
 /** Runs parked on a human — the two states that should visually pull the eye. */
@@ -691,52 +692,44 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         </div>
       )}
 
-      {/* Agentic execution strip — the latest run's status + model. Only present
-          for agent-visible viewers (backend nulls latestRun otherwise), so the
-          board reads as an AI delivery surface, not just a task tracker. */}
+      {/* Agentic execution block (reference layout): labeled PR / Model rows,
+          then the run-status chip that opens the BOARD-SIDE run drawer — the
+          operator inspects a run without leaving the kanban. Only present for
+          agent-visible viewers (backend nulls latestRun otherwise). */}
       {task.latestRun && RUN_STATUS[task.latestRun.status] && (
-        <div className={cn(
-          'mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-2 py-1',
-          // Runs parked on a human get an amber-tinted strip so the board reads
-          // "needs a decision" at a glance; everything else stays quiet neutral.
-          AWAITING.has(task.latestRun.status)
-            ? 'border-amber-300/70 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/[0.06]'
-            : 'border-gray-200/70 dark:border-line bg-gray-50/70 dark:bg-surface-raised',
-        )}>
-          <Bot size={11} className="shrink-0 text-content-muted" />
-          <span className={cn('inline-flex items-center gap-1 text-[10px] font-medium', RUN_STATUS[task.latestRun.status].text)}>
-            <span className={cn('h-1.5 w-1.5 rounded-full', RUN_STATUS[task.latestRun.status].dot)} />
-            {RUN_STATUS[task.latestRun.status].label}
-          </span>
-          {task.agentCount > 1 && (
-            <span className="inline-flex items-center gap-0.5 text-[10px] text-content-secondary" title={`${task.agentCount} agents have worked this task`}>
-              <Users size={10} />
-              {task.agentCount}
-            </span>
-          )}
-          {runElapsed(task.latestRun.startedAt, task.latestRun.endedAt) && (
-            <span className="text-[10px] tabular-nums text-content-muted" title="Run duration">
-              {runElapsed(task.latestRun.startedAt, task.latestRun.endedAt)}
-            </span>
-          )}
+        <div className="mb-2 space-y-1">
           {task.latestRun.pullRequest && PR_STATE[task.latestRun.pullRequest.state] && (
-            <a
-              href={task.latestRun.pullRequest.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className={cn('inline-flex items-center gap-0.5 text-[10px] font-medium hover:underline', PR_STATE[task.latestRun.pullRequest.state].text)}
-              title={`Pull request — ${PR_STATE[task.latestRun.pullRequest.state].label}`}
-            >
-              <GitPullRequest size={10} />
-              {task.latestRun.pullRequest.number ? `#${task.latestRun.pullRequest.number}` : 'PR'} · {PR_STATE[task.latestRun.pullRequest.state].label}
-            </a>
+            <div className="flex items-center gap-2 text-[10px]">
+              <span className="w-9 shrink-0 text-content-muted">PR</span>
+              <a
+                href={task.latestRun.pullRequest.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 font-medium text-content-secondary hover:underline"
+              >
+                <GitPullRequest size={10} />
+                {task.latestRun.pullRequest.number ? `#${task.latestRun.pullRequest.number}` : 'PR'}
+              </a>
+              <span className={cn('rounded px-1 py-0.5 text-[8.5px] font-semibold', PR_STATE[task.latestRun.pullRequest.state].chip ?? PR_STATE[task.latestRun.pullRequest.state].text)}>
+                {PR_STATE[task.latestRun.pullRequest.state].label}
+              </span>
+            </div>
           )}
           {task.latestRun.model && (
-            <span className="ml-auto truncate pl-1 font-mono text-[9.5px] text-content-muted" title={task.latestRun.model}>
-              {task.latestRun.model}
-            </span>
+            <div className="flex items-center gap-2 text-[10px]">
+              <span className="w-9 shrink-0 text-content-muted">Model</span>
+              <span className="truncate font-mono text-[9.5px] text-content-secondary" title={task.latestRun.model}>{task.latestRun.model}</span>
+            </div>
           )}
+          <div className="flex items-center gap-2 pt-0.5">
+            <RunChip task={task} />
+            {typeof task.agentCount === 'number' && task.agentCount > 1 && (
+              <span className="inline-flex items-center gap-0.5 text-[10px] text-content-muted" title={`${task.agentCount} agents have worked this task`}>
+                <Users size={10} /> {task.agentCount}
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -763,4 +756,68 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
       )}
     </div>
   );
+}
+
+// ─── The run-status chip (reference footer): Queued outline · ● Run #id +
+//     elapsed while executing · amber "Needs you" when parked · Succeeded /
+//     Failed when done. Clicking opens the board-side run drawer. ───
+function RunChip({ task }: { task: any }) {
+  const openDrawer = useRunDrawerStore((s) => s.open);
+  const run = task.latestRun;
+  if (!run) return null;
+  const elapsed = runElapsed(run.startedAt, run.endedAt);
+
+  const open = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    openDrawer({
+      taskId: task.id,
+      runId: run.id,
+      taskTitle: task.title,
+      taskRef: typeof task.taskNumber === 'number' && task.taskNumber > 0 ? `#${task.taskNumber}` : undefined,
+      projectId: task.projectId,
+    });
+  };
+
+  const base = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors';
+  switch (run.status) {
+    case 'RUNNING':
+      return (
+        <button onClick={open} className={cn(base, 'bg-accent-soft text-accent hover:bg-accent/15')} title="Open run drawer">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+          Run #{run.id.slice(0, 6)}{elapsed ? ` · ${elapsed}` : ''}
+        </button>
+      );
+    case 'QUEUED':
+      return (
+        <button onClick={open} className={cn(base, 'border border-line bg-surface text-content-secondary hover:bg-surface-muted')} title="Open run drawer">
+          Queued
+        </button>
+      );
+    case 'AWAITING_INPUT':
+    case 'AWAITING_REVIEW':
+    case 'PAUSED':
+      return (
+        <button onClick={open} className={cn(base, 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20')} title="Open run drawer">
+          {RUN_STATUS[run.status]?.label ?? run.status}
+        </button>
+      );
+    case 'SUCCEEDED':
+      return (
+        <button onClick={open} className={cn(base, 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20')} title="Open run drawer">
+          Succeeded
+        </button>
+      );
+    case 'FAILED':
+      return (
+        <button onClick={open} className={cn(base, 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20')} title="Open run drawer">
+          Failed
+        </button>
+      );
+    default:
+      return (
+        <button onClick={open} className={cn(base, 'bg-surface-muted text-content-secondary hover:bg-surface-raised')} title="Open run drawer">
+          {RUN_STATUS[run.status]?.label ?? run.status}
+        </button>
+      );
+  }
 }

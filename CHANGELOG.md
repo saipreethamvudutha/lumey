@@ -746,6 +746,33 @@ Dark mode is now DESIGNED, not patched.
   light; screenshots confirm Fleet/Gateway/Observability read demo-worthy in
   both. 126 frontend tests + typecheck green.
 
+## The reference-replica finale — cockpit, board drawer, and the new mark
+
+The user's pinned end goal: make Lumey look like the three reference images.
+
+- **The L mark, rebuilt** — per the brand board's construction: Exargen's
+  ribbon DNA shaped into a freestanding L (cobalt gradient + fold sheen), the
+  **lens** (luminous node holding a four-point star) in its crook, and the
+  floating spark. No badge square; one silhouette, both themes.
+- **Home cockpit** (`/dashboard`) — the reference dashboard, fed by real
+  data: time-of-day greeting; five KPIs (Total Runs · Success Rate · Median
+  Duration · Cost (USD) · Human Approvals) with inline sparklines + honest
+  week-over-week deltas from the 14-day fleet ledger; fleet-activity bars with
+  the success-rate line; the agent run queue; the approval inbox with tag
+  chips; the model-routing donut (center total); project delivery health bars;
+  recent runs; the status-strip footer. Studio portfolio moved to `/studio`.
+- **Kanban, reference layout** — cards now read as labeled rows (PR
+  `#N · Open/Merged` chip · `Model` mono row) with the **run-status chip
+  footer** (`● Run #id · elapsed` while executing, amber when parked on a
+  human, Succeeded/Failed when done).
+- **Board-side run drawer** — clicking a card's run chip opens the run's
+  control plane NEXT TO the board (reference UX): status header + LIVE pill,
+  task link, the timestamped run timeline, the verified receipt (with
+  attestation export), the governed-by-policy panel, the delivery pipeline,
+  and Pause/Stop controls — all reusing the task-detail trust panels so the
+  surfaces can't drift.
+- Verified live in both themes; 126 frontend tests + typecheck green.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

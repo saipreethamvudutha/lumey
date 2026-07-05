@@ -1,0 +1,165 @@
+import { Link } from 'react-router-dom';
+import { X, Pause, Square, Bot, ExternalLink } from 'lucide-react';
+import { useRunDrawerStore, type RunDrawerTarget } from '@/stores/runDrawerStore';
+import { useTaskRun, usePauseTaskRun, useCancelTaskRun } from '@/hooks/useAgentRuns';
+import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
+import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
+import { SdlcPipeline } from '@/components/tasks/SdlcPipeline';
+import { formatRelative } from '@/lib/formatters';
+import { useConfirm } from '@/components/ui';
+import { cn } from '@/lib/cn';
+
+/**
+ * The board-side run drawer (reference-image UX): a fixed right panel over
+ * the kanban that shows the selected run's control plane — status header,
+ * task link, the step timeline, receipt verification, governance policy,
+ * and the delivery pipeline — with Pause/Stop controls for live runs.
+ * All content reuses the task-detail trust panels, so the two surfaces can
+ * never drift.
+ */
+const STATUS_TONE: Record<string, { label: string; cls: string }> = {
+  RUNNING: { label: 'Running', cls: 'text-accent' },
+  QUEUED: { label: 'Queued', cls: 'text-content-secondary' },
+  PAUSED: { label: 'Paused', cls: 'text-amber-600 dark:text-amber-400' },
+  AWAITING_INPUT: { label: 'Waiting on you', cls: 'text-amber-600 dark:text-amber-400' },
+  AWAITING_REVIEW: { label: 'Awaiting review', cls: 'text-amber-600 dark:text-amber-400' },
+  SUCCEEDED: { label: 'Succeeded', cls: 'text-emerald-600 dark:text-emerald-400' },
+  FAILED: { label: 'Failed', cls: 'text-rose-600 dark:text-rose-400' },
+  CANCELLED: { label: 'Cancelled', cls: 'text-content-muted' },
+};
+
+export function RunDrawer() {
+  const { target, close } = useRunDrawerStore();
+  if (!target) return null;
+  return <DrawerBody key={target.runId} target={target} onClose={close} />;
+}
+
+
+function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () => void }) {
+  const { taskId, runId } = target;
+  const { data: run } = useTaskRun(taskId, runId);
+  const pause = usePauseTaskRun(taskId);
+  const cancel = useCancelTaskRun(taskId);
+  const confirm = useConfirm();
+  const live = run?.status === 'RUNNING';
+  const tone = run ? STATUS_TONE[run.status] : null;
+
+  const stop = async () => {
+    if (await confirm({
+      title: 'Stop this run?',
+      body: 'The run is cancelled and its worktree is cleaned up. The task itself is untouched.',
+      confirmLabel: 'Stop run', cancelLabel: 'Keep running', tone: 'danger',
+    })) cancel.mutate(runId);
+  };
+
+  return (
+    <aside
+      className="fixed right-0 top-14 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-surface shadow-2xl"
+      role="dialog"
+      aria-label="Run detail"
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="font-mono text-[13.5px] font-semibold text-content">Run #{runId.slice(0, 6)}</h2>
+            {live && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" /> Live
+              </span>
+            )}
+          </div>
+          {run && (
+            <p className={cn('mt-0.5 text-[11.5px] font-medium', tone?.cls)}>
+              {tone?.label}
+              {run.startedAt && <span className="ml-1.5 font-normal text-content-muted">started {formatRelative(run.startedAt)}</span>}
+            </p>
+          )}
+        </div>
+        <button onClick={onClose} className="rounded p-1.5 text-content-muted transition-colors hover:bg-surface-muted hover:text-content" aria-label="Close run drawer">
+          <X size={15} />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        {/* Task context — keep the board in view, offer the deep view. */}
+        <div className="rounded-md border border-line bg-surface-muted/40 px-2.5 py-2">
+          <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-content-muted">
+            Task{target.taskRef ? ` · ${target.taskRef}` : ''}
+          </p>
+          {target.projectId ? (
+            <Link to={`/projects/${target.projectId}/tasks/${taskId}`} className="mt-0.5 line-clamp-2 block text-[12px] font-medium text-content hover:text-accent">
+              {target.taskTitle ?? 'Open task'}
+            </Link>
+          ) : (
+            <p className="mt-0.5 line-clamp-2 text-[12px] font-medium text-content">{target.taskTitle ?? '—'}</p>
+          )}
+        </div>
+
+        {run?.model && (
+          <p className="flex items-center gap-1.5 text-[11px] text-content-secondary">
+            <Bot size={12} className="text-content-muted" /> Model <span className="font-mono text-content">{run.model}</span>
+          </p>
+        )}
+
+        {/* Run timeline — the step trace, exactly like the reference. */}
+        <section>
+          <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">Run timeline</h3>
+          {!run?.steps?.length ? (
+            <p className="rounded-md border border-dashed border-line py-4 text-center text-[11px] text-content-muted">No steps recorded yet.</p>
+          ) : (
+            <ol className="space-y-0.5">
+              {run.steps.slice(-10).map((s) => (
+                <li key={s.id} className="flex items-baseline gap-2 text-[11px]">
+                  <span className="w-12 shrink-0 font-mono text-[9.5px] tabular-nums text-content-muted">
+                    {s.startedAt.slice(11, 19)}
+                  </span>
+                  <span className={cn(
+                    'mt-[3px] h-1.5 w-1.5 shrink-0 self-center rounded-full',
+                    s.status === 'SUCCEEDED' ? 'bg-emerald-500' : s.status === 'FAILED' ? 'bg-rose-500' : 'bg-accent',
+                  )} />
+                  <span className="min-w-0 flex-1 truncate text-content-secondary" title={s.title}>{s.title}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        {/* Receipt verification / policy / delivery pipeline — the trust panels. */}
+        <RunReceiptPanel taskId={taskId} runId={runId} enabled />
+        {run?.agentId && <RunPolicyPanel agentId={run.agentId} enabled />}
+        <SdlcPipeline taskId={taskId} runId={runId} enabled />
+
+        {target.projectId && (
+          <Link
+            to={`/projects/${target.projectId}/tasks/${taskId}`}
+            className="inline-flex items-center gap-1 text-[10.5px] font-medium text-accent hover:underline"
+          >
+            Open full run view <ExternalLink size={10} />
+          </Link>
+        )}
+      </div>
+
+      {/* Footer controls — pause / stop, live runs only. */}
+      {(live || run?.status === 'QUEUED') && (
+        <div className="flex items-center gap-2 border-t border-line px-4 py-2.5">
+          {live && (
+            <button
+              onClick={() => pause.mutate(runId)}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-content transition-colors hover:bg-surface-muted"
+            >
+              <Pause size={13} /> Pause run
+            </button>
+          )}
+          <button
+            onClick={() => void stop()}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12px] font-medium text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
+          >
+            <Square size={12} /> Stop run
+          </button>
+        </div>
+      )}
+    </aside>
+  );
+}

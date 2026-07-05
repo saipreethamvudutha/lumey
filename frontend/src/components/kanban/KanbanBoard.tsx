@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RunDrawer } from './RunDrawer';
 import {
   DndContext,
   DragOverlay,
@@ -736,6 +737,8 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
 
   const boardCore = (
     <div ref={boardRef} className={cn(expanded && 'h-full flex flex-col min-h-0')}>
+      {/* Board-side run drawer (reference UX) — opened from card run chips. */}
+      <RunDrawer />
       {/* Move-error toast. Sits above the toolbar so it's the first thing
           the user sees when a drag silently snaps back. Pulled out of the
           DndContext so re-rendering on dismiss doesn't disturb in-flight
