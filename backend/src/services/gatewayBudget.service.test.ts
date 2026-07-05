@@ -50,19 +50,24 @@ describe('checkFrontierBudget', () => {
     expect(status.orgLimitUsdMicros).toBe(2_000_000);
   });
 
-  it('per-agent limit binds only the named agent, via its runs', async () => {
+  it("per-agent limit binds via the MONTH'S requests — even from runs created last month", async () => {
     prismaMock.modelRoutePolicy.findMany.mockResolvedValue([
       policyWithBudget({ perAgentMonthlyUsdMicros: 500_000 }),
     ] as never);
-    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'r1' }, { id: 'r2' }] as never);
-    prismaMock.modelRequestLog.aggregate.mockResolvedValue({ _sum: { estimatedCostUsdMicros: 600_000 } } as never);
+    // This month's frontier log rows: r1 belongs to the agent (created LAST
+    // month — must still count), r-other belongs to someone else.
+    prismaMock.modelRequestLog.findMany.mockResolvedValue([
+      { runId: 'r1', estimatedCostUsdMicros: 600_000 },
+      { runId: 'r-other', estimatedCostUsdMicros: 250_000 },
+    ] as never);
+    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'r1' }] as never);
 
     const blocked = await checkFrontierBudget('org1', 'agent-1');
     expect(blocked.allowed).toBe(false);
+    expect(blocked.agentSpendUsdMicros).toBe(600_000); // r-other excluded
     expect(blocked.reason).toContain('agent frontier budget exhausted');
 
     // Without an agentId, a per-agent-only budget doesn't block org traffic.
-    prismaMock.modelRequestLog.aggregate.mockResolvedValue({ _sum: { estimatedCostUsdMicros: 600_000 } } as never);
     expect((await checkFrontierBudget('org1')).allowed).toBe(true);
   });
 

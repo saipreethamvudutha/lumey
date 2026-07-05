@@ -74,18 +74,27 @@ async function orgFrontierSpend(organizationId: string, since: Date): Promise<nu
   return sum._sum.estimatedCostUsdMicros ?? 0;
 }
 
-/** Month-to-date FRONTIER spend attributed to one agent (via its runs). */
+/**
+ * Month-to-date FRONTIER spend attributed to one agent. Attribution walks the
+ * MONTH'S log rows (not the agent's runs), so requests made this month by a
+ * run created LAST month still count — a paused-and-resumed run can't spend
+ * past a per-agent ceiling by being old. Bounded by the month's request
+ * volume, and the two-step exists because the log deliberately has no FK to
+ * runs (audit rows outlive anything).
+ */
 async function agentFrontierSpend(organizationId: string, agentId: string, since: Date): Promise<number> {
-  const runs = await prisma.agentRun.findMany({
-    where: { organizationId, agentId, createdAt: { gte: since } },
+  const rows = await prisma.modelRequestLog.findMany({
+    where: { organizationId, providerKind: 'FRONTIER', createdAt: { gte: since }, runId: { not: null } },
+    select: { runId: true, estimatedCostUsdMicros: true },
+  });
+  if (!rows.length) return 0;
+  const runIds = [...new Set(rows.map((r) => r.runId as string))];
+  const agentRuns = await prisma.agentRun.findMany({
+    where: { id: { in: runIds }, agentId, organizationId },
     select: { id: true },
   });
-  if (!runs.length) return 0;
-  const sum = await prisma.modelRequestLog.aggregate({
-    _sum: { estimatedCostUsdMicros: true },
-    where: { runId: { in: runs.map((r) => r.id) }, providerKind: 'FRONTIER', createdAt: { gte: since } },
-  });
-  return sum._sum.estimatedCostUsdMicros ?? 0;
+  const mine = new Set(agentRuns.map((r) => r.id));
+  return rows.reduce((sum, r) => (mine.has(r.runId as string) ? sum + (r.estimatedCostUsdMicros ?? 0) : sum), 0);
 }
 
 /**

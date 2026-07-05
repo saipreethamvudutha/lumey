@@ -305,7 +305,10 @@ export class HttpModelClient implements ModelClient {
       controller.abort();
     }, this.cfg.timeoutMs);
     const onCallerAbort = () => controller.abort();
-    callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+    // A signal that aborted BEFORE we attach the listener would otherwise let
+    // a cancelled run's request grind on to the full timeout.
+    if (callerSignal?.aborted) controller.abort();
+    else callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
     let res: Response;
     try {

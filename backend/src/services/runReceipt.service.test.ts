@@ -212,3 +212,43 @@ describe('end-to-end rotation invariant', () => {
     expect((await getRunReceipt('r1'))?.verified).toBe(true);
   });
 });
+
+describe('downgrade armor (H2)', () => {
+  it('a kid-stripped receipt issued after the keyring exists reads as tampered', async () => {
+    // Attacker rewrote content + re-hashed under the unkeyed legacy path.
+    const crypto = await import('crypto');
+    const content = { version: 1, evil: true };
+    const digest = crypto.createHash('sha256').update('{"evil":true,"version":1}').digest('hex');
+    prismaMock.runReceipt.findUnique.mockResolvedValue({
+      runId: 'r1', content, digest, algo: 'sha256', kid: null,
+      issuedAt: new Date('2026-07-05T00:00:00Z'), // AFTER the keyring was born
+    } as never);
+    prismaMock.receiptSigningKey.findFirst.mockResolvedValue({ createdAt: new Date('2026-07-01T00:00:00Z') } as never);
+    expect((await getRunReceipt('r1'))?.verified).toBe(false);
+  });
+
+  it('genuine pre-keyring receipts still verify', async () => {
+    const crypto = await import('crypto');
+    const content = { version: 1, legacy: true };
+    const digest = crypto.createHash('sha256').update('{"legacy":true,"version":1}').digest('hex');
+    prismaMock.runReceipt.findUnique.mockResolvedValue({
+      runId: 'r1', content, digest, algo: 'sha256', kid: null,
+      issuedAt: new Date('2026-06-01T00:00:00Z'), // BEFORE the keyring
+    } as never);
+    prismaMock.receiptSigningKey.findFirst.mockResolvedValue({ createdAt: new Date('2026-07-01T00:00:00Z') } as never);
+    expect((await getRunReceipt('r1'))?.verified).toBe(true);
+  });
+
+  it('refuses to attest an unkeyed legacy receipt even when it verifies', async () => {
+    const crypto = await import('crypto');
+    const content = { version: 1, legacy: true };
+    const digest = crypto.createHash('sha256').update('{"legacy":true,"version":1}').digest('hex');
+    prismaMock.runReceipt.findUnique.mockResolvedValue({
+      id: 'rec1', runId: 'r1', content, digest, algo: 'sha256', kid: null,
+      issuedAt: new Date('2026-06-01T00:00:00Z'),
+    } as never);
+    prismaMock.receiptSigningKey.findFirst.mockResolvedValue({ createdAt: new Date('2026-07-01T00:00:00Z') } as never);
+    await expect(exportReceiptAttestation('r1', 'auditor')).rejects.toThrow(/unkeyed/);
+    expect(prismaMock.receiptAttestation.create).not.toHaveBeenCalled();
+  });
+});

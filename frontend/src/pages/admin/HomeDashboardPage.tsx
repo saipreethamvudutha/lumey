@@ -110,7 +110,6 @@ export function HomeDashboardPage() {
           value={fmtSeconds(obs?.duration.medianSeconds)}
           sub={`p95 ${fmtSeconds(obs?.duration.p95Seconds)}`}
           icon={<Timer size={14} />}
-          spark={wow?.runSpark}
         />
         <Kpi
           label="Cost (USD)"
@@ -120,9 +119,9 @@ export function HomeDashboardPage() {
           spark={costSpark.length > 1 ? costSpark : undefined}
         />
         <Kpi
-          label="Human Approvals"
+          label="Needs a Human"
           value={inbox ? String(inbox.length) : '—'}
-          sub="awaiting your review"
+          sub="approvals + questions"
           icon={<UserCheck size={14} />}
         />
       </div>
@@ -139,7 +138,8 @@ export function HomeDashboardPage() {
               <ComposedChart data={(activity ?? []).slice(-7).map((d) => ({
                 date: d.date.slice(5),
                 runs: d.runs,
-                rate: (rate(d.completed, d.failed) ?? 1) * 100,
+                // null (no finished runs) leaves a gap instead of faking 100%
+                rate: rate(d.completed, d.failed) != null ? rate(d.completed, d.failed)! * 100 : null,
               }))} margin={{ top: 6, right: 0, bottom: 0, left: -22 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
                 <XAxis dataKey="date" tick={{ fontSize: 9.5, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} />
@@ -147,7 +147,7 @@ export function HomeDashboardPage() {
                 <YAxis yAxisId="rate" orientation="right" domain={[0, 100]} hide />
                 <ChartTooltip contentStyle={tooltipStyle} formatter={(v: number, name: string) => name === 'rate' ? [`${Number(v).toFixed(0)}%`, 'success'] : [v, 'runs']} />
                 <Bar yAxisId="runs" dataKey="runs" fill="var(--accent-primary)" fillOpacity={0.5} radius={[3, 3, 0, 0]} maxBarSize={22} />
-                <Line yAxisId="rate" type="monotone" dataKey="rate" stroke="#10b981" strokeWidth={1.8} dot={false} />
+                <Line yAxisId="rate" type="monotone" dataKey="rate" stroke="#10b981" strokeWidth={1.8} dot={false} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -416,6 +416,6 @@ function ModelDonut({ byModel, total }: { byModel: { model: string; runs: number
 function fmtSeconds(s: number | null | undefined): string {
   if (s == null) return '—';
   if (s < 90) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${Math.round(s % 60)}s`;
+  const total = Math.round(s); // round FIRST so 119.7 → "2m 0s", never "1m 60s"
+  return `${Math.floor(total / 60)}m ${total % 60}s`;
 }

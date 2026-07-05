@@ -21,12 +21,14 @@ export function RunReceiptPanel({ taskId, runId, enabled }: { taskId: string; ru
 function ReceiptCard({ taskId, receipt }: { taskId: string; receipt: RunReceipt }) {
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const { content, verified, digest, algo } = receipt;
 
   // Attestation export (PR4): fetch the portable signed document (the server
   // appends to its immutable export ledger) and hand it to the user as JSON.
   const exportAttestation = async () => {
     setExporting(true);
+    setExportError('');
     try {
       const doc = await exportReceiptAttestation(taskId, receipt.runId);
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
@@ -36,6 +38,8 @@ function ReceiptCard({ taskId, receipt }: { taskId: string; receipt: RunReceipt 
       a.download = `lumey-receipt-${receipt.runId.slice(0, 8)}.json`;
       a.click();
       URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setExportError(e.response?.data?.error?.message || 'Attestation export failed');
     } finally {
       setExporting(false);
     }
@@ -113,6 +117,7 @@ function ReceiptCard({ taskId, receipt }: { taskId: string; receipt: RunReceipt 
           {exporting ? 'Exporting…' : 'Export attestation'}
         </button>
       )}
+      {exportError && <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400">{exportError}</p>}
     </div>
   );
 }

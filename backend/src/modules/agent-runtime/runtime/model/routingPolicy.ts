@@ -265,6 +265,16 @@ export async function resolveRoute(
     const ordered = [provider, ...configured.filter((p) => p.kind !== provider.kind)];
     const tried: string[] = [];
     for (const candidate of ordered) {
+      // The budget binds on EVERY path to the paid tier — including this
+      // health-fallback walk (H1: previously it could fall onto an exhausted
+      // frontier ceiling when the sovereign tier was down).
+      if (candidate.kind === 'FRONTIER') {
+        const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
+        if (!budget.allowed) {
+          tried.push('FRONTIER:budget-exceeded');
+          continue;
+        }
+      }
       const health = await probeProviderCached(candidate.kind, env);
       if (isUsable(health)) {
         if (candidate.kind === provider.kind) return { kind: provider.kind, model: provider.model, decision: baseDecision };

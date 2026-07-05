@@ -139,7 +139,7 @@ export async function getRunReceipt(runId: string) {
  * tamper signal → false, never a 500), legacy null-kid receipts via the old
  * static-secret path.
  */
-async function verifyReceiptDigest(receipt: { content: unknown; digest: string; algo: string; kid: string | null }): Promise<boolean> {
+async function verifyReceiptDigest(receipt: { content: unknown; digest: string; algo: string; kid: string | null; issuedAt?: Date }): Promise<boolean> {
   if (receipt.kid) {
     try {
       await keyForKid(receipt.kid); // retired keys pass; unknown kids throw
@@ -150,6 +150,13 @@ async function verifyReceiptDigest(receipt: { content: unknown; digest: string; 
     const recomputed = computeKidDigest(receipt.content, receipt.kid);
     return recomputed.algo === receipt.algo && recomputed.digest === receipt.digest;
   }
+  // Downgrade armor (H2): a null-kid receipt is only acceptable if it was
+  // issued BEFORE the keyring existed. Once a signing key has been minted,
+  // every new receipt is kid-signed — so a row with kid stripped (an attacker
+  // re-hashing tampered content under the unkeyed legacy path) reads as
+  // tampered, not legacy. Pre-keyring rows keep verifying unchanged.
+  const firstKey = await prisma.receiptSigningKey.findFirst({ orderBy: { createdAt: 'asc' }, select: { createdAt: true } });
+  if (firstKey && receipt.issuedAt && receipt.issuedAt >= firstKey.createdAt) return false;
   const recomputed = computeLegacyDigest(receipt.content);
   return recomputed.algo === receipt.algo && recomputed.digest === receipt.digest;
 }
@@ -171,6 +178,12 @@ export async function exportReceiptAttestation(runId: string, target: string) {
   const verified = await verifyReceiptDigest(receipt);
   if (!verified) {
     throw new Error('Receipt failed integrity verification — refusing to attest tampered content');
+  }
+  // An unkeyed hash proves nothing to an auditor — a legacy plain-SHA-256
+  // receipt must be re-issued (receipts refresh on rest) before it can be
+  // attested. HMAC'd legacy receipts and kid-signed receipts both qualify.
+  if (receipt.algo === 'sha256') {
+    throw new Error('Receipt is unkeyed (legacy sha256) — re-issue it before attesting');
   }
 
   const attestation = await prisma.receiptAttestation.create({

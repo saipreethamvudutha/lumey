@@ -219,3 +219,23 @@ describe('resolveRoute — budget gate', () => {
     expect(route.decision.source).toBe('agent-policy');
   });
 });
+
+describe('resolveRoute — budget gate on the health-fallback walk (H1)', () => {
+  it('an exhausted frontier budget is skipped even when the sovereign tier is down', async () => {
+    // Budget exhausted + LOCAL unreachable + fallback on: previously routed to
+    // FRONTIER past its ceiling; now frontier is skipped in the walk.
+    prismaMock.modelRoutePolicy.findMany.mockResolvedValue(
+      [{ ...policyRow({ id: 'budget', name: 'budget', matchRules: { taskType: 'NEVER' }, orderedTargets: [] }), budgetRules: { monthlyUsdMicros: 1_000_000 } }] as never,
+    );
+    prismaMock.modelRequestLog.aggregate.mockResolvedValue({ _sum: { estimatedCostUsdMicros: 2_000_000 } } as never);
+    probeSpy.mockImplementation(async (kind: string) =>
+      kind === 'LOCAL' ? { status: 'unreachable' } : { status: 'healthy' });
+
+    const route = await resolveRoute(CTX, { ...ENV, LUMEY_MODEL_FALLBACK: 'true' });
+
+    // Nothing usable within budget → the primary (LOCAL) is used anyway so the
+    // run fails with a clear model error — but NEVER the over-budget paid tier.
+    expect(route.kind).toBe('LOCAL');
+    expect(route.decision.candidatesTried).toContain('FRONTIER:budget-exceeded');
+  });
+});
