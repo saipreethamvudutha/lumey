@@ -14,6 +14,13 @@ router.get('/tasks/:id/runs/:runId/sdlc', authenticate, taskAccess, handler.getR
 router.get('/tasks/:id/runs/:runId/receipt', authenticate, taskAccess, handler.getRunReceiptHandler);
 router.get('/tasks/:id/runs/:runId/transcript', authenticate, taskAccess, handler.getRunTranscriptHandler);
 
+// Receipt attestations (PR4): export a portable, verification-gated attestation
+// document (append-only — never mutates the receipt), and read the export
+// ledger. Export is a POST because it writes a ledger row, but it needs no
+// stronger authz than receipt read: it discloses the same content.
+router.get('/tasks/:id/runs/:runId/receipt/attestations', authenticate, taskAccess, handler.listReceiptAttestationsHandler);
+router.post('/tasks/:id/runs/:runId/receipt/attestations', authenticate, taskAccess, handler.exportReceiptAttestationHandler);
+
 // Live trace (SSE). The ticket POST is Bearer-authenticated + taskAccess-gated;
 // the GET stream is authenticated by *consuming* that single-use ticket, since a
 // browser EventSource cannot send an Authorization header. See runStream/.

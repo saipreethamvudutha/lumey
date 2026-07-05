@@ -226,10 +226,29 @@ export interface RunReceipt {
   runId: string;
   digest: string;
   algo: string;
+  /** Which signing key produced the digest (PR4); null on pre-keyring receipts. */
+  kid: string | null;
   issuedAt: string;
   /** Recomputed-digest check — false means the stored snapshot was altered. */
   verified: boolean;
   content: RunReceiptContent;
+}
+
+/**
+ * Export a portable attestation of the receipt (PR4). Server-side this appends
+ * to an immutable ledger and returns the signed document — the receipt itself
+ * is never mutated. Throws if the receipt fails integrity verification.
+ */
+export async function exportReceiptAttestation(taskId: string, runId: string, target = 'download') {
+  const { data } = await api.post(`/tasks/${taskId}/runs/${runId}/receipt/attestations`, { target });
+  return data.data as {
+    format: string;
+    attestationId: string;
+    exportedAt: string;
+    target: string;
+    receipt: { runId: string; digest: string; algo: string; kid: string | null; issuedAt: string; content: RunReceiptContent };
+    verified: true;
+  };
 }
 
 /** The run's tamper-evident governance record, or null until it first rests. */

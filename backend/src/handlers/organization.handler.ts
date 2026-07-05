@@ -19,6 +19,7 @@ import {
   deleteIdentityProvider,
 } from '../services/identityProvider.service';
 import { logActivity } from '../services/activity.service';
+import { listSigningKeys, rotateSigningKey } from '../services/receiptKeyring.service';
 
 /**
  * The registered module keys (each module manifest's `entitlement ?? id`).
@@ -53,6 +54,38 @@ export async function updateOrganizationHandler(req: Request, res: Response, nex
       details: { fields: Object.keys(req.body) },
     });
     res.json({ success: true, data: org });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/organization/receipt-keys — the receipt signing keyring
+// (metadata only: kid, status, timestamps — never key material).
+export async function listReceiptKeysHandler(_req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await listSigningKeys() });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/v1/organization/receipt-keys/rotate — retire the active signing
+// key and mint a fresh kid. Historical receipts keep verifying via their own
+// kid; only receipts issued from now on use the new key. Audited.
+export async function rotateReceiptKeyHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = await rotateSigningKey();
+    await logActivity({
+      userId: req.user!.id,
+      action: 'rotated_receipt_key',
+      targetType: 'organization',
+      targetId: req.user!.organizationId,
+      details: {
+        newKid: result.active.kid,
+        retiredKids: result.retired.map((k) => k.kid),
+      },
+    });
+    res.status(201).json({ success: true, data: result });
   } catch (err) {
     next(err);
   }

@@ -79,3 +79,25 @@ export async function updateIdentityProvider(id: string, input: IdpInput): Promi
 export async function deleteIdentityProvider(id: string): Promise<void> {
   await api.delete(`/organization/identity-providers/${id}`);
 }
+
+/** Receipt signing key METADATA (PR4) — kid/status/timestamps, never key material. */
+export interface ReceiptSigningKey {
+  id: string;
+  kid: string;
+  status: 'ACTIVE' | 'RETIRED';
+  algorithm: string;
+  createdAt: string;
+  activatedAt: string | null;
+  retiredAt: string | null;
+}
+
+export async function listReceiptKeys(): Promise<ReceiptSigningKey[]> {
+  const { data } = await api.get('/organization/receipt-keys');
+  return data.data;
+}
+
+/** Retire the active key + mint a fresh kid. Historical receipts stay valid. */
+export async function rotateReceiptKey(): Promise<{ retired: ReceiptSigningKey[]; active: ReceiptSigningKey }> {
+  const { data } = await api.post('/organization/receipt-keys/rotate');
+  return data.data;
+}

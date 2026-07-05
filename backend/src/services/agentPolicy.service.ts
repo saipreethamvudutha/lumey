@@ -55,8 +55,15 @@ export interface AgentPolicyInput {
   model?: string | null;
 }
 
-/** Create or update an agent's policy. Only AGENT users may carry one. */
-export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput) {
+/**
+ * Create or update an agent's policy. Only AGENT users may carry one.
+ *
+ * Every write also appends an immutable `AgentPolicyVersion` snapshot (PR4) —
+ * the same transaction, so there is never a policy state that isn't in the
+ * history. `changedById` records who made the change (null only for legacy
+ * internal callers).
+ */
+export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput, changedById?: string) {
   const user = await prisma.user.findUnique({ where: { id: agentId }, select: { userType: true } });
   if (!user) throw new NotFoundError('Agent');
   if (user.userType !== UserType.AGENT) throw new ValidationError('Policies apply only to agent users.');
@@ -73,22 +80,74 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
   const tools: Prisma.AgentPolicyUpdateInput['allowedTools'] =
     input.allowedTools === undefined ? undefined : input.allowedTools === null ? Prisma.JsonNull : input.allowedTools;
 
-  return prisma.agentPolicy.upsert({
-    where: { userId: agentId },
-    create: {
-      userId: agentId,
-      enabled: input.enabled ?? true,
-      allowedTools: input.allowedTools ?? Prisma.JsonNull,
-      maxRunTokens: input.maxRunTokens ?? null,
-      maxRunSteps: input.maxRunSteps ?? null,
-      model: input.model ?? null,
-    },
-    update: {
-      ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-      ...(tools !== undefined ? { allowedTools: tools } : {}),
-      ...(input.maxRunTokens !== undefined ? { maxRunTokens: input.maxRunTokens } : {}),
-      ...(input.maxRunSteps !== undefined ? { maxRunSteps: input.maxRunSteps } : {}),
-      ...(input.model !== undefined ? { model: input.model } : {}),
-    },
+  return prisma.$transaction(async (tx) => {
+    const policy = await tx.agentPolicy.upsert({
+      where: { userId: agentId },
+      create: {
+        userId: agentId,
+        enabled: input.enabled ?? true,
+        allowedTools: input.allowedTools ?? Prisma.JsonNull,
+        maxRunTokens: input.maxRunTokens ?? null,
+        maxRunSteps: input.maxRunSteps ?? null,
+        model: input.model ?? null,
+      },
+      update: {
+        ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+        ...(tools !== undefined ? { allowedTools: tools } : {}),
+        ...(input.maxRunTokens !== undefined ? { maxRunTokens: input.maxRunTokens } : {}),
+        ...(input.maxRunSteps !== undefined ? { maxRunSteps: input.maxRunSteps } : {}),
+        ...(input.model !== undefined ? { model: input.model } : {}),
+      },
+    });
+
+    // Snapshot the RESULTING state (not the patch) — each version row is a
+    // complete, self-describing policy an auditor can read without replaying
+    // the sequence of partial updates.
+    const latest = await tx.agentPolicyVersion.aggregate({
+      where: { agentPolicyId: policy.id },
+      _max: { version: true },
+    });
+    await tx.agentPolicyVersion.create({
+      data: {
+        agentPolicyId: policy.id,
+        version: (latest._max.version ?? 0) + 1,
+        snapshot: {
+          enabled: policy.enabled,
+          allowedTools: Array.isArray(policy.allowedTools) ? policy.allowedTools : null,
+          maxRunTokens: policy.maxRunTokens,
+          maxRunSteps: policy.maxRunSteps,
+          model: policy.model,
+        } as Prisma.InputJsonValue,
+        changedById: changedById ?? null,
+      },
+    });
+
+    return policy;
   });
+}
+
+/**
+ * The agent's policy change history, newest first — version number, the full
+ * snapshot at that point, when, and by whom (name resolved for display; null
+ * for changes made before attribution existed or by deleted users).
+ */
+export async function listAgentPolicyVersions(agentId: string) {
+  const policy = await prisma.agentPolicy.findUnique({ where: { userId: agentId }, select: { id: true } });
+  if (!policy) return [];
+  const versions = await prisma.agentPolicyVersion.findMany({
+    where: { agentPolicyId: policy.id },
+    orderBy: { version: 'desc' },
+  });
+  const changerIds = [...new Set(versions.map((v) => v.changedById).filter((id): id is string => !!id))];
+  const changers = changerIds.length
+    ? await prisma.user.findMany({ where: { id: { in: changerIds } }, select: { id: true, name: true } })
+    : [];
+  const nameById = new Map(changers.map((u) => [u.id, u.name]));
+  return versions.map((v) => ({
+    id: v.id,
+    version: v.version,
+    snapshot: v.snapshot,
+    createdAt: v.createdAt,
+    changedBy: v.changedById ? { id: v.changedById, name: nameById.get(v.changedById) ?? null } : null,
+  }));
 }

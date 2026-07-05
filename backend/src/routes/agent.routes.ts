@@ -26,5 +26,8 @@ router.get('/agents/me/next-task', authenticate, handler.nextTaskHandler);
 // needs user.edit — agents are managed like users.
 router.get('/agents/:id/policy', authenticate, authorize('user.view'), handler.getAgentPolicyHandler);
 router.put('/agents/:id/policy', authenticate, authorize('user.edit'), handler.updateAgentPolicyHandler);
+// Change history (PR4): reading who-changed-what is a governance read — same
+// gate as reading the policy itself.
+router.get('/agents/:id/policy/versions', authenticate, authorize('user.view'), handler.getAgentPolicyVersionsHandler);
 
 export default router;

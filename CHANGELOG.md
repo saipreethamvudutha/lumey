@@ -638,7 +638,43 @@ Lumey is now operable like a platform (docs:
   green (+12: metrics 6 · summary 6). Deferred to PR6: cost-by-provider (needs
   ModelRequestLog's pricing).
 
+## Enterprise — governance completion (PR4)
+
+The control-and-audit layer is now complete end-to-end (docs:
+[`docs/modules/GOVERNANCE.md`](docs/modules/GOVERNANCE.md)).
+
+- **Receipt signing keyring** — `ReceiptSigningKey` rows hold kid + status +
+  timestamps ONLY; the HMAC key for a kid is derived at runtime via
+  **HKDF-SHA256(master secret, kid)** (`receiptKeyring.service`), so a DB dump
+  can never re-sign a receipt. Receipts stamp their `kid`
+  (`algo: hmac-sha256-hkdf`); verification derives the key the receipt itself
+  names, so **rotation never invalidates history** (retired kids verify
+  forever; an unknown kid → `verified:false`, a tamper signal, never a 500).
+  Legacy null-kid receipts keep verifying via the old static path.
+  `GET/POST /organization/receipt-keys{,/rotate}` (SUPER_ADMIN, audited).
+- **Attestation export (append-only)** —
+  `POST …/runs/:runId/receipt/attestations` verifies (refuses tampered
+  content), INSERTs a `ReceiptAttestation` ledger row, and returns a portable
+  `lumey-receipt-attestation/v1` document; the receipt row is never mutated.
+  `GET` reads the export ledger.
+- **Policy versioning** — every `PUT /agents/:id/policy` transactionally
+  appends an immutable `AgentPolicyVersion` snapshot of the RESULTING state
+  (version n+1, `changedById` attribution) + an `updated_agent_policy` audit
+  entry; `GET /agents/:id/policy/versions` returns the history with names.
+- **Governance page** (`/governance`, System nav) — the admin policy editor
+  the plan required: kill-switch pill, tool allowlist, token/step ceilings,
+  model pin; change history renders under the editor; the signing-key card
+  lists the keyring with a confirm-gated **Rotate key**. The run receipt panel
+  shows the signing `kid` and gained **Export attestation** (downloads the
+  portable JSON).
+- Verified live: policy edits (API + UI) produced attributed v1→v3 snapshots;
+  a kid-signed receipt verified `true`, survived a key rotation still
+  `verified:true` via its retired kid, exported a verified attestation without
+  changing its digest; a legacy `sha256` receipt still verifies. Migration
+  `20260704110000`. **1,385 backend tests** green (+20: keyring 8 · receipt/
+  attestation 8 · policy versions 4).
+
 ## Health (current)
 
-1365 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1385 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

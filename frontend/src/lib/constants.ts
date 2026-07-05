@@ -185,6 +185,8 @@ export const SIDEBAR_NAV = {
     { label: 'Organization', path: '/organization', icon: 'Building2', permission: 'rbac.manage' },
     // SSO configuration — identity providers (SUPER_ADMIN route).
     { label: 'Identity', path: '/identity-providers', icon: 'Fingerprint', permission: 'rbac.manage' },
+    // Agent policies + receipt signing keyring (PR4, SUPER_ADMIN route).
+    { label: 'Governance', path: '/governance', icon: 'ShieldCheck', permission: 'rbac.manage' },
     { label: 'System', path: '/settings', icon: 'Settings' },
   ],
   pm: [

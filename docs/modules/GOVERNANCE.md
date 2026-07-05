@@ -121,9 +121,84 @@ on / moved** Sales analytics dashboard". The violet `agent` chip is rendered fro
 the immutable `actorType`, so the audit trail says "this was an agent action" even
 if the user is later changed or removed.*
 
+## PR4 — Governance completion (keyring, versioning, attestation, admin UI)
+
+The enterprise-plan slice that closes the three "Not yet built" gaps: rotatable
+receipt signing keys, an immutable policy change history, an append-only
+attestation export ledger, and the **Governance** admin page.
+
+### Receipt signing keyring (`receiptKeyring.service.ts`)
+
+The trust model: `ReceiptSigningKey` rows carry key **metadata only** — a `kid`,
+status (ACTIVE/RETIRED), algorithm tag, timestamps. The HMAC secret for a kid is
+**derived on demand** with HKDF-SHA256 over the server master secret
+(`LUMEY_RECEIPT_SECRET`, falling back to `JWT_ACCESS_SECRET` — always present) +
+the kid. Consequences:
+
+- a database dump can never re-sign a tampered receipt — signing material only
+  exists in the environment;
+- **rotation never invalidates history**: each receipt stamps the `kid` that
+  signed it (`run_receipts.kid`), and verification derives *that* key — retired
+  kids verify forever. An **unknown** kid (one this server never minted) is a
+  tamper signal → `verified: false`, never a 500;
+- kid-signed receipts use `algo: hmac-sha256-hkdf`; **legacy receipts**
+  (`kid: null`, issued pre-keyring) keep verifying through the old static path
+  (`hmac-sha256` / `sha256`) verbatim.
+
+`GET /api/v1/organization/receipt-keys` lists the keyring;
+`POST /api/v1/organization/receipt-keys/rotate` retires the active key and mints
+a fresh kid (SUPER_ADMIN, audited as `rotated_receipt_key`). The first receipt
+(or rotation) on a fresh install auto-mints the first key.
+
+### Attestation export (append-only)
+
+`POST /api/v1/tasks/:id/runs/:runId/receipt/attestations` verifies the receipt
+(refusing to attest tampered content), **INSERTs** a `ReceiptAttestation` ledger
+row (digest, kid, target, exportedAt), and returns a portable
+`lumey-receipt-attestation/v1` document — everything an auditor needs to
+re-verify offline. The receipt row itself is never mutated. `GET` on the same
+path reads the export ledger.
+
+### Policy versioning (`AgentPolicyVersion`)
+
+Every `PUT /agents/:id/policy` now writes, in the **same transaction**, an
+immutable snapshot of the *resulting* policy state — version n+1, attributed via
+`changedById` — and mirrors to the activity feed (`updated_agent_policy`).
+`GET /agents/:id/policy/versions` returns the history newest-first with changer
+names resolved. An auditor reads any row as a complete policy, no replaying
+partial updates.
+
+### Governance page (`/governance`, System nav, SUPER_ADMIN)
+
+The admin editor the plan required: pick an agent → edit its policy (kill-switch
+pill, tool allowlist, token/step ceilings, model pin) → **Save policy** appends
+the next version, rendered in the **Change history** list below (`v3 · enabled ·
+3 tools · ≤80,000 tok · ≤24 steps · qwen2.5-coder:14b · Exargen · just now`).
+The **Receipt signing keys** card lists the keyring and carries the **Rotate
+key** action (confirm-gated). The run card's receipt panel now shows the signing
+`kid` beside the algorithm and offers **Export attestation** (downloads the
+portable JSON; recorded in the ledger).
+
+### Data model (migration `20260704110000`)
+
+| Model | Purpose |
+|---|---|
+| `AgentPolicyVersion` | immutable per-change snapshot: `version` (unique per policy), `snapshot`, `changedById` |
+| `ReceiptSigningKey` | kid + status + algorithm + timestamps — never key material |
+| `ReceiptAttestation` | append-only export ledger: receipt, digest, kid, target |
+| `RunReceipt.kid` | which key signed the digest; `null` = legacy static path |
+
+### Verified live
+
+Two policy PUTs produced attributed v1/v2 snapshots (v3 added from the UI); a
+receipt re-issued under `rk-ed46d7966fea` verified `true`, the key was rotated
+(`rk-bdf76eb5c49d` now active), and the old receipt **still verified `true`** via
+its retired kid; the attestation export returned a verified document, appended
+one ledger row, and left the receipt digest byte-identical; a remaining legacy
+(`kid: null`, `sha256`) receipt also still verified.
+
 ## Not yet built (Phase 4 remainder)
 
 A standalone cumulative `Budget` model with windows (today the ceiling is
-per-run); receipt **signing with a rotating key** + an external attestation log
-for durable trust; and a full admin `PolicyPage` editor (today the policy is set
-via `PUT /agents/:id/policy`).
+per-run) — deliberately deferred until a client asks for cross-run budget
+accounting.

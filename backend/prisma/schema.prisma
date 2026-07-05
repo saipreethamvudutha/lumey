@@ -1462,7 +1462,8 @@ model AgentPolicy {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  user User @relation("AgentPolicyOwner", fields: [userId], references: [id], onDelete: Cascade)
+  user     User                 @relation("AgentPolicyOwner", fields: [userId], references: [id], onDelete: Cascade)
+  versions AgentPolicyVersion[]
 
   @@map("agent_policies")
 }
@@ -1550,11 +1551,15 @@ model RunReceipt {
   id       String   @id @default(uuid())
   runId    String   @unique
   digest   String // hex digest over the canonical `content`
-  algo     String // "hmac-sha256" | "sha256"
+  algo     String // "hmac-sha256-hkdf" (kid-signed) | "hmac-sha256" | "sha256" (legacy)
+  // Which signing key produced the digest (PR4). Null on receipts issued
+  // before the keyring existed — those verify via the legacy static path.
+  kid      String?
   content  Json // the snapshot (see runReceipt.service)
   issuedAt DateTime @default(now())
 
-  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run          AgentRun             @relation(fields: [runId], references: [id], onDelete: Cascade)
+  attestations ReceiptAttestation[]
 
   @@map("run_receipts")
 }
@@ -1714,4 +1719,63 @@ model AuthIdentity {
   @@unique([providerId, externalSubject])
   @@index([userId])
   @@map("auth_identities")
+}
+
+// ─── GOVERNANCE COMPLETION (PR4) ─────────────────────────────────────────────
+
+// Immutable snapshot of an agent policy at each change — the audit trail a
+// security review reads ("who allowed open_pr, and when?"). Version numbers
+// are per-policy, 1-based, unique.
+model AgentPolicyVersion {
+  id            String   @id @default(uuid())
+  agentPolicyId String
+  version       Int
+  snapshot      Json
+  changedById   String?
+  createdAt     DateTime @default(now())
+
+  policy AgentPolicy @relation(fields: [agentPolicyId], references: [id], onDelete: Cascade)
+
+  @@unique([agentPolicyId, version])
+  @@map("agent_policy_versions")
+}
+
+enum ReceiptKeyStatus {
+  ACTIVE
+  RETIRED
+}
+
+// A receipt-signing key's METADATA — never key material. The HMAC secret for
+// a kid is DERIVED at runtime (HKDF over the server master secret + the kid),
+// so the DB holds nothing that could re-sign a receipt, and rotating just
+// mints a new kid: historical receipts keep verifying with theirs.
+// `publicJwk` is reserved for a future asymmetric scheme.
+model ReceiptSigningKey {
+  id          String           @id @default(uuid())
+  kid         String           @unique
+  status      ReceiptKeyStatus @default(ACTIVE)
+  algorithm   String           @default("hmac-sha256-hkdf")
+  publicJwk   Json?
+  createdAt   DateTime         @default(now())
+  activatedAt DateTime?
+  retiredAt   DateTime?
+
+  @@map("receipt_signing_keys")
+}
+
+// An append-only record of every attestation export: which receipt, which
+// digest/kid it carried, and where it went. Exports INSERT here and never
+// touch the receipt — history stays immutable.
+model ReceiptAttestation {
+  id           String   @id @default(uuid())
+  runReceiptId String
+  digest       String
+  kid          String
+  target       String // where it was exported (e.g. "download", an auditor name)
+  exportedAt   DateTime @default(now())
+
+  receipt RunReceipt @relation(fields: [runReceiptId], references: [id], onDelete: Cascade)
+
+  @@index([runReceiptId])
+  @@map("receipt_attestations")
 }

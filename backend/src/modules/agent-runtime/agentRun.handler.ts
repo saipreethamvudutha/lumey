@@ -3,7 +3,7 @@ import * as service from '../../services/agentRun.service';
 import { listClarificationsForRun } from '../../services/runClarification.service';
 import { listApprovalsForRun } from '../../services/runApproval.service';
 import { getRunSdlc } from '../../services/runSdlc.service';
-import { getRunReceipt } from '../../services/runReceipt.service';
+import { getRunReceipt, exportReceiptAttestation, listReceiptAttestations } from '../../services/runReceipt.service';
 import { getTranscript } from '../../services/runTranscript.service';
 import { startRun, cancelRun, pauseRun, resumeRun, answerClarification, decideApproval, resolveRunnerAgentId } from './runOrchestrator';
 import { NotFoundError, ValidationError } from '../../utils/errors';
@@ -176,6 +176,35 @@ export async function getRunReceiptHandler(req: Request, res: Response, next: Ne
     if (run.taskId !== req.params.id) throw new NotFoundError('Run');
     const receipt = await getRunReceipt(req.params.runId);
     res.json({ success: true, data: receipt });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/v1/tasks/:id/runs/:runId/receipt/attestations — export a portable
+// attestation of the receipt (PR4). Writes an append-only ledger row; the
+// receipt itself is never touched. 404 when no receipt exists yet.
+export async function exportReceiptAttestationHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const run = await service.getRun(req.params.runId);
+    if (run.taskId !== req.params.id) throw new NotFoundError('Run');
+    const rawTarget = typeof req.body?.target === 'string' ? req.body.target.trim() : '';
+    const target = rawTarget ? rawTarget.slice(0, 200) : 'download';
+    const doc = await exportReceiptAttestation(req.params.runId, target);
+    if (!doc) throw new NotFoundError('Receipt');
+    res.status(201).json({ success: true, data: doc });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/tasks/:id/runs/:runId/receipt/attestations — the export ledger.
+export async function listReceiptAttestationsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const run = await service.getRun(req.params.runId);
+    if (run.taskId !== req.params.id) throw new NotFoundError('Run');
+    const attestations = await listReceiptAttestations(req.params.runId);
+    res.json({ success: true, data: attestations });
   } catch (err) {
     next(err);
   }

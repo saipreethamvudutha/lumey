@@ -15,6 +15,12 @@ router.patch('/', authenticate, requireRoles('SUPER_ADMIN'), validate(updateOrga
 router.get('/entitlements', authenticate, requireRoles('SUPER_ADMIN'), handler.listEntitlementsHandler);
 router.put('/entitlements/:moduleKey', authenticate, requireRoles('SUPER_ADMIN'), validate(setEntitlementSchema), handler.setEntitlementHandler);
 
+// Receipt signing keys (PR4) — the keyring behind run-receipt digests.
+// SUPER_ADMIN only: rotation is a security-posture action. Rows are metadata
+// (kid/status/timestamps) — key material never exists at rest.
+router.get('/receipt-keys', authenticate, requireRoles('SUPER_ADMIN'), handler.listReceiptKeysHandler);
+router.post('/receipt-keys/rotate', authenticate, requireRoles('SUPER_ADMIN'), handler.rotateReceiptKeyHandler);
+
 // Identity providers (PR2) — the org's SSO configuration. SUPER_ADMIN only;
 // reads too (issuer/clientId/domains are auth-surface configuration).
 router.get('/identity-providers', authenticate, requireRoles('SUPER_ADMIN'), handler.listIdpsHandler);

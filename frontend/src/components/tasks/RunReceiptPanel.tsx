@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ShieldCheck, ShieldAlert, Copy, Check, GitPullRequest } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Copy, Check, GitPullRequest, FileDown } from 'lucide-react';
 import { useRunReceipt } from '@/hooks/useAgentRuns';
-import type { RunReceipt } from '@/api/agentRuns';
+import { exportReceiptAttestation, type RunReceipt } from '@/api/agentRuns';
 import { formatRelative } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 
@@ -15,12 +15,31 @@ import { cn } from '@/lib/cn';
 export function RunReceiptPanel({ taskId, runId, enabled }: { taskId: string; runId: string; enabled: boolean }) {
   const { data: receipt } = useRunReceipt(taskId, runId, { enabled });
   if (!receipt) return null;
-  return <ReceiptCard receipt={receipt} />;
+  return <ReceiptCard taskId={taskId} receipt={receipt} />;
 }
 
-function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
+function ReceiptCard({ taskId, receipt }: { taskId: string; receipt: RunReceipt }) {
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { content, verified, digest, algo } = receipt;
+
+  // Attestation export (PR4): fetch the portable signed document (the server
+  // appends to its immutable export ledger) and hand it to the user as JSON.
+  const exportAttestation = async () => {
+    setExporting(true);
+    try {
+      const doc = await exportReceiptAttestation(taskId, receipt.runId);
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lumey-receipt-${receipt.runId.slice(0, 8)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  };
   const { usage, work } = content;
 
   const copy = () => {
@@ -47,7 +66,7 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
         >
           {verified ? <ShieldCheck size={11} /> : <ShieldAlert size={11} />}
           {verified ? 'Verified' : 'Tampered'}
-          <span className="font-mono opacity-60">· {algo}</span>
+          <span className="font-mono opacity-60">· {algo}{receipt.kid ? ` · ${receipt.kid}` : ''}</span>
         </span>
       </div>
 
@@ -82,6 +101,18 @@ function ReceiptCard({ receipt }: { receipt: RunReceipt }) {
         </Row>
         <Row label="Issued">{formatRelative(receipt.issuedAt)}</Row>
       </dl>
+
+      {verified && (
+        <button
+          onClick={() => void exportAttestation()}
+          disabled={exporting}
+          className="mt-2 inline-flex items-center gap-1 text-[10.5px] font-medium text-accent hover:underline disabled:opacity-50"
+          title="Download a portable, signed attestation of this receipt (recorded in the export ledger)"
+        >
+          <FileDown size={11} />
+          {exporting ? 'Exporting…' : 'Export attestation'}
+        </button>
+      )}
     </div>
   );
 }

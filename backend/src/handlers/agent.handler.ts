@@ -2,7 +2,8 @@ import type { Request, Response, NextFunction } from 'express';
 import * as service from '../services/agent.service';
 import { getKnowledgePackForAgent } from '../services/agentKnowledgePack.service';
 import { getNextTaskForAgent } from '../services/agentNextTask.service';
-import { resolveEffectivePolicy, upsertAgentPolicy } from '../services/agentPolicy.service';
+import { resolveEffectivePolicy, upsertAgentPolicy, listAgentPolicyVersions } from '../services/agentPolicy.service';
+import { logActivity } from '../services/activity.service';
 
 // GET /api/v1/agents/:id/policy — the agent's effective governance policy
 // (kill-switch, tool allowlist, per-run ceilings, model). Always fully defaulted.
@@ -17,10 +18,30 @@ export async function getAgentPolicyHandler(req: Request, res: Response, next: N
 
 // PUT /api/v1/agents/:id/policy — set the agent's policy (admin). Body accepts any
 // of: enabled, allowedTools (string[]|null), maxRunTokens, maxRunSteps, model.
+// Every write is versioned (AgentPolicyVersion, attributed to the caller) and
+// mirrored to the activity feed.
 export async function updateAgentPolicyHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const policy = await upsertAgentPolicy(req.params.id, req.body ?? {});
+    const policy = await upsertAgentPolicy(req.params.id, req.body ?? {}, req.user!.id);
+    await logActivity({
+      userId: req.user!.id,
+      action: 'updated_agent_policy',
+      targetType: 'user',
+      targetId: req.params.id,
+      details: { changes: Object.keys(req.body ?? {}) },
+    });
     res.json({ success: true, data: policy });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/agents/:id/policy/versions — the policy's immutable change
+// history, newest first ([] when the agent has never had a policy).
+export async function getAgentPolicyVersionsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const versions = await listAgentPolicyVersions(req.params.id);
+    res.json({ success: true, data: versions });
   } catch (err) {
     next(err);
   }
