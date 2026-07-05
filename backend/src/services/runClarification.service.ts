@@ -8,6 +8,7 @@
  * entangle.
  */
 import prisma from '../config/database';
+import { withSpan } from '../observability/tracing';
 import { bus } from '../kernel';
 import { NotFoundError, ValidationError } from '../utils/errors';
 import { ClarificationStatus } from '@prisma/client';
@@ -18,9 +19,9 @@ import type {
 
 /** Open a PENDING question on a run and announce it. Returns the created row. */
 export async function createClarification(input: { runId: string; taskId: string; question: string }) {
-  const clarification = await prisma.runClarificationRequest.create({
+  const clarification = await withSpan('clarification.requested', { 'lumey.run_id': input.runId }, async () => await prisma.runClarificationRequest.create({
     data: { runId: input.runId, question: input.question },
-  });
+  }));
   void bus.publish<RunClarificationRequestedEvent>({
     type: 'run.clarification.requested',
     runId: input.runId,

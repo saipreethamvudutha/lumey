@@ -16,6 +16,8 @@ import { listModelProviders, selectProvider, type ModelProvider } from './modelP
 import { probeProviderCached } from './modelHealth';
 import { resolveRoute, type RouteRequestContext } from './routingPolicy';
 import { logger } from '../../../../lib/logger';
+import { withSpan } from '../../../../observability/tracing';
+import { recordRouteDecision } from '../../../../observability/metrics';
 
 const DEFAULT_LOCAL_BASE_URL = 'http://localhost:11434/v1'; // Ollama's OpenAI-compatible endpoint
 
@@ -183,7 +185,18 @@ export async function routedModelClientForRun(
   ctx: RouteRequestContext,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ModelClient> {
-  const route = await resolveRoute(ctx, env);
+  // Observability: gateway.route is the span that explains WHERE a run's
+  // inference went — decision source/target as attributes, ids on the span
+  // (never on metric labels). The counter is the alertable aggregate.
+  const route = await withSpan(
+    'gateway.route',
+    { 'lumey.run_id': ctx.runId ?? '', 'lumey.org_id': ctx.organizationId },
+    () => resolveRoute(ctx, env),
+  );
+  recordRouteDecision(
+    route.decision.source,
+    route.decision.fallback ? route.decision.fallback.reason.split(':')[0] : null,
+  );
   // No org (context read failed) → no flight recorder; never write bogus rows.
   const routeContext = ctx.organizationId
     ? { organizationId: ctx.organizationId, runId: ctx.runId, agentId: ctx.agentId, decision: route.decision }

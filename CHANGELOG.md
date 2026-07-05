@@ -858,6 +858,20 @@ The user's pinned end goal: make Lumey look like the three reference images.
   192px + apple-touch); the board-side run drawer docks to the top edge in
   focus mode (no more 56px gap where the top bar isn't).
 
+## Observability completion — gateway spans, fallback/budget counters, alerts
+
+- New spans close the trace map: **`gateway.route`** (which tier/model a
+  run's inference went to and why — decision source/target as attributes)
+  and **`approval.requested` / `clarification.requested`** (the HITL parks).
+- New alertable counters (closed-enum labels, cardinality discipline
+  intact): `lumey_gateway_route_decisions_total{source}`,
+  `lumey_gateway_fallbacks_total{reason}`, `lumey_budget_blocks_total`.
+- **Example Prometheus alert rules ship** in
+  `docs/observability/prometheus-alerts.yml`: run-failure rate, queue-wait
+  p95, per-tier model errors, fallback spikes, budget blocks, HITL wait.
+  OBSERVABILITY.md now documents the complete span tree + metric table
+  (terminal run outcomes are deliberately metric events, not spans).
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

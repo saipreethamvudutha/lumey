@@ -8,6 +8,7 @@
  * {@link file://./runClarification.service.ts}).
  */
 import prisma from '../config/database';
+import { withSpan } from '../observability/tracing';
 import { bus } from '../kernel';
 import { NotFoundError, ValidationError } from '../utils/errors';
 import { ApprovalStatus } from '@prisma/client';
@@ -24,9 +25,9 @@ export async function createApproval(input: {
   summary: string;
   detail?: string;
 }) {
-  const approval = await prisma.runApprovalRequest.create({
+  const approval = await withSpan('approval.requested', { 'lumey.run_id': input.runId }, async () => await prisma.runApprovalRequest.create({
     data: { runId: input.runId, action: input.action, summary: input.summary, detail: input.detail ?? null },
-  });
+  }));
   void bus.publish<RunApprovalRequestedEvent>({
     type: 'run.approval.requested',
     runId: input.runId,

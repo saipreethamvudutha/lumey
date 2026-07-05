@@ -24,6 +24,9 @@ defaults are included under the `lumey_` prefix.
 | `lumey_sandbox_commands_total` | counter | `outcome` |
 | `lumey_hitl_wait_seconds` | histogram | `kind` (approval/clarification) |
 | `lumey_prs_opened_total` / `lumey_receipts_issued_total` | counters | — |
+| `lumey_gateway_route_decisions_total` | counter | `source` (route-policy/agent-policy/default/fallback) |
+| `lumey_gateway_fallbacks_total` | counter | `reason` (unreachable/budget-exceeded/unconfigured) |
+| `lumey_budget_blocks_total` | counter | — (requests refused by a budget ceiling) |
 
 **Cardinality discipline** (enforced in `observability/metrics.ts`, pinned by
 a test): label values are closed enums — never ids, titles, prompts, emails,
@@ -40,13 +43,20 @@ tree is curated at the plan's eight points:
 
 ```
 run.start (root — wraps the whole execution, so one trace = one run)
+ ├─ gateway.route         (which tier/model and WHY — decision as attributes)
  ├─ run.loop.turn        (per model turn: context assembly + completion)
  │   └─ model.request    (provider kind + model as attributes)
  ├─ tool.call             (tool name)
  │   └─ sandbox.command   (binary name only — args can carry content)
+ ├─ approval.requested / clarification.requested  (the parks — HITL asks)
  ├─ github.pr.open
  └─ receipt.issue
 run.claim (worker claim handoff, separate root)
+
+Terminal outcomes (run.succeeded / run.failed) are deliberately METRIC
+events, not spans — `lumey_run_transitions_total{to=…}` counts them and the
+`run.start` span carries the final status; an outcome isn't an operation
+with a duration.
 ```
 
 IDs (runId, taskId, worker) ride as span **attributes** — exactly the values
@@ -80,6 +90,10 @@ scrape showed `lumey_run_transitions_total{to="RUNNING"|"AWAITING_REVIEW"}`,
 `lumey_run_queue_wait_seconds_count`, and `lumey_receipts_issued_total`
 incrementing; the page rendered real KPIs in both themes.
 
-Deferred (documented): estimated **cost** by provider kind lands with PR6's
-`ModelRequestLog` (there is no server-side pricing table today); Grafana
-dashboard JSON ships alongside PR6's gateway charts.
+**Alerting**: example Prometheus rules ship in
+[`docs/observability/prometheus-alerts.yml`](../observability/prometheus-alerts.yml)
+— run-failure rate, queue-wait p95, per-tier model errors, fallback spikes,
+budget blocks, and HITL wait — thresholds annotated for tuning. Cost by
+provider landed with PR6 (`ModelRequestLog` + `LUMEY_MODEL_PRICING`); the
+in-product Gateway/Observability/Home dashboards are the primary panes, and
+every metric here is standard PromQL for Grafana.

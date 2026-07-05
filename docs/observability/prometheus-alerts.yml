@@ -1,0 +1,55 @@
+# Lumey — example Prometheus alerting rules over the /metrics surface.
+# Drop into your Prometheus rule_files (tune thresholds to your fleet size).
+groups:
+  - name: lumey-runs
+    rules:
+      - alert: LumeyRunFailureRateHigh
+        expr: |
+          sum(rate(lumey_run_transitions_total{to="FAILED"}[15m]))
+            / clamp_min(sum(rate(lumey_run_transitions_total{to=~"SUCCEEDED|FAILED"}[15m])), 1e-9) > 0.3
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: ">30% of finishing runs are failing"
+          description: "Check the Fleet page and recent model/tool errors — a model endpoint or a broken repo setup usually explains a spike."
+      - alert: LumeyQueueWaitHigh
+        expr: histogram_quantile(0.95, sum(rate(lumey_run_queue_wait_seconds_bucket[10m])) by (le)) > 300
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "p95 queue wait over 5 minutes"
+          description: "Workers can't keep up — capacity planning signal (add workers or throttle intake)."
+
+  - name: lumey-gateway
+    rules:
+      - alert: LumeyModelErrorsHigh
+        expr: |
+          sum(rate(lumey_model_requests_total{outcome="error"}[10m])) by (provider_kind)
+            / clamp_min(sum(rate(lumey_model_requests_total[10m])) by (provider_kind), 1e-9) > 0.2
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.provider_kind }} model tier erroring >20%"
+      - alert: LumeyGatewayFallbacksSpiking
+        expr: sum(rate(lumey_gateway_fallbacks_total[15m])) > 0.05
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Routing is falling away from first-choice tiers"
+          description: "Reasons on the metric (unreachable | budget-exceeded | unconfigured); per-request explanations in the Gateway request log."
+      - alert: LumeyBudgetBlocking
+        expr: increase(lumey_budget_blocks_total[30m]) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "Frontier requests are being refused by a budget ceiling"
+          description: "Intentional guardrail, but confirm it's expected — raise the ceiling or route matched work to a sovereign tier."
+
+  - name: lumey-humans
+    rules:
+      - alert: LumeyHitlWaitLong
+        expr: histogram_quantile(0.95, sum(rate(lumey_hitl_wait_seconds_bucket[1h])) by (le, kind)) > 14400
+        for: 30m
+        labels: { severity: warn }
+        annotations:
+          summary: "p95 {{ $labels.kind }} wait over 4h — runs are parked on humans"
+          description: "The Approval Inbox is backing up; agents are blocked on decisions."

@@ -161,6 +161,45 @@ export function recordReceiptIssued(): void {
   receiptsIssuedTotal.inc();
 }
 
+// Gateway routing (PR6+): decisions by source and fallbacks by reason — both
+// CLOSED ENUMS, never ids (the full explain trail lives in ModelRequestLog;
+// these are the alertable aggregates).
+const routeDecisionsTotal = new Counter({
+  name: 'lumey_gateway_route_decisions_total',
+  help: 'Model route resolutions by decision source.',
+  labelNames: ['source'] as const,
+  registers: [metricsRegistry],
+});
+const gatewayFallbacksTotal = new Counter({
+  name: 'lumey_gateway_fallbacks_total',
+  help: 'Route resolutions that fell away from their first choice, by reason.',
+  labelNames: ['reason'] as const,
+  registers: [metricsRegistry],
+});
+const budgetBlocksTotal = new Counter({
+  name: 'lumey_budget_blocks_total',
+  help: 'Model requests refused because a frontier budget ceiling bound.',
+  registers: [metricsRegistry],
+});
+
+const ROUTE_SOURCES = new Set(['route-policy', 'agent-policy', 'default', 'fallback']);
+const FALLBACK_REASONS = new Set(['unreachable', 'budget-exceeded', 'unconfigured']);
+
+/** One route resolution: which source decided, and (if any) why it fell. */
+export function recordRouteDecision(source: string, fallbackReason?: string | null): void {
+  try {
+    routeDecisionsTotal.inc({ source: ROUTE_SOURCES.has(source) ? source : 'default' });
+    if (fallbackReason) {
+      gatewayFallbacksTotal.inc({ reason: FALLBACK_REASONS.has(fallbackReason) ? fallbackReason : 'unreachable' });
+    }
+  } catch { /* observability never throws into the platform */ }
+}
+
+/** A request the budget gate refused before any tokens were spent. */
+export function recordBudgetBlock(): void {
+  try { budgetBlocksTotal.inc(); } catch { /* never throws */ }
+}
+
 /** The scrape payload (Prometheus text exposition format). */
 export function renderMetrics(): Promise<string> {
   return metricsRegistry.metrics();

@@ -13,7 +13,7 @@
  * prompt assembly/caching (ContextEngine, M2.6), and routing between backends
  * (RoutingPolicy, later). This stays a thin, testable transport.
  */
-import { recordModelRequest } from '../../../../observability/metrics';
+import { recordModelRequest, recordBudgetBlock } from '../../../../observability/metrics';
 import { withSpan } from '../../../../observability/tracing';
 import { logModelRequest, type RouteDecisionRecord } from '../../../../services/gatewayAudit.service';
 import { checkFrontierBudget, type BudgetStatus } from '../../../../services/gatewayBudget.service';
@@ -211,7 +211,10 @@ export class HttpModelClient implements ModelClient {
     // surfaces as a clean run failure with the reason.
     if (kind === 'FRONTIER' && this.cfg.routeContext) {
       const status = await throttledBudgetCheck(this.cfg.routeContext.organizationId, this.cfg.routeContext.agentId ?? null);
-      if (!status.allowed) throw new ModelBudgetError(status.reason ?? 'monthly ceiling reached');
+      if (!status.allowed) {
+        recordBudgetBlock();
+        throw new ModelBudgetError(status.reason ?? 'monthly ceiling reached');
+      }
     }
     return withSpan('model.request', { 'lumey.provider_kind': kind, 'lumey.model': this.model }, async () => {
       try {
