@@ -77,6 +77,7 @@ export interface GatewaySummary {
     orgLimitUsdMicros: number | null;
     agentSpendUsdMicros: number | null;
     agentLimitUsdMicros: number | null;
+    unpricedRequests: number;
   };
 }
 

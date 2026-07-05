@@ -16,6 +16,7 @@
 import { recordModelRequest } from '../../../../observability/metrics';
 import { withSpan } from '../../../../observability/tracing';
 import { logModelRequest, type RouteDecisionRecord } from '../../../../services/gatewayAudit.service';
+import { checkFrontierBudget, type BudgetStatus } from '../../../../services/gatewayBudget.service';
 import { estimateCostUsdMicros } from './modelPricing';
 import {
   ModelAuthError,
@@ -25,6 +26,7 @@ import {
   ModelTimeoutError,
   ModelTransportError,
   ModelUnavailableError,
+  ModelBudgetError,
 } from './errors';
 import type {
   ChatMessage,
@@ -73,10 +75,32 @@ export interface HttpModelClientConfig {
 export interface ModelRouteContext {
   organizationId: string;
   runId?: string | null;
+  /** Enables the per-agent ceiling on mid-run budget checks. */
+  agentId?: string | null;
   decision: RouteDecisionRecord;
 }
 
 const DEFAULTS = { timeoutMs: 60_000, maxRetries: 2, retryBaseMs: 250 } as const;
+
+// Budget checks cost two queries — cache per (org, agent) for a minute so a
+// chatty run pays one check per window, not per completion. Overshoot is
+// bounded to one window's worth of requests. Exported for tests.
+const BUDGET_CHECK_TTL_MS = 60_000;
+const budgetCache = new Map<string, { at: number; status: BudgetStatus }>();
+
+async function throttledBudgetCheck(organizationId: string, agentId: string | null): Promise<BudgetStatus> {
+  const key = `${organizationId}:${agentId ?? ''}`;
+  const hit = budgetCache.get(key);
+  if (hit && Date.now() - hit.at < BUDGET_CHECK_TTL_MS) return hit.status;
+  const status = await checkFrontierBudget(organizationId, agentId);
+  budgetCache.set(key, { at: Date.now(), status });
+  return status;
+}
+
+/** Test hook: clear the mid-run budget cache. */
+export function clearBudgetCheckCache(): void {
+  budgetCache.clear();
+}
 
 function mapFinishReason(raw: unknown): FinishReason {
   switch (raw) {
@@ -181,6 +205,14 @@ export class HttpModelClient implements ModelClient {
     // as attributes) + latency/token metrics labeled by provider kind only.
     const kind = this.cfg.providerKind ?? 'unknown';
     const startedAt = Date.now();
+    // Mid-run budget gate: routing checks the ceiling at run START; a long
+    // run makes many completions, so the paid tier re-checks (throttled)
+    // before each one. Over budget → a typed, non-retryable error the loop
+    // surfaces as a clean run failure with the reason.
+    if (kind === 'FRONTIER' && this.cfg.routeContext) {
+      const status = await throttledBudgetCheck(this.cfg.routeContext.organizationId, this.cfg.routeContext.agentId ?? null);
+      if (!status.allowed) throw new ModelBudgetError(status.reason ?? 'monthly ceiling reached');
+    }
     return withSpan('model.request', { 'lumey.provider_kind': kind, 'lumey.model': this.model }, async () => {
       try {
         const out = await this.completeInner(req);

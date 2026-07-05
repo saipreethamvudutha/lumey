@@ -186,7 +186,7 @@ export async function routedModelClientForRun(
   const route = await resolveRoute(ctx, env);
   // No org (context read failed) → no flight recorder; never write bogus rows.
   const routeContext = ctx.organizationId
-    ? { organizationId: ctx.organizationId, runId: ctx.runId, decision: route.decision }
+    ? { organizationId: ctx.organizationId, runId: ctx.runId, agentId: ctx.agentId, decision: route.decision }
     : undefined;
   return buildClientForTarget(route.kind, route.model, env, routeContext);
 }

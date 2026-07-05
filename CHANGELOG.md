@@ -815,6 +815,23 @@ The user's pinned end goal: make Lumey look like the three reference images.
   merge) is the seam, pinned by a real-process test. Migration
   `20260705130000`.
 
+## Enterprise sprint — budgets that actually bind
+
+- **Mid-run enforcement**: the FRONTIER client re-checks the budget
+  (throttled to one check per org+agent per minute) before EVERY completion,
+  not just at run start — a long run can no longer overshoot the monthly
+  ceiling by more than one throttle-window. Over budget →
+  `ModelBudgetError` (typed, non-retryable: retrying can't make money
+  appear), which the loop surfaces as a clean run failure with the reason.
+  Blocked before the request is sent — the gate never spends to discover
+  it's broke.
+- **Unpriced spend is visible at the ceiling**: `BudgetStatus` now counts
+  the month's cost-unknown frontier requests; when a limit is set and
+  unpriced requests exist, the Gateway budget stat turns amber — "N
+  unpriced req invisible to the ceiling — set LUMEY_MODEL_PRICING" — so a
+  budget that can't fully bind is a visible configuration state, not a
+  silent hole. **1,442 backend tests** green.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

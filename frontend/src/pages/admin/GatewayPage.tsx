@@ -149,9 +149,13 @@ function GatewayOps() {
               label="Frontier budget"
               value={budget?.orgLimitUsdMicros != null ? `${budgetPct}% used` : 'No ceiling'}
               sub={budget?.orgLimitUsdMicros != null
-                ? `${fmtUsdMicros(budget.orgSpendUsdMicros)} of ${fmtUsdMicros(budget.orgLimitUsdMicros)}`
+                ? budget.unpricedRequests > 0
+                  ? `${budget.unpricedRequests} unpriced req invisible to the ceiling — set LUMEY_MODEL_PRICING`
+                  : `${fmtUsdMicros(budget.orgSpendUsdMicros)} of ${fmtUsdMicros(budget.orgLimitUsdMicros)}`
                 : 'set one on a route policy'}
-              tone={budget && !budget.allowed ? 'bad' : budgetPct != null && budgetPct >= 80 ? 'warn' : undefined}
+              tone={budget && !budget.allowed ? 'bad'
+                : (budgetPct != null && budgetPct >= 80) || (budget?.orgLimitUsdMicros != null && (budget?.unpricedRequests ?? 0) > 0) ? 'warn'
+                : undefined}
             />
           </div>
 

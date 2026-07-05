@@ -76,6 +76,14 @@ export class ModelTransportError extends ModelError {
 }
 
 /** A 2xx response we couldn't make sense of (no choices, bad JSON). Never retried. */
+/** The org/agent frontier budget is exhausted — the run must stop cleanly,
+ *  not retry (retrying can't make budget appear). Enforced mid-run (PR6+). */
+export class ModelBudgetError extends ModelError {
+  constructor(reason: string) {
+    super(`frontier budget exhausted: ${reason}`, { retryable: false });
+  }
+}
+
 export class ModelProtocolError extends ModelError {
   constructor(message: string) {
     super(`model protocol error: ${message}`, { retryable: false });

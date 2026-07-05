@@ -271,3 +271,45 @@ describe('gateway audit (routeContext)', () => {
     spy.mockRestore();
   });
 });
+
+describe('mid-run budget gate (FRONTIER)', () => {
+  it('an exhausted budget fails the completion with a typed, non-retryable error', async () => {
+    const { clearBudgetCheckCache } = await import('./httpModelClient');
+    const budget = await import('../../../../services/gatewayBudget.service');
+    clearBudgetCheckCache();
+    const spy = vi.spyOn(budget, 'checkFrontierBudget').mockResolvedValue({
+      allowed: false, reason: 'org frontier budget exhausted (5/5 µUSD this month)',
+      orgSpendUsdMicros: 5, orgLimitUsdMicros: 5, agentSpendUsdMicros: null, agentLimitUsdMicros: null, unpricedRequests: 0,
+    });
+    const fetchSpy = vi.fn(async () => fakeJson({}));
+    const client = new HttpModelClient({
+      baseUrl: 'http://x', model: 'gpt-4o-mini', providerKind: 'FRONTIER', apiKey: 'k',
+      routeContext: { organizationId: 'org1', agentId: 'a1', decision: { source: 'default', reason: 'x' } },
+      fetchImpl: fetchSpy as never,
+    });
+    const { ModelBudgetError } = await import('./errors');
+    await expect(client.complete({ messages: [] } as never)).rejects.toBeInstanceOf(ModelBudgetError);
+    expect(fetchSpy).not.toHaveBeenCalled(); // blocked BEFORE spending
+    // Throttle: a second call inside the TTL uses the cache, not another query.
+    await expect(client.complete({ messages: [] } as never)).rejects.toBeInstanceOf(ModelBudgetError);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    clearBudgetCheckCache();
+  });
+
+  it('sovereign tiers and context-less clients never consult the budget', async () => {
+    const { clearBudgetCheckCache } = await import('./httpModelClient');
+    const budget = await import('../../../../services/gatewayBudget.service');
+    clearBudgetCheckCache();
+    const spy = vi.spyOn(budget, 'checkFrontierBudget');
+    const ok = { choices: [{ message: { content: 'hi' }, finish_reason: 'stop' }], usage: {} };
+    const local = new HttpModelClient({
+      baseUrl: 'http://x', model: 'qwen', providerKind: 'LOCAL',
+      routeContext: { organizationId: 'org1', decision: { source: 'default', reason: 'x' } },
+      fetchImpl: vi.fn(async () => fakeJson(ok)),
+    });
+    await local.complete({ messages: [] } as never);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});

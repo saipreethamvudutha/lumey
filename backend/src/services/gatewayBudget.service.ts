@@ -38,6 +38,10 @@ export interface BudgetStatus {
   /** Month-to-date frontier spend attributed to the agent, when one was asked about. */
   agentSpendUsdMicros: number | null;
   agentLimitUsdMicros: number | null;
+  /** Month's frontier requests with UNKNOWN cost (unpriced model) — spend they
+   *  represent is invisible to the ceiling, so >0 with a limit set means the
+   *  budget can't fully bind. Surfaced amber in the Gateway UI. */
+  unpricedRequests: number;
 }
 
 /** First moment of the current calendar month, UTC. */
@@ -106,6 +110,7 @@ export async function checkFrontierBudget(organizationId: string, agentId?: stri
     allowed: true, reason: null,
     orgSpendUsdMicros: 0, orgLimitUsdMicros: null,
     agentSpendUsdMicros: null, agentLimitUsdMicros: null,
+    unpricedRequests: 0,
   };
   try {
     const limits = await bindingLimits(organizationId);
@@ -113,6 +118,11 @@ export async function checkFrontierBudget(organizationId: string, agentId?: stri
 
     const since = monthStartUtc();
     const status: BudgetStatus = { ...open };
+    // A limit exists — count the month's cost-unknown frontier requests so
+    // the UI can warn that the ceiling can't see all spend.
+    status.unpricedRequests = await prisma.modelRequestLog.count({
+      where: { organizationId, providerKind: 'FRONTIER', createdAt: { gte: since }, estimatedCostUsdMicros: null },
+    });
 
     if (limits.org != null) {
       status.orgLimitUsdMicros = limits.org;
