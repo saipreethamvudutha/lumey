@@ -1,0 +1,20 @@
+# PR5 (supply-chain hardening): review ownership.
+#
+# Every path has a default owner so no change can merge unreviewed once
+# branch protection requires code-owner review. Security-sensitive surfaces
+# get an explicit entry (even while the owner is the same) so tightening
+# ownership later is a one-line change, and so the intent is documented.
+
+# Default: everything.
+* @saipreethamvudutha
+
+# Security-sensitive surfaces — auth, tenancy, governance, sandbox, CI.
+/backend/src/middleware/ @saipreethamvudutha
+/backend/src/services/auth.service.ts @saipreethamvudutha
+/backend/src/services/sso.service.ts @saipreethamvudutha
+/backend/src/services/receiptKeyring.service.ts @saipreethamvudutha
+/backend/src/integrations/oidc.ts @saipreethamvudutha
+/backend/src/modules/agent-runtime/runtime/sandbox/ @saipreethamvudutha
+/backend/prisma/ @saipreethamvudutha
+/.github/ @saipreethamvudutha
+/SECURITY.md @saipreethamvudutha

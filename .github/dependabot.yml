@@ -1,0 +1,43 @@
+# PR5 (supply-chain hardening): automated dependency updates.
+#
+# One npm entry at the repo root is deliberate — this is an npm-workspaces
+# monorepo with a single root package-lock.json, so Dependabot resolves
+# every workspace (shared, sdk, backend, frontend) from "/". Grouping keeps
+# the noise down: one weekly PR for production deps, one for dev deps, one
+# for Actions — instead of thirty single-bump PRs.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Etc/UTC
+    open-pull-requests-limit: 5
+    groups:
+      production-dependencies:
+        dependency-type: production
+        # Majors are reviewed deliberately, not auto-grouped with patches.
+        update-types: ['minor', 'patch']
+      development-dependencies:
+        dependency-type: development
+        update-types: ['minor', 'patch']
+    labels: ['dependencies']
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Etc/UTC
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ['*']
+    labels: ['dependencies', 'ci']
+    commit-message:
+      prefix: 'chore(ci)'

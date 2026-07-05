@@ -1,0 +1,84 @@
+# PR5 (supply-chain hardening): the release pipeline.
+#
+# Trigger: pushing a version tag (v1.2.3). The job builds the production
+# artifacts, generates a release-pinned CycloneDX SBOM, and signs BOTH with
+# GitHub artifact attestations (Sigstore under the hood — keyless, the
+# signature chains to this workflow run's OIDC identity, no key management).
+# Provenance lives here, in the same job as the build, ON PURPOSE: an
+# attestation binds to the artifact digest, so the thing that builds the
+# bytes must be the thing that attests them.
+#
+# A consumer verifies any artifact with:
+#   gh attestation verify <file> --repo Exargen-AI/lumey
+# Full guide: docs/RELEASE_HARDENING.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, SBOM, sign, attest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the GitHub Release + upload assets
+      id-token: write # Sigstore keyless signing (OIDC)
+      attestations: write # persist the provenance attestations
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - run: npm ci
+
+      # Backend's own build script runs `prisma generate && tsc`.
+      - name: Build production artifacts
+        run: npm run build
+
+      - name: Package release tarballs
+        run: |
+          mkdir -p dist-release
+          # Backend: compiled server + prisma schema/migrations (the deploy unit).
+          tar -czf dist-release/lumey-backend-${GITHUB_REF_NAME}.tar.gz \
+            -C backend dist prisma package.json
+          # Frontend: the static bundle.
+          tar -czf dist-release/lumey-frontend-${GITHUB_REF_NAME}.tar.gz \
+            -C frontend dist
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+
+      - name: Generate release SBOM (CycloneDX)
+        run: |
+          npx --yes @cyclonedx/cyclonedx-npm@^1 \
+            --output-format JSON \
+            --output-file dist-release/lumey-${{ github.ref_name }}.sbom.cdx.json
+
+      # Keyless signing + SLSA provenance for every release file. The
+      # attestation records WHAT was built (digest), FROM WHAT (commit),
+      # BY WHAT (this workflow) — verifiable offline via `gh attestation`.
+      - name: Attest build provenance (sign)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'dist-release/*'
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-release/*
+          generate_release_notes: true
+          body: |
+            Artifacts are signed with GitHub artifact attestations (Sigstore).
+            Verify any file:
+            ```
+            gh attestation verify <file> --repo ${{ github.repository }}
+            ```
+            SBOM: `lumey-${{ github.ref_name }}.sbom.cdx.json` (CycloneDX).
+            See `docs/RELEASE_HARDENING.md` for the full verification guide.

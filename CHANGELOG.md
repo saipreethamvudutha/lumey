@@ -674,6 +674,27 @@ The control-and-audit layer is now complete end-to-end (docs:
   `20260704110000`. **1,385 backend tests** green (+20: keyring 8 · receipt/
   attestation 8 · policy versions 4).
 
+## Enterprise — supply-chain & release hardening (PR5)
+
+Procurement/security-review readiness (guide:
+[`docs/RELEASE_HARDENING.md`](docs/RELEASE_HARDENING.md)).
+
+- **CodeQL** — `security-extended` static analysis on every PR, push to main,
+  and weekly (new queries vs unchanged code). Findings gate PRs via the
+  Security tab.
+- **Dependabot** — weekly, grouped (prod minors/patches · dev · Actions), one
+  root npm entry on purpose (workspaces share the root lockfile); majors stay
+  human-reviewed.
+- **CODEOWNERS** — default owner on everything; auth/tenancy/keyring/sandbox/
+  CI surfaces listed explicitly so tightening later is a one-liner.
+- **Signed releases + provenance** — tag-triggered `release.yml` builds the
+  artifacts, pins a release SBOM, and signs everything with GitHub artifact
+  attestations (Sigstore, keyless — no key to leak; provenance binds digest →
+  commit → workflow). `provenance.yml` then re-verifies every published
+  release the way a customer would (`gh attestation verify`), so a broken
+  chain fails OUR CI first. SECURITY.md + README document the one-command
+  verification.
+
 ## Health (current)
 
 1385 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

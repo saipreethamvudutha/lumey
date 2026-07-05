@@ -1,0 +1,56 @@
+# PR5 (supply-chain hardening): provenance VERIFICATION.
+#
+# Signing/attestation happens in release.yml, in the same job that builds the
+# bytes — an attestation binds to the artifact digest, so it can't live
+# anywhere else. This workflow is the other half of the chain: after every
+# release is published, it downloads each published asset and runs the same
+# `gh attestation verify` a customer would. If any asset is unsigned, signed
+# by a different workflow, or was swapped after signing, this fails loudly —
+# a standing, self-auditing check that the provenance story actually holds.
+name: Provenance verification
+
+on:
+  release:
+    types: [published]
+  # Manual re-verification of any tag (e.g. during a security review).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to verify (e.g. v1.2.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify release attestations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          mkdir assets && cd assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
+          ls -la
+
+      - name: Verify every asset's attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fail=0
+          for f in assets/*; do
+            echo "── verifying: $f"
+            if gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"; then
+              echo "   ✓ verified"
+            else
+              echo "   ✗ FAILED verification"
+              fail=1
+            fi
+          done
+          exit $fail

@@ -178,7 +178,10 @@ in CI · HMAC-verified GitHub webhooks · GitHub App short-lived tokens · path-
 contained, shell-free sandboxed tool execution · least-privilege agent policies ·
 tamper-evident run receipts · immutable agent/human audit attribution. The agent
 visibility allowlist keeps agent work out of unauthorised views, server-side. CI
-gates every PR with gitleaks, `npm audit`, and a CycloneDX SBOM. The full model +
+gates every PR with gitleaks, CodeQL, `npm audit`, and a CycloneDX SBOM;
+Dependabot keeps dependencies fresh weekly. Version-tagged releases are signed
+with keyless Sigstore attestations and re-verified by CI — see
+[`docs/RELEASE_HARDENING.md`](docs/RELEASE_HARDENING.md). The full model +
 disclosure policy is in [`SECURITY.md`](SECURITY.md).
 
 Deploying? See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (Railway + Vercel) and the

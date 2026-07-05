@@ -1,0 +1,52 @@
+# PR5 (supply-chain hardening): static analysis with GitHub CodeQL.
+#
+# Scans the JavaScript/TypeScript across all workspaces (backend, frontend,
+# shared, sdk) for the CodeQL security suite (injection, path traversal,
+# prototype pollution, insecure crypto, …). Runs on every PR to main, on main
+# itself, and weekly — the schedule catches newly-published queries against
+# unchanged code. Findings land in the repository's Security → Code scanning
+# tab; a PR that introduces a new alert fails the check.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Mondays 06:23 UTC — off the :00 rush, weekly freshness for new queries.
+    - cron: '23 6 * * 1'
+
+# One run per ref; a new push supersedes the in-flight scan.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (JavaScript/TypeScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          # security-extended adds lower-severity + heuristic queries on top
+          # of the default suite — right for a platform that runs agents.
+          queries: security-extended
+
+      # JS/TS is scanned from source — no build step needed.
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'

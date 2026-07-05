@@ -87,10 +87,27 @@ Every pull request runs ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 | Gate | What it enforces |
 |---|---|
 | **gitleaks** | no secrets committed to history (fails the build) |
+| **CodeQL** (`security-extended`) | static security analysis on every PR + weekly against new queries ([codeql.yml](.github/workflows/codeql.yml)) |
 | **npm audit** (prod deps) | no high/critical vulnerability in production dependencies |
+| **Dependabot** | weekly grouped dependency updates for npm + GitHub Actions ([dependabot.yml](.github/dependabot.yml)) |
 | **CycloneDX SBOM** | a Software Bill of Materials is generated + published as an artifact |
+| **CODEOWNERS** | every path has a required reviewer; security surfaces listed explicitly |
 | **ESLint** (incl. `security`, `no-secrets`) | static-analysis lint |
 | **typecheck / unit / integration / build / Docker-parity** | correctness gates |
+
+## Release integrity (signing + provenance)
+
+Version-tagged releases are built, SBOM'd, and **signed with GitHub artifact
+attestations** (Sigstore, keyless — no signing key to leak) in
+[release.yml](.github/workflows/release.yml); every published release is then
+**re-verified by CI** the way a customer would
+([provenance.yml](.github/workflows/provenance.yml)). Verify any artifact:
+
+```bash
+gh attestation verify <file> --repo Exargen-AI/lumey
+```
+
+Full guide: [docs/RELEASE_HARDENING.md](docs/RELEASE_HARDENING.md).
 
 ## Hardening baseline
 
