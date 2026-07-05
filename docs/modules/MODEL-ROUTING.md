@@ -126,6 +126,56 @@ Verified live over real HTTP: a dead LOCAL endpoint + a reachable self-hosted mo
 → fallback **off** chose `qwen2.5-coder:14b` (LOCAL) blindly, fallback **on** chose
 `mixtral-8x7b` (SELF_HOSTED) after probing LOCAL unreachable.
 
-## Not yet built (Phase 5 remainder)
+## AI Gateway 2.0 (PR6) — routing policies, flight recorder, budgets
 
-Per-project / per-task-type routing policy (today routing is per-agent + default).
+The Phase 5 remainder, shipped. Routing stopped being an implementation detail
+and became a governed, explainable, billable surface:
+
+**Route policies** (`ModelRoutePolicy`, engine in
+`runtime/model/routingPolicy.ts`). Org-declared rules: match runs by
+`taskType` / `priority` / `projectId` / `agentId` / `labels` (risk & privacy
+tiers ride as labels — `risk:high`, `privacy:restricted`), send matches through
+`orderedTargets` (tiers, optionally pinning a model), honouring
+`fallbackRules.onUnreachable` (`next-target` probes and falls through; `stay`
+doesn't probe). First enabled policy (oldest first) wins; **no match = the
+pre-PR6 behaviour verbatim** (agent preference → sovereign-first default), so
+policy-free deployments see zero change. A policy whose targets are all
+unconfigured falls back to default routing rather than bricking its matches.
+
+**Explainability.** Every resolution — policy, agent-preference, default, or
+fallback — produces a `RouteDecisionRecord`: source, a human-readable reason
+("policy \"frontier-for-risky\" (labels=risk:high) → FRONTIER:gpt-4o-mini"),
+the candidates tried (`FRONTIER:unreachable`, `FRONTIER:budget-exceeded`, …),
+and the fallback edge when one happened. The pre-existing
+`LUMEY_MODEL_FALLBACK` walk now records its edge too.
+
+**Flight recorder** (`ModelRequestLog`, writes in `gatewayAudit.service`).
+Every inference the runtime makes lands one row: tier, model, outcome, the
+decision that sent it there, latency, tokens, and **estimated cost in USD
+micros** — 0 for sovereign tiers by construction (that IS the story), priced
+from the deployment's `LUMEY_MODEL_PRICING` table for frontier, and **null
+(never guessed)** for unpriced models. Writes are fire-and-forget and
+defensive; probes/embeddings/tests never touch the table.
+
+**Budgets** (`gatewayBudget.service`). `budgetRules` on a policy cap monthly
+(calendar-month UTC) frontier spend — org-wide and/or per-agent; the most
+restrictive enabled limit binds. Over-budget frontier requests **fall to the
+sovereign tier** with `budget-exceeded` recorded on the decision; a
+frontier-only deployment fails loudly instead. A broken budget read allows the
+request (spend is still recorded) — budget availability can't take the fleet
+down.
+
+**API + UI.** `GET/POST/PATCH/DELETE /gateway/route-policies` (writes
+SUPER_ADMIN, audited), `GET /gateway/requests` (the log, with decisions),
+`GET /gateway/summary` (per-tier/per-model spend, latency p50/p95, errors,
+fallbacks, daily cost series, live budget status). The Gateway page grew the
+**Spend & operations** rollup (7/30/90d, budget bar, daily-cost chart), the
+**Route policies** manager, and the **Recent model requests** log where every
+row expands into its route reason. The Observability KPI row gained **Est.
+cost** — the reference dashboard's Cost KPI, fed by real request rows.
+
+Verified live: a policy created via the API routed a matching request with the
+full explain trail; the flight recorder rolled 4 seeded inferences into
+per-tier spend (804 µUSD frontier / $0 local), the budget bar read "$0.0008 of
+$5.00", and a budget-exceeded fallback rendered as an amber `FRONTIER→LOCAL`
+chip with the reason on the expanded row.

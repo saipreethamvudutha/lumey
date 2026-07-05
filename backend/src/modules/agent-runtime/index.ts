@@ -9,6 +9,7 @@ import runRoutes from './agentRun.routes';
 import inboxRoutes from './inbox.routes';
 import modelRoutes from './models.routes';
 import fleetRoutes from './fleet.routes';
+import gatewayRoutes from './gateway.routes';
 import type { RunTransitionedEvent } from './events';
 import { isTerminal } from '../../lib/runLifecycle';
 import { issueRunReceipt } from '../../services/runReceipt.service';
@@ -23,6 +24,7 @@ export const agentRuntimeModule: ModuleManifest = {
     { path: '/api/v1', router: inboxRoutes },
     { path: '/api/v1', router: modelRoutes },
     { path: '/api/v1', router: fleetRoutes },
+    { path: '/api/v1', router: gatewayRoutes },
   ],
   init: (ctx) => {
     // Governance: issue/refresh the run receipt whenever a run comes to rest —

@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import { authenticate } from '../../middleware/authenticate';
+import { authorize } from '../../middleware/authorize';
+import { requireRoles } from '../../middleware/requireRoles';
+import { validate } from '../../middleware/validate';
+import { createRoutePolicySchema, updateRoutePolicySchema, gatewayWindowSchema } from '../../validators/gateway.schema';
+import * as handler from './gateway.handler';
+
+const router = Router();
+
+// Reads follow the models/fleet convention (portfolio-level operations view);
+// writes are SUPER_ADMIN — routing is a cost + sovereignty control.
+router.get('/gateway/route-policies', authenticate, authorize('analytics.view_portfolio'), handler.listRoutePoliciesHandler);
+router.post('/gateway/route-policies', authenticate, requireRoles('SUPER_ADMIN'), validate(createRoutePolicySchema), handler.createRoutePolicyHandler);
+router.patch('/gateway/route-policies/:id', authenticate, requireRoles('SUPER_ADMIN'), validate(updateRoutePolicySchema), handler.updateRoutePolicyHandler);
+router.delete('/gateway/route-policies/:id', authenticate, requireRoles('SUPER_ADMIN'), handler.deleteRoutePolicyHandler);
+
+router.get('/gateway/requests', authenticate, authorize('analytics.view_portfolio'), validate(gatewayWindowSchema), handler.listGatewayRequestsHandler);
+router.get('/gateway/summary', authenticate, authorize('analytics.view_portfolio'), validate(gatewayWindowSchema), handler.gatewaySummaryHandler);
+
+export default router;

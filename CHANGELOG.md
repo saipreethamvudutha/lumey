@@ -695,7 +695,39 @@ Procurement/security-review readiness (guide:
   chain fails OUR CI first. SECURITY.md + README document the one-command
   verification.
 
+## Enterprise — AI Gateway 2.0 (PR6)
+
+Routing became a governed, explainable, billable product surface (docs:
+[`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md)).
+
+- **Route policies** — `ModelRoutePolicy` (org-scoped): match runs by task
+  type / priority / project / agent / labels (risk & privacy tiers ride as
+  labels), send them through ordered tier targets with per-target model pins
+  and probe-or-stay fallback rules. First match wins; no match = pre-PR6
+  behaviour verbatim. Engine: `runtime/model/routingPolicy.ts`.
+- **Explainable decisions** — EVERY model request carries a decision record
+  (source, human-readable reason, candidates tried, fallback edge) — including
+  the legacy env-fallback walk, which now records why it fell.
+- **Flight recorder** — `ModelRequestLog`: one row per inference (tier, model,
+  outcome, decision, latency, tokens, **estimated cost in USD micros** —
+  sovereign tiers $0 by construction, frontier priced from the deployment's
+  `LUMEY_MODEL_PRICING` table, unpriced = null, never guessed). Fire-and-forget
+  defensive writes; probes/tests never touch it.
+- **Budgets** — monthly frontier ceilings (org + per-agent, most restrictive
+  binds) on policy `budgetRules`; over-budget requests FALL TO THE SOVEREIGN
+  TIER with `budget-exceeded` recorded (frontier-only deployments fail loudly);
+  a broken budget read allows + logs (never bricks the fleet).
+- **API + UI** — `/gateway/route-policies` CRUD (SUPER_ADMIN, audited),
+  `/gateway/requests`, `/gateway/summary` (spend/latency/error/fallback rollup
+  + daily-cost series + live budget). Gateway page: Spend & operations band
+  (7/30/90d, budget bar, cost chart), Route policies manager, request log with
+  expandable route reasons. Observability KPI row gained **Est. cost** — the
+  reference dashboard's Cost KPI, now fed by real data.
+- Verified live end-to-end (policy → routed decision → flight-recorder rows →
+  rollup → page). Migration `20260705010000`. **1,423 backend tests** green
+  (+38: pricing 6 · client audit 2 · routing 19 · budget 7 · audit reads 4).
+
 ## Health (current)
 
-1385 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

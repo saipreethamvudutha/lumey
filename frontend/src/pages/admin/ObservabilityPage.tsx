@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Gauge, CheckCircle2, Timer, Hourglass, Coins, ShieldQuestion, Cpu, ArrowRight, Activity as ActivityIcon } from 'lucide-react';
+import { Gauge, CheckCircle2, Timer, Hourglass, Coins, ShieldQuestion, Cpu, ArrowRight, Activity as ActivityIcon, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useObservabilitySummary } from '@/hooks/useObservability';
+import { useGatewaySummary } from '@/hooks/useGateway';
+import { fmtUsdMicros } from '@/api/gateway';
 import { useFleetActivity } from '@/hooks/useFleet';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { cn } from '@/lib/cn';
@@ -17,6 +19,7 @@ const WINDOWS = [7, 14, 30] as const;
 export function ObservabilityPage() {
   const [days, setDays] = useState<(typeof WINDOWS)[number]>(7);
   const { data: s, isLoading } = useObservabilitySummary(days);
+  const { data: gateway } = useGatewaySummary(days);
   const { data: activity } = useFleetActivity(14);
 
   return (
@@ -47,7 +50,7 @@ export function ObservabilityPage() {
       </p>
 
       {/* ── KPI row ── */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Kpi icon={<ActivityIcon size={13} />} label="Total runs" value={s ? String(s.runs.total) : '—'} sub={s ? `${s.runs.active} active` : undefined} loading={isLoading} />
         <Kpi
           icon={<CheckCircle2 size={13} />}
@@ -60,6 +63,19 @@ export function ObservabilityPage() {
         <Kpi icon={<Timer size={13} />} label="Median duration" value={fmtSeconds(s?.duration.medianSeconds)} sub={`p95 ${fmtSeconds(s?.duration.p95Seconds)}`} loading={isLoading} />
         <Kpi icon={<Hourglass size={13} />} label="Queue wait" value={fmtSeconds(s?.queueWait.medianSeconds)} sub={`p95 ${fmtSeconds(s?.queueWait.p95Seconds)}`} loading={isLoading} />
         <Kpi icon={<Coins size={13} />} label="Tokens" value={s ? compact(s.tokens.total) : '—'} sub={s ? `${compact(s.tokens.input)} in · ${compact(s.tokens.output)} out` : undefined} loading={isLoading} />
+        {/* Cost (PR6): estimated spend from the gateway flight recorder —
+            sovereign tiers are $0 by construction, so this is the frontier bill. */}
+        <Kpi
+          icon={<Wallet size={13} />}
+          label="Est. cost"
+          value={gateway ? fmtUsdMicros(gateway.total.costUsdMicros) : '—'}
+          sub={gateway
+            ? gateway.total.unpricedRequests > 0
+              ? `${gateway.total.unpricedRequests} unpriced req`
+              : `${gateway.total.requests} requests`
+            : undefined}
+          loading={isLoading}
+        />
       </div>
 
       {/* ── HITL backlog callout ── */}

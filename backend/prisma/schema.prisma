@@ -1640,6 +1640,8 @@ model Organization {
   agentRuns       AgentRun[]
   entitlements    OrganizationEntitlement[]
   idps            IdentityProvider[]
+  routePolicies   ModelRoutePolicy[]
+  modelRequests   ModelRequestLog[]
 
   @@map("organizations")
 }
@@ -1778,4 +1780,60 @@ model ReceiptAttestation {
 
   @@index([runReceiptId])
   @@map("receipt_attestations")
+}
+
+// ─── AI GATEWAY 2.0 (PR6) ────────────────────────────────────────────────────
+
+// An org's routing policy: WHICH runs (matchRules) go to WHICH model tiers
+// (orderedTargets), what happens when a target is down or over budget
+// (fallbackRules), and the spend ceilings (budgetRules). All four are JSON —
+// the shapes are owned + validated by routingPolicy.ts / gatewayBudget.service
+// so policy vocabulary can grow without migrations.
+model ModelRoutePolicy {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  enabled        Boolean  @default(true)
+  // e.g. { taskType?, projectId?, riskTier?, privacyTier?, agentId? } — all optional, AND-ed
+  matchRules     Json
+  // e.g. [{ kind: "LOCAL" }, { kind: "FRONTIER", model?: "..." }] — tried in order
+  orderedTargets Json
+  // e.g. { onUnreachable: "next-target" | "fail", onBudgetExceeded: "sovereign-only" | "fail" }
+  fallbackRules  Json
+  // e.g. { monthlyUsdMicros?: number, perAgentMonthlyUsdMicros?: number }
+  budgetRules    Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, enabled])
+  @@map("model_route_policies")
+}
+
+// One row per model inference — the gateway's flight recorder. Powers the
+// spend/latency/failure charts, the Cost KPI, budget accounting, and route
+// explainability ("why did this request go to FRONTIER?"). estimatedCost is
+// USD micros (1e-6 USD) so integer math never loses cents; null = unknown
+// pricing (never guessed). Writes are fire-and-forget: the gateway must never
+// fail a run because its own audit write failed.
+model ModelRequestLog {
+  id                     String   @id @default(uuid())
+  organizationId         String
+  runId                  String?
+  providerKind           String // LOCAL | SELF_HOSTED | FRONTIER
+  model                  String
+  outcome                String // ok | error
+  routeDecision          Json // the explain trail from routingPolicy.ts
+  latencyMs              Int?
+  inputTokens            Int?
+  outputTokens           Int?
+  estimatedCostUsdMicros Int?
+  createdAt              DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([runId])
+  @@map("model_request_logs")
 }

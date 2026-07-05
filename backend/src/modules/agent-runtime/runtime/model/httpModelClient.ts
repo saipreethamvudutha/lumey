@@ -15,6 +15,8 @@
  */
 import { recordModelRequest } from '../../../../observability/metrics';
 import { withSpan } from '../../../../observability/tracing';
+import { logModelRequest, type RouteDecisionRecord } from '../../../../services/gatewayAudit.service';
+import { estimateCostUsdMicros } from './modelPricing';
 import {
   ModelAuthError,
   ModelProtocolError,
@@ -59,6 +61,19 @@ export interface HttpModelClientConfig {
    * observability label only (PR3); no behavioral effect.
    */
   providerKind?: string;
+  /**
+   * Gateway flight-recorder context (PR6). When present, every completion is
+   * logged to ModelRequestLog with the route decision that built this client.
+   * Absent for probes/embeddings/tests — those never touch the database.
+   */
+  routeContext?: ModelRouteContext;
+}
+
+/** Who this client is serving + why routing chose this tier (PR6). */
+export interface ModelRouteContext {
+  organizationId: string;
+  runId?: string | null;
+  decision: RouteDecisionRecord;
 }
 
 const DEFAULTS = { timeoutMs: 60_000, maxRetries: 2, retryBaseMs: 250 } as const;
@@ -176,11 +191,35 @@ export class HttpModelClient implements ModelClient {
           inputTokens: out.usage.promptTokens,
           outputTokens: out.usage.completionTokens,
         });
+        this.audit('ok', Date.now() - startedAt, out.usage.promptTokens, out.usage.completionTokens);
         return out;
       } catch (err) {
         recordModelRequest({ providerKind: kind, outcome: 'error', durationSeconds: (Date.now() - startedAt) / 1000 });
+        this.audit('error', Date.now() - startedAt);
         throw err;
       }
+    });
+  }
+
+  /** Gateway flight recorder (PR6): fire-and-forget, only when a run context
+   *  was attached — probes/embeddings/tests never touch the database. */
+  private audit(outcome: 'ok' | 'error', latencyMs: number, inputTokens?: number, outputTokens?: number): void {
+    const ctx = this.cfg.routeContext;
+    if (!ctx) return;
+    logModelRequest({
+      organizationId: ctx.organizationId,
+      runId: ctx.runId,
+      providerKind: this.cfg.providerKind ?? 'unknown',
+      model: this.model,
+      outcome,
+      routeDecision: ctx.decision,
+      latencyMs,
+      inputTokens: inputTokens ?? null,
+      outputTokens: outputTokens ?? null,
+      estimatedCostUsdMicros:
+        inputTokens != null && outputTokens != null
+          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens)
+          : null,
     });
   }
 

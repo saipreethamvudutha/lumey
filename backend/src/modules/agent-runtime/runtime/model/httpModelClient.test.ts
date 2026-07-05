@@ -220,3 +220,54 @@ describe('HttpModelClient construction', () => {
     expect(() => new HttpModelClient({ baseUrl: 'x', model: '', fetchImpl: queueFetch([]) })).toThrow(/model/);
   });
 });
+
+// ─── Gateway flight recorder (PR6) ───────────────────────────────────────────
+
+describe('gateway audit (routeContext)', () => {
+  const OK_PAYLOAD = {
+    choices: [{ message: { content: 'hi' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+  };
+  const DECISION = { source: 'default', reason: 'first configured tier' };
+
+  it('logs a request row when routeContext is attached', async () => {
+    const audit = await import('../../../../services/gatewayAudit.service');
+    const spy = vi.spyOn(audit, 'logModelRequest').mockImplementation(() => {});
+    const client = new HttpModelClient({
+      baseUrl: 'http://x', model: 'm', providerKind: 'LOCAL',
+      routeContext: { organizationId: 'org1', runId: 'r1', decision: DECISION },
+      fetchImpl: vi.fn(async () => fakeJson(OK_PAYLOAD)),
+    });
+    await client.complete({ messages: [{ role: 'user', content: 'q' }] } as CompletionRequest);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: 'org1', runId: 'r1', providerKind: 'LOCAL', model: 'm',
+      outcome: 'ok', routeDecision: DECISION,
+      inputTokens: 10, outputTokens: 5,
+      estimatedCostUsdMicros: 0, // LOCAL = sovereign = zero marginal cost
+      latencyMs: expect.any(Number),
+    }));
+    spy.mockRestore();
+  });
+
+  it('logs errors too, and never logs without routeContext', async () => {
+    const audit = await import('../../../../services/gatewayAudit.service');
+    const spy = vi.spyOn(audit, 'logModelRequest').mockImplementation(() => {});
+
+    const failing = new HttpModelClient({
+      baseUrl: 'http://x', model: 'm', providerKind: 'FRONTIER', maxRetries: 0,
+      routeContext: { organizationId: 'org1', decision: DECISION },
+      fetchImpl: vi.fn(async () => fakeJson({ error: 'down' }, 500)),
+    });
+    await expect(failing.complete({ messages: [] } as unknown as CompletionRequest)).rejects.toThrow();
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'error', estimatedCostUsdMicros: null }));
+
+    spy.mockClear();
+    const contextless = new HttpModelClient({
+      baseUrl: 'http://x', model: 'm', providerKind: 'LOCAL',
+      fetchImpl: vi.fn(async () => fakeJson(OK_PAYLOAD)),
+    });
+    await contextless.complete({ messages: [{ role: 'user', content: 'q' }] } as CompletionRequest);
+    expect(spy).not.toHaveBeenCalled(); // probes/tests never touch the DB
+    spy.mockRestore();
+  });
+});

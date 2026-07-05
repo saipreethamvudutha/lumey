@@ -10,10 +10,11 @@
  *   - Frontier: a hosted gateway over HTTPS. An API key is mandatory — we fail
  *     loudly rather than send an unauthenticated request that 401s mid-run.
  */
-import { HttpModelClient, type HttpModelClientConfig } from './httpModelClient';
+import { HttpModelClient, type HttpModelClientConfig, type ModelRouteContext } from './httpModelClient';
 import type { ModelClient } from './types';
 import { listModelProviders, selectProvider, type ModelProvider } from './modelProviders';
 import { probeProviderCached } from './modelHealth';
+import { resolveRoute, type RouteRequestContext } from './routingPolicy';
 import { logger } from '../../../../lib/logger';
 
 const DEFAULT_LOCAL_BASE_URL = 'http://localhost:11434/v1'; // Ollama's OpenAI-compatible endpoint
@@ -56,31 +57,44 @@ function timeoutFromEnv(env: NodeJS.ProcessEnv, fallbackMs: number): number {
   return Number.isFinite(v) && v > 0 ? v : fallbackMs;
 }
 
-/** Build the concrete client for a chosen provider (reads its secrets from env). */
-function buildClientForProvider(provider: ModelProvider, env: NodeJS.ProcessEnv): ModelClient {
-  const model = provider.model;
-  if (!model) throw new Error(`native runtime: provider ${provider.id} has no model configured`);
-  switch (provider.kind) {
+/**
+ * Build the concrete client for a tier + model (reads the tier's secrets from
+ * env). `routeContext`, when present, turns on the gateway flight recorder for
+ * every completion the client makes (PR6).
+ */
+export function buildClientForTarget(
+  kind: ModelProvider['kind'],
+  model: string | null,
+  env: NodeJS.ProcessEnv,
+  routeContext?: ModelRouteContext,
+): ModelClient {
+  if (!model) throw new Error(`native runtime: provider ${kind} has no model configured`);
+  switch (kind) {
     case 'FRONTIER': {
       const baseUrl = env.LUMEY_FRONTIER_URL;
       const apiKey = env.LUMEY_FRONTIER_API_KEY;
       if (!baseUrl || !apiKey) throw new Error('native runtime: frontier model not fully configured (LUMEY_FRONTIER_URL, LUMEY_FRONTIER_API_KEY)');
       // Frontier APIs are fast but a cold/long generation still warrants headroom.
-      return createFrontierModelClient({ baseUrl, model, apiKey, timeoutMs: timeoutFromEnv(env, 120_000) });
+      return new HttpModelClient({ providerKind: 'FRONTIER', baseUrl, model, apiKey, timeoutMs: timeoutFromEnv(env, 120_000), routeContext });
     }
     case 'SELF_HOSTED': {
       const baseUrl = env.LUMEY_SELFHOSTED_URL;
       if (!baseUrl) throw new Error('native runtime: self-hosted model not configured (LUMEY_SELFHOSTED_URL)');
       // OpenAI-compatible; optional bearer key. Self-hosted GPUs are quicker than
       // a laptop but slower than frontier — a middle-ground deadline.
-      return new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000) });
+      return new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000), routeContext });
     }
     default: {
       // Local models on consumer hardware are slow — a cold load alone can take
       // ~30s, and an agentic generation longer — so default to a generous deadline.
-      return createLocalModelClient({ model, baseUrl: env.LUMEY_LOCAL_MODEL_URL, timeoutMs: timeoutFromEnv(env, 300_000) });
+      return new HttpModelClient({ providerKind: 'LOCAL', model, baseUrl: env.LUMEY_LOCAL_MODEL_URL ?? DEFAULT_LOCAL_BASE_URL, timeoutMs: timeoutFromEnv(env, 300_000), routeContext });
     }
   }
+}
+
+/** Build the concrete client for a chosen provider (reads its secrets from env). */
+function buildClientForProvider(provider: ModelProvider, env: NodeJS.ProcessEnv): ModelClient {
+  return buildClientForTarget(provider.kind, provider.model, env);
 }
 
 /**
@@ -156,4 +170,23 @@ export async function modelClientForContextWithFallback(
   // Nothing reachable — use the primary so the run surfaces a clear model error.
   logger.warn({ primary: primary.kind }, '[model-router] no tier reachable — using the primary anyway');
   return buildClientForProvider(primary, env);
+}
+
+/**
+ * Gateway 2.0 entry point (PR6): resolve the route through the org's
+ * ModelRoutePolicy rules (falling back to the pre-PR6 selection when none
+ * match), then build the client with the flight-recorder context attached —
+ * every completion this client makes lands in ModelRequestLog with the
+ * explainable decision that sent it there.
+ */
+export async function routedModelClientForRun(
+  ctx: RouteRequestContext,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ModelClient> {
+  const route = await resolveRoute(ctx, env);
+  // No org (context read failed) → no flight recorder; never write bogus rows.
+  const routeContext = ctx.organizationId
+    ? { organizationId: ctx.organizationId, runId: ctx.runId, decision: route.decision }
+    : undefined;
+  return buildClientForTarget(route.kind, route.model, env, routeContext);
 }

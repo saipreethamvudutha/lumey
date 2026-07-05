@@ -1,7 +1,14 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Waypoints, ShieldCheck, Cpu, Server, Cloud, Coins, Gauge, Lock, ArrowRight, RefreshCw } from 'lucide-react';
+import { Waypoints, ShieldCheck, Cpu, Server, Cloud, Coins, Gauge, Lock, ArrowRight, RefreshCw, Route, ReceiptText, Wallet, Plus, Trash2, ChevronDown, ChevronRight as ChevronRightIcon } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer } from 'recharts';
 import { listModelProviders, checkProvider, type ModelProvider, type ModelProviderKind, type ProviderHealth } from '@/api/models';
+import { fmtUsdMicros, type RoutePolicy, type GatewayRequestRow } from '@/api/gateway';
+import { useGatewaySummary, useGatewayRequests, useRoutePolicies, useCreateRoutePolicy, useUpdateRoutePolicy, useDeleteRoutePolicy } from '@/hooks/useGateway';
 import { useFleetOverview } from '@/hooks/useFleet';
+import { useAuthStore } from '@/stores/authStore';
+import { Button, useConfirm } from '@/components/ui';
+import { formatRelative } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 
 /**
@@ -88,9 +95,311 @@ export function GatewayPage() {
           : ORDER.map((kind) => <TierCard key={kind} kind={kind} provider={byKind.get(kind)} />)}
       </div>
 
+      {/* ── Gateway 2.0 (PR6): spend + latency + budget, the flight recorder,
+             and the org's routing policies ── */}
+      <GatewayOps />
+      <RoutePoliciesSection />
+      <RequestLog />
+
       {/* ── Live routing mix ── */}
       <RoutingMix byModel={fleet?.byModel ?? []} />
     </div>
+  );
+}
+
+// ─── Operations rollup: spend, latency, fallbacks, budget (PR6) ──────────────
+
+function GatewayOps() {
+  const [days, setDays] = useState(30);
+  const { data: s, isLoading } = useGatewaySummary(days);
+  const budget = s?.budget;
+  const budgetPct = budget?.orgLimitUsdMicros
+    ? Math.min(100, Math.round((budget.orgSpendUsdMicros / budget.orgLimitUsdMicros) * 100))
+    : null;
+
+  return (
+    <section className="mb-5 rounded-xl border border-line bg-surface p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-content-muted">
+          <Wallet size={13} className="text-accent" /> Spend & operations
+        </h2>
+        <div className="flex gap-1">
+          {[7, 30, 90].map((d) => (
+            <button key={d} onClick={() => setDays(d)} className={cn(
+              'rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors',
+              d === days ? 'bg-accent text-white' : 'bg-surface-muted text-content-secondary hover:text-content',
+            )}>{d}d</button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading || !s ? (
+        <div className="h-40 animate-pulse rounded-lg bg-surface-muted" />
+      ) : (
+        <>
+          <div className="mb-3 grid gap-2 sm:grid-cols-4">
+            <OpsStat label="Requests" value={s.total.requests.toLocaleString()} sub={`${s.total.errors} errors`} />
+            <OpsStat
+              label="Estimated spend"
+              value={fmtUsdMicros(s.total.costUsdMicros)}
+              sub={s.total.unpricedRequests > 0 ? `${s.total.unpricedRequests} unpriced` : 'sovereign = $0'}
+            />
+            <OpsStat label="Latency p50 / p95" value={`${s.total.latencyP50Ms ?? '—'} / ${s.total.latencyP95Ms ?? '—'} ms`} sub={`${s.total.fallbacks} fallbacks`} />
+            <OpsStat
+              label="Frontier budget"
+              value={budget?.orgLimitUsdMicros != null ? `${budgetPct}% used` : 'No ceiling'}
+              sub={budget?.orgLimitUsdMicros != null
+                ? `${fmtUsdMicros(budget.orgSpendUsdMicros)} of ${fmtUsdMicros(budget.orgLimitUsdMicros)}`
+                : 'set one on a route policy'}
+              tone={budget && !budget.allowed ? 'bad' : budgetPct != null && budgetPct >= 80 ? 'warn' : undefined}
+            />
+          </div>
+
+          {budgetPct != null && (
+            <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted" title={`Month-to-date frontier spend vs ceiling`}>
+              <div className={cn('h-full rounded-full', budgetPct >= 100 ? 'bg-rose-500' : budgetPct >= 80 ? 'bg-amber-500' : 'bg-accent')} style={{ width: `${budgetPct}%` }} />
+            </div>
+          )}
+
+          {s.dailyCost.length > 1 && (
+            <div className="h-36">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={s.dailyCost.map((d) => ({ ...d, usd: d.usdMicros / 1_000_000 }))} margin={{ top: 4, right: 4, bottom: 0, left: -18 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 9.5, fill: 'var(--color-content-muted)' }} tickFormatter={(d: string) => d.slice(5)} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 9.5, fill: 'var(--color-content-muted)' }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `$${v}`} />
+                  <ChartTooltip
+                    contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-line)', borderRadius: 8, fontSize: 11 }}
+                    formatter={(value: number) => [`$${Number(value).toFixed(4)}`, 'est. spend']}
+                  />
+                  <Area type="monotone" dataKey="usd" stroke="#2563eb" fill="#2563eb22" strokeWidth={1.5} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function OpsStat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'warn' | 'bad' }) {
+  return (
+    <div className="rounded-lg border border-line bg-surface-muted/40 px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-content-muted">{label}</p>
+      <p className={cn('mt-0.5 text-[15px] font-semibold tabular-nums',
+        tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : 'text-content')}>{value}</p>
+      {sub && <p className="text-[10px] text-content-muted">{sub}</p>}
+    </div>
+  );
+}
+
+// ─── Route policies: who goes where, in evaluation order (PR6) ───────────────
+
+const TIER_OPTIONS: ModelProviderKind[] = ['LOCAL', 'SELF_HOSTED', 'FRONTIER'];
+
+function RoutePoliciesSection() {
+  const { user } = useAuthStore();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const { data: policies, isLoading } = useRoutePolicies();
+  const update = useUpdateRoutePolicy();
+  const del = useDeleteRoutePolicy();
+  const confirm = useConfirm();
+  const [creating, setCreating] = useState(false);
+
+  const remove = async (p: RoutePolicy) => {
+    if (await confirm({
+      title: `Delete policy "${p.name}"?`,
+      body: 'Requests it matched fall back to the next policy, or to sovereign-first default routing. Past requests keep their recorded decisions.',
+      confirmLabel: 'Delete policy', cancelLabel: 'Keep it', tone: 'danger',
+    })) del.mutate(p.id);
+  };
+
+  return (
+    <section className="mb-5 rounded-xl border border-line bg-surface p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-content-muted">
+          <Route size={13} className="text-accent" /> Route policies
+        </h2>
+        {isSuperAdmin && (
+          <Button size="xs" variant="secondary" leadingIcon={<Plus size={12} />} onClick={() => setCreating((v) => !v)}>
+            {creating ? 'Close' : 'New policy'}
+          </Button>
+        )}
+      </div>
+      <p className="mb-3 text-[11.5px] text-content-secondary">
+        Declarative routing: match runs by task type, priority, project, agent, or labels
+        (<span className="font-mono text-[10.5px]">risk:high</span>, <span className="font-mono text-[10.5px]">privacy:restricted</span>)
+        and send them through an ordered list of tiers. First match wins; no match = sovereign-first default.
+        Budgets on a policy cap monthly frontier spend — over-budget requests fall back to local.
+      </p>
+
+      {creating && <PolicyForm onDone={() => setCreating(false)} />}
+
+      {isLoading ? (
+        <div className="h-16 animate-pulse rounded-lg bg-surface-muted" />
+      ) : !policies?.length ? (
+        !creating && (
+          <p className="rounded-lg border border-dashed border-line py-6 text-center text-[12px] text-content-muted">
+            No route policies — every run uses sovereign-first default routing.
+          </p>
+        )
+      ) : (
+        <ul className="divide-y divide-line">
+          {policies.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[11.5px]">
+              <span className={cn('font-semibold', p.enabled ? 'text-content' : 'text-content-muted line-through')}>{p.name}</span>
+              <span className="text-content-muted">{describeMatch(p.matchRules)}</span>
+              <span className="font-mono text-[10.5px] text-content-secondary">
+                {p.orderedTargets.map((t) => t.model ? `${t.kind}:${t.model}` : t.kind).join(' → ')}
+              </span>
+              {p.budgetRules.monthlyUsdMicros != null && (
+                <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+                  ≤{fmtUsdMicros(p.budgetRules.monthlyUsdMicros)}/mo
+                </span>
+              )}
+              {isSuperAdmin && (
+                <span className="ml-auto flex items-center gap-1.5">
+                  <Button size="xs" variant="secondary" loading={update.isPending}
+                    onClick={() => update.mutate({ id: p.id, input: { enabled: !p.enabled } })}>
+                    {p.enabled ? 'Disable' : 'Enable'}
+                  </Button>
+                  <button onClick={() => void remove(p)} className="rounded p-1 text-content-muted transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10" aria-label={`Delete ${p.name}`}>
+                    <Trash2 size={13} />
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function describeMatch(rules: RoutePolicy['matchRules']): string {
+  const parts: string[] = [];
+  if (rules.taskType) parts.push(rules.taskType);
+  if (rules.priority) parts.push(rules.priority);
+  if (rules.labels?.length) parts.push(rules.labels.join(', '));
+  if (rules.agentId) parts.push('one agent');
+  if (rules.projectId) parts.push('one project');
+  return parts.length ? `for ${parts.join(' · ')}` : 'for all runs';
+}
+
+function PolicyForm({ onDone }: { onDone: () => void }) {
+  const create = useCreateRoutePolicy();
+  const [form, setForm] = useState({ name: '', taskType: '', labels: '', targets: 'LOCAL', budgetUsd: '' });
+  const [err, setErr] = useState('');
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr('');
+    try {
+      const targets = form.targets.split(',').map((t) => t.trim()).filter(Boolean).map((raw) => {
+        const [kind, model] = raw.split(':');
+        return { kind: kind.toUpperCase() as ModelProviderKind, ...(model ? { model } : {}) };
+      });
+      await create.mutateAsync({
+        name: form.name,
+        matchRules: {
+          ...(form.taskType ? { taskType: form.taskType } : {}),
+          ...(form.labels.trim() ? { labels: form.labels.split(',').map((l) => l.trim()).filter(Boolean) } : {}),
+        },
+        orderedTargets: targets,
+        ...(form.budgetUsd ? { budgetRules: { monthlyUsdMicros: Math.round(Number(form.budgetUsd) * 1_000_000) } } : {}),
+      });
+      onDone();
+    } catch (e2: any) {
+      setErr(e2.response?.data?.error?.message || 'Could not create the policy');
+    }
+  };
+
+  const field = 'w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12.5px] text-content placeholder:text-content-muted focus:border-accent focus:outline-none';
+
+  return (
+    <form onSubmit={submit} className="mb-3 space-y-2 rounded-lg border border-accent/30 bg-accent-soft/40 p-3">
+      {err && <p className="text-[11.5px] text-rose-600 dark:text-rose-400">{err}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input className={field} placeholder="Name (e.g. frontier for risky bugs)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        <select className={field} value={form.taskType} onChange={(e) => setForm({ ...form, taskType: e.target.value })}>
+          <option value="">Any task type</option>
+          {['FEATURE', 'BUG', 'CHORE', 'SPIKE'].map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <input className={field} placeholder="Labels (risk:high, …)" value={form.labels} onChange={(e) => setForm({ ...form, labels: e.target.value })} />
+        <input className={field} placeholder="Targets: FRONTIER, LOCAL" value={form.targets} onChange={(e) => setForm({ ...form, targets: e.target.value })} required />
+        <input className={field} type="number" min="0" step="0.01" placeholder="Monthly frontier budget $" value={form.budgetUsd} onChange={(e) => setForm({ ...form, budgetUsd: e.target.value })} />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] leading-snug text-content-secondary">
+          Targets are tried in order (e.g. <span className="font-mono">FRONTIER:gpt-4o-mini, LOCAL</span>). Valid tiers: {TIER_OPTIONS.join(', ')}.
+        </p>
+        <Button type="submit" size="xs" loading={create.isPending}>Create</Button>
+      </div>
+    </form>
+  );
+}
+
+// ─── Request log: the flight recorder, with the decision behind each row ─────
+
+function RequestLog() {
+  const { data: rows, isLoading } = useGatewayRequests(7, 25);
+  const [open, setOpen] = useState<string | null>(null);
+
+  return (
+    <section className="mb-5 rounded-xl border border-line bg-surface p-4">
+      <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-content-muted">
+        <ReceiptText size={13} className="text-accent" /> Recent model requests
+      </h2>
+      {isLoading ? (
+        <div className="h-16 animate-pulse rounded-lg bg-surface-muted" />
+      ) : !rows?.length ? (
+        <p className="rounded-lg border border-dashed border-line py-6 text-center text-[12px] text-content-muted">
+          No requests recorded yet — dispatch an agent run and its inferences appear here with their route reasons.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => <RequestRow key={r.id} row={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RequestRow({ row, open, onToggle }: { row: GatewayRequestRow; open: boolean; onToggle: () => void }) {
+  const d = row.routeDecision;
+  return (
+    <li className="py-1.5">
+      <button onClick={onToggle} className="flex w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 text-left text-[11.5px]">
+        {open ? <ChevronDown size={12} className="shrink-0 text-content-muted" /> : <ChevronRightIcon size={12} className="shrink-0 text-content-muted" />}
+        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', row.outcome === 'ok' ? 'bg-emerald-500' : 'bg-rose-500')} />
+        <span className="font-mono text-content">{row.model}</span>
+        <span className="rounded bg-surface-muted px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-content-secondary">{row.providerKind}</span>
+        {d.fallback && (
+          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
+            title={`Fell back from ${d.fallback.from}: ${d.fallback.reason}`}>
+            fallback {d.fallback.from}→{d.fallback.to}
+          </span>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2.5 tabular-nums text-content-muted">
+          {row.latencyMs != null && <span>{row.latencyMs}ms</span>}
+          {row.inputTokens != null && <span>{(row.inputTokens + (row.outputTokens ?? 0)).toLocaleString()} tok</span>}
+          <span>{fmtUsdMicros(row.estimatedCostUsdMicros)}</span>
+          <span>{formatRelative(row.createdAt)}</span>
+        </span>
+      </button>
+      {open && (
+        <div className="ml-6 mt-1 rounded-md bg-surface-muted/60 px-2.5 py-1.5 text-[11px] text-content-secondary">
+          <span className="mr-1.5 rounded bg-accent-soft px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent">{d.source}</span>
+          {d.reason}
+          {d.candidatesTried && d.candidatesTried.length > 0 && (
+            <span className="text-content-muted"> · tried: {d.candidatesTried.join(', ')}</span>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 

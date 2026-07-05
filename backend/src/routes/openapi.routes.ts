@@ -7,6 +7,7 @@ import '../openapi/agent.paths';
 import '../openapi/organization.paths';
 import '../openapi/sso.paths';
 import '../openapi/observability.paths';
+import '../openapi/gateway.paths';
 
 /**
  * 2026-05-23 — OpenAPI spec serving routes.

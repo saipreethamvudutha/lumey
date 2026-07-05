@@ -1,0 +1,336 @@
+/**
+ * Routing policy engine (PR6) — org-declared rules for WHICH runs use WHICH
+ * model tiers, with an explain trail on every decision.
+ *
+ * A `ModelRoutePolicy` row says: for runs matching `matchRules`, try
+ * `orderedTargets` in order, honouring `fallbackRules`. The FIRST enabled
+ * policy (oldest first — deterministic, no hidden priority field yet) whose
+ * rules all match wins. No match → the pre-PR6 behaviour verbatim (agent's
+ * preferred model, else the sovereign-first default), so deployments without
+ * policies see zero change.
+ *
+ * Rule vocabulary (all optional, AND-ed):
+ *   taskType  — FEATURE | BUG | CHORE | SPIKE
+ *   priority  — P0..P3
+ *   projectId — scope a policy to one project
+ *   agentId   — scope to one agent
+ *   labels    — array; matches when the task carries ANY of them. Risk and
+ *               privacy tiers ride here by convention ("risk:high",
+ *               "privacy:restricted") — no schema change needed to adopt them.
+ *
+ * Target shape: { kind: LOCAL|SELF_HOSTED|FRONTIER, model?: string } — tried
+ * in order; unconfigured tiers are skipped (recorded in the trail); when
+ * fallback probing is on (fallbackRules.onUnreachable !== 'stay'), unreachable
+ * tiers fall through to the next target with the reason recorded.
+ *
+ * EVERY decision — policy-routed or not — returns a `RouteDecisionRecord`
+ * that the flight recorder (ModelRequestLog) persists: source, human-readable
+ * reason, candidates tried, and the fallback edge if one happened.
+ */
+import prisma from '../../../../config/database';
+import { logger } from '../../../../lib/logger';
+import type { RouteDecisionRecord } from '../../../../services/gatewayAudit.service';
+import { listModelProviders, selectProvider, type ModelProvider, type ModelProviderKind } from './modelProviders';
+import { probeProviderCached } from './modelHealth';
+import { checkFrontierBudget } from '../../../../services/gatewayBudget.service';
+
+export interface RouteRequestContext {
+  organizationId: string;
+  runId?: string | null;
+  agentId?: string | null;
+  projectId?: string | null;
+  taskType?: string | null;
+  priority?: string | null;
+  labels?: readonly string[] | null;
+  /** The agent's preferred model (AgentPolicy.model) — the no-policy path. */
+  preferredModel?: string | null;
+}
+
+export interface MatchRules {
+  taskType?: string;
+  priority?: string;
+  projectId?: string;
+  agentId?: string;
+  labels?: string[];
+}
+
+export interface RouteTarget {
+  kind: ModelProviderKind;
+  model?: string;
+}
+
+export interface FallbackRules {
+  /** 'next-target' (default): probe each target, fall through when down.
+   *  'stay': always use the first configured target, even if unreachable. */
+  onUnreachable?: 'next-target' | 'stay';
+}
+
+/** The resolved choice: which tier + model to build, and the explain trail. */
+export interface RouteResolution {
+  kind: ModelProviderKind;
+  /** Model override from the target, or null to use the tier's env model. */
+  model: string | null;
+  decision: RouteDecisionRecord;
+}
+
+/** Does the policy's matchRules accept this request? All present rules AND. */
+export function matchesRules(rules: MatchRules, ctx: RouteRequestContext): boolean {
+  if (rules.taskType && rules.taskType !== ctx.taskType) return false;
+  if (rules.priority && rules.priority !== ctx.priority) return false;
+  if (rules.projectId && rules.projectId !== ctx.projectId) return false;
+  if (rules.agentId && rules.agentId !== ctx.agentId) return false;
+  if (rules.labels?.length) {
+    const have = new Set(ctx.labels ?? []);
+    if (!rules.labels.some((l) => have.has(l))) return false;
+  }
+  return true;
+}
+
+/** One-line summary of which rule fields matched — the explain string. */
+function describeRules(rules: MatchRules): string {
+  const parts = Object.entries(rules)
+    .filter(([, v]) => v != null && (!Array.isArray(v) || v.length))
+    .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('|') : v}`);
+  return parts.length ? parts.join(' ') : 'match-all';
+}
+
+/** A probed tier is usable if its endpoint answered at all. */
+function isUsable(health: { status: string }): boolean {
+  return health.status === 'healthy' || health.status === 'reachable';
+}
+
+type PolicyRow = {
+  id: string;
+  name: string;
+  matchRules: unknown;
+  orderedTargets: unknown;
+  fallbackRules: unknown;
+};
+
+/**
+ * Walk a policy's ordered targets: skip unconfigured tiers, probe (unless
+ * 'stay') and fall through unreachable ones. Returns null when NO target is
+ * configured — the caller then falls back to the default path so a
+ * badly-authored policy can't brick every run it matches.
+ */
+async function resolveTargets(
+  policy: PolicyRow,
+  providers: readonly ModelProvider[],
+  env: NodeJS.ProcessEnv,
+  ctx?: RouteRequestContext,
+): Promise<RouteResolution | null> {
+  const targets = (Array.isArray(policy.orderedTargets) ? policy.orderedTargets : []) as RouteTarget[];
+  const fallback = (policy.fallbackRules ?? {}) as FallbackRules;
+  const probing = fallback.onUnreachable !== 'stay';
+  const tried: string[] = [];
+  const byKind = new Map(providers.map((p) => [p.kind, p]));
+
+  let firstChoice: { kind: ModelProviderKind; model: string | null } | null = null;
+  let firstChoiceBlocked = false;
+
+  for (const target of targets) {
+    const provider = byKind.get(target.kind);
+    if (!provider?.configured) {
+      tried.push(`${target.kind}:unconfigured`);
+      continue;
+    }
+    const model = target.model ?? provider.model;
+    const isFirst = firstChoice == null;
+    firstChoice ??= { kind: target.kind, model };
+    // Budget gate: the paid tier only proceeds inside its ceiling. A blocked
+    // target falls through exactly like an unreachable one — recorded, and the
+    // next (sovereign) target picks the request up.
+    if (target.kind === 'FRONTIER' && ctx) {
+      const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
+      if (!budget.allowed) {
+        tried.push('FRONTIER:budget-exceeded');
+        if (isFirst) firstChoiceBlocked = true;
+        continue;
+      }
+    }
+    if (probing) {
+      const health = await probeProviderCached(target.kind, env);
+      if (!isUsable(health)) {
+        tried.push(`${target.kind}:${health.status}`);
+        continue;
+      }
+    }
+    const fell = firstChoice.kind !== target.kind || firstChoice.model !== model;
+    return {
+      kind: target.kind,
+      model,
+      decision: {
+        source: 'route-policy',
+        reason: `policy "${policy.name}" (${describeRules(policy.matchRules as MatchRules)}) → ${target.kind}${target.model ? `:${target.model}` : ''}`,
+        policyId: policy.id,
+        policyName: policy.name,
+        candidatesTried: tried,
+        fallback: fell
+          ? { from: `${firstChoice.kind}`, to: target.kind, reason: tried[tried.length - 1] ?? 'unreachable' }
+          : null,
+      },
+    };
+  }
+
+  // Every target unconfigured/unreachable. If at least one was CONFIGURED,
+  // use the first configured one anyway (surface a clear model error at
+  // request time rather than silently ignoring the policy) — unless it was
+  // budget-blocked: a budget must bind, so that case falls to default routing.
+  if (firstChoice && !firstChoiceBlocked) {
+    return {
+      kind: firstChoice.kind,
+      model: firstChoice.model,
+      decision: {
+        source: 'route-policy',
+        reason: `policy "${policy.name}": no target reachable — using ${firstChoice.kind} anyway`,
+        policyId: policy.id,
+        policyName: policy.name,
+        candidatesTried: tried,
+        fallback: null,
+      },
+    };
+  }
+  logger.warn({ policyId: policy.id, name: policy.name }, '[gateway] route policy has no configured target — falling back to default routing');
+  return null;
+}
+
+/**
+ * The gateway's routing entry point: policy-routed when a rule matches,
+ * pre-PR6 behaviour otherwise. Always returns a resolution with an explain
+ * trail; throws only when NOTHING is configured at all (same contract as the
+ * legacy factory).
+ */
+export async function resolveRoute(
+  ctx: RouteRequestContext,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RouteResolution> {
+  const providers = listModelProviders(env);
+
+  // 1. Org route policies, oldest first — first match wins.
+  let policies: PolicyRow[] = [];
+  try {
+    policies = await prisma.modelRoutePolicy.findMany({
+      where: { organizationId: ctx.organizationId, enabled: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  } catch (err) {
+    // The gateway must route even if the policy read fails — default path.
+    logger.warn({ err }, '[gateway] route-policy read failed — using default routing');
+  }
+
+  for (const policy of policies) {
+    if (!matchesRules((policy.matchRules ?? {}) as MatchRules, ctx)) continue;
+    const resolved = await resolveTargets(policy, providers, env, ctx);
+    if (resolved) return resolved;
+  }
+
+  // 2. No policy matched — the pre-PR6 selection, now with an explain trail.
+  const provider = selectProvider(providers, ctx.preferredModel);
+  if (!provider) {
+    throw new Error('native runtime: no model provider configured (set LUMEY_LOCAL_MODEL, LUMEY_SELFHOSTED_*, or LUMEY_FRONTIER_*)');
+  }
+  const viaPreference = Boolean(ctx.preferredModel && provider.model === ctx.preferredModel);
+  const baseDecision: RouteDecisionRecord = viaPreference
+    ? { source: 'agent-policy', reason: `agent prefers ${ctx.preferredModel} → ${provider.kind}` }
+    : { source: 'default', reason: `no policy matched → default tier ${provider.kind} (sovereign-first order)` };
+
+  // Budget gate on the default path: an over-budget FRONTIER choice falls to
+  // the first sovereign tier (the product's whole promise); with no sovereign
+  // tier configured the budget still binds — the request fails loudly.
+  if (provider.kind === 'FRONTIER') {
+    const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
+    if (!budget.allowed) {
+      const sovereign = providers.find((p) => p.configured && p.kind !== 'FRONTIER');
+      if (!sovereign) {
+        throw new Error(`gateway: ${budget.reason} and no sovereign tier is configured`);
+      }
+      return {
+        kind: sovereign.kind,
+        model: sovereign.model,
+        decision: {
+          ...baseDecision,
+          source: 'fallback',
+          reason: `${baseDecision.reason}; ${budget.reason} → fell back to ${sovereign.kind}`,
+          candidatesTried: ['FRONTIER:budget-exceeded'],
+          fallback: { from: 'FRONTIER', to: sovereign.kind, reason: 'budget-exceeded' },
+        },
+      };
+    }
+  }
+
+  // Opt-in health fallback (pre-PR6 LUMEY_MODEL_FALLBACK) — same walk as
+  // before, but the fallback edge is now RECORDED in the decision trail.
+  if (env.LUMEY_MODEL_FALLBACK === 'true') {
+    const configured = providers.filter((p) => p.configured);
+    const ordered = [provider, ...configured.filter((p) => p.kind !== provider.kind)];
+    const tried: string[] = [];
+    for (const candidate of ordered) {
+      const health = await probeProviderCached(candidate.kind, env);
+      if (isUsable(health)) {
+        if (candidate.kind === provider.kind) return { kind: provider.kind, model: provider.model, decision: baseDecision };
+        return {
+          kind: candidate.kind,
+          model: candidate.model,
+          decision: {
+            ...baseDecision,
+            source: 'fallback',
+            reason: `${baseDecision.reason}; ${provider.kind} ${tried[tried.length - 1]?.split(':')[1] ?? 'unreachable'} → fell back to ${candidate.kind}`,
+            candidatesTried: tried,
+            fallback: { from: provider.kind, to: candidate.kind, reason: tried[0]?.split(':')[1] ?? 'unreachable' },
+          },
+        };
+      }
+      tried.push(`${candidate.kind}:${health.status}`);
+    }
+    // Nothing reachable — the primary, so the run fails with a clear model error.
+    return {
+      kind: provider.kind,
+      model: provider.model,
+      decision: { ...baseDecision, reason: `${baseDecision.reason}; no tier reachable — using ${provider.kind} anyway`, candidatesTried: tried },
+    };
+  }
+
+  return { kind: provider.kind, model: provider.model, decision: baseDecision };
+}
+
+/**
+ * Assemble the full route context for a run: the task's routable facts
+ * (type, priority, labels, project) + the run's organization. One read each,
+ * at run start only. Falls back to bare facts if a read fails — routing must
+ * never block a run.
+ */
+export async function routeContextForRun(base: {
+  runId: string;
+  taskId: string;
+  agentId: string;
+  projectId?: string | null;
+  preferredModel?: string | null;
+}): Promise<RouteRequestContext> {
+  let organizationId = '';
+  let taskType: string | null = null;
+  let priority: string | null = null;
+  let labels: string[] = [];
+  try {
+    const [run, task] = await Promise.all([
+      prisma.agentRun.findUnique({ where: { id: base.runId }, select: { organizationId: true } }),
+      prisma.task.findUnique({ where: { id: base.taskId }, select: { taskType: true, priority: true, labels: true, projectId: true } }),
+    ]);
+    organizationId = run?.organizationId ?? '';
+    taskType = task?.taskType ?? null;
+    priority = task?.priority ?? null;
+    labels = task?.labels ?? [];
+    if (!base.projectId && task?.projectId) base = { ...base, projectId: task.projectId };
+  } catch (err) {
+    logger.warn({ err, runId: base.runId }, '[gateway] route-context read failed — routing with bare facts');
+  }
+  return {
+    organizationId,
+    runId: base.runId,
+    agentId: base.agentId,
+    projectId: base.projectId ?? null,
+    taskType,
+    priority,
+    labels,
+    preferredModel: base.preferredModel ?? null,
+  };
+}

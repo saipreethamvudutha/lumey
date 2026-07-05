@@ -1,0 +1,127 @@
+/**
+ * Gateway budgets (PR6) — spend ceilings for the PAID tier.
+ *
+ * Budgets live on `ModelRoutePolicy.budgetRules`:
+ *   { monthlyUsdMicros?: number, perAgentMonthlyUsdMicros?: number }
+ *
+ * Semantics, chosen for auditability:
+ *  * only FRONTIER spend counts — sovereign tiers are 0 by construction
+ *    (modelPricing.ts), so "budget" means "frontier bill";
+ *  * across enabled policies the MOST RESTRICTIVE limit wins (an org with
+ *    a lax default policy and a strict compliance policy is strict);
+ *  * spend windows are calendar months (UTC) — what finance reconciles;
+ *  * enforcement degrades gracefully: over-budget requests fall to a
+ *    sovereign tier when one exists (the whole point of Lumey), and only
+ *    FAIL when the deployment has nothing but frontier.
+ *
+ * All reads are defensive: a broken budget read allows the request (and logs)
+ * rather than bricking every run — spend is still being recorded, and an
+ * availability failure of the budget table shouldn't take the fleet down.
+ */
+import prisma from '../config/database';
+import { logger } from '../lib/logger';
+
+export interface BudgetRules {
+  monthlyUsdMicros?: number;
+  perAgentMonthlyUsdMicros?: number;
+}
+
+export interface BudgetStatus {
+  /** Whether a FRONTIER request may proceed. */
+  allowed: boolean;
+  /** Human-readable reason when blocked. */
+  reason: string | null;
+  /** Month-to-date frontier spend for the org (USD micros). */
+  orgSpendUsdMicros: number;
+  /** The binding org limit, or null when no policy sets one. */
+  orgLimitUsdMicros: number | null;
+  /** Month-to-date frontier spend attributed to the agent, when one was asked about. */
+  agentSpendUsdMicros: number | null;
+  agentLimitUsdMicros: number | null;
+}
+
+/** First moment of the current calendar month, UTC. */
+export function monthStartUtc(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/** The binding (minimum) limits across the org's enabled policies. */
+async function bindingLimits(organizationId: string): Promise<{ org: number | null; perAgent: number | null }> {
+  const policies = await prisma.modelRoutePolicy.findMany({
+    where: { organizationId, enabled: true },
+    select: { budgetRules: true },
+  });
+  let org: number | null = null;
+  let perAgent: number | null = null;
+  for (const p of policies) {
+    const rules = (p.budgetRules ?? {}) as BudgetRules;
+    if (typeof rules.monthlyUsdMicros === 'number' && rules.monthlyUsdMicros >= 0) {
+      org = org == null ? rules.monthlyUsdMicros : Math.min(org, rules.monthlyUsdMicros);
+    }
+    if (typeof rules.perAgentMonthlyUsdMicros === 'number' && rules.perAgentMonthlyUsdMicros >= 0) {
+      perAgent = perAgent == null ? rules.perAgentMonthlyUsdMicros : Math.min(perAgent, rules.perAgentMonthlyUsdMicros);
+    }
+  }
+  return { org, perAgent };
+}
+
+/** Month-to-date FRONTIER spend for the org (USD micros). */
+async function orgFrontierSpend(organizationId: string, since: Date): Promise<number> {
+  const sum = await prisma.modelRequestLog.aggregate({
+    _sum: { estimatedCostUsdMicros: true },
+    where: { organizationId, providerKind: 'FRONTIER', createdAt: { gte: since } },
+  });
+  return sum._sum.estimatedCostUsdMicros ?? 0;
+}
+
+/** Month-to-date FRONTIER spend attributed to one agent (via its runs). */
+async function agentFrontierSpend(organizationId: string, agentId: string, since: Date): Promise<number> {
+  const runs = await prisma.agentRun.findMany({
+    where: { organizationId, agentId, createdAt: { gte: since } },
+    select: { id: true },
+  });
+  if (!runs.length) return 0;
+  const sum = await prisma.modelRequestLog.aggregate({
+    _sum: { estimatedCostUsdMicros: true },
+    where: { runId: { in: runs.map((r) => r.id) }, providerKind: 'FRONTIER', createdAt: { gte: since } },
+  });
+  return sum._sum.estimatedCostUsdMicros ?? 0;
+}
+
+/**
+ * May a FRONTIER request proceed for this org (and agent)? Consulted by the
+ * routing engine before it hands a request to the paid tier.
+ */
+export async function checkFrontierBudget(organizationId: string, agentId?: string | null): Promise<BudgetStatus> {
+  const open: BudgetStatus = {
+    allowed: true, reason: null,
+    orgSpendUsdMicros: 0, orgLimitUsdMicros: null,
+    agentSpendUsdMicros: null, agentLimitUsdMicros: null,
+  };
+  try {
+    const limits = await bindingLimits(organizationId);
+    if (limits.org == null && limits.perAgent == null) return open;
+
+    const since = monthStartUtc();
+    const status: BudgetStatus = { ...open };
+
+    if (limits.org != null) {
+      status.orgLimitUsdMicros = limits.org;
+      status.orgSpendUsdMicros = await orgFrontierSpend(organizationId, since);
+      if (status.orgSpendUsdMicros >= limits.org) {
+        return { ...status, allowed: false, reason: `org frontier budget exhausted (${status.orgSpendUsdMicros}/${limits.org} µUSD this month)` };
+      }
+    }
+    if (limits.perAgent != null && agentId) {
+      status.agentLimitUsdMicros = limits.perAgent;
+      status.agentSpendUsdMicros = await agentFrontierSpend(organizationId, agentId, since);
+      if (status.agentSpendUsdMicros >= limits.perAgent) {
+        return { ...status, allowed: false, reason: `agent frontier budget exhausted (${status.agentSpendUsdMicros}/${limits.perAgent} µUSD this month)` };
+      }
+    }
+    return status;
+  } catch (err) {
+    logger.warn({ err, organizationId }, '[gateway] budget check failed — allowing the request');
+    return open;
+  }
+}
