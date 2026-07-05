@@ -1,22 +1,20 @@
 <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- The Lumey mark: Exargen ribbon DNA shaped into an L, with the lens
+       (four-point star node) and floating spark. Mirrors LumeyMark.tsx. -->
   <defs>
-    <linearGradient id="m" x1="10" y1="6" x2="34" y2="42" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#3B82F6"/>
-      <stop offset="0.55" stop-color="#2563EB"/>
-      <stop offset="1" stop-color="#1D4ED8"/>
+    <linearGradient id="fR" x1="12" y1="4" x2="34" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1D4ED8"/><stop offset="0.5" stop-color="#2563EB"/><stop offset="1" stop-color="#60A5FA"/>
     </linearGradient>
-    <linearGradient id="f" x1="12" y1="30" x2="40" y2="44" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#93C0FB"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+    <linearGradient id="fF" x1="14" y1="30" x2="30" y2="46" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BFDBFE" stop-opacity="0.9"/><stop offset="1" stop-color="#3B82F6" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="s" cx="0.5" cy="0.5" r="0.5">
-      <stop stop-color="#F8FBFF"/>
-      <stop offset="0.55" stop-color="#DCEBFF"/>
-      <stop offset="1" stop-color="#93C0FB"/>
+    <radialGradient id="fL" cx="0.42" cy="0.38" r="0.62">
+      <stop stop-color="#EFF6FF"/><stop offset="0.55" stop-color="#BFDBFE"/><stop offset="1" stop-color="#3B82F6"/>
     </radialGradient>
   </defs>
-  <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#m)"/>
-  <rect x="15" y="11" width="8.2" height="21" rx="4.1" fill="#FFFFFF" fill-opacity="0.96"/>
-  <path d="M15 30.5c0-2.3 1.9-4.1 4.1-4.1h11.4c2.3 0 4.1 1.9 4.1 4.1 0 2.3-1.9 4.1-4.1 4.1H19.1c-2.3 0-4.1-1.9-4.1-4.1Z" fill="url(#f)"/>
-  <path d="M31.8 12.2c.15 2.4.9 3.15 3.3 3.3-2.4.15-3.15.9-3.3 3.3-.15-2.4-.9-3.15-3.3-3.3 2.4-.15 3.15-.9 3.3-3.3Z" fill="url(#s)"/>
+  <path d="M13 8 L13 29 Q13 40 24 40 L36 40" stroke="url(#fR)" stroke-width="13.5" stroke-linecap="round" fill="none"/>
+  <path d="M7 26 Q7 40 22 41 L22 46.5 Q6.5 46 6.4 29 Z" fill="url(#fF)" opacity="0.55"/>
+  <circle cx="33" cy="30" r="11.5" fill="url(#fL)" fill-opacity="0.95"/>
+  <path d="M33 21.5 Q33.9 29.1 41.5 30 Q33.9 30.9 33 38.5 Q32.1 30.9 24.5 30 Q32.1 29.1 33 21.5 Z" fill="#FFFFFF" fill-opacity="0.97"/>
+  <path d="M26 8.5 Q26.4 11.6 29.5 12 Q26.4 12.4 26 15.5 Q25.6 12.4 22.5 12 Q25.6 11.6 26 8.5 Z" fill="#2563EB"/>
 </svg>

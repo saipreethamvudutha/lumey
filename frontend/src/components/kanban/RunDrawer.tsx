@@ -59,7 +59,7 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
 
   return (
     <aside
-      className="fixed right-0 top-14 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-surface shadow-2xl"
+      className="fixed right-0 top-14 bottom-0 z-40 flex w-full max-w-[380px] flex-col border-l border-line bg-surface shadow-2xl [[aria-modal]_&]:top-0"
       role="dialog"
       aria-label="Run detail"
     >

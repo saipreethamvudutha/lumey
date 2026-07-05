@@ -845,6 +845,19 @@ The user's pinned end goal: make Lumey look like the three reference images.
   rotation minted an org-stamped kid, a pre-migration kid-signed receipt
   still verified `true`. **1,443 backend tests** green.
 
+## Enterprise sprint — v1.0.0, the first signed release + brand polish
+
+- **v1.0.0 is live and attestable**: the tag drove `release.yml` end-to-end
+  (build → tarballs → release-pinned SBOM → Sigstore attestations → GitHub
+  Release with three assets); `provenance.yml` re-verified every asset in
+  CI (dispatched manually — GitHub deliberately doesn't chain workflows off
+  GITHUB_TOKEN-created releases), and `gh attestation verify` passed
+  locally exactly as a customer would run it. The procurement answer is now
+  a live artifact, not a promise.
+- Favicon/app icons regenerated from the new ribbon-L + lens mark (SVG +
+  192px + apple-touch); the board-side run drawer docks to the top edge in
+  focus mode (no more 56px gap where the top bar isn't).
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
