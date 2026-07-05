@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Pause, Square, Bot, ExternalLink } from 'lucide-react';
 import { useRunDrawerStore, type RunDrawerTarget } from '@/stores/runDrawerStore';
 import { useTaskRun, usePauseTaskRun, useCancelTaskRun } from '@/hooks/useAgentRuns';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
 import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
+import { RunTranscriptPanel } from '@/components/tasks/RunTranscriptPanel';
 import { SdlcPipeline } from '@/components/tasks/SdlcPipeline';
 import { formatRelative } from '@/lib/formatters';
 import { useConfirm } from '@/components/ui';
@@ -35,8 +37,11 @@ export function RunDrawer() {
 }
 
 
+type DrawerTab = 'overview' | 'logs' | 'artifacts';
+
 function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () => void }) {
   const { taskId, runId } = target;
+  const [tab, setTab] = useState<DrawerTab>('overview');
   const { data: run } = useTaskRun(taskId, runId);
   const pause = usePauseTaskRun(taskId);
   const cancel = useCancelTaskRun(taskId);
@@ -81,8 +86,37 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
         </button>
       </div>
 
+      {/* Tabs — reference drawer: Overview | Logs | Artifacts */}
+      <div className="flex gap-0.5 border-b border-line px-3 pt-1.5">
+        {([['overview', 'Overview'], ['logs', 'Logs'], ['artifacts', 'Artifacts']] as [DrawerTab, string][]).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            className={cn(
+              'rounded-t-md px-2.5 py-1.5 text-[11.5px] font-medium transition-colors',
+              tab === id
+                ? 'border-b-2 border-accent text-content'
+                : 'text-content-muted hover:text-content',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Body */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        {tab === 'logs' ? (
+          /* The durable model transcript — the run's ground truth. */
+          <RunTranscriptPanel taskId={taskId} runId={runId} enabled />
+        ) : tab === 'artifacts' ? (
+          /* What the run produced: commits → PR → checks, and the receipt. */
+          <>
+            <SdlcPipeline taskId={taskId} runId={runId} enabled />
+            <RunReceiptPanel taskId={taskId} runId={runId} enabled />
+          </>
+        ) : (
+        <>
         {/* Task context — keep the board in view, offer the deep view. */}
         <div className="rounded-md border border-line bg-surface-muted/40 px-2.5 py-2">
           <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-content-muted">
@@ -126,10 +160,9 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
           )}
         </section>
 
-        {/* Receipt verification / policy / delivery pipeline — the trust panels. */}
+        {/* Receipt verification + governance — the trust panels. */}
         <RunReceiptPanel taskId={taskId} runId={runId} enabled />
         {run?.agentId && <RunPolicyPanel agentId={run.agentId} enabled />}
-        <SdlcPipeline taskId={taskId} runId={runId} enabled />
 
         {target.projectId && (
           <Link
@@ -138,6 +171,8 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
           >
             Open full run view <ExternalLink size={10} />
           </Link>
+        )}
+        </>
         )}
       </div>
 

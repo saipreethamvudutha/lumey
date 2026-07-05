@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, LogOut, ChevronLeft, ChevronRight, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { useOrganization } from '@/hooks/useOrganization';
 import { useUIStore } from '@/stores/uiStore';
 import { cn } from '@/lib/cn';
 import { SIDEBAR_NAV } from '@/lib/constants';
@@ -15,6 +16,7 @@ const iconMap: Record<string, React.ComponentType<any>> = {
 
 export function Sidebar() {
   const { user, permissions, clearAuth } = useAuthStore();
+  const { data: org } = useOrganization();
   const { sidebarOpen, toggleSidebar } = useUIStore();
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -140,6 +142,21 @@ export function Sidebar() {
           </div>
         )}
       </nav>
+
+      {/* Workspace block (reference sidebar): which org this session lives in. */}
+      {sidebarOpen && org && (
+        <div className="shrink-0 border-t border-line px-3 py-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-[10px] font-bold uppercase text-accent">
+              {org.name.slice(0, 2)}
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[11.5px] font-semibold text-content">{org.name} Workspace</span>
+              <span className="block truncate text-[9.5px] text-content-muted">{org.counts.agents} agents · {org.counts.projects} projects</span>
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* User block. Avatar links to /account; sign-out is the second
           affordance. The name/role row is informational only when expanded. */}

@@ -117,6 +117,12 @@ const PRIORITY_FROM_KEY: Record<string, 'P0' | 'P1' | 'P2' | 'P3'> = {
 };
 
 export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCreateMode = false, productId }: KanbanBoardProps) {
+  // The drawer target is global state — clear it when this board unmounts or
+  // switches projects, so project A's run never floats over project B's board.
+  // MUST be first: this component has conditional early returns below, and
+  // hooks may never render conditionally.
+  const closeRunDrawer = useRunDrawerStore((s) => s.close);
+  useEffect(() => closeRunDrawer, [projectId, closeRunDrawer]);
   // Pre-filter the task list when scoped to a product. Without this we'd
   // fetch every task in the project and filter client-side, which is
   // wasteful and pushes the kanban toward the 500-task limit on busy
@@ -735,11 +741,6 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   const rowClass = expanded
     ? 'flex gap-4 overflow-x-auto pb-4 -mx-1 px-1 transition-colors'
     : 'flex gap-3 pb-2 -mx-1 px-1 transition-colors';
-
-  // The drawer target is global state — clear it when this board unmounts or
-  // switches projects, so project A's run never floats over project B's board.
-  const closeRunDrawer = useRunDrawerStore((s) => s.close);
-  useEffect(() => closeRunDrawer, [projectId, closeRunDrawer]);
 
   const boardCore = (
     <div ref={boardRef} className={cn(expanded && 'h-full flex flex-col min-h-0')}>

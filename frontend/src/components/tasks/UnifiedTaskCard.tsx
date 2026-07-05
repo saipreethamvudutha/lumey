@@ -1,4 +1,4 @@
-import { Bot, GitPullRequest, Users } from 'lucide-react';
+import { Bot, GitPullRequest } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
@@ -723,13 +723,23 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
               <span className="truncate font-mono text-[9.5px] text-content-secondary" title={task.latestRun.model}>{task.latestRun.model}</span>
             </div>
           )}
+          {typeof task.agentCount === 'number' && task.agentCount > 0 && (
+            <div className="flex items-center gap-2 text-[10px]">
+              <span className="w-9 shrink-0 text-content-muted">Agents</span>
+              <span className="flex items-center gap-1">
+                <span className="flex -space-x-1.5">
+                  {Array.from({ length: Math.min(task.agentCount, 3) }).map((_, i) => (
+                    <span key={i} className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 ring-2 ring-surface">
+                      <Bot size={9} className="text-white" />
+                    </span>
+                  ))}
+                </span>
+                <span className="text-content-secondary">{task.agentCount}</span>
+              </span>
+            </div>
+          )}
           <div className="flex items-center gap-2 pt-0.5">
             <RunChip task={task} />
-            {typeof task.agentCount === 'number' && task.agentCount > 1 && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] text-content-muted" title={`${task.agentCount} agents have worked this task`}>
-                <Users size={10} /> {task.agentCount}
-              </span>
-            )}
           </div>
         </div>
       )}

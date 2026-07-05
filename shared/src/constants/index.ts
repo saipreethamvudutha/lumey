@@ -9,7 +9,7 @@ export const TASK_STATUS_ORDER = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'IN_REVIEW',
 
 export const TASK_STATUS_LABELS: Record<string, string> = {
   BACKLOG: 'Backlog',
-  TODO: 'To Do',
+  TODO: 'Ready', // reference-board naming: a groomed task an agent may pick up
   IN_PROGRESS: 'In Progress',
   IN_REVIEW: 'In Review',
   DONE: 'Done',
