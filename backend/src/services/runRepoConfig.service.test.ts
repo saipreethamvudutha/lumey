@@ -10,7 +10,7 @@ describe('resolveRunRepoConfig', () => {
     prismaMock.task.findUnique.mockResolvedValue({
       project: { githubIntegration: { repoOwner: 'acme', repoName: 'web', defaultBranch: 'develop' } },
     } as never);
-    expect(await resolveRunRepoConfig('t1')).toEqual({ owner: 'acme', repo: 'web', baseBranch: 'develop' });
+    expect(await resolveRunRepoConfig('t1')).toEqual({ owner: 'acme', repo: 'web', baseBranch: 'develop', setupCommands: [], setupEnvRefs: {} });
   });
 
   it('returns null when the project has no integration', async () => {
