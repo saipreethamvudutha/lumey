@@ -16,7 +16,8 @@
     "db:migrate": "npx prisma migrate dev",
     "db:push": "npx prisma db push",
     "db:seed": "tsx src/seed/index.ts",
-    "db:studio": "npx prisma studio"
+    "db:studio": "npx prisma studio",
+    "eval": "tsx scripts/eval-runtime.ts"
   },
   "prisma": {
     "seed": "tsx src/seed/index.ts"

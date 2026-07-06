@@ -872,6 +872,22 @@ The user's pinned end goal: make Lumey look like the three reference images.
   OBSERVABILITY.md now documents the complete span tree + metric table
   (terminal run outcomes are deliberately metric events, not spans).
 
+## Enterprise sprint — best-of-N attempts + the runtime eval harness (stretch)
+
+- **Best-of-N dispatch**: `POST /tasks/:id/runs` accepts `attempts` (1–3) —
+  N INDEPENDENT runs, each on its own worktree/branch/PR by construction, so
+  attempts never collide; the board lists them side by side and each run's
+  Outcomes self-grade is the comparison signal (Codex-style multi-attempt).
+- **Runtime eval harness** (`npm run eval`, `backend/scripts/eval-runtime.ts`):
+  replays scripted agent sessions through the PRODUCTION loop (LoopController
+  + ToolRunner + WorktreeSandbox + ContextEngine — only the model is a
+  script) and scores lifecycle, workspace mutations, and policy refusals.
+  Deterministic, DB-free, CI-runnable (exit 1 on failure). It earned its keep
+  on its first run — caught a mis-named dep in its own fixture (`allowedTools`
+  vs the loop's `isToolAllowed`). Pointing the same cases at a live
+  ModelClient turns it into a model/policy quality eval with zero harness
+  changes. Sprint #72–#79 complete.
+
 ## Health (current)
 
 1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +

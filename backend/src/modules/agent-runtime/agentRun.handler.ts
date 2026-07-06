@@ -43,8 +43,16 @@ export async function startTaskRunHandler(req: Request, res: Response, next: Nex
     if (!resolvedAgentId) {
       throw new ValidationError('No agent available to run this task. Provision an agent user first.');
     }
-    const run = await startRun({ taskId: req.params.id, agentId: resolvedAgentId, adapterId: req.body?.adapterId });
-    res.status(201).json({ success: true, data: run });
+    // Best-of-N (opt-in): dispatch up to 3 INDEPENDENT attempts. Each run
+    // already gets its own worktree/branch/PR by construction, so attempts
+    // never collide; the board lists them side by side and the Outcomes
+    // self-grade on each is the comparison signal. Default stays 1.
+    const attempts = Math.min(Math.max(Number(req.body?.attempts) || 1, 1), 3);
+    const runs = [];
+    for (let i = 0; i < attempts; i++) {
+      runs.push(await startRun({ taskId: req.params.id, agentId: resolvedAgentId, adapterId: req.body?.adapterId }));
+    }
+    res.status(201).json({ success: true, data: attempts === 1 ? runs[0] : { attempts, runs } });
   } catch (err) {
     next(err);
   }
