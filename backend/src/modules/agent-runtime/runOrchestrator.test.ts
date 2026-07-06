@@ -2,7 +2,7 @@ import './../../test/prismaMock';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { prismaMock } from '../../test/prismaMock';
 import { RunStatus, UserType } from '@prisma/client';
-import { NotFoundError, ValidationError } from '../../utils/errors';
+import { NotFoundError, ValidationError, ConflictError } from '../../utils/errors';
 
 const { createRunSpy, transitionRunSpy } = vi.hoisted(() => ({
   createRunSpy: vi.fn(),
@@ -403,5 +403,59 @@ describe('resolveRunnerAgentId', () => {
     prismaMock.task.findUnique.mockResolvedValue({ assignee: null } as never);
     prismaMock.user.findFirst.mockResolvedValue(null as never);
     expect(await resolveRunnerAgentId('t1')).toBeNull();
+  });
+});
+
+// ── crash-window self-healing + live-lease fencing (functional audit) ────────
+
+describe('durable-path hardening', () => {
+  it('answerClarification self-heals: ANSWERED row + run still AWAITING_INPUT → re-enqueues instead of dead-ending', async () => {
+    prismaMock.runClarificationRequest.findUnique.mockResolvedValue({
+      status: 'ANSWERED',
+      runId: 'r1',
+      run: { status: 'AWAITING_INPUT', adapterId: 'native' },
+    } as never);
+    isRunInflightSpy.mockReturnValue(false);
+    prismaMock.agentRun.findUnique.mockResolvedValue({ claimedBy: null, leaseExpiresAt: null } as never);
+
+    await answerClarification({ clarificationId: 'c1', answer: 'retry', userId: 'u1' });
+
+    expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.anything());
+    expect(recordAnswerSpy).not.toHaveBeenCalled(); // already recorded by the crashed attempt
+  });
+
+  it('decideApproval self-heals: APPROVED row + run still AWAITING_INPUT → re-enqueues instead of dead-ending', async () => {
+    prismaMock.runApprovalRequest.findUnique.mockResolvedValue({
+      status: 'APPROVED',
+      runId: 'r1',
+      action: 'open_pr',
+      requestedAt: new Date(),
+      run: { status: 'AWAITING_INPUT', adapterId: 'native' },
+    } as never);
+    isRunInflightSpy.mockReturnValue(false);
+    prismaMock.agentRun.findUnique.mockResolvedValue({ claimedBy: null, leaseExpiresAt: null } as never);
+
+    await decideApproval({ approvalId: 'a1', approved: true, userId: 'u1' });
+
+    expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.anything());
+    expect(recordDecisionSpy).not.toHaveBeenCalled();
+  });
+
+  it('refuses the durable path while another server holds a CURRENT lease (no double execution)', async () => {
+    prismaMock.runClarificationRequest.findUnique.mockResolvedValue({
+      status: 'PENDING',
+      runId: 'r1',
+      askedAt: new Date(),
+      run: { status: 'AWAITING_INPUT', adapterId: 'native' },
+    } as never);
+    isRunInflightSpy.mockReturnValue(false); // not live HERE...
+    prismaMock.agentRun.findUnique.mockResolvedValue({
+      claimedBy: 'worker-on-replica-b',
+      leaseExpiresAt: new Date(Date.now() + 60_000), // ...but live THERE
+    } as never);
+
+    await expect(answerClarification({ clarificationId: 'c1', answer: 'x', userId: 'u1' }))
+      .rejects.toBeInstanceOf(ConflictError);
+    expect(transitionRunSpy).not.toHaveBeenCalled();
   });
 });

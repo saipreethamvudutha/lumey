@@ -98,26 +98,61 @@ describe('releaseRun', () => {
 });
 
 describe('recoverInterruptedRuns', () => {
-  it('fails unresumable runs (+cancels their questions) and requeues stale-leased QUEUED runs', async () => {
+  it('fails expired-lease RUNNING runs (+cancels their questions) and requeues expired-lease QUEUED runs', async () => {
     prismaMock.agentRun.updateMany.mockResolvedValue({ count: 2 } as never); // 2 QUEUED leases cleared
-    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'r1' }, { id: 'r2' }] as never);
+    prismaMock.agentRun.findMany
+      .mockResolvedValueOnce([] as never) // no crash-loopers
+      .mockResolvedValueOnce([{ id: 'r1' }, { id: 'r2' }] as never) // stale RUNNING
+      .mockResolvedValueOnce([] as never); // no AWAITING_INPUT
 
     const result = await recoverInterruptedRuns();
 
-    // QUEUED runs are only un-leased, never failed.
+    // QUEUED runs: only EXPIRED leases are cleared — a live lease belongs to a
+    // replica that claimed the run moments ago.
     const requeueWhere = (prismaMock.agentRun.updateMany.mock.calls[0][0] as any).where;
     expect(requeueWhere.status).toBe(RunStatus.QUEUED);
+    expect(requeueWhere.leaseExpiresAt).toEqual({ lt: expect.any(Date) });
 
-    // Only RUNNING is failed now — every parked state (PAUSED, AWAITING_INPUT for
-    // a clarification OR an approval) has a durable transcript and survives to be
-    // resumed by a human action.
-    const failedWhere = (prismaMock.agentRun.findMany.mock.calls[0][0] as any).where;
-    expect(failedWhere).toEqual({ status: RunStatus.RUNNING });
+    // RUNNING runs: only those whose lease expired (or never existed) are
+    // failed — a heartbeating owner on another replica is left alone.
+    const failedWhere = (prismaMock.agentRun.findMany.mock.calls[1][0] as any).where;
+    expect(failedWhere.status).toBe(RunStatus.RUNNING);
+    expect(failedWhere.OR).toEqual([{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: expect.any(Date) } }]);
 
     expect(transitionSpy).toHaveBeenCalledTimes(2);
     expect(transitionSpy).toHaveBeenCalledWith('r1', RunStatus.FAILED, expect.objectContaining({ error: expect.stringMatching(/restart/i) }));
     expect(cancelClarSpy).toHaveBeenCalledTimes(2);
     expect(cancelApprSpy).toHaveBeenCalledTimes(2);
     expect(result).toEqual({ failed: 2, requeued: 2 });
+  });
+
+  it('dead-letters a crash-looping QUEUED run instead of re-claiming it forever', async () => {
+    prismaMock.agentRun.updateMany.mockResolvedValue({ count: 0 } as never);
+    prismaMock.agentRun.findMany
+      .mockResolvedValueOnce([{ id: 'looper', attempts: 5 }] as never) // crash-looper
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never);
+
+    const result = await recoverInterruptedRuns();
+    expect(transitionSpy).toHaveBeenCalledWith('looper', RunStatus.FAILED, expect.objectContaining({ error: expect.stringMatching(/crash loop/i) }));
+    expect(result.failed).toBe(1);
+  });
+
+  it('fails an AWAITING_INPUT run with NO pending question/approval (invisible dead end), keeps one that has', async () => {
+    prismaMock.agentRun.updateMany.mockResolvedValue({ count: 0 } as never);
+    prismaMock.agentRun.findMany
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([{ id: 'orphan' }, { id: 'healthy' }] as never);
+    // orphan: no pending rows anywhere; healthy: a PENDING clarification exists
+    prismaMock.runClarificationRequest.findFirst
+      .mockResolvedValueOnce(null as never) // orphan
+      .mockResolvedValueOnce({ id: 'c1' } as never); // healthy
+    prismaMock.runApprovalRequest.findFirst.mockResolvedValue(null as never);
+
+    const result = await recoverInterruptedRuns();
+    expect(transitionSpy).toHaveBeenCalledTimes(1);
+    expect(transitionSpy).toHaveBeenCalledWith('orphan', RunStatus.FAILED, expect.objectContaining({ error: expect.stringMatching(/awaiting input/i) }));
+    expect(result.failed).toBe(1);
   });
 });

@@ -10,18 +10,23 @@
  *     and is picked up by a worker after reboot, rather than being lost with the
  *     request that started it.
  *
- * While a worker executes a run it **heartbeats** the lease so a long-running run
- * is never mistaken for an abandoned one and stolen. When the run leaves the
- * worker (terminal, or parked awaiting a human) the lease is released.
+ * While a run executes in this process it **heartbeats** the lease so a
+ * long-running run is never mistaken for an abandoned one and stolen. A run
+ * that PARKS for a human (AWAITING_INPUT / PAUSED) frees its worker *slot* —
+ * parked runs must not starve the queue — while the lease + heartbeat stay
+ * with the live in-process loop until it fully ends; the lease is released
+ * when the dispatch settles.
  *
  * Actual run execution is still `dispatchRun` (error isolation + force-fail on a
  * crash), unchanged — the pool only decides *when* and *with what concurrency* it
  * runs.
  */
 import { RunStatus } from '@prisma/client';
+import { bus } from '../../kernel';
 import { logger } from '../../lib/logger';
 import { transitionRun } from '../../services/agentRun.service';
 import { getAdapter } from './adapterRegistry';
+import type { RunTransitionedEvent } from './events';
 import { dispatchRun } from './runExecutor';
 import { claimNextRun, renewLease, releaseRun, type ClaimedRun } from './runQueue.service';
 import type { RunContext } from './runtimeAdapter';
@@ -70,12 +75,36 @@ export async function executeClaimed(workerId: string, claimed: ClaimedRun, leas
     }).catch(() => undefined);
   }, Math.max(1000, Math.floor(leaseMs / 2)));
 
-  try {
-    await dispatchRun(adapter, ctx);
-  } finally {
-    clearInterval(heartbeat);
-    await releaseRun(claimed.runId, workerId).catch(() => undefined);
-  }
+  // Free the WORKER SLOT the moment the run parks for a human: a run awaiting
+  // a clarification answer or un-pause can sit for hours, and with a fixed
+  // pool two parked runs would otherwise starve every QUEUED run behind them.
+  // Subscribe BEFORE dispatch starts so even an instant park can't be missed.
+  let slotFreed!: () => void;
+  const slotFree = new Promise<void>((resolve) => {
+    slotFreed = resolve;
+  });
+  const unsub = bus.subscribe<RunTransitionedEvent>('run.transitioned', (e) => {
+    if (e.runId !== claimed.runId) return;
+    if (e.to === RunStatus.AWAITING_INPUT || e.to === RunStatus.PAUSED) slotFreed();
+  });
+
+  // The dispatch owns the heartbeat + lease for the run's whole IN-PROCESS
+  // lifetime — including a park and an in-memory fast-path resume — so the
+  // lease keeps honestly saying "this process holds the live loop" and
+  // recovery/durable paths can trust it. (A fast-path resume continues on
+  // this background dispatch — a deliberate, bounded concurrency overshoot
+  // in exchange for no starvation.)
+  const dispatched = dispatchRun(adapter, ctx)
+    .catch(() => undefined) // dispatchRun isolates run errors; a bad run must not kill its worker
+    .finally(() => {
+      clearInterval(heartbeat);
+      unsub();
+      slotFreed();
+      void releaseRun(claimed.runId, workerId).catch(() => undefined);
+    });
+  void dispatched; // lifetime handled by the finally above
+
+  await slotFree;
 }
 
 /**

@@ -16,11 +16,13 @@
  *     so a long run is never mistaken for a dead one.
  *   - **release** — when the run leaves the worker (terminal, or parked awaiting a
  *     human), the lease is cleared.
- *   - **recover** — at boot, runs a previous process abandoned are made honest:
- *     in-memory-only states (RUNNING / PAUSED / AWAITING_INPUT — no transcript is
- *     persisted yet, so they can't resume) are failed and their open questions
- *     cancelled; QUEUED runs simply have any stale lease cleared and are left for
- *     a worker to pick up. **That last part is the durability win: a submitted
+ *   - **recover** — at boot, runs a dead process abandoned are made honest:
+ *     RUNNING runs whose lease has EXPIRED are failed (mid-execution, no clean
+ *     checkpoint) and their open questions cancelled — a live lease means
+ *     another replica owns the run, so it is left alone. PAUSED and
+ *     AWAITING_INPUT survive (durable transcript; a human action re-enqueues
+ *     them); QUEUED runs have any *expired* lease cleared and are left for a
+ *     worker to pick up. **That last part is the durability win: a submitted
  *     run survives a restart and still executes.**
  */
 import { Prisma, RunStatus } from '@prisma/client';
@@ -141,34 +143,78 @@ export async function releaseRun(runId: string, workerId: string): Promise<void>
 }
 
 /**
- * Boot recovery — make runs a dead process abandoned honest. What survives the
- * restart (all have a durable transcript, so a human action re-enqueues them):
- *   - **PAUSED** — a human resume re-enqueues it.
- *   - **AWAITING_INPUT** — answering a clarification, or deciding an approval,
- *     re-enqueues it (the answer/verdict applied by the transcript / the loop).
- *   - **QUEUED** — just drop any orphaned lease so a worker re-claims it.
- * What's failed: only **RUNNING** — it was mid-execution with no clean checkpoint,
- * so it can't be safely continued. Open questions on it are cancelled. (A rare
- * AWAITING_INPUT park we can't resume — e.g. an approval on a multi-tool-call turn
- * — is left for a human to cancel; the decide path refuses it clearly.) Call once
- * at startup, before the pool starts. Returns the counts.
+ * Boot recovery — make runs a dead process abandoned honest. What survives:
+ *   - **PAUSED** — a human resume re-enqueues it (durable transcript).
+ *   - **AWAITING_INPUT** with a PENDING question/approval — the human action
+ *     re-enqueues it. One with NO pending row is an invisible dead end (the
+ *     park or an answer crashed mid-way) and is failed honestly.
+ *   - **QUEUED** — an *expired* lease is dropped so a worker re-claims it; a
+ *     live lease belongs to another replica. A run that keeps crash-looping
+ *     the claim/setup phase (attempts >= MAX_RUN_ATTEMPTS) is dead-lettered.
+ * What's failed: **RUNNING with an expired (or absent) lease** — mid-execution,
+ * no clean checkpoint; its open questions are cancelled. RUNNING with a live
+ * lease is healthy on another replica and left alone. Call once at startup,
+ * before the pool starts. Returns the counts.
  */
-export async function recoverInterruptedRuns(): Promise<{ failed: number; requeued: number }> {
-  // QUEUED survivors: just drop any orphaned lease — a worker will drain them.
+/** A run crash-looping the claim/setup phase is dead-lettered at this count. */
+export const MAX_RUN_ATTEMPTS = 5;
+
+export async function recoverInterruptedRuns(now: Date = new Date()): Promise<{ failed: number; requeued: number }> {
+  // QUEUED survivors: drop only EXPIRED leases — a live lease means another
+  // replica claimed the run moments ago and is setting it up; wiping that
+  // lease would hand the same run to two workers.
   const { count: requeued } = await prisma.agentRun.updateMany({
-    where: { status: RunStatus.QUEUED, NOT: { claimedBy: null } },
+    where: { status: RunStatus.QUEUED, NOT: { claimedBy: null }, leaseExpiresAt: { lt: now } },
     data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
   });
 
+  let failed = 0;
+
+  // Dead-letter crash-loopers: a QUEUED run that keeps getting claimed and
+  // never reaches RUNNING (e.g. its transcript rehydrate OOMs the process)
+  // would otherwise be re-claimed forever.
+  const crashLooping = await prisma.agentRun.findMany({
+    where: { status: RunStatus.QUEUED, attempts: { gte: MAX_RUN_ATTEMPTS } },
+    select: { id: true, attempts: true },
+  });
+  for (const run of crashLooping) {
+    await transitionRun(run.id, RunStatus.FAILED, { error: `Run failed to start after ${run.attempts} attempts (crash loop) — see server logs.` }).catch(() => undefined);
+    failed += 1;
+  }
+
+  // RUNNING runs: fail only those whose lease has EXPIRED (their process is
+  // gone). A RUNNING run with a live lease is healthy on another replica —
+  // failing it out from under a heartbeating owner kills good work. A RUNNING
+  // run with NO lease at all can only be pre-lease legacy data — treat as dead.
   const stale = await prisma.agentRun.findMany({
-    where: { status: RunStatus.RUNNING },
+    where: {
+      status: RunStatus.RUNNING,
+      OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }],
+    },
     select: { id: true },
   });
-  let failed = 0;
   for (const run of stale) {
     await transitionRun(run.id, RunStatus.FAILED, { error: 'Run interrupted by a server restart.' }).catch(() => undefined);
     await cancelOpenClarificationsForRun(run.id).catch(() => undefined);
     await cancelOpenApprovalsForRun(run.id).catch(() => undefined);
+    failed += 1;
+  }
+
+  // Invisible dead ends: an AWAITING_INPUT run with no PENDING clarification
+  // or approval has nothing in anyone's inbox and no way to ever re-enqueue
+  // (the park crashed between the transition and the row creation, or an
+  // answer crashed mid-way). Fail it honestly instead of leaving it stuck.
+  const parked = await prisma.agentRun.findMany({
+    where: { status: RunStatus.AWAITING_INPUT },
+    select: { id: true },
+  });
+  for (const run of parked) {
+    const [pendingClarification, pendingApproval] = await Promise.all([
+      prisma.runClarificationRequest.findFirst({ where: { runId: run.id, status: 'PENDING' }, select: { id: true } }),
+      prisma.runApprovalRequest.findFirst({ where: { runId: run.id, status: 'PENDING' }, select: { id: true } }),
+    ]);
+    if (pendingClarification || pendingApproval) continue; // a human can act on it — leave it
+    await transitionRun(run.id, RunStatus.FAILED, { error: 'Run was awaiting input but no pending question/approval exists (interrupted park) — re-run the task.' }).catch(() => undefined);
     failed += 1;
   }
 

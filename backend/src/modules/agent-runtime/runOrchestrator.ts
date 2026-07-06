@@ -7,15 +7,54 @@
 import prisma from '../../config/database';
 import { recordHitlWait } from '../../observability/metrics';
 import { ApprovalStatus, ClarificationStatus, RunStatus, UserType } from '@prisma/client';
-import { NotFoundError, ValidationError } from '../../utils/errors';
+import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
 import { createRun, transitionRun } from '../../services/agentRun.service';
 import { recordClarificationAnswer } from '../../services/runClarification.service';
 import { recordApprovalDecision } from '../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
 import { getTranscript, appendClarificationAnswer, pendingParkCalls } from '../../services/runTranscript.service';
+import { ASK_HUMAN_TOOL } from './runtime/tools/askHuman';
 import { isTerminal } from '../../lib/runLifecycle';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { isRunInflight } from './runExecutor';
+
+/**
+ * The durable paths below re-enqueue a run this process does not hold. If the
+ * run's lease is CURRENT, another process's live loop owns it (parked runs keep
+ * heartbeating) — hijacking it here would put two loops on one run. Refuse; the
+ * lease lapses within a minute of that process actually dying.
+ */
+async function assertNotLiveElsewhere(runId: string): Promise<void> {
+  const lease = await prisma.agentRun.findUnique({
+    where: { id: runId },
+    select: { claimedBy: true, leaseExpiresAt: true },
+  });
+  if (lease?.claimedBy && lease.leaseExpiresAt && lease.leaseExpiresAt > new Date()) {
+    throw new ConflictError('This run is live on another server (its lease is current). Retry in a minute — the lease lapses if that server is really gone.');
+  }
+}
+
+/** Drop a stale lease so a worker can claim the re-enqueued run immediately. */
+async function clearLease(runId: string): Promise<void> {
+  await prisma.agentRun.update({
+    where: { id: runId },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+  });
+}
+
+/**
+ * True when a stored transcript shows a clarification answer ALREADY folded in
+ * (trailing tool results include an `ask_human` reply) — the signature of a
+ * previous durable answer that crashed after the fold but before re-enqueueing.
+ */
+function clarificationAlreadyFolded(messages: readonly { role: string; name?: string }[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== 'tool') return false; // walked past the trailing tool results
+    if (m.name === ASK_HUMAN_TOOL) return true;
+  }
+  return false;
+}
 
 export async function startRun(input: {
   taskId: string;
@@ -96,7 +135,15 @@ export async function pauseRun(runId: string) {
     throw new ValidationError('This run cannot be paused — its runtime does not support pausing, or it is not executing on this server.');
   }
   await adapter.pause(runId);
-  await transitionRun(runId, RunStatus.PAUSED, { summary: 'Run paused by a human.' });
+  try {
+    await transitionRun(runId, RunStatus.PAUSED, { summary: 'Run paused by a human.' });
+  } catch (err) {
+    // The run raced us out of RUNNING (e.g. it parked on a clarification in the
+    // same instant). Leaving the pause flag set would make the loop silently
+    // park later while the DB says RUNNING — roll the flag back instead.
+    await adapter.resume?.(runId).catch(() => undefined);
+    throw err;
+  }
   return null;
 }
 
@@ -137,11 +184,9 @@ export async function resumeRun(runId: string) {
   // (now-stale) lease makes it immediately claimable.
   const transcript = await getTranscript(runId);
   if (transcript && transcript.messages.length > 0) {
+    await assertNotLiveElsewhere(runId); // a current lease = a live loop on another server
     await transitionRun(runId, RunStatus.QUEUED, { summary: 'Run re-queued to resume from its saved transcript.' });
-    await prisma.agentRun.update({
-      where: { id: runId },
-      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
-    });
+    await clearLease(runId);
     return null;
   }
 
@@ -167,6 +212,19 @@ export async function answerClarification(input: { clarificationId: string; answ
   });
   if (!clarification) throw new NotFoundError('Clarification');
   if (clarification.status !== ClarificationStatus.PENDING) {
+    // Self-heal: a previous durable answer crashed AFTER recording the answer
+    // but BEFORE re-enqueueing — the row is ANSWERED yet the run never left
+    // AWAITING_INPUT. Retrying the answer must finish the job, not dead-end.
+    if (
+      clarification.status === ClarificationStatus.ANSWERED &&
+      clarification.run.status === RunStatus.AWAITING_INPUT &&
+      !isRunInflight(clarification.runId)
+    ) {
+      await assertNotLiveElsewhere(clarification.runId);
+      await transitionRun(clarification.runId, RunStatus.QUEUED, { summary: 'Clarification answered — re-queued to resume.' });
+      await clearLease(clarification.runId);
+      return prisma.runClarificationRequest.findUnique({ where: { id: input.clarificationId } });
+    }
     throw new ValidationError(`This clarification is already ${clarification.status.toLowerCase()}.`);
   }
   if (clarification.run.status !== RunStatus.AWAITING_INPUT) {
@@ -186,20 +244,23 @@ export async function answerClarification(input: { clarificationId: string; answ
     return recordClarificationAnswer(input);
   }
 
-  // Durable path — the run was orphaned by a restart. Fold the answer into the
-  // stored transcript, then re-enqueue for rehydration. `appendClarificationAnswer`
-  // returns false (no mutation) if the transcript isn't an `ask_human` park, in
-  // which case there's nothing to resume from and we refuse.
+  // Durable path — the run was orphaned by a restart. Refuse if another
+  // server's live loop still owns it (current lease), then fold the answer into
+  // the stored transcript and re-enqueue for rehydration.
+  await assertNotLiveElsewhere(runId);
   const applied = await appendClarificationAnswer(runId, input.answer);
   if (!applied) {
-    throw new ValidationError('This run is not executing on this server and has no saved clarification to resume from.');
+    // Not an `ask_human` park — unless a PREVIOUS durable answer already folded
+    // it and crashed before finishing (trailing ask_human tool result). Then
+    // this retry just completes the record + re-enqueue steps.
+    const folded = clarificationAlreadyFolded((await getTranscript(runId))?.messages ?? []);
+    if (!folded) {
+      throw new ValidationError('This run is not executing on this server and has no saved clarification to resume from.');
+    }
   }
   const result = await recordClarificationAnswer(input);
   await transitionRun(runId, RunStatus.QUEUED, { summary: 'Clarification answered — re-queued to resume.' });
-  await prisma.agentRun.update({
-    where: { id: runId },
-    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
-  });
+  await clearLease(runId);
   return result;
 }
 
@@ -220,6 +281,19 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   });
   if (!approval) throw new NotFoundError('Approval');
   if (approval.status !== ApprovalStatus.PENDING) {
+    // Self-heal: a previous durable decide crashed AFTER recording the verdict
+    // but BEFORE re-enqueueing — decided row, run still AWAITING_INPUT.
+    // Retrying the decision must finish the re-enqueue, not dead-end.
+    if (
+      (approval.status === ApprovalStatus.APPROVED || approval.status === ApprovalStatus.REJECTED) &&
+      approval.run.status === RunStatus.AWAITING_INPUT &&
+      !isRunInflight(approval.runId)
+    ) {
+      await assertNotLiveElsewhere(approval.runId);
+      await transitionRun(approval.runId, RunStatus.QUEUED, { summary: 'Approval decided — re-queued to resume.' });
+      await clearLease(approval.runId);
+      return prisma.runApprovalRequest.findUnique({ where: { id: input.approvalId } });
+    }
     throw new ValidationError(`This approval is already ${approval.status.toLowerCase()}.`);
   }
   if (approval.run.status !== RunStatus.AWAITING_INPUT) {
@@ -246,6 +320,7 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   // and a turn with other tool calls alongside it can't be safely re-driven (their
   // results weren't persisted). Record the decision, then re-enqueue — the adapter
   // hands the verdict to the rehydrated loop, which runs (or refuses) the call.
+  await assertNotLiveElsewhere(runId); // a current lease = a live loop on another server
   const calls = pendingParkCalls((await getTranscript(runId))?.messages ?? []);
   if (!calls || calls.length !== 1 || calls[0].name !== approval.action) {
     throw new ValidationError('This run cannot be resumed for approval after a restart (it did not pause on a single gated action). Cancel it to clear.');
@@ -254,10 +329,7 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   await transitionRun(runId, RunStatus.QUEUED, {
     summary: input.approved ? 'Action approved — re-queued to resume.' : 'Action rejected — re-queued to resume.',
   });
-  await prisma.agentRun.update({
-    where: { id: runId },
-    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
-  });
+  await clearLease(runId);
   return result;
 }
 

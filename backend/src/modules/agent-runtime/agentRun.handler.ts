@@ -49,10 +49,23 @@ export async function startTaskRunHandler(req: Request, res: Response, next: Nex
     // self-grade on each is the comparison signal. Default stays 1.
     const attempts = Math.min(Math.max(Number(req.body?.attempts) || 1, 1), 3);
     const runs = [];
+    const errors: string[] = [];
     for (let i = 0; i < attempts; i++) {
-      runs.push(await startRun({ taskId: req.params.id, agentId: resolvedAgentId, adapterId: req.body?.adapterId }));
+      try {
+        runs.push(await startRun({ taskId: req.params.id, agentId: resolvedAgentId, adapterId: req.body?.adapterId }));
+      } catch (err) {
+        // A later attempt failing must not HIDE the attempts already enqueued —
+        // a plain 500 here made clients retry and duplicate run 1. Report
+        // partial success instead; rethrow only when nothing started.
+        if (runs.length === 0) throw err;
+        errors.push(err instanceof Error ? err.message : String(err));
+        break;
+      }
     }
-    res.status(201).json({ success: true, data: attempts === 1 ? runs[0] : { attempts, runs } });
+    res.status(201).json({
+      success: true,
+      data: attempts === 1 ? runs[0] : { requested: attempts, started: runs.length, runs, ...(errors.length ? { errors } : {}) },
+    });
   } catch (err) {
     next(err);
   }

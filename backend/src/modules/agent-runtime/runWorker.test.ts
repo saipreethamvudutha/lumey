@@ -20,6 +20,7 @@ vi.mock('./runExecutor', () => ({ dispatchRun: dispatchSpy }));
 vi.mock('./adapterRegistry', () => ({ getAdapter: getAdapterSpy }));
 vi.mock('../../services/agentRun.service', () => ({ transitionRun: transitionSpy }));
 
+import { bus } from '../../kernel';
 import { executeClaimed, RunWorkerPool } from './runWorker';
 
 const claimed = {
@@ -45,11 +46,34 @@ describe('executeClaimed', () => {
     expect(releaseSpy).toHaveBeenCalledWith('r1', 'worker-1');
   });
 
-  it('releases the lease even when dispatch throws', async () => {
+  it('releases the lease and resolves (never kills the worker loop) when dispatch throws', async () => {
     getAdapterSpy.mockReturnValue({ execute: vi.fn() });
     dispatchSpy.mockRejectedValue(new Error('boom'));
 
-    await expect(executeClaimed('worker-1', claimed as never, 60_000)).rejects.toThrow('boom');
+    // A bad run must not take its worker down with it: dispatchRun already
+    // isolates + force-fails the run; executeClaimed resolves and the lease
+    // is still released.
+    await executeClaimed('worker-1', claimed as never, 60_000);
+    expect(releaseSpy).toHaveBeenCalledWith('r1', 'worker-1');
+  });
+
+  it('frees the worker slot when the run parks AWAITING_INPUT, but keeps the lease until dispatch settles', async () => {
+    getAdapterSpy.mockReturnValue({ execute: vi.fn() });
+    // dispatch parks: publishes AWAITING_INPUT and then hangs (awaiting a human)
+    let finishDispatch!: () => void;
+    dispatchSpy.mockImplementation(async () => {
+      await bus.publish({ type: 'run.transitioned', runId: 'r1', taskId: 't1', from: 'RUNNING', to: RunStatus.AWAITING_INPUT });
+      await new Promise<void>((r) => { finishDispatch = r; });
+    });
+
+    // executeClaimed must RETURN once the park is observed — the old shape
+    // held the worker slot for the whole human wait.
+    await executeClaimed('worker-1', claimed as never, 60_000);
+    expect(releaseSpy).not.toHaveBeenCalled(); // lease stays with the live loop
+
+    await new Promise((r) => setTimeout(r, 0)); // let the mock reach its wait
+    finishDispatch(); // the human answered and the loop eventually finished
+    await new Promise((r) => setTimeout(r, 10));
     expect(releaseSpy).toHaveBeenCalledWith('r1', 'worker-1');
   });
 

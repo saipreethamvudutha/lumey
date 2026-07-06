@@ -168,7 +168,7 @@ function riskyGrepPattern(pattern: string): boolean {
       const next = pattern[i + 1];
       if (next === '*' || next === '+' || next === '{') {
         const body = pattern.slice(start + 1, i).replace(/\\./g, '');
-        if (/[*+]|\{\d+(,\d*)?\}/.test(body)) return true;
+        if (/[*+]|\{\d+,?\d*\}/.test(body)) return true; // linear form — no nested quantifier here either
       }
     }
   }

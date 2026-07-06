@@ -9,7 +9,7 @@ import {
   getRun,
   listRunsForTask,
 } from './agentRun.service';
-import { ValidationError, NotFoundError } from '../utils/errors';
+import { ValidationError, NotFoundError, ConflictError } from '../utils/errors';
 
 beforeEach(() => {
   // $transaction invokes its callback with the mock as the tx client.
@@ -52,11 +52,13 @@ describe('transitionRun', () => {
       status: RunStatus.QUEUED,
       startedAt: null,
     } as any);
-    prismaMock.agentRun.update.mockResolvedValue({} as any);
+    prismaMock.agentRun.updateMany.mockResolvedValue({ count: 1 } as any);
 
     await transitionRun('r1', RunStatus.RUNNING);
 
-    const data = (prismaMock.agentRun.update.mock.calls[0][0] as any).data;
+    const call = prismaMock.agentRun.updateMany.mock.calls[0][0] as any;
+    expect(call.where).toEqual({ id: 'r1', status: RunStatus.QUEUED }); // CAS on the validated state
+    const data = call.data;
     expect(data.status).toBe(RunStatus.RUNNING);
     expect(data.startedAt).toBeInstanceOf(Date);
     expect(data.endedAt).toBeUndefined();
@@ -69,11 +71,11 @@ describe('transitionRun', () => {
       status: RunStatus.RUNNING,
       startedAt: new Date(),
     } as any);
-    prismaMock.agentRun.update.mockResolvedValue({} as any);
+    prismaMock.agentRun.updateMany.mockResolvedValue({ count: 1 } as any);
 
     await transitionRun('r1', RunStatus.SUCCEEDED, { summary: 'done' });
 
-    const data = (prismaMock.agentRun.update.mock.calls[0][0] as any).data;
+    const data = (prismaMock.agentRun.updateMany.mock.calls[0][0] as any).data;
     expect(data.status).toBe(RunStatus.SUCCEEDED);
     expect(data.endedAt).toBeInstanceOf(Date);
     expect(data.summary).toBe('done');
@@ -88,6 +90,15 @@ describe('transitionRun', () => {
 
     await expect(transitionRun('r1', RunStatus.RUNNING)).rejects.toBeInstanceOf(ValidationError);
     expect(prismaMock.agentRun.update).not.toHaveBeenCalled();
+  });
+
+  it('throws ConflictError when the status moved under the transition (lost CAS race)', async () => {
+    prismaMock.agentRun.findUnique
+      .mockResolvedValueOnce({ id: 'r1', taskId: 't1', status: RunStatus.AWAITING_REVIEW } as any)
+      .mockResolvedValueOnce({ status: RunStatus.SUCCEEDED } as any); // re-read after the failed CAS
+    prismaMock.agentRun.updateMany.mockResolvedValue({ count: 0 } as any); // someone else won
+
+    await expect(transitionRun('r1', RunStatus.CANCELLED)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it('throws NotFoundError when the run is missing', async () => {

@@ -345,7 +345,6 @@ export class WorktreeSandbox implements Sandbox {
         // Don't leak silently: delete the directory ourselves and prune the
         // stale registration — accumulated stale worktrees eventually make
         // new `worktree add` calls fail.
-        // eslint-disable-next-line no-console
         console.warn(`[sandbox] git worktree remove failed for ${this.root} — falling back to rm + prune`);
         await fs.rm(this.root, { recursive: true, force: true }).catch(() => undefined);
         await runGit(this.repoPath, ['worktree', 'prune']).catch(() => undefined);

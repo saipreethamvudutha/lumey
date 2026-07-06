@@ -11,7 +11,7 @@
  */
 import prisma from '../config/database';
 import { bus } from '../kernel';
-import { NotFoundError } from '../utils/errors';
+import { ConflictError, NotFoundError } from '../utils/errors';
 import { recordRunTransition } from '../observability/metrics';
 import { assertTransition, isTerminal } from '../lib/runLifecycle';
 import { RunStatus, type RunStepType, type Prisma } from '@prisma/client';
@@ -86,7 +86,16 @@ export async function transitionRun(
   if (opts.error !== undefined) data.error = opts.error;
   if (opts.summary !== undefined) data.summary = opts.summary;
 
-  const updated = await prisma.agentRun.update({ where: { id: runId }, data });
+  // Compare-and-swap on the state we validated: read-assert-update without the
+  // guard lets two concurrent transitions both pass the assert and the LAST
+  // write win — e.g. a cancel overwriting SUCCEEDED after the fact. If the
+  // status moved under us, the transition we validated no longer applies.
+  const { count } = await prisma.agentRun.updateMany({ where: { id: runId, status: run.status }, data });
+  if (count === 0) {
+    const current = await prisma.agentRun.findUnique({ where: { id: runId }, select: { status: true } });
+    throw new ConflictError(`Run changed state while transitioning (now ${current?.status ?? 'gone'}, expected ${run.status}) — retry or refresh.`);
+  }
+  const updated = (await prisma.agentRun.findUnique({ where: { id: runId } }))!;
   // Observability (PR3): counts by state entered, queue wait on first RUNNING,
   // duration at terminal — one recorder at the single lifecycle choke point.
   recordRunTransition(run, to, now, isTerminal(to));
