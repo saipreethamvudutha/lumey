@@ -270,6 +270,11 @@ function RunRow({
                   {detail.summary}
                 </p>
               )}
+              {shownStatus === 'FAILED' && detail.error && (
+                <p className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                  {detail.error}
+                </p>
+              )}
               <RunPolicyPanel agentId={run.agentId} enabled={open} />
               <SdlcPipeline taskId={taskId} runId={run.id} enabled={open} />
               <RunReceiptPanel taskId={taskId} runId={run.id} enabled={open} />
@@ -279,6 +284,12 @@ function RunRow({
                   <ClarificationPanel taskId={taskId} runId={run.id} />
                   <ApprovalPanel taskId={taskId} runId={run.id} />
                 </>
+              )}
+              {(pause.error ?? resume.error ?? cancel.error) && (
+                <p className="mt-2 text-[11px] text-rose-500">
+                  {((pause.error ?? resume.error ?? cancel.error) as { response?: { data?: { error?: { message?: string } } } })
+                    ?.response?.data?.error?.message ?? 'The action failed — the run may have just changed state.'}
+                </p>
               )}
               {active && (
                 <div className="mt-2 flex items-center gap-2">
@@ -332,6 +343,9 @@ export function RunsSection({ taskId }: { taskId: string }) {
   const { data: runs, isLoading } = useTaskRuns(taskId);
   const start = useStartTaskRun(taskId);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
+  // One run at a time from the UI: a double-click (or an impatient re-click on
+  // a slow network) used to dispatch two parallel runs, two branches, two PRs.
+  const hasActiveRun = (runs ?? []).some((r) => !TERMINAL.includes(r.status));
 
   const startError =
     start.isError && ((start.error as { response?: { data?: { error?: { message?: string } } } })
@@ -349,6 +363,8 @@ export function RunsSection({ taskId }: { taskId: string }) {
           size="xs"
           leadingIcon={<Play size={12} />}
           loading={start.isPending}
+          disabled={hasActiveRun}
+          title={hasActiveRun ? 'A run is already in flight for this task' : undefined}
           onClick={() => start.mutate(undefined, { onSuccess: (run) => setOpenRunId(run.id) })}
         >
           Run with agent

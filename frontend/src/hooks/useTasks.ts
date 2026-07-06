@@ -2,7 +2,14 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tansta
 import * as taskApi from '@/api/tasks';
 
 export function useTasks(projectId: string, params?: Record<string, string>) {
-  return useQuery({ queryKey: ['tasks', projectId, params], queryFn: () => taskApi.getTasks(projectId, params), enabled: !!projectId });
+  return useQuery({
+    queryKey: ['tasks', projectId, params],
+    queryFn: () => taskApi.getTasks(projectId, params),
+    enabled: !!projectId,
+    // Agent runs move tasks and update run chips without any user mutation —
+    // keep the board tracking them instead of freezing until a manual refresh.
+    refetchInterval: 15_000,
+  });
 }
 
 /**
@@ -28,6 +35,8 @@ export function useTasksInfinite(
   return useInfiniteQuery({
     queryKey: ['tasks-infinite', projectId, params, pageSize],
     enabled: !!projectId,
+    // Same live-ness floor as useTasks: agent runs move cards on their own.
+    refetchInterval: 15_000,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       taskApi.getTasks(projectId, {

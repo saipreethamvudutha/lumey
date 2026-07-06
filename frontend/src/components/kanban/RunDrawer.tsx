@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Pause, Square, Bot, ExternalLink } from 'lucide-react';
+import { X, Pause, Play, Square, Bot, ExternalLink, AlertTriangle } from 'lucide-react';
 import { useRunDrawerStore, type RunDrawerTarget } from '@/stores/runDrawerStore';
-import { useTaskRun, usePauseTaskRun, useCancelTaskRun } from '@/hooks/useAgentRuns';
+import { useTaskRun, usePauseTaskRun, useResumeTaskRun, useCancelTaskRun } from '@/hooks/useAgentRuns';
+import { useRunStream } from '@/hooks/useRunStream';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
 import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
 import { RunTranscriptPanel } from '@/components/tasks/RunTranscriptPanel';
@@ -44,10 +45,17 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
   const [tab, setTab] = useState<DrawerTab>('overview');
   const { data: run } = useTaskRun(taskId, runId);
   const pause = usePauseTaskRun(taskId);
+  const resume = useResumeTaskRun(taskId);
   const cancel = useCancelTaskRun(taskId);
   const confirm = useConfirm();
   const live = run?.status === 'RUNNING';
+  const terminal = run ? ['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(run.status) : false;
+  // The "Live" badge must mean live: subscribe to the run's SSE stream so the
+  // timeline/status move in real time while the drawer is open (the 5s poll
+  // in useTaskRun is the fallback when SSE drops).
+  useRunStream(taskId, runId, { enabled: !terminal });
   const tone = run ? STATUS_TONE[run.status] : null;
+  const actionError = pause.error ?? resume.error ?? cancel.error;
 
   const stop = async () => {
     if (await confirm({
@@ -108,7 +116,12 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
         {tab === 'logs' ? (
           /* The durable model transcript — the run's ground truth. */
-          <RunTranscriptPanel taskId={taskId} runId={runId} enabled />
+          <>
+            <RunTranscriptPanel taskId={taskId} runId={runId} enabled />
+            <p className="rounded-md border border-dashed border-line py-4 text-center text-[11px] text-content-muted only:block hidden">
+              No conversation recorded yet — the transcript appears once the agent loop starts talking to the model.
+            </p>
+          </>
         ) : tab === 'artifacts' ? (
           /* What the run produced: commits → PR → checks, and the receipt. */
           <>
@@ -117,6 +130,20 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
           </>
         ) : (
         <>
+        {/* Why it failed — a bare "Failed" pill with no reason is a dead end. */}
+        {run?.status === 'FAILED' && run.error && (
+          <div className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11.5px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+            <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+            <p className="min-w-0 break-words">{run.error}</p>
+          </div>
+        )}
+        {run?.status === 'AWAITING_INPUT' && target.projectId && (
+          <div className="rounded-md border border-amber-300/60 bg-amber-50 px-2.5 py-2 text-[11.5px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            The agent is waiting on you — answer its question or decide the approval in the{' '}
+            <Link to={`/projects/${target.projectId}/tasks/${taskId}`} className="font-semibold underline">full run view</Link>.
+          </div>
+        )}
+
         {/* Task context — keep the board in view, offer the deep view. */}
         <div className="rounded-md border border-line bg-surface-muted/40 px-2.5 py-2">
           <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-content-muted">
@@ -176,9 +203,15 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
         )}
       </div>
 
-      {/* Footer controls — pause / stop, live runs only. */}
-      {(live || run?.status === 'QUEUED') && (
-        <div className="flex items-center gap-2 border-t border-line px-4 py-2.5">
+      {/* Footer controls — pause / resume / stop for non-terminal runs. */}
+      {(live || run?.status === 'QUEUED' || run?.status === 'PAUSED') && (
+        <div className="border-t border-line px-4 py-2.5">
+        {actionError && (
+          <p className="mb-2 text-[11px] text-rose-600 dark:text-rose-400">
+            {actionError instanceof Error ? actionError.message : 'The action failed — the run may have just changed state.'}
+          </p>
+        )}
+        <div className="flex items-center gap-2">
           {live && (
             <button
               onClick={() => pause.mutate(runId)}
@@ -187,12 +220,21 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
               <Pause size={13} /> Pause run
             </button>
           )}
+          {run?.status === 'PAUSED' && (
+            <button
+              onClick={() => resume.mutate(runId)}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-content transition-colors hover:bg-surface-muted"
+            >
+              <Play size={13} /> Resume run
+            </button>
+          )}
           <button
             onClick={() => void stop()}
             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-[12px] font-medium text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
           >
             <Square size={12} /> Stop run
           </button>
+        </div>
         </div>
       )}
     </aside>

@@ -10,11 +10,20 @@ export function useTaskRuns(taskId: string) {
   });
 }
 
+const TERMINAL_RUN_STATUSES = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED']);
+
 export function useTaskRun(taskId: string, runId: string | null) {
   return useQuery({
     queryKey: ['task-run', taskId, runId],
     queryFn: () => runApi.getTaskRun(taskId, runId as string),
     enabled: !!taskId && !!runId,
+    // Live-ness floor: surfaces showing a moving run (the board-side drawer
+    // in particular) must not freeze on the 30s staleTime when the SSE
+    // stream isn't mounted or drops — poll while the run can still change.
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status && TERMINAL_RUN_STATUSES.has(status) ? false : 5_000;
+    },
   });
 }
 
@@ -93,6 +102,9 @@ export function useRunSdlc(taskId: string, runId: string | null, opts: { enabled
     queryKey: ['run-sdlc', taskId, runId],
     queryFn: () => runApi.getRunSdlc(taskId, runId as string),
     enabled: opts.enabled && !!taskId && !!runId,
+    // CI checks and PR state arrive via webhooks, which emit no run events —
+    // poll while the PR is OPEN so the pipeline strip tracks reality.
+    refetchInterval: (query) => (query.state.data?.pullRequest?.state === 'OPEN' ? 15_000 : false),
   });
 }
 
