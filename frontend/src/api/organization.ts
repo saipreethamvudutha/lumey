@@ -7,6 +7,8 @@ export interface Organization {
   slug: string;
   status: 'ACTIVE' | 'SUSPENDED';
   settings: Record<string, unknown>;
+  /** Fairness cap: max live agent runs at once; null = unlimited. */
+  maxConcurrentRuns: number | null;
   createdAt: string;
   counts: { users: number; projects: number; agents: number };
 }
@@ -23,7 +25,7 @@ export async function getMyOrganization(): Promise<Organization> {
   return data.data;
 }
 
-export async function updateOrganization(input: { name?: string; settings?: Record<string, unknown> }) {
+export async function updateOrganization(input: { name?: string; settings?: Record<string, unknown>; maxConcurrentRuns?: number | null }) {
   const { data } = await api.patch('/organization', input);
   return data.data as Pick<Organization, 'id' | 'name' | 'slug' | 'status' | 'settings'>;
 }

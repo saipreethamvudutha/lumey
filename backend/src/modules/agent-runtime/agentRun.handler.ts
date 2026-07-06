@@ -52,7 +52,12 @@ export async function startTaskRunHandler(req: Request, res: Response, next: Nex
     const errors: string[] = [];
     for (let i = 0; i < attempts; i++) {
       try {
-        runs.push(await startRun({ taskId: req.params.id, agentId: resolvedAgentId, adapterId: req.body?.adapterId }));
+        runs.push(await startRun({
+          taskId: req.params.id,
+          agentId: resolvedAgentId,
+          adapterId: req.body?.adapterId,
+          priority: Number.isFinite(Number(req.body?.priority)) ? Number(req.body?.priority) : undefined,
+        }));
       } catch (err) {
         // A later attempt failing must not HIDE the attempts already enqueued —
         // a plain 500 here made clients retry and duplicate run 1. Report

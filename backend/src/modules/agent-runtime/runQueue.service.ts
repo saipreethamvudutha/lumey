@@ -71,12 +71,29 @@ export async function claimNextRun(
   // trace shows who picked the run up and how the handoff went.
   return withSpan('run.claim', { 'lumey.worker_id': workerId }, () => prisma.$transaction(async (tx) => {
     // Pick + lock a single eligible row. SKIP LOCKED makes concurrent claims
-    // disjoint instead of serialized.
+    // disjoint instead of serialized. Scheduling policy:
+    //   - priority DESC first, FIFO within a priority band;
+    //   - per-org fairness: an org at its `maxConcurrentRuns` cap (live =
+    //     RUNNING, or QUEUED under a current lease) is skipped this pass —
+    //     its runs become eligible again as its live runs finish, so one
+    //     org's burst can't starve every other tenant.
     const rows = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT "id" FROM "agent_runs"
-      WHERE "status" = ${RunStatus.QUEUED}::"RunStatus"
-        AND ("leaseExpiresAt" IS NULL OR "leaseExpiresAt" < ${now})
-      ORDER BY "createdAt" ASC
+      SELECT r."id" FROM "agent_runs" r
+      JOIN "organizations" o ON o."id" = r."organizationId"
+      WHERE r."status" = ${RunStatus.QUEUED}::"RunStatus"
+        AND (r."leaseExpiresAt" IS NULL OR r."leaseExpiresAt" < ${now})
+        AND (
+          o."maxConcurrentRuns" IS NULL
+          OR (
+            SELECT COUNT(*) FROM "agent_runs" live
+            WHERE live."organizationId" = r."organizationId"
+              AND (
+                live."status" = 'RUNNING'::"RunStatus"
+                OR (live."status" = ${RunStatus.QUEUED}::"RunStatus" AND live."leaseExpiresAt" >= ${now})
+              )
+          ) < o."maxConcurrentRuns"
+        )
+      ORDER BY r."priority" DESC, r."createdAt" ASC
       LIMIT 1
       FOR UPDATE SKIP LOCKED
     `);

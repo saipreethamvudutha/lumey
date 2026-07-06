@@ -60,6 +60,8 @@ export async function startRun(input: {
   taskId: string;
   agentId: string;
   adapterId?: string;
+  /** Queue priority: higher claims first (bounded -100..100; default 0). */
+  priority?: number;
 }) {
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
@@ -93,7 +95,8 @@ export async function startRun(input: {
   // lifecycle — so the run no longer dies with this request, and a burst of
   // starts is bounded by worker concurrency instead of stampeding the box. The
   // trace UI / SDK poll for progress exactly as before.
-  const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId });
+  const priority = Math.max(-100, Math.min(100, Math.trunc(input.priority ?? 0)));
+  const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId, priority });
   return run;
 }
 

@@ -63,6 +63,8 @@ export interface OrganizationSummary {
   slug: string;
   status: 'ACTIVE' | 'SUSPENDED';
   settings: unknown;
+  /** Fairness cap: max live agent runs at once; null = unlimited. */
+  maxConcurrentRuns: number | null;
   createdAt: Date;
   counts: { users: number; projects: number; agents: number };
 }
@@ -82,6 +84,7 @@ export async function getOrganization(organizationId: string): Promise<Organizat
     slug: org.slug,
     status: org.status,
     settings: org.settings,
+    maxConcurrentRuns: org.maxConcurrentRuns,
     createdAt: org.createdAt,
     counts: { users, projects, agents },
   };
@@ -90,19 +93,23 @@ export async function getOrganization(organizationId: string): Promise<Organizat
 /** Rename the org / adjust settings. Slug is identity — not editable here. */
 export async function updateOrganization(
   organizationId: string,
-  data: { name?: string; settings?: Record<string, unknown> },
+  data: { name?: string; settings?: Record<string, unknown>; maxConcurrentRuns?: number | null },
 ) {
   const name = data.name?.trim();
   if (name !== undefined && name.length === 0) {
     throw new ValidationError('Organization name cannot be empty');
+  }
+  if (data.maxConcurrentRuns != null && (!Number.isInteger(data.maxConcurrentRuns) || data.maxConcurrentRuns <= 0)) {
+    throw new ValidationError('maxConcurrentRuns must be a positive integer (or null for unlimited).');
   }
   return prisma.organization.update({
     where: { id: organizationId },
     data: {
       ...(name !== undefined ? { name } : {}),
       ...(data.settings !== undefined ? { settings: data.settings as never } : {}),
+      ...(data.maxConcurrentRuns !== undefined ? { maxConcurrentRuns: data.maxConcurrentRuns } : {}),
     },
-    select: { id: true, name: true, slug: true, status: true, settings: true },
+    select: { id: true, name: true, slug: true, status: true, settings: true, maxConcurrentRuns: true },
   });
 }
 

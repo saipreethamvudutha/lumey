@@ -793,3 +793,53 @@ describe('degenerate model behavior guards', () => {
     expect(outcome.tokensUsed).toBeGreaterThan(0); // estimated, not zero
   });
 });
+
+// ── parallel delegation ──────────────────────────────────────────────────────
+
+describe('parallel delegation', () => {
+  it('consecutive delegate calls in one turn run CONCURRENTLY; other tools stay sequential', async () => {
+    // A slow fake delegate tool that tracks overlap.
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const fakeDelegate = {
+      name: 'delegate',
+      description: 'fake',
+      mutates: true,
+      schema: (await import('zod')).z.object({ objective: (await import('zod')).z.string() }),
+      async handler({ objective }: { objective: string }) {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 50));
+        inFlight--;
+        return { content: `worker done: ${objective}` };
+      },
+    };
+    const toolsWithDelegate = new ToolRunner([...defaultTools(), fakeDelegate as never]);
+    const twoDelegates: ModelResponse = {
+      content: '',
+      toolCalls: [
+        { id: 'd1', name: 'delegate', arguments: '{"objective":"investigate auth"}' },
+        { id: 'd2', name: 'delegate', arguments: '{"objective":"add tests"}' },
+      ],
+      finishReason: 'tool_calls',
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 10 },
+      model: 'mock',
+    };
+    const model = new ScriptedModel([twoDelegates, say('Both workers reported; review please.')]);
+    const recorder = new FakeRecorder();
+    const loop = new LoopController({
+      model,
+      tools: toolsWithDelegate,
+      context: new ContextEngine(buildSystemPrompt(CTX, toolsWithDelegate.list())),
+      sandbox,
+      recorder,
+    });
+    const outcome = await loop.run();
+
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(maxInFlight).toBe(2); // the two workers actually overlapped
+    // the delegation ledger is on the trace
+    expect(recorder.steps.some((s) => s.title.includes('Delegating 2 sub-agents in parallel'))).toBe(true);
+    expect(recorder.steps.filter((s) => s.title.startsWith('Sub-agent:')).length).toBe(2);
+  });
+});

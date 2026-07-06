@@ -36,7 +36,7 @@ async function appendEvent(runId: string, type: string, payload: Record<string, 
 }
 
 /** Create a QUEUED run for a task. */
-export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null }) {
+export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null; priority?: number }) {
   // Tenancy (PR1): the run inherits its org from the task's project at
   // enqueue time — denormalized so fleet/gateway/audit rollups scope by org
   // without joins. A run for a nonexistent task was always an FK error; now
@@ -53,6 +53,7 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
       organizationId: task.project.organizationId,
       adapterId: input.adapterId ?? 'reference',
       model: input.model ?? null,
+      priority: input.priority ?? 0,
     },
   });
   await appendEvent(run.id, 'run.created', { taskId: run.taskId, agentId: run.agentId });

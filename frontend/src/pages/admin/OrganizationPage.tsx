@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Building2, Users, FolderKanban, Bot, Puzzle, Pencil, Check, X, Info } from 'lucide-react';
 import { useOrganization, useUpdateOrganization, useEntitlements, useSetEntitlement } from '@/hooks/useOrganization';
+import type { Organization } from '@/api/organization';
 import { useAuthStore } from '@/stores/authStore';
 import { UserRole } from '@exargen/shared';
 import { Button } from '@/components/ui';
@@ -105,7 +106,54 @@ function IdentityCard({ org, editable }: {
         <Stat icon={<FolderKanban size={13} />} label="Projects" value={org.counts.projects} />
         <Stat icon={<Bot size={13} />} label="Agents" value={org.counts.agents} />
       </div>
+
+      <ConcurrencyCapRow org={org} />
     </section>
+  );
+}
+
+/** Fairness knob: how many agent runs this org may have live at once. */
+function ConcurrencyCapRow({ org }: { org: Organization }) {
+  const update = useUpdateOrganization();
+  const [cap, setCap] = useState(org.maxConcurrentRuns?.toString() ?? '');
+  const [err, setErr] = useState('');
+  const dirty = cap !== (org.maxConcurrentRuns?.toString() ?? '');
+
+  const save = async () => {
+    setErr('');
+    try {
+      await update.mutateAsync({ maxConcurrentRuns: cap.trim() ? Number(cap) : null });
+    } catch (e: any) {
+      setErr(e.response?.data?.error?.message || 'Could not save the cap');
+    }
+  };
+
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
+      <label className="block min-w-[220px] flex-1">
+        <span className="mb-1 block text-[11px] font-medium text-content-secondary">
+          Max concurrent agent runs <span className="font-normal text-content-muted">(empty = unlimited)</span>
+        </span>
+        <input
+          type="number"
+          min="1"
+          placeholder="unlimited"
+          value={cap}
+          onChange={(e) => setCap(e.target.value)}
+          className="w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12.5px] text-content outline-none focus:border-accent"
+        />
+      </label>
+      {dirty && (
+        <button
+          onClick={() => void save()}
+          disabled={update.isPending}
+          className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          Save cap
+        </button>
+      )}
+      {err && <p className="w-full text-[11px] text-rose-600 dark:text-rose-400">{err}</p>}
+    </div>
   );
 }
 

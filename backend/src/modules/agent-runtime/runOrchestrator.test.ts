@@ -84,7 +84,7 @@ describe('startRun', () => {
 
     const run = await startRun({ taskId: 't1', agentId: 'a1' });
 
-    expect(createRunSpy).toHaveBeenCalledWith({ taskId: 't1', agentId: 'a1', adapterId: 'reference' });
+    expect(createRunSpy).toHaveBeenCalledWith({ taskId: 't1', agentId: 'a1', adapterId: 'reference', priority: 0 });
     expect(exec).not.toHaveBeenCalled();
     expect(run.id).toBe('r1');
     exec.mockRestore();

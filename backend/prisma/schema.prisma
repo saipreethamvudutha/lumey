@@ -1306,6 +1306,8 @@ model AgentRun {
   // A worker *claims* a run under a bounded lease and renews it while executing;
   // a lease that lapses without renewal means the worker died, so the run is
   // reclaimable. `claimedBy`/`leaseExpiresAt` null = unclaimed and free to take.
+  // Queue scheduling: higher priority claims first within the org's headroom.
+  priority       Int       @default(0)
   claimedBy      String? // id of the worker currently holding this run
   claimedAt      DateTime? // when the current lease was taken
   leaseExpiresAt DateTime? // lease deadline; a time in the past = reclaimable
@@ -1335,6 +1337,7 @@ model AgentRun {
   @@index([status])
   // The worker's claim scan: oldest QUEUED run with a free/expired lease.
   @@index([status, leaseExpiresAt])
+  @@index([status, priority, createdAt])
   @@index([organizationId])
   @@map("agent_runs")
 }
@@ -1641,6 +1644,9 @@ model Organization {
   status    OrganizationStatus @default(ACTIVE)
   // Org-level knobs that don't deserve columns yet (branding, defaults…).
   settings  Json               @default("{}")
+  // Fairness cap: max runs this org may have live (claimed or RUNNING) at
+  // once; null = unlimited. One org's burst can't starve the others.
+  maxConcurrentRuns Int?
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
 

@@ -156,3 +156,17 @@ describe('recoverInterruptedRuns', () => {
     expect(result.failed).toBe(1);
   });
 });
+
+describe('claim scheduling policy (priority + org fairness)', () => {
+  it('orders by priority DESC then FIFO, and fences orgs at their concurrency cap', async () => {
+    prismaMock.$transaction.mockImplementation(async (fn: any) => fn(prismaMock));
+    prismaMock.$queryRaw.mockResolvedValue([]);
+    await claimNextRun('w1', { leaseMs: 60_000, now: NOW });
+    // Assert the shape of the scheduling SQL (Prisma.sql templates expose .strings)
+    const sqlArg = prismaMock.$queryRaw.mock.calls[0][0] as { strings?: string[] };
+    const sql = (sqlArg.strings ?? []).join('?');
+    expect(sql).toContain('ORDER BY r."priority" DESC, r."createdAt" ASC');
+    expect(sql).toContain('"maxConcurrentRuns" IS NULL');
+    expect(sql).toContain('< o."maxConcurrentRuns"');
+  });
+});

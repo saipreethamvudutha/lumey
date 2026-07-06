@@ -193,6 +193,19 @@ function firstLine(text: string, max = 80): string {
   return line.length > max ? `${line.slice(0, max)}…` : line;
 }
 
+/** The multi-agent tool name — batched for parallel execution in runTools. */
+const DELEGATE_TOOL = 'delegate';
+
+/** Pull the `objective` out of a `delegate` call's raw JSON args, defensively. */
+function parseDelegateObjective(rawArgs: string): string {
+  try {
+    const parsed = JSON.parse(rawArgs || '{}') as { objective?: unknown };
+    return typeof parsed.objective === 'string' && parsed.objective.trim() ? parsed.objective.trim() : '(no objective)';
+  } catch {
+    return '(unparseable objective)';
+  }
+}
+
 /** Pull the `question` out of an `ask_human` call's raw JSON args, defensively. */
 function parseAskQuestion(rawArgs: string): string {
   try {
@@ -497,12 +510,16 @@ export class LoopController {
    * the call runs normally; reject → it is refused with an `ok:false` result the
    * agent reads and reacts to (no retry); cancel-while-waiting → the run ends
    * CANCELLED (returned as a LoopOutcome so the caller stops the loop). Ungated
-   * calls run straight through.
+   * calls run straight through — sequentially, EXCEPT consecutive `delegate`
+   * calls, which run in parallel: each sub-agent has its own isolated context
+   * and they share the workspace deliberately, so a lead fanning out N
+   * independent objectives should pay one worker's wall-clock, not N.
    */
   private async runTools(calls: readonly ModelToolCall[], turns: number, usage: RunUsage): Promise<ToolResult[] | LoopOutcome> {
     const ctx = { sandbox: this.d.sandbox, signal: this.d.signal };
     const results: ToolResult[] = [];
-    for (const call of calls) {
+    for (let i = 0; i < calls.length; i++) {
+      const call = calls[i];
       // Policy gate first — a denied tool never runs and never needs approval.
       if (this.d.isToolAllowed && !this.d.isToolAllowed(call.name)) {
         results.push({
@@ -529,6 +546,22 @@ export class LoopController {
         }
         // approved — fall through and run the action
       }
+
+      // Parallel delegation: batch the consecutive delegate calls from here.
+      // (Gates were already cleared for `delegate`; they depend only on the
+      // tool name, so they hold for every call in the batch.)
+      if (call.name === DELEGATE_TOOL && i + 1 < calls.length && calls[i + 1].name === DELEGATE_TOOL) {
+        const batch: ModelToolCall[] = [call];
+        while (i + 1 < calls.length && calls[i + 1].name === DELEGATE_TOOL) batch.push(calls[++i]);
+        await this.d.recorder.step({
+          type: RunStepType.PLAN,
+          title: `Delegating ${batch.length} sub-agents in parallel`,
+          detail: batch.map((c) => firstLine(parseDelegateObjective(c.arguments), 80)).join(' | '),
+        });
+        results.push(...(await Promise.all(batch.map((c) => this.d.tools.run(c, ctx)))));
+        continue;
+      }
+
       results.push(await this.d.tools.run(call, ctx));
     }
     return results;
@@ -595,9 +628,17 @@ export class LoopController {
       const r = results[i];
       // A policy-denied call gets an unmistakable trace label, not "x (failed)".
       const blocked = !r.ok && r.content.startsWith(POLICY_BLOCK_PREFIX);
+      // Delegation ledger: each sub-agent leaves a self-describing trace entry
+      // — what was delegated and what came back — so the multi-agent shape of
+      // the run is legible without opening the raw transcript.
+      const delegated = !blocked && call.name === DELEGATE_TOOL;
       await this.d.recorder.step({
         type: stepTypeForTool(call.name, call.arguments),
-        title: blocked ? `Blocked by policy: ${call.name}` : `${call.name}${r.ok ? '' : ' (failed)'}`,
+        title: blocked
+          ? `Blocked by policy: ${call.name}`
+          : delegated
+            ? `Sub-agent${r.ok ? '' : ' (failed)'}: ${firstLine(parseDelegateObjective(call.arguments), 90)}`
+            : `${call.name}${r.ok ? '' : ' (failed)'}`,
         detail: firstLine(r.content, 200),
       });
     }
