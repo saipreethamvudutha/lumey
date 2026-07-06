@@ -14,7 +14,8 @@
 import prisma from '../config/database';
 import { recordPrOpened } from '../observability/metrics';
 import { withSpan } from '../observability/tracing';
-import { CheckConclusion, CheckStatus, PrState } from '@prisma/client';
+import { CheckConclusion, CheckStatus, PrState, RunStatus } from '@prisma/client';
+import { transitionRun } from './agentRun.service';
 
 /** Record a commit the agent made on its run branch (idempotent on the sha). */
 export async function recordRunCommit(input: { runId: string; sha: string; message: string; branch: string }) {
@@ -60,12 +61,26 @@ export async function updateRunPullRequestState(input: {
   mergedAt?: Date | null;
   closedAt?: Date | null;
 }) {
-  const existing = await prisma.runPullRequest.findUnique({ where: { externalId: input.externalId }, select: { id: true } });
+  const existing = await prisma.runPullRequest.findUnique({
+    where: { externalId: input.externalId },
+    select: { id: true, runId: true, run: { select: { status: true } } },
+  });
   if (!existing) return null;
-  return prisma.runPullRequest.update({
+  const updated = await prisma.runPullRequest.update({
     where: { externalId: input.externalId },
     data: { state: input.state, mergedAt: input.mergedAt ?? null, closedAt: input.closedAt ?? null },
   });
+  // Close the loop on the RUN, not just the pill: a merged PR is the human
+  // accepting the work — without this the run sat AWAITING_REVIEW forever and
+  // inflated every "active runs" count. A close-without-merge is a rejection.
+  if (existing.run.status === RunStatus.AWAITING_REVIEW) {
+    if (input.state === PrState.MERGED) {
+      await transitionRun(existing.runId, RunStatus.SUCCEEDED, { summary: 'Pull request merged — work accepted.' }).catch(() => undefined);
+    } else if (input.state === PrState.CLOSED) {
+      await transitionRun(existing.runId, RunStatus.FAILED, { error: 'Pull request closed without merging.' }).catch(() => undefined);
+    }
+  }
+  return updated;
 }
 
 // ─── check_run webhook ───
@@ -132,6 +147,12 @@ export async function processCheckRunEvent(projectId: string, event: GitHubCheck
     startedAt: event.check_run.started_at ? new Date(event.check_run.started_at) : null,
     completedAt: event.check_run.completed_at ? new Date(event.check_run.completed_at) : null,
   };
+  // Out-of-order/redelivered events must be monotonic: a late `in_progress`
+  // arriving after `completed` used to wipe the conclusion back to null.
+  const current = await prisma.runCheck.findUnique({ where: { externalId }, select: { status: true } });
+  if (current?.status === CheckStatus.COMPLETED && status !== CheckStatus.COMPLETED) {
+    return prisma.runCheck.findUnique({ where: { externalId } });
+  }
   return prisma.runCheck.upsert({
     where: { externalId },
     create: { runPullRequestId: pr.id, externalId, ...data },
@@ -153,5 +174,16 @@ export async function getRunSdlc(runId: string) {
   ]);
   if (!pullRequests[0]) return { commits, pullRequest: null, checks: [] };
   const { checks, ...pullRequest } = pullRequests[0];
-  return { commits, pullRequest, checks };
+  // A CI re-run gets a NEW check id, so the same check name can have several
+  // rows; showing all of them counts a stale FAILURE against a green PR.
+  // Collapse per name, keeping the newest attempt.
+  const byName = new Map<string, (typeof checks)[number]>();
+  for (const check of checks) {
+    const prev = byName.get(check.name);
+    const newer = !prev
+      || (check.startedAt?.getTime() ?? 0) > (prev.startedAt?.getTime() ?? 0)
+      || ((check.startedAt?.getTime() ?? 0) === (prev.startedAt?.getTime() ?? 0) && check.externalId > prev.externalId);
+    if (newer) byName.set(check.name, check);
+  }
+  return { commits, pullRequest, checks: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name)) };
 }

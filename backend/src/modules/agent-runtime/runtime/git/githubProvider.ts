@@ -64,6 +64,35 @@ export function createGitHubProvider(cfg: GitHubProviderConfig): GitProvider {
         body: JSON.stringify({ title: input.title, head: input.branch, base: input.base, body: input.body }),
       });
       if (!res.ok) {
+        // 422 "A pull request already exists" — the loop's re-engagement path
+        // instructs the agent to "update the pull request", and the push above
+        // already landed the revision on the existing PR. Look it up and
+        // return it so the tool reads as success instead of a phantom failure
+        // the agent burns turns retrying.
+        if (res.status === 422) {
+          const existing = await fetchImpl(
+            `${apiBase}/repos/${cfg.owner}/${cfg.repo}/pulls?head=${encodeURIComponent(`${cfg.owner}:${input.branch}`)}&state=open`,
+            {
+              headers: {
+                authorization: `Bearer ${cfg.token}`,
+                accept: 'application/vnd.github+json',
+                'user-agent': 'lumey-agent-runtime',
+              },
+            },
+          ).catch(() => null);
+          if (existing?.ok) {
+            const list = (await existing.json().catch(() => [])) as { number?: number; html_url?: string }[];
+            const pr = list[0];
+            if (pr && typeof pr.number === 'number' && typeof pr.html_url === 'string') {
+              return {
+                externalId: `${cfg.owner}/${cfg.repo}#${pr.number}`,
+                url: pr.html_url,
+                number: pr.number,
+                branch: input.branch,
+              };
+            }
+          }
+        }
         const text = await res.text().catch(() => '');
         throw new Error(`GitHub PR create failed (${res.status}): ${truncate(redact(text))}`);
       }

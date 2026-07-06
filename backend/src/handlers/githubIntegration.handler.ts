@@ -102,7 +102,7 @@ export async function webhookHandler(req: Request, res: Response, next: NextFunc
       res.json({ success: true, data: { pong: true } });
       return;
     }
-    if (event === 'pull_request_review' || event === 'issue_comment') {
+    if (event === 'pull_request_review' || event === 'issue_comment' || event === 'pull_request_review_comment') {
       // The feedback loop: a human's review re-engages the agent's run.
       const { processFeedbackEvent } = await import('../services/githubFeedback.service');
       const result = await processFeedbackEvent(event, req.body);

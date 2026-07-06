@@ -3,10 +3,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { prismaMock } from '../test/prismaMock';
 import { processFeedbackEvent } from './githubFeedback.service';
 
-const { appendSpy, transitionSpy } = vi.hoisted(() => ({ appendSpy: vi.fn(), transitionSpy: vi.fn() }));
+const { appendSpy, transitionSpy, getTranscriptSpy } = vi.hoisted(() => ({ appendSpy: vi.fn(), transitionSpy: vi.fn(), getTranscriptSpy: vi.fn() }));
 vi.mock('./runTranscript.service', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   appendReviewFeedback: appendSpy,
+  getTranscript: getTranscriptSpy,
 }));
 vi.mock('./agentRun.service', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -22,7 +23,7 @@ const REVIEW = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  prismaMock.runPullRequest.findUnique.mockResolvedValue({ runId: 'r1' } as never);
+  prismaMock.runPullRequest.findUnique.mockResolvedValue({ runId: 'r1', state: 'OPEN' } as never);
   prismaMock.agentRun.findUnique.mockResolvedValue({ id: 'r1', status: 'AWAITING_REVIEW' } as never);
   prismaMock.agentRun.update.mockResolvedValue({} as never);
   appendSpy.mockResolvedValue(true);
@@ -33,7 +34,7 @@ describe('processFeedbackEvent', () => {
     const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
     expect(result).toEqual({ runId: 'r1', requeued: true });
     expect(prismaMock.runPullRequest.findUnique).toHaveBeenCalledWith({
-      where: { externalId: 'exargen/bountipos#42' }, select: { runId: true },
+      where: { externalId: 'exargen/bountipos#42' }, select: { runId: true, state: true },
     });
     expect(appendSpy.mock.calls[0][1]).toContain('requested changes');
     expect(appendSpy.mock.calls[0][2]).toBe('[gh-review:501]');
@@ -59,18 +60,56 @@ describe('processFeedbackEvent', () => {
     expect(transitionSpy).not.toHaveBeenCalled();
   });
 
-  it('only AWAITING_REVIEW runs re-engage', async () => {
+  it('a RUNNING run CAPTURES the feedback (transcript append) without a transition', async () => {
     prismaMock.agentRun.findUnique.mockResolvedValue({ id: 'r1', status: 'RUNNING' } as never);
     const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
-    expect(result.ignored).toContain('RUNNING');
+    expect(result.captured).toBe(true); // reviewer B's comment is no longer dropped
+    expect(appendSpy).toHaveBeenCalled();
     expect(transitionSpy).not.toHaveBeenCalled();
   });
 
-  it('redelivery is a no-op (marker already in the transcript)', async () => {
-    appendSpy.mockResolvedValue(false);
+  it('a terminal run is not re-engaged and nothing is appended', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue({ id: 'r1', status: 'SUCCEEDED' } as never);
     const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
-    expect(result.ignored).toContain('already applied');
+    expect(result.ignored).toContain('SUCCEEDED');
+    expect(appendSpy).not.toHaveBeenCalled();
+  });
+
+  it('a merged PR no longer re-engages (dead branch)', async () => {
+    prismaMock.runPullRequest.findUnique.mockResolvedValue({ runId: 'r1', state: 'MERGED' } as never);
+    const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
+    expect(result.ignored).toContain('MERGED');
+    expect(appendSpy).not.toHaveBeenCalled();
+  });
+
+  it('redelivery self-heals a crashed re-engage: marker present + still AWAITING_REVIEW → transition completes', async () => {
+    appendSpy.mockResolvedValue(false); // marker already in the transcript
+    getTranscriptSpy.mockResolvedValue({ messages: [{ role: 'user', content: 'feedback [gh-review:501]' }] } as never);
+    const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
+    expect(result.requeued).toBe(true);
+    expect(transitionSpy).toHaveBeenCalledWith('r1', 'QUEUED', expect.anything());
+  });
+
+  it('redelivery with no transcript at all is refused', async () => {
+    appendSpy.mockResolvedValue(false);
+    getTranscriptSpy.mockResolvedValue(null as never);
+    const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
+    expect(result.ignored).toContain('no transcript');
     expect(transitionSpy).not.toHaveBeenCalled();
+  });
+
+  it('an inline review comment (pull_request_review_comment) re-engages with the comment text', async () => {
+    const inline = {
+      action: 'created',
+      comment: { id: 777, body: 'This helper leaks the handle.', user: { login: 'suresh', type: 'User' }, path: 'src/io.ts', line: 12 },
+      pull_request: { number: 42 },
+      repository: { full_name: 'exargen/bountipos' },
+    };
+    const result = await processFeedbackEvent('pull_request_review_comment', inline as never);
+    expect(result.requeued).toBe(true);
+    expect(appendSpy.mock.calls[0][1]).toContain('leaks the handle');
+    expect(appendSpy.mock.calls[0][1]).toContain('src/io.ts');
+    expect(appendSpy.mock.calls[0][2]).toBe('[gh-review-comment:777]');
   });
 
   it('PRs not opened by an agent are ignored', async () => {

@@ -1,5 +1,8 @@
 import '../test/prismaMock';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const { transitionSpy } = vi.hoisted(() => ({ transitionSpy: vi.fn().mockResolvedValue({}) }));
+vi.mock('./agentRun.service', () => ({ transitionRun: transitionSpy }));
 import { prismaMock } from '../test/prismaMock';
 import { CheckConclusion, CheckStatus, PrState } from '@prisma/client';
 import {
@@ -41,12 +44,27 @@ describe('updateRunPullRequestState', () => {
   });
 
   it('updates state when the run PR exists', async () => {
-    prismaMock.runPullRequest.findUnique.mockResolvedValue({ id: 'pr1' } as never);
+    prismaMock.runPullRequest.findUnique.mockResolvedValue({ id: 'pr1', runId: 'r1', run: { status: 'SUCCEEDED' } } as never);
     prismaMock.runPullRequest.update.mockResolvedValue({ id: 'pr1', state: 'MERGED' } as never);
     await updateRunPullRequestState({ externalId: 'o/r#42', state: PrState.MERGED, mergedAt: new Date('2026-06-28') });
     expect(prismaMock.runPullRequest.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ state: PrState.MERGED }) }),
     );
+    expect(transitionSpy).not.toHaveBeenCalled(); // run already terminal — leave it
+  });
+
+  it('a MERGE on an AWAITING_REVIEW run completes it (SUCCEEDED)', async () => {
+    prismaMock.runPullRequest.findUnique.mockResolvedValue({ id: 'pr1', runId: 'r1', run: { status: 'AWAITING_REVIEW' } } as never);
+    prismaMock.runPullRequest.update.mockResolvedValue({ id: 'pr1', state: 'MERGED' } as never);
+    await updateRunPullRequestState({ externalId: 'o/r#42', state: PrState.MERGED, mergedAt: new Date('2026-06-28') });
+    expect(transitionSpy).toHaveBeenCalledWith('r1', 'SUCCEEDED', expect.objectContaining({ summary: expect.stringMatching(/merged/i) }));
+  });
+
+  it('a CLOSE-without-merge on an AWAITING_REVIEW run fails it honestly', async () => {
+    prismaMock.runPullRequest.findUnique.mockResolvedValue({ id: 'pr1', runId: 'r1', run: { status: 'AWAITING_REVIEW' } } as never);
+    prismaMock.runPullRequest.update.mockResolvedValue({ id: 'pr1', state: 'CLOSED' } as never);
+    await updateRunPullRequestState({ externalId: 'o/r#42', state: PrState.CLOSED, closedAt: new Date('2026-06-28') });
+    expect(transitionSpy).toHaveBeenCalledWith('r1', 'FAILED', expect.objectContaining({ error: expect.stringMatching(/without merging/i) }));
   });
 });
 
