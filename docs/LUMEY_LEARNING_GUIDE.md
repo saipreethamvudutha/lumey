@@ -1007,6 +1007,98 @@ flowchart TB
 
 ---
 
+# Part IV.6 — Configuration reference (every `LUMEY_*` knob)
+
+*The concepts above explain **what** each subsystem does. This is **how you turn them on** — the actual environment variables. All are optional with sane defaults; the full annotated list is in `backend/.env.example`. This is the "wire it up" cheat-sheet.*
+
+### 🧠 The model tiers (the model seam & AI gateway)
+This is the **"lumey frontier url" answer** — how you point Lumey at a model. Three tiers, each a small group of vars. You can also set these **per-organization from the Gateway UI** instead of env (keys sealed with AES-256-GCM, §16), and DB values overlay the env for that org.
+
+| Variable | What it does | Example |
+|---|---|---|
+| `LUMEY_MODEL_BACKEND` | Which tier is the **default** when nothing more specific routes. | `local` \| `self-hosted` \| `frontier` |
+| **LOCAL tier** (Ollama / llama.cpp — sovereign, no auth) | | |
+| `LUMEY_LOCAL_MODEL` | The local model id (its presence = the tier is configured). | `qwen2.5-coder:14b` |
+| `LUMEY_LOCAL_MODEL_URL` | The local endpoint. | `http://localhost:11434/v1` (Ollama default) |
+| **SELF_HOSTED tier** (your vLLM / TGI box) | | |
+| `LUMEY_SELFHOSTED_MODEL` | The model id your server serves. | `mixtral-8x7b-instruct` |
+| `LUMEY_SELFHOSTED_URL` | Your server's OpenAI-compatible endpoint. | `https://gpu.internal:8000/v1` |
+| `LUMEY_SELFHOSTED_API_KEY` | Optional bearer token for that server. | *(often empty)* |
+| **FRONTIER tier** (a hosted gateway — key required) | | |
+| `LUMEY_FRONTIER_MODEL` | The hosted model id. | `glm-4.6`, `anthropic/claude-sonnet-4.6` |
+| **`LUMEY_FRONTIER_URL`** | **The hosted endpoint.** Point it at **OpenRouter or a LiteLLM proxy** to reach Claude/Gemini with one OpenAI-compatible key. | `https://openrouter.ai/api/v1` |
+| `LUMEY_FRONTIER_API_KEY` | The frontier API key (**mandatory** for this tier — Lumey fails loudly rather than send an unauthenticated request). | `sk-or-...` |
+
+> **The "how do I use a frontier model like Claude?" recipe:** set `LUMEY_FRONTIER_URL=https://openrouter.ai/api/v1`, `LUMEY_FRONTIER_API_KEY=<your OpenRouter key>`, `LUMEY_FRONTIER_MODEL=anthropic/claude-sonnet-4.6`, and `LUMEY_MODEL_BACKEND=frontier`. Because everything speaks the OpenAI-compatible format, **no per-vendor code is needed** — the gateway, budgets, and flight recorder all keep working. (See §10, §16.)
+
+### 🎛️ Model behavior & the AI gateway
+| Variable | What it does | Default |
+|---|---|---|
+| `LUMEY_MODEL_TIMEOUT_MS` | Per-request deadline (covers the whole exchange). | tier-specific (60s–300s) |
+| `LUMEY_MODEL_CONTEXT_TOKENS` | **Prompt budget** = your model's context window minus reply headroom. Match it to the real model (Ollama silently truncates over-window prompts). | `24000` |
+| `LUMEY_MODEL_FALLBACK` | `true` = health-probe the chosen tier and **fall through** to the next configured one if it's unreachable. | `false` |
+| `LUMEY_MODEL_PRICING` | JSON pricing table (USD micros per 1k tokens) so cost is estimated per request; sovereign tiers cost 0. | *(unset = unpriced warning)* |
+| `LUMEY_EMBED_MODEL` | The embedding model for memory/recall (§13). | *(unset = memory off)* |
+| `LUMEY_CREDENTIALS_SECRET` | Master secret that **seals DB-stored provider API keys** (AES-256-GCM). | falls back to `JWT_ACCESS_SECRET` |
+
+### 💰 Budgets & guardrails (agent budget)
+Run-level and sub-agent budgets are **per-agent policy fields** edited in the **Governance UI** (`maxRunTokens`, `maxRunSteps`, `subAgentMaxTokens`, `subAgentMaxSteps` — §15), *not* env vars — because they're governance, versioned on every change. The one env knob here is the approval gate:
+
+| Variable | What it does | Default |
+|---|---|---|
+| `LUMEY_APPROVAL_TOOLS` | Comma-separated tools that **require human approval** before running; empty string disables the gate. | `open_pr` |
+
+Frontier **spend ceilings** (monthly, per org / per agent) live in the gateway's `ModelRoutePolicy.budgetRules` (§16), set from the Gateway page — not env.
+
+### 📥 The durable queue & scheduler (orchestration)
+| Variable | What it does | Default |
+|---|---|---|
+| `LUMEY_RUN_WORKERS` | **Worker pool size** — max runs executing at once (backpressure). | `2` |
+| `LUMEY_RUN_LEASE_MS` | Lease duration; renewed at half this interval while a run executes. | `60000` |
+| `LUMEY_RUN_POLL_MS` | Idle poll interval when the queue is empty. | `1000` |
+| `LUMEY_SCHEDULER_ENABLED` | Master switch for **autonomous dispatch** (the agent scheduler). | `false` |
+| `LUMEY_SCHEDULER_INTERVAL_MS` | How often the scheduler sweeps for due tasks. | `15000` |
+| `LUMEY_SCHEDULER_BATCH` | Max runs dispatched per sweep. | `5` |
+
+*(Per-org **`maxConcurrentRuns`** — the fairness cap — is a DB field on the Organization, set from the Org admin page, §7.)*
+
+### 📦 Workspace, sandbox & GitHub (SDLC)
+| Variable | What it does |
+|---|---|
+| `LUMEY_RUN_REPO_PATH` | Single-repo override for the sandbox (else a per-project clone is used). |
+| `LUMEY_RUN_REF` | The git ref to base worktrees on. |
+| `LUMEY_TEST_CMD` | The command the `run_tests` tool runs (e.g. `npm test`). |
+| `LUMEY_SETUP_*` | Prefix for setup-command env refs (only `LUMEY_SETUP_`-prefixed host vars can be mapped into a sandbox — a privilege-escalation guard, §11). |
+| `LUMEY_GITHUB_TOKEN` | Personal-access-token fallback for GitHub. |
+| `LUMEY_GITHUB_APP_ID` / `LUMEY_GITHUB_APP_PRIVATE_KEY` | GitHub App credentials (preferred over a PAT). |
+| `LUMEY_PR_BASE` | The base branch PRs target. |
+
+### 🔐 Governance, identity & observability
+| Variable | What it does |
+|---|---|
+| `LUMEY_RECEIPT_SECRET` | Master secret for the receipt keyring (HKDF-derived signing keys, §21). Falls back to `JWT_ACCESS_SECRET`. |
+| `LUMEY_SCIM_TOKEN` | Bearer token that gates the SCIM directory-sync endpoint (§20). |
+| `LUMEY_METRICS_TOKEN` | Optional bearer protecting the Prometheus `/metrics` scrape endpoint (§24). |
+| `LUMEY_DISABLED_MODULES` | Comma-separated modules turned off by default (the env fallback under DB entitlements, §5). |
+
+**The takeaway:** the *model connection* (including your frontier URL) is env or the Gateway UI; *budgets and policy* are the Governance UI (versioned); *spend ceilings and routing* are the Gateway UI; *fairness caps* are the Org admin page. Everything sensitive (keys, secrets) is sealed or derived, never returned by an API.
+
+---
+
+# Part IV.7 — Other built capabilities (so nothing is missed)
+
+*Smaller-but-real features that don't need a whole chapter but should be on the map.*
+
+- **Best-of-N attempts.** `POST /tasks/:id/runs` accepts `attempts` (1–3). Lumey dispatches that many **independent** runs of the same task — each gets its own branch/worktree/PR by construction, so they never collide — and the self-grade on each is the comparison signal. Handler: `agentRun.handler.ts`. Keyword: **sampling / best-of-N**.
+- **Eval harness (`npm run eval`).** `backend/scripts/eval-runtime.ts` replays scripted agent sessions through the **real production loop** (LoopController + ToolRunner + Sandbox + ContextEngine — everything but the model is real) and grades each against explicit expectations (final state, workspace mutations, refusals). It's a **regression eval** today (the "model" is a script, so it pins runtime behavior) and becomes a **quality eval** the moment you point it at a live model — zero harness changes. Keyword: **evals, golden tests, regression harness**.
+- **Agent scheduler (autonomous dispatch).** `agentScheduler.service.ts` + `agentScheduler.ts` — an opt-in periodic sweep (`LUMEY_SCHEDULER_ENABLED`) that finds due tasks and enqueues runs without a human clicking "Run." This is the seed of **autonomous operation**. Keyword: **cron sweep, autonomous agents**.
+- **Model warmup.** `runtime/model/warmup.ts` — pre-warms a cold local model (a first Ollama call can take ~30s to load weights) so the first real turn isn't penalized. Keyword: **cold start**.
+- **Agent knowledge packs.** `services/agentKnowledgePack.service.ts` — curated context bundles an agent can be given for a domain (beyond per-run memory). Keyword: **knowledge base, grounding**.
+- **Reference adapter / simulator.** `adapters/reference.ts` — a deterministic no-model runtime so the entire product (board, dashboards, HITL, receipts) works in demos and tests with **zero model configured**. This is why ~1,600 tests run without a GPU. Keyword: **test double, deterministic simulator**.
+- **`/metrics` auth + OpenAPI.** The Prometheus endpoint can be bearer-protected (`LUMEY_METRICS_TOKEN`); the whole API is documented via **OpenAPI generated from the Zod schemas** so the contract can't drift from validation. Keyword: **OpenAPI, contract-first**.
+
+---
+
 # Part V — Your learning curriculum
 
 A map of every topic against where it stands, so you always know the next thing to learn.
