@@ -31,9 +31,9 @@ describe('secretBox', () => {
 
 describe('upsertProviderConfig', () => {
   it('seals the API key at rest and the view exposes only hasApiKey', async () => {
-    prismaMock.modelProviderConfig.upsert.mockImplementation(async ({ create }: any) => ({
+    prismaMock.modelProviderConfig.upsert.mockImplementation((async ({ create }: { create: Record<string, unknown> }) => ({
       ...create, updatedAt: new Date(),
-    }));
+    })) as never);
     const view = await upsertProviderConfig('org1', 'FRONTIER', {
       baseUrl: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-sonnet-4.6', apiKey: 'sk-or-123',
     });
@@ -56,7 +56,7 @@ describe('upsertProviderConfig', () => {
   });
 
   it('LOCAL needs no baseUrl (defaults to Ollama); SELF_HOSTED requires one', async () => {
-    prismaMock.modelProviderConfig.upsert.mockImplementation(async ({ create }: any) => ({ ...create, updatedAt: new Date() }));
+    prismaMock.modelProviderConfig.upsert.mockImplementation((async ({ create }: { create: Record<string, unknown> }) => ({ ...create, updatedAt: new Date() })) as never);
     await expect(upsertProviderConfig('org1', 'LOCAL', { model: 'qwen2.5-coder' })).resolves.toMatchObject({ kind: 'LOCAL' });
     await expect(upsertProviderConfig('org1', 'SELF_HOSTED', { model: 'm' })).rejects.toThrow(/base URL/);
   });
