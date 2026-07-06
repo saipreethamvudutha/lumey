@@ -32,11 +32,11 @@ export interface CommandGuardrailPolicy {
 const DENY_PATTERNS: readonly RegExp[] = [
   /\bsudo\b/, // privilege escalation
   /\bsu\b\s/, // switch user
-  /\brm\s+(-[a-z]*\s+)*-[a-z]*[rf]/i, // rm -rf and friends
+  /\brm\s[-a-z0-9\s]{0,60}-[a-z]{0,8}[rf]/i, // rm -rf / -r / -fr / -r -f (bounded, ReDoS-safe)
   /\bmkfs\b/, // format a filesystem
   /\bdd\b[^|]*\bof=\/dev\//, // raw write to a device
   /[>]\s*\/dev\/(sd|nvme|disk)/, // redirect into a block device
-  /\bchmod\s+(-[a-z]*\s+)*777\b/, // world-writable
+  /\bchmod\s[-a-z0-9\s]{0,40}777\b/, // world-writable (bounded, ReDoS-safe)
   /\bcurl\b[^|]*\|\s*(sh|bash)\b/, // curl | sh
   /\bwget\b[^|]*\|\s*(sh|bash)\b/, // wget | sh
   /:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;/, // fork bomb :(){ :|:& };:
@@ -53,7 +53,14 @@ export const DEFAULT_ALLOWED_BINARIES: readonly string[] = [
 
 /** Extract the leading binary token from a shell command line. */
 export function leadingBinary(command: string): string {
-  const trimmed = command.trim().replace(/^(\w+=\S+\s+)+/, ''); // skip leading VAR=val assignments
+  // Skip leading `VAR=val ` env assignments, one at a time (a bounded loop
+  // instead of a nested-quantifier regex — no ReDoS surface). Cap the passes
+  // so a pathological input can't spin.
+  let trimmed = command.trim();
+  const ASSIGN = /^[A-Za-z_]\w*=\S*\s+/; // single assignment, single-level quantifiers
+  for (let i = 0; i < 16 && ASSIGN.test(trimmed); i++) {
+    trimmed = trimmed.replace(ASSIGN, '');
+  }
   const token = trimmed.split(/\s|;|&|\|/)[0] ?? '';
   return token.replace(/^.*\//, ''); // basename of e.g. /usr/bin/node
 }

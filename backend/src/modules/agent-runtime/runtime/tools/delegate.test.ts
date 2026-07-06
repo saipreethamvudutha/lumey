@@ -24,6 +24,7 @@ class ScriptedModel implements ModelClient {
   async complete(): Promise<ModelResponse> {
     return this.script[Math.min(this.i++, this.script.length - 1)];
   }
+  // eslint-disable-next-line require-yield
   async *stream(): AsyncIterable<never> {
     throw new Error('unused');
   }

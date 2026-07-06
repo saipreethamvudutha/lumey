@@ -34,6 +34,7 @@ function modelSaying(content: string): ModelClient {
     async complete(): Promise<ModelResponse> {
       return { content, toolCalls: [], finishReason: 'stop', usage: { promptTokens: 0, completionTokens: 0, totalTokens: 1 }, model: 'mock' };
     },
+    // eslint-disable-next-line require-yield
     async *stream() {
       throw new Error('unused');
     },

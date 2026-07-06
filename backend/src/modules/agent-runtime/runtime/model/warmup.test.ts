@@ -3,6 +3,7 @@ import { warmLocalModel } from './warmup';
 import type { ModelClient } from './types';
 
 function stubClient(complete: ModelClient['complete']): ModelClient {
+  // eslint-disable-next-line require-yield
   return { model: 'm', complete, async *stream() { throw new Error('unused'); } };
 }
 

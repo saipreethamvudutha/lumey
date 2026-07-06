@@ -198,6 +198,20 @@ export default tseslint.config(
     },
   },
 
+  // ─── Standalone Node scripts (.mjs/.cjs/.js) — node globals, no TS parser ──
+  {
+    files: ['**/*.{mjs,cjs}', 'scripts/**/*.js', 'docs/scripts/**/*.{mjs,js}'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+    rules: {
+      'no-undef': 'off', // node globals covered above; process/console are fine
+      'no-console': 'off',
+    },
+  },
+
   // ─── Test files — relax some rules ─────────────────────────────────────
   {
     files: [
