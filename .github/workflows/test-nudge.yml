@@ -38,7 +38,7 @@ jobs:
     name: Surface untested behaviour change
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -75,7 +75,7 @@ jobs:
 
       - name: Comment on PR when behaviour changed but no test changed
         if: steps.diff.outputs.mutations_count != '0' && steps.diff.outputs.tests_count == '0'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const mutations = `${{ steps.diff.outputs.mutations }}`.trim().split('\n').filter(Boolean);

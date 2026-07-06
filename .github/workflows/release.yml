@@ -30,9 +30,9 @@ jobs:
       id-token: write # Sigstore keyless signing (OIDC)
       attestations: write # persist the provenance attestations
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '20'
           cache: 'npm'
@@ -65,12 +65,12 @@ jobs:
       # attestation records WHAT was built (digest), FROM WHAT (commit),
       # BY WHAT (this workflow) — verifiable offline via `gh attestation`.
       - name: Attest build provenance (sign)
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'dist-release/*'
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist-release/*
           generate_release_notes: true
