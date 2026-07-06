@@ -34,24 +34,39 @@ Lumey is a **monorepo** (one repository, several packages that ship together) wi
 
 **Keyword: monorepo** — one repo, multiple packages, shared tooling; the opposite of a "polyrepo" where each piece has its own repository. Managed here with **npm workspaces**.
 
+> **A note on the diagrams:** every diagram in this guide is written in **Mermaid**, which GitHub (and most Markdown viewers) render as **colorful, interactive graphics**. If you're reading this as raw text, the fenced code blocks labelled *mermaid* are the diagrams — open the file on GitHub to see them drawn in color.
+
 The mental model, top to bottom:
 
-```
-   Human (browser)  ─────────────►  Frontend (React)
-                                        │  HTTPS/JSON
-                                        ▼
-                                   Backend API (Express)
-                                        │
-        ┌───────────────┬───────────────┼─────────────────┬──────────────┐
-        ▼               ▼               ▼                 ▼              ▼
-     Kernel        Durable Queue    Agent Runtime      AI Gateway     Observability
-   (modules +      (Postgres, the   (the loop that     (routes to      (logs, metrics,
-    event bus)      job leases)      does the work)     the model)      traces, audit)
-                                        │
-                                        ▼
-                                    Sandbox  ──►  the model (local / self-hosted / frontier)
-                                   (isolated
-                                    workspace)
+```mermaid
+flowchart TD
+    H(["👤 Human — browser"]) -->|HTTPS / JSON| FE["🖥️ Frontend<br/>React · Vite · React Query"]
+    FE -->|REST API| API["⚙️ Backend API<br/>Express · Prisma"]
+
+    API --> K["🧩 Kernel<br/>modules + event bus + entitlements"]
+    API --> Q["📥 Durable Queue<br/>Postgres · leases"]
+    API --> RT["🤖 Agent Runtime<br/>the loop that does the work"]
+    API --> GW["🚦 AI Gateway<br/>routes · budgets · flight recorder"]
+    API --> OBS["📊 Observability<br/>logs · metrics · traces · audit"]
+
+    Q --> RT
+    RT --> SB["📦 Sandbox<br/>isolated git worktree"]
+    RT --> GW
+    GW --> MODEL{{"🧠 Model<br/>local · self-hosted · frontier"}}
+    SB -.runs commands.-> SB
+
+    classDef human fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef front fill:#0ea5e9,stroke:#0369a1,color:#fff
+    classDef core fill:#2563eb,stroke:#1e40af,color:#fff
+    classDef work fill:#059669,stroke:#065f46,color:#fff
+    classDef infra fill:#d97706,stroke:#92400e,color:#fff
+    classDef model fill:#db2777,stroke:#9d174d,color:#fff
+    class H human
+    class FE front
+    class API,K core
+    class Q,RT,SB work
+    class GW,OBS infra
+    class MODEL model
 ```
 
 Everything below is a zoom-in on one of these boxes.
@@ -91,6 +106,35 @@ A clean way to remember it:
 - The **runtime** is *one* agent doing *one* job.
 - The **orchestrator** is the *dispatcher* deciding across *all* the jobs.
 
+```mermaid
+flowchart LR
+    subgraph ORCH["🚦 ORCHESTRATOR — decides which/when/how-many"]
+        direction TB
+        O1["runOrchestrator.ts"] --> O2["runQueue.service.ts<br/>lease claim"] --> O3["runWorker.ts<br/>worker pool"]
+    end
+    ORCH ==>|dispatches one run| RUNTIME
+    subgraph RUNTIME["🤖 RUNTIME — drives ONE agent to done"]
+        direction TB
+        R1["adapters/native.ts"] --> R2["loop/loopController.ts"]
+    end
+    RUNTIME ==>|each turn| HARNESS
+    RUNTIME ==>|tool calls| SANDBOX
+    subgraph HARNESS["🧠 MODEL HARNESS — talk to a brain"]
+        H1["model/httpModelClient.ts"]
+    end
+    subgraph SANDBOX["📦 SANDBOX — isolated hands"]
+        S1["sandbox/worktreeSandbox.ts"]
+    end
+    classDef orch fill:#d97706,stroke:#92400e,color:#fff
+    classDef rt fill:#059669,stroke:#065f46,color:#fff
+    classDef hn fill:#db2777,stroke:#9d174d,color:#fff
+    classDef sb fill:#2563eb,stroke:#1e40af,color:#fff
+    class O1,O2,O3 orch
+    class R1,R2 rt
+    class H1 hn
+    class S1 sb
+```
+
 Lumey keeps these as separate seams so any one of them can be swapped without touching the others (swap the model vendor without touching the loop; swap the sandbox from worktree to container without touching the tools).
 
 **Keyword: seam** — a deliberate interface boundary that lets you replace one side without disturbing the other. Lumey has four big seams: `ModelClient`, `Sandbox`, `RuntimeAdapter`, `GitProvider`.
@@ -118,6 +162,35 @@ loop while turns < maxSteps:
     if token budget hit → hand to human
 ```
 
+```mermaid
+flowchart TD
+    START(["▶️ run()"]) --> T{"turns &lt; maxSteps?"}
+    T -->|no| CEIL["🚧 hand to human<br/>(step ceiling)"]
+    T -->|yes| PAUSE{"paused?"}
+    PAUSE -->|yes| PARKP["🅿️ park until resumed"] --> PAUSE
+    PAUSE -->|no| ASSEMBLE["📝 ContextEngine.assemble<br/>token-budgeted prompt"]
+    ASSEMBLE --> MODEL["🧠 ModelClient.complete"]
+    MODEL --> TOK["🔢 account tokens<br/>(estimator fallback)"]
+    TOK --> TRUNC{"reply truncated?<br/>(finishReason=length)"}
+    TRUNC -->|yes| NUDGE["💬 nudge: continue"] --> T
+    TRUNC -->|no| HASTOOLS{"tool calls?"}
+    HASTOOLS -->|no| GRADE["✅ self-grade vs<br/>acceptance criteria"] --> REVIEW(["🏁 AWAITING_REVIEW"])
+    HASTOOLS -->|ask_human| PARKQ(["🅿️ AWAITING_INPUT<br/>clarification / approval"])
+    HASTOOLS -->|yes| REPEAT{"same call<br/>repeated?"}
+    REPEAT -->|too many| STOP(["🛑 stop: no progress"])
+    REPEAT -->|ok| RUN["🔧 run tools<br/>(delegate calls parallel)"]
+    RUN --> APPEND["➕ append results"] --> BUDGET{"token budget hit?"}
+    BUDGET -->|yes| REVIEW
+    BUDGET -->|no| T
+
+    classDef terminal fill:#059669,stroke:#065f46,color:#fff
+    classDef park fill:#d97706,stroke:#92400e,color:#fff
+    classDef stop fill:#dc2626,stroke:#991b1b,color:#fff
+    class START,REVIEW terminal
+    class PARKP,PARKQ park
+    class STOP,CEIL stop
+```
+
 **Why the design choices are what they are:**
 - **Turn boundary.** A "turn" is one model call plus its tool results. The loop only checks pause/cancel/budget *at* turn boundaries, so it never interrupts a half-finished tool call.
 - **`finishReason` handling.** Real local models often get cut off mid-thought. Lumey reads the model's stop reason and *continues* instead of accepting a truncated answer as final — a correctness fix that matters the day you plug in a small model.
@@ -139,7 +212,30 @@ loop while turns < maxSteps:
 - **Resume** happens two ways (`runOrchestrator.ts`): *in-process* (the loop is still alive here — wake it via an in-memory rendezvous) or *durable* (the process died — re-load the transcript from the DB and continue in a fresh loop). The **rendezvous** (`runtime/loop/rendezvous.ts`) is a tiny promise-based handoff channel.
 - **Infinite-loop prevention** is layered: `maxSteps` (default 20), `maxTokens` (default 200k), the no-progress repeat guard, and the length-nudge cap.
 
-**Keywords:** parking, checkpoint, resume, rendezvous, durable execution, idempotent replay, saga.
+**The run lifecycle** — the state machine every run moves through (`lib/runLifecycle.ts` enforces the legal edges):
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED: startRun (enqueue)
+    QUEUED --> RUNNING: worker claims + dispatch
+    RUNNING --> AWAITING_INPUT: ask_human / approval gate
+    RUNNING --> PAUSED: human pauses
+    RUNNING --> AWAITING_REVIEW: work done / budget hit
+    AWAITING_INPUT --> QUEUED: answer / decision (re-enqueue)
+    PAUSED --> QUEUED: resume (durable)
+    PAUSED --> RUNNING: resume (in-process)
+    AWAITING_REVIEW --> SUCCEEDED: PR merged
+    AWAITING_REVIEW --> QUEUED: review feedback (revise)
+    RUNNING --> SUCCEEDED
+    RUNNING --> FAILED: error / crash-recovery
+    RUNNING --> CANCELLED: human cancels
+    AWAITING_REVIEW --> FAILED: PR closed unmerged
+    SUCCEEDED --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+```
+
+**Keywords:** parking, checkpoint, resume, rendezvous, durable execution, idempotent replay, saga, state machine, lifecycle.
 
 ---
 
@@ -199,6 +295,26 @@ loop while turns < maxSteps:
 - **Lease:** `claimedBy` + `leaseExpiresAt` columns. `renewLease` extends it (heartbeat); `releaseRun` clears it.
 - **Recovery** (`recoverInterruptedRuns`): at boot, only reap `RUNNING` runs whose lease **expired** (a live lease means another replica owns it — leave it alone), dead-letter runs that crash-loop the setup phase (`attempts >= 5`), and fail "invisible dead-end" parked runs that have no pending question.
 
+```mermaid
+sequenceDiagram
+    participant W as Worker
+    participant DB as Postgres (agent_runs)
+    Note over W,DB: CLAIM
+    W->>DB: SELECT ... FOR UPDATE SKIP LOCKED<br/>(priority DESC, FIFO, org under cap)
+    DB-->>W: run row (locked)
+    W->>DB: set claimedBy, leaseExpiresAt = now+60s
+    Note over W,DB: EXECUTE (heartbeat)
+    loop every 30s while running
+        W->>DB: renewLease → leaseExpiresAt = now+60s
+    end
+    Note over W,DB: RELEASE / RECOVER
+    alt run finishes or parks
+        W->>DB: releaseRun (clear lease)
+    else worker dies
+        Note over DB: lease expires → another worker reclaims;<br/>boot recovery fails only EXPIRED-lease RUNNING runs
+    end
+```
+
 **Why a lease instead of just a lock?** A lock is held only while a process is alive. A **lease** is a *time-bounded* claim recorded in the database — it survives the process, so recovery is deterministic: "any RUNNING run whose lease is in the past is abandoned."
 
 **Keywords:** durable queue, job queue, lease, heartbeat, `FOR UPDATE SKIP LOCKED`, dead-letter queue, at-least-once, exactly-once, idempotency, crash recovery.
@@ -254,6 +370,23 @@ loop while turns < maxSteps:
 | **Container (next)** | Dropped Linux capabilities, read-only rootfs, controlled network egress, resource caps | Moderate | Same `Sandbox` interface, stronger backend |
 | **VM / microVM** | Full kernel isolation (a container escape can't reach the host kernel) | Heavy | e.g. Firecracker microVMs |
 
+```mermaid
+flowchart LR
+    subgraph LADDER["🪜 Isolation ladder — same Sandbox interface, stronger backend"]
+        direction LR
+        A["📁 Process + Path<br/>git worktree · path guard ·<br/>env allowlist · process-group kill<br/><b>Lumey today</b>"]
+        B["📦 Container<br/>namespaces · cgroups · seccomp<br/>read-only rootfs · egress control<br/><b>next step</b>"]
+        C["🖥️ microVM<br/>Firecracker · kernel isolation<br/><b>highest tier</b>"]
+        A -->|"more untrusted<br/>workloads"| B -->|"hostile /<br/>multi-tenant"| C
+    end
+    classDef now fill:#059669,stroke:#065f46,color:#fff
+    classDef next fill:#d97706,stroke:#92400e,color:#fff
+    classDef future fill:#6b7280,stroke:#374151,color:#fff
+    class A now
+    class B next
+    class C future
+```
+
 Lumey's `Sandbox` is an **interface**, so moving from worktree to container to microVM is "write a new backend for the same contract" — the loop and tools never change. The code comments say this explicitly: *"Untrusted execution must move to a container sandbox — same `Sandbox` contract, stronger boundary."*
 
 **Why not jump straight to VMs?** A **microVM** (like Firecracker) gives kernel-level isolation but costs ~100ms+ to boot and more memory per run. For trusted local dev, worktree isolation is enough; for multi-tenant untrusted execution, containers are the pragmatic next step; microVMs are for the highest-isolation tier. You climb the ladder as your threat model demands, not before.
@@ -307,6 +440,26 @@ Lumey's `Sandbox` is an **interface**, so moving from worktree to container to m
 
 **Recent upgrade:** when a lead issues several `delegate` calls in one turn, they now run **in parallel** (each sub-agent is context-isolated, so they don't interfere), and each leaves a **delegation ledger** entry on the run trace ("Delegating 2 sub-agents in parallel", then "Sub-agent: <objective>" with the outcome). Other tools stay strictly sequential.
 
+```mermaid
+flowchart TD
+    LEAD["🧠 Lead agent<br/>(full toolset + finalize)"] -->|delegate| W1["🔹 Sub-agent A<br/>own context · no delegate/PR"]
+    LEAD -->|delegate| W2["🔹 Sub-agent B<br/>own context"]
+    LEAD -->|delegate| W3["🔹 Sub-agent C<br/>own context"]
+    W1 -->|summary| LEAD
+    W2 -->|summary| LEAD
+    W3 -->|summary| LEAD
+    W1 -.shared workspace.-> SB[("📦 Sandbox")]
+    W2 -.shared workspace.-> SB
+    W3 -.shared workspace.-> SB
+    Note["parallel when issued together · depth-1 (no recursion) · each leaves a ledger step"]
+    classDef lead fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef worker fill:#0ea5e9,stroke:#0369a1,color:#fff
+    classDef sb fill:#059669,stroke:#065f46,color:#fff
+    class LEAD lead
+    class W1,W2,W3 worker
+    class SB sb
+```
+
 **Why hub-and-spoke and not "swarm"?** This is the same architecture Anthropic's own multi-agent research system uses, precisely because **isolated worker contexts** prevent the failure mode where everyone's half-formed thoughts pollute everyone else's. "Swarm" topologies (agents freely messaging each other) are mostly demo-ware for delivery work. (Other patterns — **tree**, **planner-worker**, **map-reduce** — are in the Part IV glossary.)
 
 **Keywords:** multi-agent, sub-agent, delegation, hub-and-spoke, orchestrator-worker, context isolation, context pollution, fan-out, swarm/tree/planner-worker/map-reduce.
@@ -343,6 +496,30 @@ Every policy edit writes an immutable **version snapshot** (`AgentPolicyVersion`
 - `runtime/model/modelPricing.ts` — a pricing table (USD micros) so cost is estimated per request; sovereign tiers cost 0.
 - `services/modelProviderConfig.service.ts` — **DB-backed provider connections**: an operator saves a tier's endpoint + model + API key from the UI (keys **sealed with AES-256-GCM**, never returned), and it overlays the env config for that org.
 
+```mermaid
+flowchart TD
+    REQ["📨 model request<br/>(run context: task, agent, org, labels)"] --> POL{"match a<br/>ModelRoutePolicy rule?"}
+    POL -->|yes| TGT["🎯 ordered targets<br/>from the policy"]
+    POL -->|no rule| SOV["🏛️ sovereign-first default<br/>local → self-hosted → frontier"]
+    TGT --> BUD{"frontier target<br/>within budget?"}
+    SOV --> BUD
+    BUD -->|no| FALL["↪️ fall to next target<br/>(e.g. sovereign tier)"]
+    BUD -->|yes| HEALTH{"tier reachable?<br/>(cached probe)"}
+    FALL --> HEALTH
+    HEALTH -->|no| NEXT["↪️ next configured tier"]
+    NEXT --> HEALTH
+    HEALTH -->|yes| BUILD["🔧 build client<br/>(env ⊕ DB provider config,<br/>API key opened here)"]
+    BUILD --> LOG[("🛫 flight recorder<br/>ModelRequestLog +<br/>explainable RouteDecisionRecord")]
+    LOG --> CALL["🧠 model call"]
+
+    classDef decision fill:#d97706,stroke:#92400e,color:#fff
+    classDef action fill:#2563eb,stroke:#1e40af,color:#fff
+    classDef store fill:#059669,stroke:#065f46,color:#fff
+    class POL,BUD,HEALTH decision
+    class TGT,SOV,FALL,NEXT,BUILD,CALL action
+    class LOG store
+```
+
 **Advanced pieces you now have:** explainable decisions, ordered fallback, per-org/per-agent budgets, mid-run enforcement, a full request log with reasons, and encrypted per-tenant credentials. **Deferred:** response caching, and richer routing heuristics (latency-aware, quality-aware).
 
 **Keywords:** AI gateway, model router, routing policy, fallback, flight recorder, request log, cost governance, token budgeting, spend ceiling, explainable routing, provider credentials, envelope encryption, AES-256-GCM.
@@ -359,6 +536,25 @@ Every policy edit writes an immutable **version snapshot** (`AgentPolicyVersion`
 - `runtime/loop/clarificationController.ts` + `rendezvous.ts` — the in-memory channels that carry a human's answer to a live parked loop.
 - `services/runInbox.service.ts` — the **HITL Inbox**: all pending human actions in one place.
 - The **durable** path (`runOrchestrator.ts`) handles the hard case: the answer arrives *after* the holding process died — it folds the answer into the stored transcript and re-enqueues, and **self-heals** if a crash happens between recording the answer and re-enqueueing.
+
+```mermaid
+sequenceDiagram
+    participant A as Agent loop
+    participant DB as Postgres
+    participant H as Human (Inbox)
+    A->>DB: record clarification/approval (PENDING)
+    A->>DB: snapshot transcript + workspace
+    A->>A: transition AWAITING_INPUT, PARK 🅿️
+    Note over A: worker slot freed — no starvation
+    H->>DB: answer / approve
+    alt loop still alive here (fast path)
+        DB-->>A: wake via in-memory rendezvous
+        A->>A: inject answer, resume RUNNING ▶️
+    else process died (durable path)
+        H->>DB: fold answer into transcript, re-enqueue QUEUED
+        Note over DB: a fresh worker rehydrates from the transcript
+    end
+```
 
 **Keywords:** human-in-the-loop (HITL), approval gate, clarification, pause/resume, inbox, escalation, rendezvous, durable wake-up.
 
@@ -414,6 +610,23 @@ The theme: **don't trust the model's word — verify against reality (files, tes
 - `services/sso.service.ts` — domain discovery → state JWT → callback → validate → **JIT provision** (create the user on first login) → link → session. Linking to an existing account requires a verified email (an account-takeover guard).
 - `services/scim.service.ts` + `/scim/v2/Users` — the SCIM endpoint, bearer-token gated, for directory sync.
 
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant L as Lumey (sso.service)
+    participant IdP as Identity Provider<br/>(Okta / Azure AD)
+    U->>L: log in with company email
+    L->>L: discover org by email domain
+    L->>IdP: redirect to authorize (state JWT)
+    U->>IdP: authenticate
+    IdP-->>L: callback with auth code
+    L->>IdP: exchange code → ID token
+    L->>IdP: fetch JWKS, validate ID token signature
+    L->>L: JIT provision user (first login) / link (email verified)
+    L-->>U: Lumey session (JWT)
+    Note over IdP,L: SCIM (separate): directory pushes<br/>create/update/deactivate to /scim/v2/Users
+```
+
 **Keywords:** SSO, SCIM, OIDC, OpenID Connect, OAuth2, SAML, identity provider (IdP), JWKS, JIT provisioning, deprovisioning, directory sync.
 
 ---
@@ -440,6 +653,24 @@ The theme: **don't trust the model's word — verify against reality (files, tes
 - **GitHub webhooks** enrich them: `pull_request` events update PR state, `check_run` events attach CI check results (monotonic — a late event can't downgrade a completed check; re-runs collapse per name keeping the newest).
 - On the front end, the `SdlcPipeline` renders commits → PR → checks as a live strip.
 - **Loop closure:** a **merged** PR now completes its run (`AWAITING_REVIEW → SUCCEEDED`); a **review comment** re-engages the run to revise on the same branch (`open_pr` is idempotent so the revision updates the existing PR).
+
+```mermaid
+flowchart LR
+    RUN(["🤖 Agent run"]) -->|git_commit| C1["🔹 commit"] --> C2["🔹 commit"]
+    C2 -->|open_pr| PR["🔀 Pull Request"]
+    PR -->|check_run webhook| CI1["🟢 lint"]
+    PR --> CI2["🟢 tests"]
+    PR --> CI3["🟡 build"]
+    PR -->|pull_request webhook: merged| DONE(["✅ run SUCCEEDED"])
+    PR -->|review comment| BACK(["↩️ re-engage: revise same PR"])
+    BACK --> RUN
+    classDef run fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef art fill:#2563eb,stroke:#1e40af,color:#fff
+    classDef done fill:#059669,stroke:#065f46,color:#fff
+    class RUN,BACK run
+    class C1,C2,PR,CI1,CI2,CI3 art
+    class DONE done
+```
 
 **Keywords:** SDLC, provenance, software supply chain, pull request, CI check, webhook, artifact chain, delivery pipeline, GitHub App.
 
@@ -474,6 +705,22 @@ The theme: **don't trust the model's word — verify against reality (files, tes
 - **OpenTelemetry (OTel)** — the *vendor-neutral standard* for producing metrics and traces. You instrument once; you can send to anyone. (The "language.")
 - **Prometheus** — a *metrics database* that **scrapes** a `/metrics` endpoint on a schedule and stores time-series. (The "metrics warehouse.")
 - **Grafana** — the *dashboard tool* that draws graphs from Prometheus (and others) and fires **alerts**. (The "TV screen + alarm bell.")
+
+```mermaid
+flowchart LR
+    APP["⚙️ Lumey backend<br/>observability/{metrics,tracing}.ts"] -->|exposes /metrics| PROM["🗄️ Prometheus<br/>scrapes + stores time-series"]
+    APP -->|OTLP spans| OTEL["🔭 OpenTelemetry<br/>collector"]
+    PROM --> GRAF["📈 Grafana<br/>dashboards + alerts 🔔"]
+    OTEL --> TRACEUI["🧵 Trace viewer<br/>(Jaeger / Tempo)"]
+    APP -->|structured JSON logs| PINO["📝 Pino → log store"]
+    APP -->|receipts + RunEvents| AUDIT[("🔏 Audit ledger")]
+    classDef app fill:#2563eb,stroke:#1e40af,color:#fff
+    classDef infra fill:#d97706,stroke:#92400e,color:#fff
+    classDef view fill:#059669,stroke:#065f46,color:#fff
+    class APP app
+    class PROM,OTEL,PINO infra
+    class GRAF,TRACEUI,AUDIT view
+```
 
 **How Lumey does it.** `backend/src/observability/`:
 - `metrics.ts` — **`prom-client`** exposes a Prometheus `/metrics` endpoint with `lumey_*` counters/histograms (run transitions, queue wait, model latency/tokens, gateway route decisions, budget blocks, HITL wait, sandbox commands) — all with **closed-enum labels** (never high-cardinality ids on labels, a Prometheus cardinality footgun).
@@ -588,6 +835,175 @@ These are the "worth going deeper" and "pending" topics. Short, honest definitio
 **Cost governance & token budgeting** — Lumey has per-org/per-agent monthly ceilings + mid-run enforcement + per-request cost estimation; the deeper roadmap is chargeback/showback reporting and predictive budgeting.
 
 **Fleet operations & incident response** — the operational runbook layer (on-call, alert routing, auto-remediation) that grows on top of the observability foundation once there's a real fleet to operate.
+
+---
+
+# Part IV.5 — The File Atlas (the source-of-truth code map)
+
+*This is the "which file does what" map. For every major source file: its role in one line, and what it owns. If you remember one thing — **the agent runtime lives under `backend/src/modules/agent-runtime/`**, and everything reusable lives under `backend/src/services/`.*
+
+```mermaid
+flowchart TB
+    subgraph API["🌐 API layer (routes → handlers)"]
+        AR["agentRun.routes/handler"]
+        GWR["gateway.routes/handler"]
+        FLR["fleet · inbox · models routes"]
+    end
+    subgraph ORCH2["🚦 Orchestration"]
+        RO["runOrchestrator.ts"]
+        RQ["runQueue.service.ts"]
+        RW["runWorker.ts"]
+        RE["runExecutor.ts"]
+        AREG["adapterRegistry.ts"]
+    end
+    subgraph ADAPT["🔌 Adapters (the RuntimeAdapter seam)"]
+        NAT["adapters/native.ts"]
+        REF["adapters/reference.ts"]
+    end
+    subgraph LOOPX["🤖 Runtime internals"]
+        LC["loop/loopController.ts"]
+        CTX["context/contextEngine.ts"]
+        TR["tools/toolRunner.ts + builtins"]
+        MC["model/httpModelClient.ts"]
+        SBX["sandbox/worktreeSandbox.ts"]
+    end
+    API --> RO --> RQ --> RW --> RE --> AREG --> NAT --> LC
+    LC --> CTX & TR & MC & SBX
+    classDef a fill:#0ea5e9,stroke:#0369a1,color:#fff
+    classDef o fill:#d97706,stroke:#92400e,color:#fff
+    classDef ad fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef l fill:#059669,stroke:#065f46,color:#fff
+    class AR,GWR,FLR a
+    class RO,RQ,RW,RE,AREG o
+    class NAT,REF ad
+    class LC,CTX,TR,MC,SBX l
+```
+
+### 🚦 Orchestration & the durable queue — `backend/src/modules/agent-runtime/`
+| File | Role — what it owns |
+|---|---|
+| `runOrchestrator.ts` | **The command surface.** `startRun` (enqueue), `cancelRun`, `pauseRun`, `resumeRun`, `answerClarification`, `decideApproval`. Owns the in-process-vs-durable branching and the lease-fencing that stops two servers running one run. |
+| `runQueue.service.ts` | **The durable queue.** `claimNextRun` (the `FOR UPDATE SKIP LOCKED` claim, priority + org-cap ordering), `renewLease`, `releaseRun`, `recoverInterruptedRuns` (boot recovery + crash-loop dead-letter). |
+| `runWorker.ts` | **The worker pool.** A fixed set of loops that claim → dispatch → release, heartbeat the lease, and free the slot the instant a run parks. |
+| `runExecutor.ts` | **Error isolation.** Wraps one run's dispatch so a crash force-fails *that* run without taking down the worker; tracks in-process liveness (`isRunInflight`). |
+| `adapterRegistry.ts` | **The runtime picker.** Maps an `adapterId` to a `RuntimeAdapter` (native / reference). |
+| `runtimeAdapter.ts` | **The seam contract.** The `RuntimeAdapter` interface + `RunContext` — how the orchestrator talks to *any* runtime. |
+| `agentScheduler.ts` / `services/agentScheduler.service.ts` | **Scheduled dispatch.** Periodically finds due tasks and enqueues runs (opt-in). |
+| `events.ts` | The `run.*` event type definitions published on the bus. |
+
+### 🔌 Adapters (the runtime seam) — `agent-runtime/adapters/`
+| File | Role |
+|---|---|
+| `native.ts` | **Lumey's real runtime.** Composes model + tools + sandbox + context + loop into a run; handles durable resume (rehydrate transcript), memory preamble, per-repo setup, and wiring the HITL gates. This is *the* file where a run is assembled. |
+| `reference.ts` | **The simulator.** A deterministic fake runtime (no model needed) so demos and tests work with zero model configured. Default adapter. |
+
+### 🤖 The loop — `agent-runtime/runtime/loop/`
+| File | Role |
+|---|---|
+| `loopController.ts` | **The agentic loop itself.** Turn management, tool dispatch (incl. parallel delegation), finishReason/empty/repeat guards, budget enforcement, park/resume, self-grading. The heart of the runtime. |
+| `pauseController.ts` | In-memory pause flag; the loop parks at the next turn boundary. |
+| `clarificationController.ts` | The channel a human's clarification answer travels to reach a live parked loop. |
+| `rendezvous.ts` | A tiny promise-based one-shot handoff (used for approvals + wake-ups). |
+| `inMemoryRecorder.ts` | A recorder for sub-agent loops (delegate) that don't persist to the DB. |
+
+### 🧠 The model seam — `agent-runtime/runtime/model/`
+| File | Role |
+|---|---|
+| `httpModelClient.ts` | **The model harness.** Raw-HTTP OpenAI-compatible client: deadline over the whole exchange, retries, streaming, typed errors, budget gate, flight-recorder hook. |
+| `types.ts` | The neutral `ModelClient` / message / tool-call types every part of the loop depends on. |
+| `modelProviders.ts` | The three tiers (LOCAL/SELF_HOSTED/FRONTIER) as redacted descriptors + selection logic. |
+| `factory.ts` | Builds the concrete client for a tier from env; `routedModelClientForRun` applies routing + DB provider overlay + flight recorder. |
+| `routingPolicy.ts` | **The gateway routing engine.** Match rules → ordered targets → explainable `RouteDecisionRecord`. |
+| `modelHealth.ts` | TTL-cached tier probes (reachable / auth-failed / unreachable + latency). |
+| `modelPricing.ts` | USD-micros pricing table for cost estimation. |
+| `embeddingClient.ts` | Turns text into vectors for memory/recall. |
+| `warmup.ts` | Pre-warms a cold local model. |
+| `errors.ts` | Typed model errors (timeout, rate-limit, auth, protocol, budget) that decide retry-vs-fail. |
+
+### 📦 Sandbox & tools — `agent-runtime/runtime/sandbox/` + `tools/`
+| File | Role |
+|---|---|
+| `sandbox/sandbox.ts` | The `Sandbox` interface + `SandboxPathError` — the contract a container/microVM backend would also implement. |
+| `sandbox/worktreeSandbox.ts` | **The workspace.** Git-worktree isolation, path/symlink guard, env allowlist, process-group kill, bounded read, WIP snapshot/restore for resume. |
+| `tools/toolRunner.ts` | **The tool dispatcher that never throws** — every failure becomes `ok:false` data the model reads. |
+| `tools/builtins.ts` | The core tools: `read_file`, `write_file`, `edit_file`, `list_dir`, `grep` (ReDoS-screened), `bash` (guardrailed). |
+| `tools/finalize.ts` | The delivery tools: `run_tests`, `git_commit`, `open_pr` (SDLC-recording). |
+| `tools/delegate.ts` | **Multi-agent.** Spins a fresh sub-agent loop with isolated context + tool subset + budget. |
+| `tools/askHuman.ts` | The `ask_human` tool the loop intercepts to park for a clarification. |
+| `tools/guardrails.ts` | Command guardrail policy (allowed binaries, deny patterns) for `bash`. |
+| `tools/schema.ts` / `types.ts` | Tool definition shapes + Zod-to-model-schema conversion. |
+
+### 📝 Context & memory — `agent-runtime/runtime/context/`
+| File | Role |
+|---|---|
+| `contextEngine.ts` | **Prompt assembly under a token budget** — prefix-stable, context editing, compaction with summarizer fallback + hard recheck. |
+| `systemPrompt.ts` | Builds the byte-stable system prompt (task, tools, operating rules). |
+| `tokens.ts` | The token estimator (swap-in point for a real tokenizer). |
+
+### 🔀 Git integration — `agent-runtime/runtime/git/`
+| File | Role |
+|---|---|
+| `gitProvider.ts` | The `GitProvider` seam (neutral `openPullRequest`). |
+| `githubProvider.ts` | GitHub implementation (push + REST PR, idempotent on "already exists"). |
+| `githubAppAuth.ts` | GitHub App installation-token auth. |
+| `referenceProvider.ts` | A no-network fake provider for tests/demos. |
+| `workspace/repoWorkspace.ts` | Clones a project repo once into a per-project cache for worktrees. |
+
+### 🧩 Kernel — `backend/src/kernel/`
+| File | Role |
+|---|---|
+| `eventBus.ts` | The typed in-process pub/sub bus. |
+| `registry.ts` / `manifest.ts` / `index.ts` | Module registration + the shared kernel wiring. |
+| `events.ts` | Cross-module event type vocabulary. |
+| `entitlements.ts` / `dbEntitlements.ts` | Per-tenant feature switches (env default, DB override). |
+
+### 🛠️ Reusable services — `backend/src/services/` (the "business logic")
+| File | Role |
+|---|---|
+| `agentRun.service.ts` | Run lifecycle: `createRun`, `transitionRun` (CAS state machine), steps, events, usage. |
+| `runTranscript.service.ts` | **Durable transcript** save/load + park detection helpers. |
+| `runClarification.service.ts` / `runApproval.service.ts` | HITL question/approval records. |
+| `runInbox.service.ts` | The aggregated HITL inbox (all pending human actions). |
+| `runReceipt.service.ts` / `receiptKeyring.service.ts` | **Governance receipts**: issue/verify + HKDF keyring + rotation + attestation export. |
+| `runSdlc.service.ts` | **SDLC graph**: commits → PR → checks; merge completes the run. |
+| `runRepoConfig.service.ts` | Per-repo setup commands + env refs for the sandbox. |
+| `agentPolicy.service.ts` | **The policy engine**: allowlist, run + sub-agent budgets, versioned on every edit. |
+| `agentMemory.service.ts` | Cross-run memory: record + recall (embeddings). |
+| `agentScheduler.service.ts` | Finds due tasks and dispatches. |
+| `gatewayPolicy.service.ts` / `gatewayAudit.service.ts` / `gatewayBudget.service.ts` | Route policies, the request flight recorder, and frontier spend ceilings. |
+| `modelProviderConfig.service.ts` | **DB-backed provider connections** with AES-256-GCM-sealed keys + env overlay. |
+| `organization.service.ts` | Tenant admin: org summary, `maxConcurrentRuns`, entitlements. |
+| `sso.service.ts` / `scim.service.ts` | SSO callback flow + SCIM directory sync. |
+| `githubIntake.service.ts` / `githubFeedback.service.ts` / `githubIntegration.service.ts` | Issue→task intake, review-comment feedback loop, PR/check state. |
+| `taskPullRequestLink.service.ts` | Links a run's PR back to its task. |
+
+### 🔭 Cross-cutting — `observability/`, `integrations/`, `lib/`
+| File | Role |
+|---|---|
+| `observability/metrics.ts` | Prometheus `lumey_*` counters/histograms + `/metrics`. |
+| `observability/tracing.ts` | OpenTelemetry spans over OTLP. |
+| `observability/context.ts` | Trace-context propagation helpers. |
+| `integrations/oidc.ts` | OIDC discovery + ID-token validation via JWKS. |
+| `integrations/s3.ts` | Object storage (uploads, exports). |
+| `lib/secretBox.ts` | **AES-256-GCM envelope encryption** for credentials at rest. |
+| `lib/runLifecycle.ts` | The legal run state-transition table (`assertTransition`). |
+| `lib/logger.ts` | Pino structured logging + secret redaction. |
+
+### 🖥️ Frontend highlights — `frontend/src/`
+| File | Role |
+|---|---|
+| `hooks/useAgentRuns.ts` | Run queries + mutations (start/pause/resume/cancel/answer/approve) with polling. |
+| `hooks/useRunStream.ts` | The **SSE live stream** — invalidates run/transcript/HITL queries on every event. |
+| `stores/runDrawerStore.ts` | Which run the board-side drawer is showing (Zustand). |
+| `components/kanban/RunDrawer.tsx` | The board-side run control plane: timeline, live transcript, HITL, pause/stop, budget banner. |
+| `components/tasks/RunsSection.tsx` | The task-detail run list + expanded trace + HITL panels. |
+| `components/tasks/RunTranscriptPanel.tsx` | The **live, Claude-style transcript** viewer (autoscroll + Live badge). |
+| `pages/admin/GatewayPage.tsx` | AI Gateway UI: routing policies, request log, spend, **provider connections**. |
+| `pages/admin/GovernancePage.tsx` | Policy editor (run + sub-agent budgets) + version history + signing keys. |
+| `pages/admin/ObservabilityPage.tsx` | Success rate / duration / queue / tokens dashboards. |
+| `pages/admin/OrganizationPage.tsx` | Tenant admin incl. `maxConcurrentRuns` cap. |
+| `pages/admin/FleetPage.tsx` / `HomeDashboardPage.tsx` | Fleet status + the cockpit dashboard. |
+| `pages/admin/IdentityProvidersPage.tsx` | SSO/IdP admin. |
 
 ---
 
