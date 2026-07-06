@@ -22,7 +22,7 @@ router.get('/me', authenticate, authHandler.meHandler);
 // PATCH /auth/me — narrow self-update path. Admins still have the broader
 // PUT /users/:id route for managing other people's profiles.
 router.patch('/me', authenticate, validate(updateMeSchema), authHandler.updateMeHandler);
-router.put('/change-password', authenticate, validate(changePasswordSchema), authHandler.changePasswordHandler);
+router.put('/change-password', authLimiter, authenticate, validate(changePasswordSchema), authHandler.changePasswordHandler);
 // Self-service avatar: presigned-PUT upload-url → confirm → (optional) remove.
 router.post('/me/avatar/upload-url', authenticate, validate(avatarUploadUrlSchema), authHandler.avatarUploadUrlHandler);
 router.put('/me/avatar', authenticate, validate(setAvatarSchema), authHandler.setAvatarHandler);

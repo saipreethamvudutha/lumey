@@ -51,10 +51,19 @@ const REDACT_PATHS = [
   'enrollmentToken',
   'secret',
   'jwt',
+  'privateKey',
+  'clientSecret',
+  'clientSecretRef',
+  'signature',
+  'webhookSecret',
   '*.password',
   '*.token',
   '*.apiKey',
   '*.secret',
+  '*.privateKey',
+  '*.clientSecret',
+  '*.*.token',
+  '*.*.secret',
 ];
 
 export const logger = pino({

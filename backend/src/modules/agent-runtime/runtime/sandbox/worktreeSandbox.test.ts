@@ -219,3 +219,20 @@ describe('env isolation (C1 — no backend secret leakage)', () => {
     }
   });
 });
+
+describe('symlink escape containment (M1)', () => {
+  it('readFile through an in-worktree symlink to a host path is refused', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-symlink-'));
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-outside-'));
+    await fs.writeFile(path.join(outside, 'secret.txt'), 'host-secret');
+    const sandbox = new WorktreeSandbox(dir, { owned: true });
+    try {
+      // An agent plants a symlink inside the worktree pointing at a host file.
+      await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link'));
+      await expect(sandbox.readFile('link')).rejects.toThrow(SandboxPathError);
+    } finally {
+      await sandbox.dispose();
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+});

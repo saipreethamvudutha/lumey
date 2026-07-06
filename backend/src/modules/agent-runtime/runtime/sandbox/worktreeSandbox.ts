@@ -118,13 +118,41 @@ export class WorktreeSandbox implements Sandbox {
     return abs;
   }
 
+  /**
+   * Like {@link resolve} but ALSO follows symlinks and re-asserts containment
+   * (M1 hardening): the lexical check can't stop `ln -s /etc/passwd x` inside
+   * the worktree, so a real read/write confirms the physical target (or, for a
+   * not-yet-existing write target, its parent dir) stays under root.
+   */
+  private async resolveReal(relPath: string, forWrite: boolean): Promise<string> {
+    const abs = this.resolve(relPath); // lexical guard first
+    const probe = forWrite ? path.dirname(abs) : abs;
+    let real: string;
+    try {
+      real = await fs.realpath(probe);
+    } catch {
+      return abs; // target/parent doesn't exist yet — lexical guard already held
+    }
+    // Compare against the REALPATH of root too — the root itself may sit under
+    // a symlinked prefix (e.g. macOS /var → /private/var), which would
+    // otherwise read as an escape.
+    const realRoot = await fs.realpath(this.root).catch(() => this.root);
+    const rel = path.relative(realRoot, real);
+    if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+      throw new SandboxPathError(relPath);
+    }
+    return abs;
+  }
+
   async readFile(relPath: string): Promise<string> {
-    return fs.readFile(this.resolve(relPath), 'utf8');
+    return fs.readFile(await this.resolveReal(relPath, false), 'utf8');
   }
 
   async writeFile(relPath: string, content: string): Promise<void> {
-    const abs = this.resolve(relPath);
-    await fs.mkdir(path.dirname(abs), { recursive: true });
+    // mkdir the parent first so realpath can resolve it, then symlink-check.
+    const lexical = this.resolve(relPath);
+    await fs.mkdir(path.dirname(lexical), { recursive: true });
+    const abs = await this.resolveReal(relPath, true);
     await fs.writeFile(abs, content, 'utf8');
   }
 
