@@ -172,6 +172,15 @@ function parseToolCalls(raw: unknown): ModelToolCall[] {
   return calls;
 }
 
+/** A promise that rejects when the signal aborts (never resolves). */
+function abortRejection(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    const onAbort = () => reject(new Error('model request aborted'));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function parseUsage(raw: unknown): TokenUsage {
   const u = (raw ?? {}) as Record<string, unknown>;
   const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
@@ -259,13 +268,17 @@ export class HttpModelClient implements ModelClient {
   }
 
   private async completeInner(req: CompletionRequest): Promise<ModelResponse> {
-    const res = await this.send(buildBody(this.cfg, req, false), req.signal);
-    let json: unknown;
-    try {
-      json = await res.json();
-    } catch (e) {
-      throw new ModelProtocolError(`response was not JSON: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    // The body read happens INSIDE the armed deadline/abort window (see
+    // attempt): a server that sends headers and then stalls mid-generation
+    // must still hit the timeout, and a cancelled run must actually kill the
+    // in-flight body stream — not wait on it forever.
+    const json = await this.send(buildBody(this.cfg, req, false), req.signal, async (res) => {
+      try {
+        return (await res.json()) as unknown;
+      } catch (e) {
+        throw new ModelProtocolError(`response was not JSON: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    });
     const choice = (json as { choices?: unknown[] }).choices?.[0] as
       | { message?: { content?: unknown; tool_calls?: unknown }; finish_reason?: unknown }
       | undefined;
@@ -280,22 +293,73 @@ export class HttpModelClient implements ModelClient {
   }
 
   async *stream(req: CompletionRequest): AsyncIterable<ModelStreamChunk> {
-    const res = await this.send(buildBody(this.cfg, req, true), req.signal);
-    if (!res.body) throw new ModelProtocolError('streaming response had no body');
-    const decoder = new TextDecoder();
-    let buffer = '';
-    for await (const bytes of res.body as AsyncIterable<Uint8Array>) {
-      buffer += decoder.decode(bytes as Uint8Array, { stream: true });
-      let nl: number;
-      while ((nl = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, nl).trim();
-        buffer = buffer.slice(nl + 1);
-        if (!line.startsWith('data:')) continue;
-        const data = line.slice(5).trim();
-        if (data === '[DONE]') return;
-        const chunk = this.parseStreamLine(data);
-        if (chunk) yield chunk;
+    // Same arming rule as complete(): the deadline + caller-abort must cover
+    // the whole SSE body, not just the headers. A generator can't run inside
+    // attempt()'s consume callback, so arm an equivalent window here. No
+    // retry once bytes have been yielded — a mid-stream failure surfaces.
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.cfg.timeoutMs);
+    const onCallerAbort = () => controller.abort();
+    if (req.signal?.aborted) controller.abort();
+    else req.signal?.addEventListener('abort', onCallerAbort, { once: true });
+
+    try {
+      let res: Response;
+      try {
+        res = await this.fetchImpl(`${this.cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(this.cfg.apiKey ? { authorization: `Bearer ${this.cfg.apiKey}` } : {}),
+            ...this.cfg.headers,
+          },
+          body: buildBody(this.cfg, req, true),
+          signal: controller.signal,
+        });
+      } catch (e) {
+        if (timedOut) throw new ModelTimeoutError(this.cfg.timeoutMs);
+        if (req.signal?.aborted) throw e;
+        throw new ModelTransportError(e);
       }
+      if (!res.ok) return await this.classifyError(res);
+      if (!res.body) throw new ModelProtocolError('streaming response had no body');
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+      try {
+        for await (const bytes of res.body as AsyncIterable<Uint8Array>) {
+          buffer += decoder.decode(bytes as Uint8Array, { stream: true });
+          let nl: number;
+          while ((nl = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, nl).trim();
+            buffer = buffer.slice(nl + 1);
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (data === '[DONE]') return;
+            const chunk = this.parseStreamLine(data);
+            if (chunk) yield chunk;
+          }
+        }
+      } catch (e) {
+        if (timedOut) throw new ModelTimeoutError(this.cfg.timeoutMs);
+        throw e;
+      }
+      // A final data line without a trailing newline must not be dropped.
+      const tail = buffer.trim();
+      if (tail.startsWith('data:')) {
+        const data = tail.slice(5).trim();
+        if (data !== '[DONE]') {
+          const chunk = this.parseStreamLine(data);
+          if (chunk) yield chunk;
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      req.signal?.removeEventListener('abort', onCallerAbort);
     }
   }
 
@@ -316,12 +380,18 @@ export class HttpModelClient implements ModelClient {
     return finishReason ? { delta, finishReason } : { delta };
   }
 
-  /** One HTTP exchange with deadline + bounded retry on retryable failures. */
-  private async send(body: string, callerSignal?: AbortSignal): Promise<Response> {
+  /** One full HTTP exchange (headers AND body, via `consume`) with deadline +
+   *  bounded retry on retryable failures. A timeout mid-body retries just like
+   *  a timeout on headers. */
+  private async send<T>(
+    body: string,
+    callerSignal: AbortSignal | undefined,
+    consume: (res: Response) => Promise<T>,
+  ): Promise<T> {
     let lastErr: unknown;
     for (let attempt = 0; attempt <= this.cfg.maxRetries; attempt++) {
       try {
-        return await this.attempt(body, callerSignal);
+        return await this.attempt(body, callerSignal, consume);
       } catch (e) {
         lastErr = e;
         const retryable = e instanceof Object && 'retryable' in e && (e as { retryable: boolean }).retryable;
@@ -332,7 +402,15 @@ export class HttpModelClient implements ModelClient {
     throw lastErr; // unreachable, but keeps the type checker honest
   }
 
-  private async attempt(body: string, callerSignal?: AbortSignal): Promise<Response> {
+  private async attempt<T>(
+    body: string,
+    callerSignal: AbortSignal | undefined,
+    consume: (res: Response) => Promise<T>,
+  ): Promise<T> {
+    // The deadline and the caller-abort listener stay armed across the WHOLE
+    // exchange — headers and body. Disarming after headers (the old shape) let
+    // a server that stalls mid-generation hang the run forever, unkillable
+    // even by cancel, because nothing was left wired to abort the body stream.
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -345,29 +423,42 @@ export class HttpModelClient implements ModelClient {
     if (callerSignal?.aborted) controller.abort();
     else callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
-    let res: Response;
     try {
-      res = await this.fetchImpl(`${this.cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(this.cfg.apiKey ? { authorization: `Bearer ${this.cfg.apiKey}` } : {}),
-          ...this.cfg.headers,
-        },
-        body,
-        signal: controller.signal,
-      });
-    } catch (e) {
-      if (timedOut) throw new ModelTimeoutError(this.cfg.timeoutMs);
-      if (callerSignal?.aborted) throw e; // caller cancelled — propagate, don't wrap/retry
-      throw new ModelTransportError(e);
+      let res: Response;
+      try {
+        res = await this.fetchImpl(`${this.cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(this.cfg.apiKey ? { authorization: `Bearer ${this.cfg.apiKey}` } : {}),
+            ...this.cfg.headers,
+          },
+          body,
+          signal: controller.signal,
+        });
+      } catch (e) {
+        if (timedOut) throw new ModelTimeoutError(this.cfg.timeoutMs);
+        if (callerSignal?.aborted) throw e; // caller cancelled — propagate, don't wrap/retry
+        throw new ModelTransportError(e);
+      }
+      if (!res.ok) return await this.classifyError(res); // always throws
+
+      try {
+        // Race the body read against the abort signal: aborting the controller
+        // errors a real fetch body stream, but the race makes the deadline
+        // authoritative even against a body that ignores the abort.
+        return await Promise.race([consume(res), abortRejection(controller.signal)]);
+      } catch (e) {
+        // An aborted body read surfaces as a fetch/stream error — map it to
+        // the same typed outcomes as a header-phase abort.
+        if (timedOut) throw new ModelTimeoutError(this.cfg.timeoutMs);
+        if (callerSignal?.aborted) throw e;
+        throw e; // consume's own typed errors (e.g. protocol) pass through
+      }
     } finally {
       clearTimeout(timer);
       callerSignal?.removeEventListener('abort', onCallerAbort);
     }
-
-    if (res.ok) return res;
-    return this.classifyError(res); // always throws (Promise<never>)
   }
 
   /** Map a non-2xx response to a typed error. Always throws. */

@@ -12,6 +12,7 @@ import {
   createBashTool,
   defaultTools,
 } from './builtins';
+import { ToolRunner } from './toolRunner';
 import type { ToolContext } from './types';
 
 let dir: string;
@@ -98,5 +99,41 @@ describe('defaultTools', () => {
     expect(defaultTools().map((t) => t.name).sort()).toEqual(
       ['bash', 'edit_file', 'grep', 'list_dir', 'read_file', 'write_file'],
     );
+  });
+});
+
+describe('grep pattern safety + budgets', () => {
+  it('refuses a nested-quantifier (ReDoS) pattern with a clear error', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-grep-redos-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      await sandbox.writeFile('a.txt', 'aaaa');
+      const runner = new ToolRunner(defaultTools());
+      const res = await runner.run(
+        { id: 'c1', name: 'grep', arguments: JSON.stringify({ pattern: '(a+)+$' }) },
+        { sandbox },
+      );
+      expect(res.ok).toBe(false);
+      expect(res.content).toContain('ReDoS');
+    } finally {
+      await sandbox.dispose();
+    }
+  });
+
+  it('still matches ordinary patterns', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-grep-ok-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      await sandbox.writeFile('src/app.ts', 'export function main() {}\n');
+      const runner = new ToolRunner(defaultTools());
+      const res = await runner.run(
+        { id: 'c1', name: 'grep', arguments: JSON.stringify({ pattern: 'function \\w+', path: 'src' }) },
+        { sandbox },
+      );
+      expect(res.ok).toBe(true);
+      expect(res.content).toContain('app.ts:1');
+    } finally {
+      await sandbox.dispose();
+    }
   });
 });

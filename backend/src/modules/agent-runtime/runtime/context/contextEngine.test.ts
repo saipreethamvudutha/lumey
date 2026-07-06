@@ -88,3 +88,42 @@ describe('ContextEngine.assemble', () => {
     expect(kept[0].role).not.toBe('tool');
   });
 });
+
+describe('hardening: summarizer failure + hard budget recheck + oversized prose', () => {
+  it('falls back to the structural summary when the model summarizer throws', async () => {
+    const engine = new ContextEngine('sys', {
+      maxTokens: 60,
+      keepRecent: 2,
+      summarize: async () => { throw new Error('model blip'); },
+    });
+    const transcript: ChatMessage[] = Array.from({ length: 12 }, (_, i) => ({
+      role: 'user' as const,
+      content: `message number ${i} with some padding text to consume the budget`,
+    }));
+    const out = await engine.assemble(transcript); // must not throw
+    expect(out.some((m) => m.content.includes('compacted'))).toBe(true);
+  });
+
+  it('shrinks the kept window until the assembled prompt fits the budget', async () => {
+    const estimate = (msgs: readonly ChatMessage[]) => msgs.reduce((n, m) => n + m.content.length, 0);
+    const engine = new ContextEngine('s', { maxTokens: 300, keepRecent: 8, estimate });
+    const transcript: ChatMessage[] = Array.from({ length: 12 }, (_, i) => ({
+      role: 'user' as const,
+      content: `padded message ${i} ${'x'.repeat(60)}`,
+    }));
+    const out = await engine.assemble(transcript);
+    expect(estimate(out)).toBeLessThanOrEqual(300);
+    // the newest message always survives
+    expect(out[out.length - 1].content).toContain('padded message 11');
+  });
+
+  it('clips an oversized assistant message, not just tool results', async () => {
+    const engine = new ContextEngine('sys', { toolResultCap: 100 });
+    const out = await engine.assemble([
+      { role: 'assistant', content: 'r'.repeat(1000) },
+    ]);
+    const assistant = out.find((m) => m.role === 'assistant')!;
+    expect(assistant.content.length).toBeLessThan(400);
+    expect(assistant.content).toContain('elided');
+  });
+});

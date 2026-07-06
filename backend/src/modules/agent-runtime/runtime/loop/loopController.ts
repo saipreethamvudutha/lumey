@@ -23,6 +23,7 @@ import type { ModelClient, ChatMessage, ModelToolCall } from '../model/types';
 import type { ToolRunner } from '../tools/toolRunner';
 import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
+import { estimateMessagesTokens } from '../context/tokens';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
@@ -161,6 +162,11 @@ export interface LoopResume extends LoopSnapshot {
 
 const DEFAULT_BUDGET = { maxSteps: 20, maxTokens: 200_000 } as const;
 const DEFAULT_MAX_REVISIONS = 2;
+/** How many length-truncated replies to nudge past before handing off. */
+const MAX_LENGTH_NUDGES = 2;
+/** Identical consecutive tool-call batches: warn after the 3rd, stop after the 5th. */
+const REPEAT_WARN_AT = 2;
+const REPEAT_STOP_AT = 4;
 /** Sentinel prefix on a policy-denied tool result, so the trace can label it clearly. */
 const POLICY_BLOCK_PREFIX = 'Blocked by agent policy:';
 
@@ -172,6 +178,14 @@ function stepTypeForTool(name: string, args: string): RunStepType {
   if (name === 'git_commit') return RunStepType.COMMAND;
   if (name === 'bash') return /\b(test|vitest|jest|spec)\b/.test(args) ? RunStepType.TEST : RunStepType.COMMAND;
   return RunStepType.TOOL_CALL;
+}
+
+/** Persisted-transcript cap per tool result — well above the prompt-assembly
+ *  clip, well below the raw exec caps (~2MB) that would bloat every save. */
+const TRANSCRIPT_TOOL_RESULT_CAP = 32_000;
+function clipForTranscript(content: string): string {
+  if (content.length <= TRANSCRIPT_TOOL_RESULT_CAP) return content;
+  return `${content.slice(0, TRANSCRIPT_TOOL_RESULT_CAP)}\n…[tool output clipped at ${TRANSCRIPT_TOOL_RESULT_CAP} chars for the durable transcript]`;
 }
 
 function firstLine(text: string, max = 80): string {
@@ -235,6 +249,13 @@ export class LoopController {
       : { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
     let turns = resume?.turns ?? 0;
     let revisions = resume?.revisions ?? 0;
+    // Degenerate-behavior guards (weak local models hit all three): truncated
+    // replies, empty replies, and identical-tool-call spin. Deliberately NOT
+    // part of the resumable snapshot — they are per-process heuristics.
+    let lengthNudges = 0;
+    let emptyNudges = 0;
+    let lastCallSignature = '';
+    let repeatCount = 0;
 
     // Resuming a run that parked on a human approval: resolve the gated call the
     // transcript ends on before the loop proceeds — run it on approve, inject the
@@ -262,18 +283,31 @@ export class LoopController {
       // model completion) is a run.loop.turn span; the model.request span the
       // client creates nests inside it.
       let response;
+      let assembled: readonly ChatMessage[] = [];
       try {
         response = await withSpan('run.loop.turn', { 'lumey.turn': turns }, async () => {
-          const messages = await this.d.context.assemble(transcript);
-          return this.d.model.complete({ messages, tools: this.d.tools.list(), signal: this.d.signal });
+          assembled = await this.d.context.assemble(transcript);
+          return this.d.model.complete({ messages: assembled, tools: this.d.tools.list(), signal: this.d.signal });
         });
       } catch (e) {
         if (this.aborted()) return this.finishCancelled(turns, usage);
         return this.finishFailed(turns, usage, e);
       }
-      usage.inputTokens += response.usage.promptTokens;
-      usage.outputTokens += response.usage.completionTokens;
-      usage.totalTokens += response.usage.totalTokens;
+      if (response.usage.totalTokens > 0) {
+        usage.inputTokens += response.usage.promptTokens;
+        usage.outputTokens += response.usage.completionTokens;
+        usage.totalTokens += response.usage.totalTokens;
+      } else {
+        // Some local servers omit `usage` — zeros here would let the token
+        // budget never bind. Fall back to the heuristic estimator.
+        const inTok = estimateMessagesTokens(assembled);
+        const outTok = estimateMessagesTokens([
+          { role: 'assistant', content: response.content + response.toolCalls.map((c) => c.arguments).join('') },
+        ]);
+        usage.inputTokens += inTok;
+        usage.outputTokens += outTok;
+        usage.totalTokens += inTok + outTok;
+      }
 
       transcript.push({
         role: 'assistant',
@@ -285,8 +319,53 @@ export class LoopController {
       // turn, once the pending call is known).
       await this.persist(transcript, turns, revisions, usage);
 
+      // A length-truncated reply is not a final answer and its tool calls are
+      // not safe to execute (arguments may be cut mid-JSON). Close the wire
+      // format (every call needs a result), nudge, and let the model continue.
+      if (response.finishReason === 'length') {
+        if (lengthNudges < MAX_LENGTH_NUDGES) {
+          lengthNudges++;
+          await this.d.recorder.step({
+            type: RunStepType.PLAN,
+            title: 'Reply truncated by the output limit — asking the model to continue',
+            detail: `finishReason=length (nudge ${lengthNudges}/${MAX_LENGTH_NUDGES})`,
+          });
+          for (const call of response.toolCalls) {
+            transcript.push({
+              role: 'tool',
+              content: 'This tool call was truncated mid-generation and was NOT executed. Re-issue it in full.',
+              toolCallId: call.id,
+              name: call.name,
+            });
+          }
+          transcript.push({
+            role: 'user',
+            content: 'Your reply was cut off by the output limit. Continue from where it stopped — re-issue any truncated tool call in full, or state your final summary concisely.',
+          });
+          await this.persist(transcript, turns, revisions, usage);
+          continue;
+        }
+        return this.finishAwaitingReview(
+          turns,
+          usage,
+          `The model's replies kept exceeding the output limit (${MAX_LENGTH_NUDGES} continuation attempts); handing to human for review.`,
+        );
+      }
+      lengthNudges = 0;
+
       // No tool calls ⇒ the model has produced its final answer / review request.
       if (response.toolCalls.length === 0) {
+        // An empty reply (no content, no calls) is a stutter, not an answer —
+        // common on template-mismatched local models. Nudge once.
+        if (!response.content.trim() && emptyNudges < 1) {
+          emptyNudges++;
+          transcript.push({
+            role: 'user',
+            content: 'Your reply was empty. Either call a tool to continue the work, or write your final summary for human review.',
+          });
+          await this.persist(transcript, turns, revisions, usage);
+          continue;
+        }
         if (this.d.grader) {
           const grade = await this.d.grader(response.content, transcript);
           await this.d.recorder.step({
@@ -324,13 +403,42 @@ export class LoopController {
         continue;
       }
 
+      // No-progress detection: a weak model re-issuing the exact same call
+      // batch turn after turn burns the whole step budget on nothing.
+      const callSignature = response.toolCalls.map((c) => `${c.name}(${c.arguments})`).join('|');
+      repeatCount = callSignature === lastCallSignature ? repeatCount + 1 : 0;
+      lastCallSignature = callSignature;
+      if (repeatCount >= REPEAT_STOP_AT) {
+        return this.finishAwaitingReview(
+          turns,
+          usage,
+          `Stopped after ${repeatCount + 1} identical consecutive tool-call turns (no progress); handing to human for review.`,
+        );
+      }
+
       const gated = await this.runTools(response.toolCalls, turns, usage);
       if (!Array.isArray(gated)) return gated; // cancelled during an approval wait
       const results = gated;
       await this.recordToolResults(response.toolCalls, results);
       results.forEach((r, i) => {
-        transcript.push({ role: 'tool', content: r.content, toolCallId: response.toolCalls[i].id, name: r.name });
+        // Cap what enters the durable transcript: a bash result can carry ~2MB;
+        // the prompt assembly clips far below this anyway, and the transcript
+        // is re-serialized every turn.
+        transcript.push({ role: 'tool', content: clipForTranscript(r.content), toolCallId: response.toolCalls[i].id, name: r.name });
+        // A delegated sub-agent's spend counts against the LEAD's budget —
+        // otherwise 20 delegate calls × 60k worker tokens escapes the ceiling.
+        const subTokens = (r.data as { tokens?: unknown } | null | undefined)?.tokens;
+        if (r.name === 'delegate' && typeof subTokens === 'number' && subTokens > 0) {
+          usage.totalTokens += subTokens;
+          usage.outputTokens += subTokens;
+        }
       });
+      if (repeatCount === REPEAT_WARN_AT) {
+        transcript.push({
+          role: 'user',
+          content: 'You have issued the exact same tool call(s) three turns in a row. Repeating them again will not change the result — change your approach, or stop and write your summary for review.',
+        });
+      }
       // Persist the completed turn (assistant + tool results). This is the state a
       // pause-park at the next turn boundary would resume from.
       await this.persist(transcript, turns, revisions, usage);

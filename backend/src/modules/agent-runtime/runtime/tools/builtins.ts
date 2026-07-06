@@ -23,6 +23,8 @@ const MAX_READ_CHARS = 100_000;
 const GREP_SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.next', 'coverage', 'build']);
 const GREP_MAX_MATCHES = 200;
 const GREP_MAX_FILE_BYTES = 1_000_000;
+const GREP_MAX_MS = 5_000;
+const GREP_MAX_LINE_CHARS = 10_000;
 
 export const readFileTool: ToolDefinition<{ path: string }> = {
   name: 'read_file',
@@ -93,7 +95,14 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
     path: z.string().describe('Workspace-relative directory to search. Defaults to root.').optional(),
     flags: z.string().describe('Regex flags, e.g. "i". "g" is always applied.').optional(),
   }),
-  async handler({ pattern, path: p, flags }, { sandbox }: ToolContext): Promise<ToolOutput> {
+  async handler({ pattern, path: p, flags }, { sandbox, signal }: ToolContext): Promise<ToolOutput> {
+    // The pattern is model output running through a SYNCHRONOUS regex engine —
+    // a catastrophic-backtracking pattern would block the event loop for the
+    // whole process, freezing every run. Refuse the risky shapes up front and
+    // hold a wall-clock budget while matching.
+    if (riskyGrepPattern(pattern)) {
+      throw new Error('regex rejected: too long or contains a nested quantifier (ReDoS risk) — simplify the pattern');
+    }
     let re: RegExp;
     try {
       re = new RegExp(pattern, flags?.includes('i') ? 'i' : '');
@@ -102,8 +111,14 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
     }
     const root = sandbox.resolve(p ?? '.');
     const matches: string[] = [];
+    const deadline = Date.now() + GREP_MAX_MS;
+    let timedOut = false;
     await walk(root, async (file) => {
-      if (matches.length >= GREP_MAX_MATCHES) return;
+      if (matches.length >= GREP_MAX_MATCHES || timedOut || signal?.aborted) return;
+      if (Date.now() > deadline) {
+        timedOut = true;
+        return;
+      }
       const stat = await fs.stat(file);
       if (stat.size > GREP_MAX_FILE_BYTES) return;
       let text: string;
@@ -115,16 +130,50 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
       const rel = path.relative(sandbox.root, file);
       const lines = text.split('\n');
       for (let i = 0; i < lines.length && matches.length < GREP_MAX_MATCHES; i++) {
-        if (re.test(lines[i])) matches.push(`${rel}:${i + 1}:${lines[i].trim()}`);
+        const line = lines[i].length > GREP_MAX_LINE_CHARS ? lines[i].slice(0, GREP_MAX_LINE_CHARS) : lines[i];
+        if (re.test(line)) matches.push(`${rel}:${i + 1}:${line.trim()}`);
       }
-    });
+    }, () => timedOut || matches.length >= GREP_MAX_MATCHES || signal?.aborted === true);
     const capped = matches.length >= GREP_MAX_MATCHES;
+    const notes = [
+      capped ? `…[capped at ${GREP_MAX_MATCHES} matches]` : '',
+      timedOut ? `…[search stopped at the ${GREP_MAX_MS}ms budget — narrow the path or pattern]` : '',
+    ].filter(Boolean);
     return {
-      content: matches.length ? matches.join('\n') + (capped ? `\n…[capped at ${GREP_MAX_MATCHES} matches]` : '') : '(no matches)',
-      data: { count: matches.length, capped },
+      content: [matches.length ? matches.join('\n') : '(no matches)', ...notes].join('\n'),
+      data: { count: matches.length, capped, timedOut },
     };
   },
 };
+
+/**
+ * Conservative ReDoS screen for model-supplied grep patterns: over-long
+ * patterns and quantified groups that themselves contain a quantifier
+ * (`(a+)+`-style star-height ≥ 2) are refused. May refuse a rare safe pattern;
+ * never lets the classic catastrophic shapes through.
+ */
+function riskyGrepPattern(pattern: string): boolean {
+  if (pattern.length > 300) return true;
+  const groupStarts: number[] = [];
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '\\') {
+      i++; // skip the escaped char
+      continue;
+    }
+    if (ch === '(') groupStarts.push(i);
+    else if (ch === ')') {
+      const start = groupStarts.pop();
+      if (start === undefined) continue;
+      const next = pattern[i + 1];
+      if (next === '*' || next === '+' || next === '{') {
+        const body = pattern.slice(start + 1, i).replace(/\\./g, '');
+        if (/[*+]|\{\d+(,\d*)?\}/.test(body)) return true;
+      }
+    }
+  }
+  return false;
+}
 
 /** `bash` needs a guardrail policy, so it's a factory rather than a constant. */
 export function createBashTool(policy: CommandGuardrailPolicy = { allowedBinaries: DEFAULT_ALLOWED_BINARIES }): ToolDefinition<{
@@ -165,7 +214,12 @@ export function defaultTools(opts: { bashPolicy?: CommandGuardrailPolicy } = {})
 }
 
 /** Depth-first walk over files, skipping noisy/large directories. */
-async function walk(dir: string, onFile: (file: string) => Promise<void>): Promise<void> {
+async function walk(
+  dir: string,
+  onFile: (file: string) => Promise<void>,
+  shouldStop?: () => boolean,
+): Promise<void> {
+  if (shouldStop?.()) return;
   let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
@@ -173,10 +227,11 @@ async function walk(dir: string, onFile: (file: string) => Promise<void>): Promi
     return;
   }
   for (const entry of entries) {
+    if (shouldStop?.()) return;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (GREP_SKIP_DIRS.has(entry.name)) continue;
-      await walk(full, onFile);
+      await walk(full, onFile, shouldStop);
     } else if (entry.isFile()) {
       await onFile(full);
     }

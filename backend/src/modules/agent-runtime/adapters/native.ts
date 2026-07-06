@@ -341,6 +341,16 @@ function modelGrader(model: ModelClient, ctx: RunContext): Grader {
   };
 }
 
+/**
+ * Prompt-assembly token budget from `LUMEY_MODEL_CONTEXT_TOKENS` — set this to
+ * the deployed model's context window minus reply headroom (e.g. a 32k model
+ * serving ~4k replies → 28000). Unset/invalid → the ContextEngine default.
+ */
+function contextTokensFromEnv(): number | undefined {
+  const v = Number(process.env.LUMEY_MODEL_CONTEXT_TOKENS);
+  return Number.isFinite(v) && v > 0 ? v : undefined;
+}
+
 /** A model-backed compaction summarizer for the ContextEngine. */
 function modelSummarizer(model: ModelClient): (older: ChatMessage[]) => Promise<string> {
   return async (older) => {
@@ -417,7 +427,15 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy.allowedTools);
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
         const preamble = projectId ? await memoryPreamble(projectId, queryText) : [];
-        const context = new ContextEngine(buildSystemPrompt(ctx, tools.list()), { summarize: modelSummarizer(model), preamble });
+        const context = new ContextEngine(buildSystemPrompt(ctx, tools.list()), {
+          summarize: modelSummarizer(model),
+          preamble,
+          // Match the prompt budget to the deployed model's real window — the
+          // library default over-fills small local windows (Ollama silently
+          // truncates from the FRONT, i.e. the system prompt) and under-uses
+          // big ones. Set it to the model's window minus reply headroom.
+          maxTokens: contextTokensFromEnv(),
+        });
 
         // Durable resume: if this run already has a stored transcript — a prior,
         // interrupted execution that a human re-queued (e.g. it was paused, then

@@ -26,6 +26,15 @@ import {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT = 1_000_000;
+/** After the child exits, how long to wait for stdio to flush before resolving
+ *  anyway — a backgrounded grandchild can hold the pipes open forever. */
+const STDIO_FLUSH_GRACE_MS = 250;
+/** readFile window: enough for any source file; a multi-GB artifact must not
+ *  be slurped into memory (the tool layer clips further for the prompt). */
+const MAX_READ_BYTES = 2_000_000;
+/** Plumbing git calls (worktree add/remove, snapshot refs) should be fast;
+ *  a stale index.lock must not hang parks/dispose forever. */
+const GIT_TIMEOUT_MS = 120_000;
 
 export interface WorktreeSandboxOptions {
   /** The repo to attach the worktree to (required for `create`). */
@@ -145,7 +154,19 @@ export class WorktreeSandbox implements Sandbox {
   }
 
   async readFile(relPath: string): Promise<string> {
-    return fs.readFile(await this.resolveReal(relPath, false), 'utf8');
+    const abs = await this.resolveReal(relPath, false);
+    // Never slurp an unbounded file into memory — a multi-GB build artifact
+    // would OOM the process long before the tool layer's char cap applies.
+    const stat = await fs.stat(abs);
+    if (stat.size <= MAX_READ_BYTES) return fs.readFile(abs, 'utf8');
+    const fh = await fs.open(abs, 'r');
+    try {
+      const buf = Buffer.alloc(MAX_READ_BYTES);
+      const { bytesRead } = await fh.read(buf, 0, MAX_READ_BYTES, 0);
+      return `${buf.toString('utf8', 0, bytesRead)}\n…[file truncated: ${stat.size - bytesRead} more bytes not read]`;
+    } finally {
+      await fh.close();
+    }
   }
 
   async writeFile(relPath: string, content: string): Promise<void> {
@@ -181,6 +202,10 @@ export class WorktreeSandbox implements Sandbox {
       const child = spawn(command, args, {
         cwd,
         shell: false,
+        // Own process group, so timeout/abort can kill the whole tree — a
+        // grandchild (e.g. `bash -c "npm run dev &"`) would otherwise survive
+        // the kill AND hold the stdio pipes open, hanging the tool call forever.
+        detached: true,
         // SECURITY (C1): sandbox children get a MINIMAL env, never the backend's
         // full process.env. The agent's tool commands are untrusted (LLM output)
         // — inheriting the process env would hand `printenv` the JWT secret, DB
@@ -189,6 +214,17 @@ export class WorktreeSandbox implements Sandbox {
         // secrets). This is the real workspace boundary until a container sandbox.
         env: { ...sandboxBaseEnv(), ...(opts.env ?? {}) },
       });
+      const killTree = () => {
+        if (child.pid) {
+          try {
+            process.kill(-child.pid, 'SIGKILL'); // the whole group
+            return;
+          } catch {
+            /* group already gone — fall through */
+          }
+        }
+        child.kill('SIGKILL');
+      };
       let stdout = '';
       let stderr = '';
       let truncated = false;
@@ -210,10 +246,10 @@ export class WorktreeSandbox implements Sandbox {
 
       const timer = setTimeout(() => {
         timedOut = true;
-        child.kill('SIGKILL');
+        killTree();
       }, timeoutMs);
 
-      const onAbort = () => child.kill('SIGKILL');
+      const onAbort = () => killTree();
       opts.signal?.addEventListener('abort', onAbort, { once: true });
 
       const cleanup = () => {
@@ -232,6 +268,18 @@ export class WorktreeSandbox implements Sandbox {
         settled = true;
         cleanup();
         reject(err);
+      });
+      // 'close' waits for stdio to drain, which never happens when a leaked
+      // grandchild holds the pipes — so resolve from 'exit' after a short
+      // flush grace if 'close' hasn't fired by then.
+      child.on('exit', (code) => {
+        const grace = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({ stdout, stderr, exitCode: timedOut ? null : code, timedOut, truncated });
+        }, STDIO_FLUSH_GRACE_MS);
+        grace.unref?.();
       });
       child.on('close', (code) => {
         if (settled) return;
@@ -290,7 +338,18 @@ export class WorktreeSandbox implements Sandbox {
     if (this.disposed) return;
     this.disposed = true;
     if (this.isWorktree && this.repoPath) {
-      await runGit(this.repoPath, ['worktree', 'remove', '--force', this.root]).catch(() => undefined);
+      const removed = await runGit(this.repoPath, ['worktree', 'remove', '--force', this.root])
+        .then((r) => r.exitCode === 0)
+        .catch(() => false);
+      if (!removed) {
+        // Don't leak silently: delete the directory ourselves and prune the
+        // stale registration — accumulated stale worktrees eventually make
+        // new `worktree add` calls fail.
+        // eslint-disable-next-line no-console
+        console.warn(`[sandbox] git worktree remove failed for ${this.root} — falling back to rm + prune`);
+        await fs.rm(this.root, { recursive: true, force: true }).catch(() => undefined);
+        await runGit(this.repoPath, ['worktree', 'prune']).catch(() => undefined);
+      }
     } else if (this.owned) {
       await fs.rm(this.root, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -304,14 +363,34 @@ async function refExists(repoPath: string, ref: string): Promise<boolean> {
 
 function runGit(repoPath: string, args: string[]): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', repoPath, ...args], { shell: false });
+    // Deadline + no interactive prompts: every park/create/dispose funnels
+    // through here, and a stale index.lock or a credential prompt must hang
+    // THIS call visibly, not the whole run forever.
+    const child = spawn('git', ['-C', repoPath, ...args], {
+      shell: false,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
     let stdout = '';
     let stderr = '';
+    let timedOut = false;
+    let settled = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, GIT_TIMEOUT_MS);
     child.stdout?.on('data', (c: Buffer) => (stdout += c.toString('utf8')));
     child.stderr?.on('data', (c: Buffer) => (stderr += c.toString('utf8')));
-    child.on('error', reject);
-    child.on('close', (code) =>
-      resolve({ stdout, stderr, exitCode: code, timedOut: false, truncated: false }),
-    );
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ stdout, stderr, exitCode: timedOut ? null : code, timedOut, truncated: false });
+    });
   });
 }

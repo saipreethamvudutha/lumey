@@ -712,3 +712,84 @@ describe('LoopController policy gate', () => {
     expect(recorder.steps.some((s) => s.title.startsWith('Blocked by policy'))).toBe(false);
   });
 });
+
+// ── degenerate model behavior (weak local models) ────────────────────────────
+
+describe('degenerate model behavior guards', () => {
+  it('a length-truncated reply is nudged to continue, not accepted as final', async () => {
+    const truncated: ModelResponse = { content: 'I will now', toolCalls: [], finishReason: 'length', usage, model: 'mock' };
+    const model = new ScriptedModel([truncated, say('Done; please review.')]);
+    const recorder = new FakeRecorder();
+    const loop = new LoopController({ model, tools, context: engine(), sandbox, recorder });
+    const outcome = await loop.run();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(outcome.summary).toContain('Done');
+    expect(recorder.steps.some((s) => s.title.includes('truncated'))).toBe(true);
+  });
+
+  it('a truncated reply WITH tool calls does not execute them; every call still gets a result', async () => {
+    const truncatedCall: ModelResponse = {
+      content: '',
+      toolCalls: [{ id: 'c1', name: 'write_file', arguments: '{"path":"half.txt","content":"trunc' }], // cut mid-JSON
+      finishReason: 'length',
+      usage,
+      model: 'mock',
+    };
+    const model = new ScriptedModel([truncatedCall, say('Recovered.')]);
+    const snapshots: LoopSnapshot[] = [];
+    const loop = new LoopController({
+      model, tools, context: engine(), sandbox, recorder: new FakeRecorder(),
+      snapshot: async (s) => { snapshots.push(s); },
+    });
+    const outcome = await loop.run();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    // the truncated call was NOT executed
+    await expect(sandbox.readFile('half.txt')).rejects.toThrow();
+    // wire format stays valid: the call has a matching tool result in the transcript
+    const last = snapshots[snapshots.length - 1].messages;
+    const toolMsg = last.find((m) => m.role === 'tool' && m.toolCallId === 'c1');
+    expect(toolMsg?.content).toContain('NOT executed');
+  });
+
+  it('persistent length-truncation hands off after the nudge budget instead of looping', async () => {
+    const truncated: ModelResponse = { content: 'x', toolCalls: [], finishReason: 'length', usage, model: 'mock' };
+    const model = new ScriptedModel([truncated]); // repeats forever
+    const loop = new LoopController({ model, tools, context: engine(), sandbox, recorder: new FakeRecorder() });
+    const outcome = await loop.run();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(outcome.summary).toContain('output limit');
+    expect(outcome.turns).toBe(3); // 2 nudges + the final handoff turn, not 20
+  });
+
+  it('an empty reply gets one nudge; a second empty reply finishes for review', async () => {
+    const model = new ScriptedModel([say(''), say('')]);
+    const recorder = new FakeRecorder();
+    const loop = new LoopController({ model, tools, context: engine(), sandbox, recorder });
+    const outcome = await loop.run();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(outcome.turns).toBe(2);
+  });
+
+  it('identical tool calls repeated turn after turn are stopped early with an honest summary', async () => {
+    // Same call forever: warn at the 3rd, stop at the 5th — never reaches maxSteps.
+    const model = new ScriptedModel([callTool('c1', 'read_file', '{"path":"README.md"}')]);
+    await sandbox.writeFile('README.md', 'x');
+    const loop = new LoopController({ model, tools, context: engine(), sandbox, recorder: new FakeRecorder() });
+    const outcome = await loop.run();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(outcome.summary).toContain('identical consecutive');
+    expect(outcome.turns).toBeLessThan(10);
+  });
+
+  it('falls back to the token estimator when the server reports zero usage', async () => {
+    const zeroUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    const model = new ScriptedModel([
+      { content: 'All done; review please.', toolCalls: [], finishReason: 'stop', usage: zeroUsage, model: 'mock' },
+    ]);
+    const recorder = new FakeRecorder();
+    const loop = new LoopController({ model, tools, context: engine(), sandbox, recorder });
+    const outcome = await loop.run();
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(outcome.tokensUsed).toBeGreaterThan(0); // estimated, not zero
+  });
+});

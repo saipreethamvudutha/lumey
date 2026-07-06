@@ -313,3 +313,55 @@ describe('mid-run budget gate (FRONTIER)', () => {
     spy.mockRestore();
   });
 });
+
+describe('deadline/abort covers the body read (not just headers)', () => {
+  it('a response body that stalls forever hits the timeout instead of hanging the run', async () => {
+    // Headers arrive instantly; json() never settles — the old shape disarmed
+    // the deadline after headers and hung here forever.
+    const stalled = {
+      ok: true,
+      status: 200,
+      json: () => new Promise(() => {}),
+    } as unknown as Response;
+    const c = client(queueFetch([stalled]), { timeoutMs: 20, maxRetries: 0 });
+    await expect(c.complete(REQ)).rejects.toBeInstanceOf(ModelTimeoutError);
+  });
+
+  it('cancelling the run aborts a stalled body read (propagates, not wrapped)', async () => {
+    const stalled = {
+      ok: true,
+      status: 200,
+      json: () => new Promise(() => {}),
+    } as unknown as Response;
+    const c = client(queueFetch([stalled]), { timeoutMs: 10_000, maxRetries: 0 });
+    const ac = new AbortController();
+    const p = c.complete({ ...REQ, signal: ac.signal });
+    setTimeout(() => ac.abort(), 10);
+    await expect(p).rejects.toThrow(/aborted/);
+  });
+
+  it('a timeout mid-body is retried like a header timeout, then succeeds', async () => {
+    const stalled = {
+      ok: true,
+      status: 200,
+      json: () => new Promise(() => {}),
+    } as unknown as Response;
+    const ok = fakeJson({ choices: [{ message: { content: 'recovered' }, finish_reason: 'stop' }], usage: {} });
+    const c = client(queueFetch([stalled, ok]), { timeoutMs: 20, maxRetries: 1 });
+    const out = await c.complete(REQ);
+    expect(out.content).toBe('recovered');
+  });
+});
+
+describe('stream tail flush', () => {
+  it('a final data line without a trailing newline is not dropped', async () => {
+    const chunks = [
+      'data: {"choices":[{"delta":{"content":"a"}}]}\n',
+      'data: {"choices":[{"delta":{"content":"b"},"finish_reason":"stop"}]}', // no trailing \n
+    ];
+    const c = client(queueFetch([fakeStream(chunks)]));
+    const got: string[] = [];
+    for await (const chunk of c.stream(REQ)) got.push(chunk.delta);
+    expect(got.join('')).toBe('ab');
+  });
+});

@@ -68,7 +68,7 @@ export class ContextEngine {
   /** Build the message array for one model turn from the run transcript. */
   async assemble(transcript: readonly ChatMessage[]): Promise<ChatMessage[]> {
     const head: ChatMessage[] = [{ role: 'system', content: this.system }, ...this.preamble];
-    const edited = transcript.map((m) => this.editToolResult(m));
+    const edited = transcript.map((m) => this.editOversized(m));
 
     if (this.estimate([...head, ...edited]) <= this.maxTokens) {
       return [...head, ...edited];
@@ -76,20 +76,39 @@ export class ContextEngine {
 
     const split = this.safeSplitIndex(edited);
     const older = edited.slice(0, split);
-    const recent = edited.slice(split);
+    let recent = edited.slice(split);
     if (older.length === 0) {
       return [...head, ...recent]; // nothing left to compact; best effort
     }
 
-    const summaryText = this.summarize ? await this.summarize(older) : structuralSummary(older);
+    // A summarizer blip must degrade the summary, not fail the run — the
+    // deterministic structural summary is always available as the floor.
+    let summaryText: string;
+    try {
+      summaryText = this.summarize ? await this.summarize(older) : structuralSummary(older);
+    } catch {
+      summaryText = structuralSummary(older);
+    }
     const summaryMsg: ChatMessage = { role: 'system', content: `[Earlier progress, compacted to fit the context window]\n${summaryText}` };
+
+    // Compaction must actually land under budget: if the kept window alone
+    // still exceeds it, shrink the window (never below the final message) —
+    // otherwise the oversized prompt ships anyway and the server truncates
+    // or 400s.
+    while (recent.length > 1 && this.estimate([...head, summaryMsg, ...recent]) > this.maxTokens) {
+      recent = recent.slice(1);
+      while (recent.length > 1 && recent[0].role === 'tool') recent = recent.slice(1); // no orphaned tool result at the head
+    }
     return [...head, summaryMsg, ...recent];
   }
 
-  /** Clip an oversized tool result so no single output dominates the window. */
-  private editToolResult(message: ChatMessage): ChatMessage {
-    if (message.role !== 'tool' || message.content.length <= this.toolResultCap) return message;
-    return { ...message, content: `${message.content.slice(0, this.toolResultCap)}\n…[tool output elided: ${message.content.length - this.toolResultCap} more chars]` };
+  /** Clip any oversized message so no single entry dominates the window. Tool
+   *  results use the configured cap; assistant/user prose gets 2× that (it is
+   *  rarer, but a rambling model turn must not be kept verbatim forever). */
+  private editOversized(message: ChatMessage): ChatMessage {
+    const cap = message.role === 'tool' ? this.toolResultCap : this.toolResultCap * 2;
+    if (message.content.length <= cap) return message;
+    return { ...message, content: `${message.content.slice(0, cap)}\n…[${message.role} output elided: ${message.content.length - cap} more chars]` };
   }
 
   /**

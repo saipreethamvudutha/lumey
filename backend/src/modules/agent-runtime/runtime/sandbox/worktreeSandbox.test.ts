@@ -236,3 +236,47 @@ describe('symlink escape containment (M1)', () => {
     }
   });
 });
+
+describe('exec kills the whole process tree (grandchildren cannot hang the run)', () => {
+  it('a command that backgrounds a pipe-holding grandchild still returns', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-tree-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      // bash exits immediately, but the backgrounded sleep inherits stdout and
+      // would hold the 'close' event hostage forever under the old shape.
+      const result = await sandbox.exec('bash', ['-c', 'sleep 300 & echo started'], { timeoutMs: 5_000 });
+      expect(result.stdout).toContain('started');
+      expect(result.timedOut).toBe(false);
+    } finally {
+      await sandbox.dispose();
+    }
+  }, 15_000);
+
+  it('timeout kills a stubborn process group', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-tree2-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      const started = Date.now();
+      const result = await sandbox.exec('bash', ['-c', 'sleep 300'], { timeoutMs: 500 });
+      expect(result.timedOut).toBe(true);
+      expect(Date.now() - started).toBeLessThan(5_000);
+    } finally {
+      await sandbox.dispose();
+    }
+  }, 15_000);
+});
+
+describe('bounded readFile', () => {
+  it('a file beyond the read window returns a truncated head, not the whole file', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-bigfile-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      await fs.writeFile(path.join(dir, 'big.txt'), 'a'.repeat(3_000_000));
+      const text = await sandbox.readFile('big.txt');
+      expect(text.length).toBeLessThan(2_100_000);
+      expect(text).toContain('file truncated');
+    } finally {
+      await sandbox.dispose();
+    }
+  }, 20_000);
+});
