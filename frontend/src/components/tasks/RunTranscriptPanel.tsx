@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessagesSquare, ChevronRight, User, Bot, Wrench, Cog } from 'lucide-react';
 import { useRunTranscript } from '@/hooks/useAgentRuns';
 import type { RunTranscript, TranscriptMessage } from '@/api/agentRuns';
@@ -11,15 +11,21 @@ import { cn } from '@/lib/cn';
  * the agent said and every tool's real arguments/results. Collapsed by default
  * (transcripts get long); renders only once the loop has written one.
  */
-export function RunTranscriptPanel({ taskId, runId, enabled }: { taskId: string; runId: string; enabled: boolean }) {
-  const { data: transcript } = useRunTranscript(taskId, runId, { enabled });
-  const [open, setOpen] = useState(false);
+export function RunTranscriptPanel({ taskId, runId, enabled, live = false }: { taskId: string; runId: string; enabled: boolean; live?: boolean }) {
+  // `live` = the run is still moving: the panel polls, opens by default, and
+  // follows the newest message — watch the agent think, Claude-style.
+  const { data: transcript } = useRunTranscript(taskId, runId, { enabled, live });
+  const [open, setOpen] = useState(live);
   if (!transcript || transcript.messages.length === 0) return null;
-  return <TranscriptCard transcript={transcript} open={open} onToggle={() => setOpen((o) => !o)} />;
+  return <TranscriptCard transcript={transcript} open={open} live={live} onToggle={() => setOpen((o) => !o)} />;
 }
 
-function TranscriptCard({ transcript, open, onToggle }: { transcript: RunTranscript; open: boolean; onToggle: () => void }) {
+function TranscriptCard({ transcript, open, live, onToggle }: { transcript: RunTranscript; open: boolean; live?: boolean; onToggle: () => void }) {
   const { messages, turns, totalTokens } = transcript;
+  const endRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (open && live) endRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, live, messages.length]);
   return (
     <div className="mt-2 rounded-md border border-line bg-gray-50/60 dark:bg-white/[0.02]">
       <button
@@ -36,13 +42,19 @@ function TranscriptCard({ transcript, open, onToggle }: { transcript: RunTranscr
           {messages.length} message{messages.length === 1 ? '' : 's'} · {turns} turn{turns === 1 ? '' : 's'}
           {totalTokens > 0 && ` · ${totalTokens.toLocaleString()} tokens`}
         </span>
+        {live && (
+          <span className="ml-auto inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-emerald-500">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> Live
+          </span>
+        )}
       </button>
 
       {open && (
-        <ol className="space-y-1.5 border-t border-line px-2.5 py-2">
+        <ol className={cn('space-y-1.5 border-t border-line px-2.5 py-2', live && 'max-h-80 overflow-y-auto')}>
           {messages.map((m, i) => (
             <MessageRow key={i} message={m} />
           ))}
+          <li ref={endRef} aria-hidden className="h-0" />
         </ol>
       )}
     </div>

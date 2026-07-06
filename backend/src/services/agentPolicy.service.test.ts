@@ -19,16 +19,16 @@ describe('resolveEffectivePolicy', () => {
   it('returns an unrestricted, fully-defaulted policy when no row exists', async () => {
     prismaMock.agentPolicy.findUnique.mockResolvedValue(null as never);
     expect(await resolveEffectivePolicy('a1')).toEqual({
-      enabled: true, allowedTools: null, maxRunTokens: null, maxRunSteps: null, model: null,
+      enabled: true, allowedTools: null, maxRunTokens: null, maxRunSteps: null, subAgentMaxTokens: null, subAgentMaxSteps: null, model: null,
     });
   });
 
   it('maps a stored row (allowlist + caps)', async () => {
     prismaMock.agentPolicy.findUnique.mockResolvedValue({
-      enabled: false, allowedTools: ['read_file', 'write_file'], maxRunTokens: 50_000, maxRunSteps: 12, model: 'qwen',
+      enabled: false, allowedTools: ['read_file', 'write_file'], maxRunTokens: 50_000, maxRunSteps: 12, subAgentMaxTokens: null, subAgentMaxSteps: null, model: 'qwen',
     } as never);
     expect(await resolveEffectivePolicy('a1')).toEqual({
-      enabled: false, allowedTools: ['read_file', 'write_file'], maxRunTokens: 50_000, maxRunSteps: 12, model: 'qwen',
+      enabled: false, allowedTools: ['read_file', 'write_file'], maxRunTokens: 50_000, maxRunSteps: 12, subAgentMaxTokens: null, subAgentMaxSteps: null, model: 'qwen',
     });
   });
 });

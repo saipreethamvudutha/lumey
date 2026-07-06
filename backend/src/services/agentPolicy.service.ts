@@ -21,6 +21,10 @@ export interface EffectivePolicy {
   readonly maxRunTokens: number | null;
   /** Per-run step ceiling; null = runtime default. */
   readonly maxRunSteps: number | null;
+  /** Sub-agent (delegate) worker token ceiling; null = runtime default (60k). */
+  readonly subAgentMaxTokens: number | null;
+  /** Sub-agent (delegate) worker step ceiling; null = runtime default (8). */
+  readonly subAgentMaxSteps: number | null;
   /** Preferred model id (stored now; Fleet routing consumes it in P5). */
   readonly model: string | null;
 }
@@ -30,6 +34,8 @@ const UNRESTRICTED: EffectivePolicy = {
   allowedTools: null,
   maxRunTokens: null,
   maxRunSteps: null,
+  subAgentMaxTokens: null,
+  subAgentMaxSteps: null,
   model: null,
 };
 
@@ -42,6 +48,8 @@ export async function resolveEffectivePolicy(agentId: string): Promise<Effective
     allowedTools: Array.isArray(row.allowedTools) ? (row.allowedTools as string[]) : null,
     maxRunTokens: row.maxRunTokens,
     maxRunSteps: row.maxRunSteps,
+    subAgentMaxTokens: row.subAgentMaxTokens,
+    subAgentMaxSteps: row.subAgentMaxSteps,
     model: row.model,
   };
 }
@@ -52,6 +60,8 @@ export interface AgentPolicyInput {
   allowedTools?: string[] | null;
   maxRunTokens?: number | null;
   maxRunSteps?: number | null;
+  subAgentMaxTokens?: number | null;
+  subAgentMaxSteps?: number | null;
   model?: string | null;
 }
 
@@ -70,7 +80,12 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
   if (input.allowedTools && input.allowedTools.some((t) => typeof t !== 'string')) {
     throw new ValidationError('allowedTools must be an array of tool names.');
   }
-  for (const [key, value] of [['maxRunTokens', input.maxRunTokens], ['maxRunSteps', input.maxRunSteps]] as const) {
+  for (const [key, value] of [
+    ['maxRunTokens', input.maxRunTokens],
+    ['maxRunSteps', input.maxRunSteps],
+    ['subAgentMaxTokens', input.subAgentMaxTokens],
+    ['subAgentMaxSteps', input.subAgentMaxSteps],
+  ] as const) {
     if (value != null && (!Number.isInteger(value) || value <= 0)) {
       throw new ValidationError(`${key} must be a positive integer.`);
     }
@@ -89,6 +104,8 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
         allowedTools: input.allowedTools ?? Prisma.JsonNull,
         maxRunTokens: input.maxRunTokens ?? null,
         maxRunSteps: input.maxRunSteps ?? null,
+        subAgentMaxTokens: input.subAgentMaxTokens ?? null,
+        subAgentMaxSteps: input.subAgentMaxSteps ?? null,
         model: input.model ?? null,
       },
       update: {
@@ -96,6 +113,8 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
         ...(tools !== undefined ? { allowedTools: tools } : {}),
         ...(input.maxRunTokens !== undefined ? { maxRunTokens: input.maxRunTokens } : {}),
         ...(input.maxRunSteps !== undefined ? { maxRunSteps: input.maxRunSteps } : {}),
+        ...(input.subAgentMaxTokens !== undefined ? { subAgentMaxTokens: input.subAgentMaxTokens } : {}),
+        ...(input.subAgentMaxSteps !== undefined ? { subAgentMaxSteps: input.subAgentMaxSteps } : {}),
         ...(input.model !== undefined ? { model: input.model } : {}),
       },
     });

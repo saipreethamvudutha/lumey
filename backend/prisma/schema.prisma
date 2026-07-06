@@ -1467,6 +1467,9 @@ model AgentPolicy {
   allowedTools Json? // string[] allowlist, or null for "all tools"
   maxRunTokens Int?
   maxRunSteps  Int?
+  // Sub-agent (delegate) worker budgets — null = runtime defaults (8 / 60k).
+  subAgentMaxTokens Int?
+  subAgentMaxSteps  Int?
   model        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

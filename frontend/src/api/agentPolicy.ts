@@ -7,6 +7,9 @@ export interface EffectivePolicy {
   allowedTools: string[] | null;
   maxRunTokens: number | null;
   maxRunSteps: number | null;
+  /** Sub-agent (delegate) worker ceilings; null = runtime defaults (60k / 8). */
+  subAgentMaxTokens: number | null;
+  subAgentMaxSteps: number | null;
   model: string | null;
 }
 
@@ -21,6 +24,8 @@ export interface AgentPolicyInput {
   allowedTools?: string[] | null;
   maxRunTokens?: number | null;
   maxRunSteps?: number | null;
+  subAgentMaxTokens?: number | null;
+  subAgentMaxSteps?: number | null;
   model?: string | null;
 }
 

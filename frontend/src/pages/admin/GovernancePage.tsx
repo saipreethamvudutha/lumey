@@ -105,7 +105,7 @@ export function GovernancePage() {
 function PolicyEditor({ agentId, agentName }: { agentId: string; agentName: string }) {
   const { data: policy, isLoading } = useEditableAgentPolicy(agentId);
   const update = useUpdateAgentPolicy(agentId);
-  const [form, setForm] = useState<{ enabled: boolean; allowedTools: string; maxRunTokens: string; maxRunSteps: string; model: string } | null>(null);
+  const [form, setForm] = useState<{ enabled: boolean; allowedTools: string; maxRunTokens: string; maxRunSteps: string; subAgentMaxTokens: string; subAgentMaxSteps: string; model: string } | null>(null);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
 
@@ -117,6 +117,8 @@ function PolicyEditor({ agentId, agentName }: { agentId: string; agentName: stri
         allowedTools: policy.allowedTools?.join(', ') ?? '',
         maxRunTokens: policy.maxRunTokens?.toString() ?? '',
         maxRunSteps: policy.maxRunSteps?.toString() ?? '',
+        subAgentMaxTokens: policy.subAgentMaxTokens?.toString() ?? '',
+        subAgentMaxSteps: policy.subAgentMaxSteps?.toString() ?? '',
         model: policy.model ?? '',
       });
     }
@@ -135,6 +137,8 @@ function PolicyEditor({ agentId, agentName }: { agentId: string; agentName: stri
         allowedTools: tools.length ? tools : null,
         maxRunTokens: form.maxRunTokens ? Number(form.maxRunTokens) : null,
         maxRunSteps: form.maxRunSteps ? Number(form.maxRunSteps) : null,
+        subAgentMaxTokens: form.subAgentMaxTokens ? Number(form.subAgentMaxTokens) : null,
+        subAgentMaxSteps: form.subAgentMaxSteps ? Number(form.subAgentMaxSteps) : null,
         model: form.model.trim() || null,
       });
       setSaved(true);
@@ -187,6 +191,20 @@ function PolicyEditor({ agentId, agentName }: { agentId: string; agentName: stri
           <label className="block">
             <span className="mb-1 block text-[11px] font-medium text-content-secondary">Model pin</span>
             <input className={field} placeholder="route default" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+          </label>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-content-secondary">
+              Max tokens / sub-agent <span className="font-normal text-content-muted">(default 60,000)</span>
+            </span>
+            <input className={field} type="number" min="1" placeholder="60000" value={form.subAgentMaxTokens} onChange={(e) => setForm({ ...form, subAgentMaxTokens: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-content-secondary">
+              Max steps / sub-agent <span className="font-normal text-content-muted">(default 8)</span>
+            </span>
+            <input className={field} type="number" min="1" placeholder="8" value={form.subAgentMaxSteps} onChange={(e) => setForm({ ...form, subAgentMaxSteps: e.target.value })} />
           </label>
         </div>
       </div>

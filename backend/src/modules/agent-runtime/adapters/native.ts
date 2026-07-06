@@ -231,7 +231,13 @@ async function resolveGitProviderAndBase(ctx: RunContext, sandbox: Sandbox): Pro
  * `delegate` (multi-agent — hub-and-spoke). Workers get only the coding tools
  * (no finalize, no `delegate`), so they can't open PRs or recurse.
  */
-async function defaultRunTools(ctx: RunContext, sandbox: Sandbox, model: ModelClient, allowedTools: string[] | null): Promise<ToolRunner> {
+async function defaultRunTools(
+  ctx: RunContext,
+  sandbox: Sandbox,
+  model: ModelClient,
+  policy: { allowedTools: string[] | null; subAgentMaxTokens: number | null; subAgentMaxSteps: number | null },
+): Promise<ToolRunner> {
+  const allowedTools = policy.allowedTools;
   const branch = runBranch(ctx.runId);
   const { provider, base } = await resolveGitProviderAndBase(ctx, sandbox);
   const tools = [
@@ -263,7 +269,17 @@ async function defaultRunTools(ctx: RunContext, sandbox: Sandbox, model: ModelCl
         }).catch(() => undefined);
       },
     }),
-    createDelegateTool({ model, makeSubTools: () => new ToolRunner(defaultTools()) }),
+    createDelegateTool({
+      model,
+      makeSubTools: () => new ToolRunner(defaultTools()),
+      // Governance: sub-agent budgets come from the agent's policy so an
+      // operator can raise them from the UI instead of workers stopping at
+      // the hardcoded defaults mid-task.
+      budget: {
+        ...(policy.subAgentMaxSteps != null ? { maxSteps: policy.subAgentMaxSteps } : {}),
+        ...(policy.subAgentMaxTokens != null ? { maxTokens: policy.subAgentMaxTokens } : {}),
+      },
+    }),
   ];
   // Policy: least privilege — when an allowlist is set, the agent's lead toolset
   // is filtered to it (so a denied tool isn't even advertised to the model).
@@ -424,7 +440,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           projectId,
         }); // throws if no provider configured
         sandbox = await (deps.sandboxFactory ?? repoAwareSandbox)(ctx);
-        const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy.allowedTools);
+        const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy);
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
         const preamble = projectId ? await memoryPreamble(projectId, queryText) : [];
         const context = new ContextEngine(buildSystemPrompt(ctx, tools.list()), {

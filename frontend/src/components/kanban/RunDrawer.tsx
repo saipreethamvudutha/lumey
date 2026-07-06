@@ -117,7 +117,7 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
         {tab === 'logs' ? (
           /* The durable model transcript — the run's ground truth. */
           <>
-            <RunTranscriptPanel taskId={taskId} runId={runId} enabled />
+            <RunTranscriptPanel taskId={taskId} runId={runId} enabled live={!terminal} />
             <p className="rounded-md border border-dashed border-line py-4 text-center text-[11px] text-content-muted only:block hidden">
               No conversation recorded yet — the transcript appears once the agent loop starts talking to the model.
             </p>
@@ -135,6 +135,16 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
           <div className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11.5px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
             <AlertTriangle size={13} className="mt-0.5 shrink-0" />
             <p className="min-w-0 break-words">{run.error}</p>
+          </div>
+        )}
+        {run?.status === 'AWAITING_REVIEW' && run.summary && /token budget|step ceiling/i.test(run.summary) && (
+          <div className="rounded-md border border-amber-300/60 bg-amber-50 px-2.5 py-2 text-[11.5px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            <p className="font-semibold">Run stopped at its budget ceiling</p>
+            <p className="mt-0.5">
+              The work so far is preserved and parked for your review — nothing was lost. To let this agent run
+              longer, raise its token/step ceilings in{' '}
+              <Link to="/governance" className="font-semibold underline">Governance</Link>, then re-engage the run.
+            </p>
           </div>
         )}
         {run?.status === 'AWAITING_INPUT' && target.projectId && (

@@ -116,11 +116,15 @@ export function useRunReceipt(taskId: string, runId: string | null, opts: { enab
   });
 }
 
-export function useRunTranscript(taskId: string, runId: string | null, opts: { enabled: boolean }) {
+export function useRunTranscript(taskId: string, runId: string | null, opts: { enabled: boolean; live?: boolean }) {
   return useQuery({
     queryKey: ['run-transcript', taskId, runId],
     queryFn: () => runApi.getRunTranscript(taskId, runId as string),
     enabled: opts.enabled && !!taskId && !!runId,
+    // Live mode: the loop persists the transcript every turn — poll so the
+    // conversation can be WATCHED while the agent works (the SSE stream also
+    // invalidates this key on every recorded step).
+    refetchInterval: opts.live ? 4_000 : false,
   });
 }
 

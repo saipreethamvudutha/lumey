@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bot,
   Play,
@@ -270,6 +271,12 @@ function RunRow({
                   {detail.summary}
                 </p>
               )}
+              {shownStatus === 'AWAITING_REVIEW' && detail.summary && /token budget|step ceiling/i.test(detail.summary) && (
+                <p className="mt-2 rounded-md border border-amber-300/60 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                  Stopped at its budget ceiling — work preserved. Raise the agent's token/step limits in{' '}
+                  <Link to="/governance" className="font-semibold underline">Governance</Link> to let it run longer.
+                </p>
+              )}
               {shownStatus === 'FAILED' && detail.error && (
                 <p className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                   {detail.error}
@@ -278,7 +285,7 @@ function RunRow({
               <RunPolicyPanel agentId={run.agentId} enabled={open} />
               <SdlcPipeline taskId={taskId} runId={run.id} enabled={open} />
               <RunReceiptPanel taskId={taskId} runId={run.id} enabled={open} />
-              <RunTranscriptPanel taskId={taskId} runId={run.id} enabled={open} />
+              <RunTranscriptPanel taskId={taskId} runId={run.id} enabled={open} live={active} />
               {shownStatus === 'AWAITING_INPUT' && (
                 <>
                   <ClarificationPanel taskId={taskId} runId={run.id} />
