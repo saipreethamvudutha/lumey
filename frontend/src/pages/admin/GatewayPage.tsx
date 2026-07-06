@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Waypoints, ShieldCheck, Cpu, Server, Cloud, Coins, Gauge, Lock, ArrowRight, RefreshCw, Route, ReceiptText, Wallet, Plus, Trash2, ChevronDown, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip, ResponsiveContainer } from 'recharts';
 import { listModelProviders, checkProvider, type ModelProvider, type ModelProviderKind, type ProviderHealth } from '@/api/models';
-import { fmtUsdMicros, type RoutePolicy, type GatewayRequestRow } from '@/api/gateway';
+import { fmtUsdMicros, listProviderConnections, saveProviderConnection, deleteProviderConnection, type RoutePolicy, type GatewayRequestRow, type ProviderConnection, type TierKind } from '@/api/gateway';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGatewaySummary, useGatewayRequests, useRoutePolicies, useCreateRoutePolicy, useUpdateRoutePolicy, useDeleteRoutePolicy } from '@/hooks/useGateway';
 import { useFleetOverview } from '@/hooks/useFleet';
 import { useAuthStore } from '@/stores/authStore';
@@ -98,6 +99,7 @@ export function GatewayPage() {
       {/* ── Gateway 2.0 (PR6): spend + latency + budget, the flight recorder,
              and the org's routing policies ── */}
       <GatewayOps />
+      <ProviderConnectionsSection />
       <RoutePoliciesSection />
       <RequestLog />
 
@@ -194,6 +196,127 @@ function OpsStat({ label, value, sub, tone }: { label: string; value: string; su
       <p className={cn('mt-0.5 text-[15px] font-semibold tabular-nums',
         tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : 'text-content')}>{value}</p>
       {sub && <p className="text-[10px] text-content-muted">{sub}</p>}
+    </div>
+  );
+}
+
+// ─── Provider connections: per-org endpoints + sealed keys (DB-backed) ──────
+
+const TIER_META: Record<TierKind, { label: string; placeholderUrl: string; placeholderModel: string; needsKey: 'no' | 'optional' | 'required' }> = {
+  LOCAL: { label: 'Local (Ollama / llama.cpp)', placeholderUrl: 'http://localhost:11434/v1', placeholderModel: 'qwen2.5-coder:32b', needsKey: 'no' },
+  SELF_HOSTED: { label: 'Self-hosted (vLLM / TGI)', placeholderUrl: 'https://gpu.internal/v1', placeholderModel: 'meta-llama/Llama-3.3-70B', needsKey: 'optional' },
+  FRONTIER: { label: 'Frontier (OpenRouter / OpenAI-compatible)', placeholderUrl: 'https://openrouter.ai/api/v1', placeholderModel: 'anthropic/claude-sonnet-4.6', needsKey: 'required' },
+};
+
+function ProviderConnectionsSection() {
+  const { data: connections } = useQuery({ queryKey: ['provider-connections'], queryFn: listProviderConnections });
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'SUPER_ADMIN');
+  const byKind = new Map((connections ?? []).map((c) => [c.kind, c]));
+  return (
+    <section className="mb-5 rounded-xl border border-line bg-surface p-4">
+      <h2 className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-content-muted">
+        <Lock size={13} className="text-accent" /> Provider connections
+      </h2>
+      <p className="mb-3 text-[11.5px] text-content-secondary">
+        Endpoint, model, and API key per tier — saved here instead of server env vars. Keys are sealed
+        (AES-256-GCM) at rest and never shown again. Tiers without a saved connection fall back to the
+        deployment environment.
+      </p>
+      <div className="grid gap-3 md:grid-cols-3">
+        {ORDER.map((kind) => (
+          <ProviderConnectionCard key={kind} kind={kind} existing={byKind.get(kind)} readOnly={!isSuperAdmin} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ProviderConnectionCard({ kind, existing, readOnly }: { kind: TierKind; existing?: ProviderConnection; readOnly: boolean }) {
+  const meta = TIER_META[kind];
+  const qc = useQueryClient();
+  const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '');
+  const [model, setModel] = useState(existing?.model ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const [err, setErr] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [seeded, setSeeded] = useState(Boolean(existing));
+  // The saved connection arrives async — seed the form once, never clobbering
+  // in-progress edits afterwards.
+  useEffect(() => {
+    if (existing && !seeded) {
+      setBaseUrl(existing.baseUrl ?? '');
+      setModel(existing.model);
+      setSeeded(true);
+    }
+  }, [existing, seeded]);
+
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ['provider-connections'] });
+    void qc.invalidateQueries({ queryKey: ['model-providers'] }); // the tier cards reflect the merged view
+  };
+  const save = useMutation({
+    mutationFn: () => saveProviderConnection(kind, {
+      baseUrl: baseUrl.trim() || null,
+      model: model.trim(),
+      ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+    }),
+    onSuccess: () => { setApiKey(''); setErr(''); setSaved(true); setTimeout(() => setSaved(false), 2000); invalidate(); },
+    onError: (e: any) => setErr(e.response?.data?.error?.message || 'Could not save the connection'),
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteProviderConnection(kind),
+    onSuccess: () => { setBaseUrl(''); setModel(''); setApiKey(''); setErr(''); invalidate(); },
+    onError: (e: any) => setErr(e.response?.data?.error?.message || 'Could not remove the connection'),
+  });
+
+  const input = 'w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[11.5px] text-content outline-none focus:border-accent disabled:opacity-60';
+  return (
+    <div className="rounded-lg border border-line bg-surface-muted/40 p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-[11.5px] font-semibold text-content">{meta.label}</p>
+        {existing ? (
+          <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">saved</span>
+        ) : (
+          <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-content-muted">env fallback</span>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        <input className={input} disabled={readOnly} placeholder={`endpoint · ${meta.placeholderUrl}`} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+        <input className={input} disabled={readOnly} placeholder={`model · ${meta.placeholderModel}`} value={model} onChange={(e) => setModel(e.target.value)} />
+        {meta.needsKey !== 'no' && (
+          <input
+            className={input}
+            disabled={readOnly}
+            type="password"
+            autoComplete="off"
+            placeholder={existing?.hasApiKey ? 'API key saved — enter to replace' : `API key (${meta.needsKey})`}
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+          />
+        )}
+      </div>
+      {err && <p className="mt-1.5 text-[10.5px] text-rose-600 dark:text-rose-400">{err}</p>}
+      {!readOnly && (
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            onClick={() => save.mutate()}
+            disabled={save.isPending || !model.trim()}
+            className="rounded-md bg-accent px-2.5 py-1 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {existing ? 'Update' : 'Save'}
+          </button>
+          {existing && (
+            <button
+              onClick={() => remove.mutate()}
+              disabled={remove.isPending}
+              className="rounded-md border border-line px-2.5 py-1 text-[11px] font-medium text-content-secondary transition-colors hover:bg-surface-muted"
+            >
+              Remove
+            </button>
+          )}
+          {saved && <span className="text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">Saved ✓</span>}
+        </div>
+      )}
     </div>
   );
 }

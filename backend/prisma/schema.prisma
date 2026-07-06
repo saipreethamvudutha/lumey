@@ -1483,6 +1483,29 @@ model AgentPolicy {
   @@map("agent_policies")
 }
 
+// ─── Gateway: per-org model provider connections (DB-backed, encrypted) ───
+// A tier's connection details (endpoint, model id, API key) stored per org so
+// operators configure providers from the UI instead of env vars. The key is
+// AES-256-GCM sealed with a server-side master secret — never returned by any
+// API. Env vars remain the deployment-wide fallback for tiers with no row.
+model ModelProviderConfig {
+  id             String   @id @default(uuid())
+  organizationId String
+  kind           String // LOCAL | SELF_HOSTED | FRONTIER
+  baseUrl        String?
+  model          String
+  // AES-256-GCM sealed API key ('v1:<iv>:<tag>:<ct>' base64), or null.
+  apiKeySealed   String?  @db.Text
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, kind])
+  @@map("model_provider_configs")
+}
+
 // ─── SDLC graph (P3) ───
 // The chain of real software-delivery artifacts a run produces: commits → a pull
 // request → CI checks. Recorded as the agent's finalize tools fire and enriched
@@ -1656,6 +1679,7 @@ model Organization {
   activities      Activity[]
   idempotencyKeys IdempotencyKey[]
   agentRuns       AgentRun[]
+  modelProviders  ModelProviderConfig[]
   entitlements    OrganizationEntitlement[]
   idps            IdentityProvider[]
   routePolicies   ModelRoutePolicy[]

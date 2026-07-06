@@ -15,6 +15,12 @@ router.post('/gateway/route-policies', authenticate, requireRoles('SUPER_ADMIN')
 router.patch('/gateway/route-policies/:id', authenticate, requireRoles('SUPER_ADMIN'), validate(updateRoutePolicySchema), handler.updateRoutePolicyHandler);
 router.delete('/gateway/route-policies/:id', authenticate, requireRoles('SUPER_ADMIN'), handler.deleteRoutePolicyHandler);
 
+// Provider connections: reads follow the ops view; writes are SUPER_ADMIN —
+// endpoints + credentials are a sovereignty control like routing itself.
+router.get('/gateway/providers', authenticate, authorize('analytics.view_portfolio'), handler.listProviderConfigsHandler);
+router.put('/gateway/providers/:kind', authenticate, requireRoles('SUPER_ADMIN'), handler.upsertProviderConfigHandler);
+router.delete('/gateway/providers/:kind', authenticate, requireRoles('SUPER_ADMIN'), handler.deleteProviderConfigHandler);
+
 router.get('/gateway/requests', authenticate, authorize('analytics.view_portfolio'), validate(gatewayWindowSchema), handler.listGatewayRequestsHandler);
 router.get('/gateway/summary', authenticate, authorize('analytics.view_portfolio'), validate(gatewayWindowSchema), handler.gatewaySummaryHandler);
 

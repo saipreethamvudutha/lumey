@@ -92,3 +92,45 @@ export async function gatewaySummaryHandler(req: Request, res: Response, next: N
     next(err);
   }
 }
+
+// ─── Per-org provider connections (DB-backed, encrypted keys) ───
+
+// GET /api/v1/gateway/providers — the org's saved tier connections (key
+// redacted to hasApiKey). Tiers with no row fall back to the deployment env.
+export async function listProviderConfigsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { listProviderConfigs } = await import('../../services/modelProviderConfig.service');
+    res.json({ success: true, data: await listProviderConfigs(req.user!.organizationId) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/v1/gateway/providers/:kind — save one tier's connection. The API
+// key is sealed at rest and never returned; omit it to keep the stored one.
+export async function upsertProviderConfigHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { upsertProviderConfig } = await import('../../services/modelProviderConfig.service');
+    const body = req.body ?? {};
+    const config = await upsertProviderConfig(req.user!.organizationId, String(req.params.kind), {
+      baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : body.baseUrl === null ? null : undefined,
+      model: typeof body.model === 'string' ? body.model : '',
+      apiKey: typeof body.apiKey === 'string' ? body.apiKey : body.apiKey === null ? null : undefined,
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+    });
+    res.json({ success: true, data: config });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// DELETE /api/v1/gateway/providers/:kind — drop the connection (env fallback).
+export async function deleteProviderConfigHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { deleteProviderConfig } = await import('../../services/modelProviderConfig.service');
+    await deleteProviderConfig(req.user!.organizationId, String(req.params.kind));
+    res.json({ success: true, data: { kind: req.params.kind } });
+  } catch (err) {
+    next(err);
+  }
+}

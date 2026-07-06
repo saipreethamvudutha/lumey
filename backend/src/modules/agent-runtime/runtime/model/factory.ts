@@ -15,6 +15,7 @@ import type { ModelClient } from './types';
 import { listModelProviders, selectProvider, type ModelProvider } from './modelProviders';
 import { probeProviderCached } from './modelHealth';
 import { resolveRoute, type RouteRequestContext } from './routingPolicy';
+import { envWithOrgProviders } from '../../../../services/modelProviderConfig.service';
 import { logger } from '../../../../lib/logger';
 import { withSpan } from '../../../../observability/tracing';
 import { recordRouteDecision } from '../../../../observability/metrics';
@@ -185,13 +186,16 @@ export async function routedModelClientForRun(
   ctx: RouteRequestContext,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ModelClient> {
+  // Per-org provider connections (DB, encrypted keys) overlay the deployment
+  // env — routing, budgets, and the flight recorder all read the merged view.
+  const effectiveEnv = await envWithOrgProviders(ctx.organizationId, env);
   // Observability: gateway.route is the span that explains WHERE a run's
   // inference went — decision source/target as attributes, ids on the span
   // (never on metric labels). The counter is the alertable aggregate.
   const route = await withSpan(
     'gateway.route',
     { 'lumey.run_id': ctx.runId ?? '', 'lumey.org_id': ctx.organizationId },
-    () => resolveRoute(ctx, env),
+    () => resolveRoute(ctx, effectiveEnv),
   );
   recordRouteDecision(
     route.decision.source,
@@ -201,5 +205,5 @@ export async function routedModelClientForRun(
   const routeContext = ctx.organizationId
     ? { organizationId: ctx.organizationId, runId: ctx.runId, agentId: ctx.agentId, decision: route.decision }
     : undefined;
-  return buildClientForTarget(route.kind, route.model, env, routeContext);
+  return buildClientForTarget(route.kind, route.model, effectiveEnv, routeContext);
 }

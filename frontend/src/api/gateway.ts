@@ -118,3 +118,32 @@ export function fmtUsdMicros(micros: number | null | undefined): string {
   if (usd < 0.01) return `$${usd.toFixed(4)}`;
   return `$${usd.toFixed(2)}`;
 }
+
+/** ─── Per-org provider connections (DB-backed, key sealed server-side) ─── */
+
+export interface ProviderConnection {
+  kind: TierKind;
+  baseUrl: string | null;
+  model: string;
+  /** The key itself never leaves the server. */
+  hasApiKey: boolean;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export async function listProviderConnections(): Promise<ProviderConnection[]> {
+  const { data } = await api.get('/gateway/providers');
+  return data.data;
+}
+
+export async function saveProviderConnection(
+  kind: TierKind,
+  input: { baseUrl?: string | null; model: string; apiKey?: string | null; enabled?: boolean },
+): Promise<ProviderConnection> {
+  const { data } = await api.put(`/gateway/providers/${kind}`, input);
+  return data.data;
+}
+
+export async function deleteProviderConnection(kind: TierKind): Promise<void> {
+  await api.delete(`/gateway/providers/${kind}`);
+}
