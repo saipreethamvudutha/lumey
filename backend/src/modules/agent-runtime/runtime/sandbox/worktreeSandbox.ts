@@ -43,6 +43,22 @@ export interface WorktreeSandboxOptions {
   readonly wipRef?: string;
 }
 
+/**
+ * The minimal environment a sandbox command inherits — deliberately excludes
+ * every backend secret. Just enough for common toolchains (node/npm/git/python)
+ * to find binaries and a home for caches; anything sensitive is passed
+ * explicitly via ExecOptions.env by a trusted caller.
+ */
+const SANDBOX_ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TZ', 'TMPDIR', 'SHELL', 'USER', 'LOGNAME'] as const;
+function sandboxBaseEnv(): Record<string, string> {
+  const base: Record<string, string> = {};
+  for (const key of SANDBOX_ENV_ALLOWLIST) {
+    const v = process.env[key];
+    if (v) base[key] = v;
+  }
+  return base;
+}
+
 export class WorktreeSandbox implements Sandbox {
   readonly root: string;
   private readonly repoPath?: string;
@@ -137,9 +153,13 @@ export class WorktreeSandbox implements Sandbox {
       const child = spawn(command, args, {
         cwd,
         shell: false,
-        // Per-command env injection (setup commands): merged over the inherited
-        // env; values are resolved on the backend host, never stored.
-        env: opts.env ? { ...process.env, ...opts.env } : process.env,
+        // SECURITY (C1): sandbox children get a MINIMAL env, never the backend's
+        // full process.env. The agent's tool commands are untrusted (LLM output)
+        // — inheriting the process env would hand `printenv` the JWT secret, DB
+        // URL, GitHub tokens, etc. Only PATH/HOME/locale essentials pass through,
+        // plus whatever the caller explicitly injects (opts.env — resolved setup
+        // secrets). This is the real workspace boundary until a container sandbox.
+        env: { ...sandboxBaseEnv(), ...(opts.env ?? {}) },
       });
       let stdout = '';
       let stderr = '';

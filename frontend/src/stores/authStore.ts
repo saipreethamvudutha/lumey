@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { queryClient } from '@/lib/queryClient';
 import type { User } from '@exargen/shared';
 
 interface AuthState {
@@ -52,6 +53,9 @@ export const useAuthStore = create<AuthState>((set) => ({
       isAuthenticated: false,
       isLoading: false,
     });
+    // Wipe React Query so the next user on this browser never sees the previous
+    // user's cached data (org, tasks, receipts, …).
+    queryClient.clear();
     channel?.postMessage({ type: 'logout' });
   },
 
@@ -65,6 +69,7 @@ if (channel) {
     if (e.data?.type === 'logout' && state.isAuthenticated) {
       // Another tab signed out — drop our session locally. Don't broadcast
       // again; the tab that originated already did.
+      queryClient.clear();
       useAuthStore.setState({
         user: null,
         accessToken: null,

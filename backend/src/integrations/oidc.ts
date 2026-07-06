@@ -37,6 +37,8 @@ export interface OidcClaims {
   email?: string;
   name?: string;
   preferred_username?: string;
+  /** Whether the IdP has verified the email — gates linking to existing accounts. */
+  email_verified?: boolean | string;
   /** Groups/roles claim if the IdP sends one — feeds roleMapping. */
   groups?: string[];
   [claim: string]: unknown;

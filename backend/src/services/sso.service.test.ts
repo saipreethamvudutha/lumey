@@ -64,7 +64,7 @@ function stateFor(pid = 'idp-1', nonce = 'n-1') {
 }
 
 function claims(over: Record<string, unknown> = {}) {
-  return { sub: 'ext-sub-1', email: 'dev@exargen.in', name: 'Dev User', ...over };
+  return { sub: 'ext-sub-1', email: 'dev@exargen.in', email_verified: true, name: 'Dev User', ...over };
 }
 
 beforeEach(() => {
@@ -171,6 +171,16 @@ describe('handleSsoCallback', () => {
       expect.objectContaining({ data: expect.objectContaining({ userId: 'u9', externalSubject: 'ext-sub-1' }) }),
     );
     expect(issueSessionSpy).toHaveBeenCalled();
+  });
+
+  it('REFUSES linking to an existing account when the IdP has not verified the email (ATO armor)', async () => {
+    prismaMock.authIdentity.findUnique.mockResolvedValue(null as never);
+    prismaMock.user.findUnique.mockResolvedValue({ id: 'u9', isActive: true, organizationId: 'org-1' } as never);
+    oidcMocks.validateIdToken.mockResolvedValue(claims({ email_verified: false }));
+
+    await expect(handleSsoCallback({ code: 'c', state: stateFor() })).rejects.toThrow(/not verified this email/);
+    expect(issueSessionSpy).not.toHaveBeenCalled();
+    expect(prismaMock.authIdentity.create).not.toHaveBeenCalled();
   });
 
   it('refuses linking a same-email user from ANOTHER org', async () => {

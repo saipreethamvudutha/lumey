@@ -187,6 +187,11 @@ export async function handleSsoCallback(
 
   const email = typeof claims.email === 'string' ? normalizeEmail(claims.email) : null;
   if (!email) throw new UnauthorizedError('Identity provider did not supply an email');
+  // OIDC `email_verified` is optional; treat only an explicit `true` (or the
+  // boolean-in-a-string some IdPs send) as verified. Used below to gate LINKING
+  // to a pre-existing local account — an unverified email must not silently
+  // adopt someone else's password account (account-takeover armor).
+  const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
 
   // Domain allowlist — the same list that routed discovery gates the assertion.
   const domain = email.split('@')[1];
@@ -226,6 +231,13 @@ export async function handleSsoCallback(
 
     if (byEmail) {
       if (!byEmail.isActive) throw new UnauthorizedError('Account is deactivated');
+      // Linking to an EXISTING account requires a verified email — otherwise an
+      // attacker who set the victim's (unconfirmed) address at the IdP could
+      // adopt the victim's Lumey account.
+      if (!emailVerified) {
+        securityLogger.warn({ event: 'sso_unverified_email_link_refused', userId: byEmail.id, providerId: provider.id }, 'sso link refused: email not verified');
+        throw new ForbiddenError('Your identity provider has not verified this email address. Contact your administrator.');
+      }
       user = byEmail;
     } else {
       if (!provider.jitProvisioning) {

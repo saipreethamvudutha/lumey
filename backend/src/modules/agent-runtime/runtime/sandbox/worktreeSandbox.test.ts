@@ -196,3 +196,26 @@ describe('exec env injection (per-repo setup)', () => {
     }
   });
 });
+
+describe('env isolation (C1 — no backend secret leakage)', () => {
+  it('a sandbox command does NOT inherit backend secrets from process.env', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-secret-'));
+    const sandbox = new WorktreeSandbox(dir, { owned: true });
+    const prevSecret = process.env.JWT_ACCESS_SECRET;
+    process.env.JWT_ACCESS_SECRET = 'super-secret-should-not-leak';
+    try {
+      // The agent's untrusted tool tries to read the backend secret.
+      const r = await sandbox.exec('printenv', ['JWT_ACCESS_SECRET']);
+      expect(r.exitCode).not.toBe(0); // not present → printenv exits non-zero
+      expect(r.stdout).not.toContain('super-secret-should-not-leak');
+      // PATH still passes through so real toolchains work.
+      const p = await sandbox.exec('printenv', ['PATH']);
+      expect(p.exitCode).toBe(0);
+      expect(p.stdout.trim().length).toBeGreaterThan(0);
+    } finally {
+      if (prevSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
+      else process.env.JWT_ACCESS_SECRET = prevSecret;
+      await sandbox.dispose();
+    }
+  });
+});

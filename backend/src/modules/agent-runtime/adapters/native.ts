@@ -151,6 +151,16 @@ async function runSandboxSetup(
   if (!setupCommands?.length) return;
   const env: Record<string, string> = {};
   for (const [inner, hostName] of Object.entries(setupEnvRefs ?? {})) {
+    // SECURITY (H1): a project admin controls setupEnvRefs, so the referenced
+    // host var MUST be operator-blessed — only names under the LUMEY_SETUP_
+    // prefix are resolvable. Without this a project admin could map
+    // JWT_ACCESS_SECRET / DATABASE_URL / LUMEY_GITHUB_TOKEN into a setup command
+    // and exfiltrate it. Deployment operators expose repo secrets as
+    // LUMEY_SETUP_<NAME> env vars on the host.
+    if (!hostName.startsWith('LUMEY_SETUP_')) {
+      logger.warn({ inner, hostName }, '[agent-runtime] setup env ref rejected — only LUMEY_SETUP_* host vars are allowed');
+      continue;
+    }
     const value = process.env[hostName];
     if (value) env[inner] = value;
     else logger.warn({ inner, hostName }, '[agent-runtime] setup env ref not set on this host — skipped');
