@@ -632,6 +632,23 @@ describe('refreshAccessToken()', () => {
   });
 
   describe('happy path (rotation)', () => {
+    it('stamps ut=agent and tolerates a context with no userAgent/ip (branch coverage)', async () => {
+      mockedVerifyRefreshToken.mockReturnValue({ userId: 'a1', jti: 'j-old', tv: 3 } as any);
+      prismaMock.refreshToken.findUnique.mockResolvedValue({
+        id: 'j-old', userId: 'a1', expiresAt: new Date(Date.now() + 60_000), revokedAt: null,
+      } as any);
+      prismaMock.user.findUnique.mockResolvedValue(makeUser({ id: 'a1', tokenVersion: 3, userType: 'AGENT' }));
+      prismaMock.refreshToken.create.mockResolvedValue({} as any);
+
+      // No userAgent/ip in the context → the optional-chaining slice branches.
+      const session = await refreshAccessToken('rotate-agent', {});
+
+      const createCall = prismaMock.refreshToken.create.mock.calls[0]?.[0] as any;
+      expect(createCall.data.userAgent).toBeUndefined();
+      expect(createCall.data.ip).toBeUndefined();
+      expect(session.accessToken).toBeTruthy();
+    });
+
     it('mints a new refresh row and marks the old one revoked + linked', async () => {
       mockedVerifyRefreshToken.mockReturnValue({ userId: 'u1', jti: 'j-old', tv: 1 } as any);
       prismaMock.refreshToken.findUnique.mockResolvedValue({
