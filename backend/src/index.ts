@@ -45,6 +45,7 @@ import currentSprintRoutes from './routes/currentSprint.routes';
 import todayRoutes from './routes/today.routes';
 import openapiRoutes from './routes/openapi.routes';
 import organizationRoutes from './routes/organization.routes';
+import agentSkillRoutes from './routes/agentSkill.routes';
 import scimRoutes from './routes/scim.routes';
 import metricsRoutes from './routes/metrics.routes';
 import observabilityRoutes from './routes/observability.routes';
@@ -223,6 +224,7 @@ app.use('/api/v1', activityRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/organization', organizationRoutes);
+app.use('/api/v1/agent-skills', agentSkillRoutes);
 app.use('/api/v1/observability', observabilityRoutes);
 // SCIM 2.0 provisioning (PR2). IdPs send Content-Type application/scim+json,
 // which the global JSON parser ignores — parse both types here. Bearer-token

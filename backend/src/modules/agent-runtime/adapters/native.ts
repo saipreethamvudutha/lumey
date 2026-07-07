@@ -46,6 +46,7 @@ import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.ser
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
 import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
 import { saveHandoff, type HandoffPacket } from '../../../services/runHandoff.service';
+import { resolveSkillForTask } from '../../../services/agentSkill.service';
 import { getResumableApproval } from '../../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { resolveRunRepoConfig } from '../../../services/runRepoConfig.service';
@@ -453,6 +454,20 @@ function approvalRequiredTools(): ReadonlySet<string> {
   return new Set(raw.split(',').map((t) => t.trim()).filter(Boolean));
 }
 
+/**
+ * Combine two tool allowlists into the effective one. `null` on either side means
+ * "no constraint from that source"; when both are set the result is their
+ * intersection — so a skill's subset can only ever narrow the policy's, never
+ * widen it. Two set constraints with no overlap yield an empty list (the agent
+ * can use nothing), which is correct: a misconfigured skill fails closed.
+ */
+function intersectAllowlists(a: string[] | null, b: string[] | null): string[] | null {
+  if (!a) return b;
+  if (!b) return a;
+  const bs = new Set(b);
+  return a.filter((t) => bs.has(t));
+}
+
 export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
   const inflight = new Map<string, AbortController>();
   // One pause handle per in-flight run, parallel to its AbortController. pause()
@@ -493,8 +508,19 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // and its preferred model drives the provider router (local → self-hosted
         // → frontier).
         const policy = await resolveEffectivePolicy(ctx.agentId);
+        // Skill crew: the task may route to a skill (persona + tool subset +
+        // model). A skill can only narrow tools, never widen — its allowlist is
+        // intersected with the policy's. Its model overrides the policy's.
+        const skill = await resolveSkillForTask(ctx.taskId);
+        if (skill) {
+          await appendStep(ctx.runId, {
+            type: 'PLAN',
+            title: `Skill: ${skill.name}`,
+            detail: skill.persona.slice(0, 200),
+          }).catch(() => undefined);
+        }
         const model = await deps.modelFactory({
-          preferredModel: policy.model,
+          preferredModel: skill?.model ?? policy.model,
           runId: ctx.runId,
           taskId: ctx.taskId,
           agentId: ctx.agentId,
@@ -511,11 +537,21 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           title: `Autonomy: ${ctx.autonomyMode}`,
           detail: describeAutonomy(ctx.autonomyMode),
         }).catch(() => undefined);
+        // Effective allowlist = policy ∩ skill. Either being null means "no
+        // constraint from that source"; when both are set we take the
+        // intersection, so a skill can only ever narrow the agent's reach.
+        const effectiveAllowedTools = intersectAllowlists(policy.allowedTools, skill?.allowedTools ?? null);
+        const scopedPolicy = { ...policy, allowedTools: effectiveAllowedTools };
         sandbox = await (deps.sandboxFactory ?? repoAwareSandbox)(ctx);
-        const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy, gate);
+        const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, scopedPolicy, gate);
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
         const preamble = projectId ? await memoryPreamble(projectId, queryText) : [];
-        const context = new ContextEngine(buildSystemPrompt(ctx, tools.list()), {
+        // The skill's persona is layered onto the system prompt — the behavioural
+        // core of the crew (voice, priorities, house style).
+        const systemPrompt = skill
+          ? `${buildSystemPrompt(ctx, tools.list())}\n\n## Your specialist role: ${skill.name}\n${skill.persona}`
+          : buildSystemPrompt(ctx, tools.list());
+        const context = new ContextEngine(systemPrompt, {
           summarize: modelSummarizer(model),
           preamble,
           // Match the prompt budget to the deployed model's real window — the
@@ -577,7 +613,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           // gate. So even if the model hallucinates a tool name it wasn't shown, a
           // SUGGEST run still can't execute a write.
           isToolAllowed: (name) =>
-            (policy.allowedTools ? policy.allowedTools.includes(name) : true) && gate.toolAllowed(name),
+            (effectiveAllowedTools ? effectiveAllowedTools.includes(name) : true) && gate.toolAllowed(name),
           pause, // honour human suspend/resume at turn boundaries
           // HITL: persist the question, then park on the in-memory gate until a
           // human answers (or the run is cancelled, which resolves null).

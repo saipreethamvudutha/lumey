@@ -44,6 +44,19 @@ async function ensureAssignableProjectMember(client: any, projectId: string, ass
   }
 }
 
+/**
+ * Skill routing cross-tenant guard: a task may only be routed to a skill in its
+ * own project's organization. Null/undefined clears routing (always allowed).
+ */
+async function ensureSkillInProjectOrg(client: any, projectId: string, skillId?: string | null) {
+  if (!skillId) return;
+  const project = await client.project.findUnique({ where: { id: projectId }, select: { organizationId: true } });
+  const skill = await client.agentSkill.findUnique({ where: { id: skillId }, select: { organizationId: true } });
+  if (!skill || !project || skill.organizationId !== project.organizationId) {
+    throw new ValidationError('Skill does not belong to this project\'s organization');
+  }
+}
+
 // ─── Status state machine ─────────────────────────────────────────────────
 //
 // Permissive but invariant-protecting (QA finding #7):
@@ -253,6 +266,8 @@ export async function listTasks(
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
+      // Skill routing — the crew skill this task runs with (badge on the card).
+      skill: { select: { id: true, name: true } },
       // userType added to creator/reviewer/reviewRequester (2026-06-01)
       // so agent identities can be masked for unauthorised viewers on
       // otherwise-visible (human-assigned) tasks.
@@ -461,6 +476,8 @@ export async function getTask(
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
+      // Skill routing — the crew skill this task runs with (badge on the card).
+      skill: { select: { id: true, name: true } },
       // userType added to creator/reviewer/reviewRequester (2026-06-01)
       // so agent identities can be masked for unauthorised viewers on
       // otherwise-visible (human-assigned) tasks.
@@ -551,6 +568,8 @@ export async function createTask(
     await ensureAssignableProjectMember(tx, projectId, effectiveAssigneeId);
     // The driver must likewise be a member of the task's project.
     await ensureAssignableProjectMember(tx, projectId, effectiveDriverId);
+    // A routed skill must belong to this project's organization.
+    await ensureSkillInProjectOrg(tx, projectId, isClientActor ? null : (data.skillId || null));
 
     // Verify the productId (if any) belongs to this project. Without
     // this guard, a hand-crafted body could link a task into a product
@@ -609,6 +628,7 @@ export async function createTask(
         productId: data.productId ?? null,
         assigneeId: effectiveAssigneeId,
         driverId: effectiveDriverId,
+        skillId: isClientActor ? null : (data.skillId || null),
         creatorId,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         labels: data.labels || [],
@@ -727,6 +747,11 @@ export async function updateTask(
   // (null clears the driver, which is always allowed).
   if (data.driverId !== undefined) {
     await ensureAssignableProjectMember(prisma, existing.projectId, data.driverId);
+  }
+
+  // Skill routing: a reassigned skill must belong to this project's org.
+  if (data.skillId !== undefined) {
+    await ensureSkillInProjectOrg(prisma, existing.projectId, data.skillId);
   }
 
   // Product re-scoping. Verify the new product belongs to the same
