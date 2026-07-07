@@ -1,5 +1,5 @@
 import './../../test/prismaMock';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { prismaMock } from '../../test/prismaMock';
 import { RunStatus, UserType } from '@prisma/client';
 import { NotFoundError, ValidationError, ConflictError } from '../../utils/errors';
@@ -71,9 +71,52 @@ beforeEach(() => {
     title: 'Build login',
     description: null,
     acceptanceCriteria: [],
+    project: { organizationId: 'org-1' },
   } as never);
+  // No model configured in the test env → defaultAdapterForOrg resolves to reference.
+  prismaMock.modelProviderConfig.findMany.mockResolvedValue([] as never);
   prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT } as never);
   createRunSpy.mockResolvedValue({ id: 'r1' });
+});
+
+describe('default adapter resolution (native when a model is configured)', () => {
+  const savedEnv = { ...process.env };
+  afterEach(() => { process.env = { ...savedEnv }; });
+
+  function seedTaskAndAgent() {
+    prismaMock.task.findUnique.mockResolvedValue({
+      id: 't1', title: 'x', description: null, acceptanceCriteria: [],
+      project: { organizationId: 'org-1' },
+    } as never);
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT } as never);
+    prismaMock.agentPolicy.findUnique.mockResolvedValue({ enabled: true } as never);
+    prismaMock.modelProviderConfig.findMany.mockResolvedValue([] as never); // no DB providers
+    createRunSpy.mockResolvedValue({ id: 'r1' });
+  }
+
+  it('picks native when a model provider is configured in env', async () => {
+    seedTaskAndAgent();
+    delete process.env.LUMEY_LOCAL_MODEL; delete process.env.LUMEY_SELFHOSTED_MODEL;
+    process.env.LUMEY_FRONTIER_URL = 'https://x/v1';
+    process.env.LUMEY_FRONTIER_API_KEY = 'k';
+    process.env.LUMEY_FRONTIER_MODEL = 'm';
+    await startRun({ taskId: 't1', agentId: 'a1' });
+    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'native' }));
+  });
+
+  it('falls back to reference when no model is configured', async () => {
+    seedTaskAndAgent();
+    for (const k of ['LUMEY_LOCAL_MODEL','LUMEY_LOCAL_MODEL_URL','LUMEY_SELFHOSTED_MODEL','LUMEY_SELFHOSTED_URL','LUMEY_FRONTIER_URL','LUMEY_FRONTIER_API_KEY','LUMEY_FRONTIER_MODEL']) delete process.env[k];
+    await startRun({ taskId: 't1', agentId: 'a1' });
+    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'reference' }));
+  });
+
+  it('an explicit adapterId always wins', async () => {
+    seedTaskAndAgent();
+    process.env.LUMEY_FRONTIER_URL = 'https://x/v1'; process.env.LUMEY_FRONTIER_API_KEY = 'k'; process.env.LUMEY_FRONTIER_MODEL = 'm';
+    await startRun({ taskId: 't1', agentId: 'a1', adapterId: 'reference' });
+    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'reference' }));
+  });
 });
 
 describe('startRun', () => {
@@ -84,7 +127,7 @@ describe('startRun', () => {
 
     const run = await startRun({ taskId: 't1', agentId: 'a1' });
 
-    expect(createRunSpy).toHaveBeenCalledWith({ taskId: 't1', agentId: 'a1', adapterId: 'reference', priority: 0 });
+    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't1', agentId: 'a1', priority: 0 }));
     expect(exec).not.toHaveBeenCalled();
     expect(run.id).toBe('r1');
     exec.mockRestore();

@@ -1,4 +1,4 @@
-import { UserRole, TaskStatus, Prisma } from '@prisma/client';
+import { UserRole, TaskStatus, RunStatus, Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '../utils/errors';
 import { logActivity } from './activity.service';
@@ -1036,6 +1036,32 @@ async function fireCompletionEncouragement(
   });
 }
 
+/**
+ * Move a task's board column to reflect its agent run — the human↔agent "claim
+ * lock". A RUNNING run pulls a BACKLOG/TODO task into IN_PROGRESS (so a human
+ * sees it's taken); an AWAITING_REVIEW run pushes it to IN_REVIEW. Anything
+ * already DONE, or a human-driven column, is left alone. Best-effort and
+ * idempotent — a no-op if the task is already where it should be. Never throws
+ * into the run lifecycle (the caller swallows).
+ */
+export async function advanceTaskForRun(taskId: string, runTo: RunStatus): Promise<void> {
+  let target: TaskStatus | null = null;
+  if (runTo === RunStatus.RUNNING) target = TaskStatus.IN_PROGRESS;
+  else if (runTo === RunStatus.AWAITING_REVIEW) target = TaskStatus.IN_REVIEW;
+  if (!target) return;
+
+  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { status: true, projectId: true } });
+  if (!task || task.status === TaskStatus.DONE || task.status === target) return;
+  // Don't drag a task BACKWARD: an already-IN_REVIEW task shouldn't fall back to
+  // IN_PROGRESS if a resumed run re-enters RUNNING.
+  const order: Record<TaskStatus, number> = {
+    [TaskStatus.BACKLOG]: 0, [TaskStatus.TODO]: 1, [TaskStatus.IN_PROGRESS]: 2, [TaskStatus.IN_REVIEW]: 3, [TaskStatus.DONE]: 4,
+  };
+  if (order[target] <= order[task.status]) return;
+
+  await prisma.task.update({ where: { id: taskId }, data: { status: target } });
+}
+
 export async function deleteTask(taskId: string, userId: string) {
   // Fetch the fields we need for both the audit log AND the
   // post-delete notification. Pre-2026-05-15 this only grabbed the
@@ -1053,6 +1079,21 @@ export async function deleteTask(taskId: string, userId: string) {
     },
   });
   if (!task) throw new NotFoundError('Task');
+
+  // Never let a delete silently kill a live agent. AgentRun → Task is
+  // onDelete:Cascade, so deleting a task with a non-terminal run would wipe the
+  // run + its transcript + receipt out from under a loop that's still burning
+  // tokens. Refuse; the human must cancel the agent first (which cleans up the
+  // sandbox and finalizes the receipt).
+  const liveRun = await prisma.agentRun.findFirst({
+    where: { taskId, status: { notIn: [RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED] } },
+    select: { id: true, status: true },
+  });
+  if (liveRun) {
+    throw new ConflictError(
+      `This task has an agent run in progress (${liveRun.status.toLowerCase().replace(/_/g, ' ')}). Cancel the agent run before deleting the task.`,
+    );
+  }
 
   // Wrap deletion + audit log in a transaction so we can never end up in the
   // "task deleted but no audit trail" state on partial failure.

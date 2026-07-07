@@ -7,6 +7,7 @@ import { useRunStream } from '@/hooks/useRunStream';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
 import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
 import { RunTranscriptPanel } from '@/components/tasks/RunTranscriptPanel';
+import { AgentThinking } from '@/components/tasks/AgentThinking';
 import { SdlcPipeline } from '@/components/tasks/SdlcPipeline';
 import { formatRelative } from '@/lib/formatters';
 import { useConfirm } from '@/components/ui';
@@ -178,7 +179,9 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
         <section>
           <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">Run timeline</h3>
           {!run?.steps?.length ? (
-            <p className="rounded-md border border-dashed border-line py-4 text-center text-[11px] text-content-muted">No steps recorded yet.</p>
+            live
+              ? <div className="rounded-md border border-dashed border-line py-4 text-center"><AgentThinking label="Agent is starting" className="justify-center" /></div>
+              : <p className="rounded-md border border-dashed border-line py-4 text-center text-[11px] text-content-muted">No steps recorded yet.</p>
           ) : (
             <ol className="space-y-0.5">
               {run.steps.slice(-10).map((s) => (
@@ -193,6 +196,13 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
                   <span className="min-w-0 flex-1 truncate text-content-secondary" title={s.title}>{s.title}</span>
                 </li>
               ))}
+              {/* Thinking cue between steps — the agent is still working. */}
+              {live && (
+                <li className="flex items-baseline gap-2 pt-0.5">
+                  <span className="w-12 shrink-0" />
+                  <AgentThinking label="Thinking" />
+                </li>
+              )}
             </ol>
           )}
         </section>

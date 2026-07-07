@@ -114,6 +114,7 @@ import {
   listTaskIds,
   getTask,
   deleteTask,
+  advanceTaskForRun,
   createTask,
   updateTask,
   moveTask,
@@ -758,6 +759,21 @@ describe('deleteTask', () => {
   beforeEach(() => {
     // Default: $transaction passthrough (executes the callback against the mock client).
     prismaMock.$transaction.mockImplementation(async (fn: any) => fn(prismaMock));
+  });
+
+  it('REFUSES to delete a task with a live agent run (no cascade-kill of the agent)', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ id: 't1', projectId: 'proj-1', title: 'x', assigneeId: null, reviewerId: null, creatorId: 'user-1' } as never);
+    prismaMock.agentRun.findFirst.mockResolvedValue({ id: 'run-1', status: 'RUNNING' } as never);
+    await expect(deleteTask('t1', 'user-1')).rejects.toThrow(/agent run in progress/i);
+    expect(prismaMock.task.delete).not.toHaveBeenCalled();
+  });
+
+  it('allows delete when the task has only terminal runs', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ id: 't1', projectId: 'proj-1', title: 'x', assigneeId: null, reviewerId: null, creatorId: 'user-1' } as never);
+    prismaMock.agentRun.findFirst.mockResolvedValue(null as never); // no non-terminal run
+    prismaMock.task.delete.mockResolvedValue({} as never);
+    await expect(deleteTask('t1', 'user-1')).resolves.toBeUndefined();
+    expect(prismaMock.task.delete).toHaveBeenCalled();
   });
 
   it('throws NotFoundError when the task does not exist (no audit row written either)', async () => {
@@ -3166,5 +3182,30 @@ describe('completion encouragement on DONE transition (moveTask path)', () => {
     await moveTask('t-1', TaskStatus.DONE, undefined, 'eng-1', { userType: 'HUMAN', role: UserRole.ENGINEER });
 
     expect(notificationService.notifyTaskCompletionEncouragement).not.toHaveBeenCalled();
+  });
+});
+
+describe('advanceTaskForRun (human↔agent claim lock)', () => {
+  it('RUNNING pulls a TODO task into IN_PROGRESS', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ status: 'TODO', projectId: 'p1' } as never);
+    prismaMock.task.update.mockResolvedValue({} as never);
+    await advanceTaskForRun('t1', 'RUNNING' as never);
+    expect(prismaMock.task.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'IN_PROGRESS' } }));
+  });
+  it('AWAITING_REVIEW pushes IN_PROGRESS → IN_REVIEW', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ status: 'IN_PROGRESS', projectId: 'p1' } as never);
+    prismaMock.task.update.mockResolvedValue({} as never);
+    await advanceTaskForRun('t1', 'AWAITING_REVIEW' as never);
+    expect(prismaMock.task.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'IN_REVIEW' } }));
+  });
+  it('never drags backward (IN_REVIEW stays put when a resumed run re-enters RUNNING)', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ status: 'IN_REVIEW', projectId: 'p1' } as never);
+    await advanceTaskForRun('t1', 'RUNNING' as never);
+    expect(prismaMock.task.update).not.toHaveBeenCalled();
+  });
+  it('leaves a DONE task alone', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ status: 'DONE', projectId: 'p1' } as never);
+    await advanceTaskForRun('t1', 'AWAITING_REVIEW' as never);
+    expect(prismaMock.task.update).not.toHaveBeenCalled();
   });
 });

@@ -277,3 +277,27 @@ input:-webkit-autofill:active {
     radial-gradient(50% 50% at 88% 8%, rgba(37, 99, 235, 0.18) 0%, rgba(37, 99, 235, 0) 55%),
     radial-gradient(70% 60% at 75% 95%, rgba(37, 99, 235, 0.16) 0%, rgba(37, 99, 235, 0) 60%);
 }
+
+/* ────────────────────────────────────────────────────────────────────
+   AGENT "WORKING" MOTION — a subtle, Claude-like cue that the agent is
+   thinking between steps. Three tiny, GPU-cheap animations; respectful of
+   prefers-reduced-motion.
+   ──────────────────────────────────────────────────────────────────── */
+@keyframes agent-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(0.94); }
+  50%      { opacity: 1;    transform: scale(1); }
+}
+@keyframes agent-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40%           { opacity: 1;    transform: translateY(-2px); }
+}
+/* The three bouncing dots of a "typing…" indicator. */
+.agent-thinking-dots > span { animation: agent-dot 1.2s ease-in-out infinite; }
+.agent-thinking-dots > span:nth-child(2) { animation-delay: 0.15s; }
+.agent-thinking-dots > span:nth-child(3) { animation-delay: 0.30s; }
+/* A soft breathing glow for the active step's leading marker. */
+.agent-breathe { animation: agent-breathe 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-thinking-dots > span, .agent-breathe { animation: none !important; }
+}

@@ -16,6 +16,8 @@ import { getTranscript, appendClarificationAnswer, pendingParkCalls } from '../.
 import { ASK_HUMAN_TOOL } from './runtime/tools/askHuman';
 import { isTerminal } from '../../lib/runLifecycle';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
+import { listModelProviders } from './runtime/model/modelProviders';
+import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
 import { isRunInflight } from './runExecutor';
 
 /**
@@ -56,6 +58,22 @@ function clarificationAlreadyFolded(messages: readonly { role: string; name?: st
   return false;
 }
 
+/**
+ * Pick the default runtime for an org: `native` when it has any configured
+ * model provider (env or DB-backed), else the `reference` simulator. This is
+ * why "Run with agent" produces a real, live-transcript run the moment a model
+ * is wired up — no adapter id needed from the caller.
+ */
+async function defaultAdapterForOrg(organizationId: string): Promise<string> {
+  try {
+    const env = await envWithOrgProviders(organizationId);
+    const hasModel = listModelProviders(env).some((p) => p.configured);
+    return hasModel ? 'native' : DEFAULT_ADAPTER_ID;
+  } catch {
+    return DEFAULT_ADAPTER_ID; // never let provider resolution block a run
+  }
+}
+
 export async function startRun(input: {
   taskId: string;
   agentId: string;
@@ -65,7 +83,10 @@ export async function startRun(input: {
 }) {
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
-    select: { id: true, title: true, description: true, acceptanceCriteria: true },
+    select: {
+      id: true, title: true, description: true, acceptanceCriteria: true,
+      project: { select: { organizationId: true } },
+    },
   });
   if (!task) throw new NotFoundError('Task');
 
@@ -86,8 +107,11 @@ export async function startRun(input: {
   }
 
   // Resolve the runtime up front so an unknown adapter fails before we create a
-  // run that nothing will execute.
-  const adapterId = input.adapterId ?? DEFAULT_ADAPTER_ID;
+  // run that nothing will execute. Default: the REAL `native` runtime whenever
+  // a model is configured for this org (so "Run with agent" drives an actual
+  // model and produces a live transcript); fall back to the `reference`
+  // simulator only when no model is set up, so a zero-config demo still works.
+  const adapterId = input.adapterId ?? (await defaultAdapterForOrg(task.project.organizationId));
   getAdapter(adapterId);
 
   // Enqueue only: persist the run QUEUED and return immediately. A background

@@ -13,6 +13,7 @@ import gatewayRoutes from './gateway.routes';
 import type { RunTransitionedEvent } from './events';
 import { isTerminal } from '../../lib/runLifecycle';
 import { issueRunReceipt } from '../../services/runReceipt.service';
+import { advanceTaskForRun } from '../../services/task.service';
 import type { ModuleManifest } from '../../kernel';
 
 export const agentRuntimeModule: ModuleManifest = {
@@ -34,6 +35,10 @@ export const agentRuntimeModule: ModuleManifest = {
       if (isTerminal(event.to) || event.to === RunStatus.AWAITING_REVIEW) {
         await issueRunReceipt(event.runId);
       }
+      // Human↔agent claim lock: move the task's board column to follow its run
+      // (RUNNING → In Progress, AWAITING_REVIEW → In Review) so a human never
+      // silently grabs a task an agent is already working. Best-effort.
+      await advanceTaskForRun(event.taskId, event.to).catch(() => undefined);
     });
   },
 };

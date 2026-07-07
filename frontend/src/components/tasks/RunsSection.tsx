@@ -34,6 +34,7 @@ import {
   useDecideRunApproval,
 } from '@/hooks/useAgentRuns';
 import { useRunStream } from '@/hooks/useRunStream';
+import { AgentThinking } from '@/components/tasks/AgentThinking';
 import { SdlcPipeline } from '@/components/tasks/SdlcPipeline';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
 import { RunTranscriptPanel } from '@/components/tasks/RunTranscriptPanel';
@@ -266,6 +267,9 @@ function RunRow({
                   );
                 })}
               </ol>
+              {active && shownStatus === 'RUNNING' && (
+                <div className="mt-1.5"><AgentThinking label="Thinking" /></div>
+              )}
               {detail.summary && (
                 <p className="mt-2 text-[11px] italic text-content-secondary">
                   {detail.summary}
