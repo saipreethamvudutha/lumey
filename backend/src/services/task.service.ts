@@ -2,6 +2,7 @@ import { UserRole, TaskStatus, RunStatus, Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '../utils/errors';
 import { logActivity } from './activity.service';
+import { recordAutonomyGrant } from './autonomyGrant.service';
 import {
   notifyTaskAssigned,
   notifyTaskBlocked,
@@ -668,6 +669,15 @@ export async function createTask(
     details: { title: task.title, taskNumber: task.taskNumber, clientRequested: isClientRequest },
   });
 
+  // Autonomy-grant audit: the initial grant (fromMode null) — so a task's
+  // autonomy history starts from creation, not the first later change.
+  await recordAutonomyGrant({
+    taskId: task.id,
+    toMode: (data.autonomyMode || 'EXECUTE_WITH_APPROVAL') as any,
+    fromMode: null,
+    changedById: creatorId,
+  }).catch(() => undefined);
+
   // ── Auto-subscribe creator + assignee (CC feature PR 2026-05-20) ─
   //
   // Creator obviously cares about their task. Assignee (when set
@@ -999,6 +1009,17 @@ export async function updateTask(
   // (assignee, priority, due-date) is excluded from the subscriber
   // fan-out so they don't get a redundant "X edited Y" on top of
   // their targeted ping. The editor themselves is always excluded.
+  // Autonomy-grant audit: a change to how much an agent may do without a human
+  // is a governance event — record who changed it, from what, to what.
+  if (data.autonomyMode !== undefined && data.autonomyMode !== existing.autonomyMode) {
+    await recordAutonomyGrant({
+      taskId: existing.id,
+      fromMode: existing.autonomyMode,
+      toMode: data.autonomyMode,
+      changedById: userId,
+    }).catch(() => undefined);
+  }
+
   const changedFields: string[] = [];
   if (data.title !== undefined && data.title !== existing.title) changedFields.push('title');
   if (data.description !== undefined && data.description !== existing.description) changedFields.push('description');

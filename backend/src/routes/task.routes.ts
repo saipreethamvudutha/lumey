@@ -40,6 +40,8 @@ router.post('/projects/:id/tasks', authenticate, projectAccess, authorizeAny('ta
 
 // Task-specific routes
 router.get('/tasks/:id', authenticate, taskAccess, taskHandler.getTaskHandler);
+// Autonomy-grant audit trail for the task (who changed its autonomy, from→to, when).
+router.get('/tasks/:id/autonomy-grants', authenticate, taskAccess, taskHandler.autonomyGrantsHandler);
 router.put('/tasks/:id', authenticate, taskAccess, authorizeAny('task.edit_any', 'task.edit_own'), validate(updateTaskSchema), taskHandler.updateTaskHandler);
 router.delete('/tasks/:id', authenticate, taskAccess, authorize('task.delete'), taskHandler.deleteTaskHandler);
 router.patch('/tasks/:id/status', authenticate, taskAccess, authorize('task.move_status'), validate(moveTaskSchema), taskHandler.moveTaskHandler);

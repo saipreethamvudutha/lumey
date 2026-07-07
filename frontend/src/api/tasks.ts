@@ -257,3 +257,21 @@ export async function listTaskSubscribers(taskId: string): Promise<TaskSubscribe
 export async function nudgeTask(taskId: string, message?: string): Promise<void> {
   await api.post(`/tasks/${taskId}/nudge`, message ? { message } : {});
 }
+
+// ─── Autonomy-grant audit (governance) ──────────────────────────────
+//
+// The task's autonomy history: who set/changed how much an agent may do
+// without a human, from → to, and when. Append-only on the server.
+
+export interface AutonomyGrant {
+  id: string;
+  fromMode: 'SUGGEST' | 'DRAFT' | 'EXECUTE_WITH_APPROVAL' | 'EXECUTE' | null;
+  toMode: 'SUGGEST' | 'DRAFT' | 'EXECUTE_WITH_APPROVAL' | 'EXECUTE';
+  createdAt: string;
+  changedBy: { id: string; name: string } | null;
+}
+
+export async function listAutonomyGrants(taskId: string): Promise<AutonomyGrant[]> {
+  const { data } = await api.get(`/tasks/${taskId}/autonomy-grants`);
+  return data.data;
+}

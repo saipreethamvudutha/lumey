@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as taskService from '../services/task.service';
 import * as taskSubscriptionService from '../services/taskSubscription.service';
+import { listAutonomyGrants } from '../services/autonomyGrant.service';
 
 export async function listTasksHandler(req: Request, res: Response, next: NextFunction) {
   try {
@@ -56,6 +57,16 @@ export async function getTaskHandler(req: Request, res: Response, next: NextFunc
       canViewAgents: req.user!.canViewAgents,
     });
     res.json({ success: true, data: task });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/tasks/:id/autonomy-grants — the task's autonomy-grant audit trail
+// (who set/changed how much an agent may do, from→to, when). taskAccess-gated.
+export async function autonomyGrantsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: await listAutonomyGrants(req.params.id) });
   } catch (err) {
     next(err);
   }

@@ -195,6 +195,7 @@ model User {
   // Tasks this user drives — accountable for the outcome even when an agent
   // executes the work (dual ownership: driver = human owner, assignee = executor).
   drivenTasks             Task[]                    @relation("TaskDriver")
+  autonomyGrants          AutonomyGrant[]           @relation("AutonomyGrantActor")
   createdTasks            Task[]                    @relation("TaskCreator")
   // Tasks currently waiting on this user to review (set by the explicit
   // "Request review" action; cleared on the review decision).
@@ -625,6 +626,7 @@ model Task {
   externalLinks    TaskExternalLink[]
   subscriptions    TaskSubscription[]
   nudges           TaskNudge[]
+  autonomyGrants   AutonomyGrant[]
 
   @@unique([projectId, taskNumber])
   @@index([projectId, status])
@@ -1367,6 +1369,27 @@ model AgentRun {
   @@index([status, priority, createdAt])
   @@index([organizationId])
   @@map("agent_runs")
+}
+
+// Autonomy-grant audit — an immutable record of every time a human sets or
+// changes how much an agent may do on a task without them. "Who let this agent
+// run unattended, and when?" is a governance/security question, so it gets a
+// first-class append-only trail (like AgentPolicyVersion) rather than living
+// only in the generic activity feed. `fromMode` is null for the initial grant
+// (task creation). Rows are never updated or deleted.
+model AutonomyGrant {
+  id           String       @id @default(uuid())
+  taskId       String
+  changedById  String? // the human who made the change (null if system-initiated)
+  fromMode     AutonomyMode? // null = initial grant at task creation
+  toMode       AutonomyMode
+  createdAt    DateTime     @default(now())
+
+  task    Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  changedBy User? @relation("AutonomyGrantActor", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+  @@map("autonomy_grants")
 }
 
 // Cross-run agent memory — durable learnings (conventions, gotchas, prior
