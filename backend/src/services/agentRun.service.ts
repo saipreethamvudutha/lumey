@@ -173,6 +173,8 @@ export async function getRun(runId: string) {
     include: {
       steps: { orderBy: { seq: 'asc' } },
       events: { orderBy: { seq: 'asc' } },
+      // The reviewer's structured brief (present once a run reaches review).
+      handoff: true,
     },
   });
   if (!run) throw new NotFoundError('Run');

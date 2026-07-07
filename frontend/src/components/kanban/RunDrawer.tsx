@@ -155,6 +155,39 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
           </div>
         )}
 
+        {/* Handoff packet — the agent's structured brief to a reviewer. The most
+            useful thing on the page once a run lands for review, so it sits above
+            the raw timeline. */}
+        {run?.handoff && (
+          <section className="rounded-md border border-accent/30 bg-accent-soft/30 px-2.5 py-2">
+            <h3 className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-accent">
+              <Bot size={12} /> Agent handoff
+            </h3>
+            <p className="text-[11.5px] leading-relaxed text-content">{run.handoff.whatChanged}</p>
+            {run.handoff.unsure.length > 0 && (
+              <div className="mt-1.5">
+                <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-amber-700 dark:text-amber-400">Double-check</p>
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-[11px] text-content-secondary">
+                  {run.handoff.unsure.map((u, i) => <li key={i}>{u}</li>)}
+                </ul>
+              </div>
+            )}
+            {run.handoff.needs.length > 0 && (
+              <div className="mt-1.5">
+                <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-content-muted">Needs from you</p>
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-[11px] text-content-secondary">
+                  {run.handoff.needs.map((n, i) => <li key={i}>{n}</li>)}
+                </ul>
+              </div>
+            )}
+            {run.handoff.nextAction && (
+              <p className="mt-1.5 rounded bg-surface px-2 py-1 text-[11px] text-content">
+                <span className="font-semibold text-content-secondary">Next: </span>{run.handoff.nextAction}
+              </p>
+            )}
+          </section>
+        )}
+
         {/* Task context — keep the board in view, offer the deep view. */}
         <div className="rounded-md border border-line bg-surface-muted/40 px-2.5 py-2">
           <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-content-muted">

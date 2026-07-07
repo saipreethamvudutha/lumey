@@ -45,6 +45,7 @@ import { logger } from '../../../lib/logger';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
 import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
+import { saveHandoff, type HandoffPacket } from '../../../services/runHandoff.service';
 import { getResumableApproval } from '../../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { resolveRunRepoConfig } from '../../../services/runRepoConfig.service';
@@ -367,6 +368,57 @@ function modelGrader(model: ModelClient, ctx: RunContext): Grader {
 }
 
 /**
+ * A model-backed handoff synthesizer: turn the agent's final answer + transcript
+ * into the structured packet a human reviewer reads (what changed, what to
+ * double-check, what the agent needs, the next action). Returns null on any
+ * failure — a missing packet is fine, it just isn't shown — so a flaky synthesis
+ * never blocks the run from reaching review.
+ */
+function synthesizeHandoff(model: ModelClient): (finalAnswer: string, transcript: readonly ChatMessage[]) => Promise<HandoffPacket | null> {
+  return async (finalAnswer, transcript) => {
+    try {
+      // Feed the tail of the transcript (recent turns carry the substance) plus
+      // the final answer. Keep it bounded so a long run doesn't blow the prompt.
+      const tail = transcript.slice(-12).map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`).join('\n').slice(0, 12_000);
+      const res = await model.complete({
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are the agent handing your work back to a human reviewer. Write a concise handoff as STRICT JSON, no prose outside it, with exactly these keys:\n' +
+              '  "whatChanged": string  — 2-4 sentences on the substance of what you did.\n' +
+              '  "unsure": string[]     — assumptions or open questions the reviewer should check (empty array if none).\n' +
+              '  "needs": string[]      — what you need from a human to proceed or merge (empty array if none).\n' +
+              '  "nextAction": string   — the single most useful next step.\n' +
+              'Be specific and honest about uncertainty. Output ONLY the JSON object.',
+          },
+          { role: 'user', content: `Recent transcript:\n${tail}\n\nYour final answer:\n${finalAnswer}` },
+        ],
+      });
+      return parseHandoffJson(res.content);
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** Parse the synthesizer's JSON reply, tolerating code fences / surrounding text. */
+function parseHandoffJson(raw: string): HandoffPacket | null {
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    const obj = JSON.parse(match[0]) as Record<string, unknown>;
+    const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+    const whatChanged = typeof obj.whatChanged === 'string' ? obj.whatChanged : '';
+    const nextAction = typeof obj.nextAction === 'string' ? obj.nextAction : '';
+    if (!whatChanged && !nextAction) return null;
+    return { whatChanged, unsure: asList(obj.unsure), needs: asList(obj.needs), nextAction };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Prompt-assembly token budget from `LUMEY_MODEL_CONTEXT_TOKENS` — set this to
  * the deployed model's context window minus reply headroom (e.g. a 32k model
  * serving ~4k replies → 28000). Unset/invalid → the ContextEngine default.
@@ -545,6 +597,12 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
 
           // Outcomes: grade the result vs acceptance criteria and revise on fail.
           grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx) : undefined,
+          // Handoff packet: on reaching review, synthesise + persist the reviewer's
+          // structured brief (what changed / unsure / needs / next action).
+          handoff: async (finalAnswer, transcript) => {
+            const packet = await synthesizeHandoff(model)(finalAnswer, transcript);
+            if (packet) await saveHandoff(ctx.runId, packet);
+          },
           // Durable transcript: write through the loop's conversation as it runs
           // (per turn + at park points) — the state a future resume rehydrates
           // from, and an auditable raw record. `LoopSnapshot` matches the store's

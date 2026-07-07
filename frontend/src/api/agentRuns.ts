@@ -43,9 +43,23 @@ export interface RunEvent {
   at: string;
 }
 
+/**
+ * The handoff packet — the agent's structured brief to a human reviewer, present
+ * once a run reaches AWAITING_REVIEW. Synthesised by the runtime from the run's
+ * own transcript.
+ */
+export interface RunHandoff {
+  whatChanged: string;
+  unsure: string[];
+  needs: string[];
+  nextAction: string;
+  createdAt: string;
+}
+
 export interface AgentRunDetail extends AgentRunSummary {
   steps: RunStep[];
   events: RunEvent[];
+  handoff?: RunHandoff | null;
 }
 
 export async function listTaskRuns(taskId: string): Promise<AgentRunSummary[]> {

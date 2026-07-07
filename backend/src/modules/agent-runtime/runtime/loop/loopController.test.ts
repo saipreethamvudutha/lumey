@@ -132,6 +132,37 @@ describe('LoopController (end-to-end over real sandbox + tools + context)', () =
     expect(stepTypes).toContain(RunStepType.REVIEW_REQUEST); // finalize
   });
 
+  it('synthesises a handoff packet from the final answer + transcript on review', async () => {
+    const model = new ScriptedModel([
+      say('Implemented the output file; please review.'),
+    ]);
+    const recorder = new FakeRecorder();
+    const handoffCalls: Array<{ finalAnswer: string; transcriptLen: number }> = [];
+    const outcome = await new LoopController({
+      model, tools, context: engine(), sandbox, recorder,
+      handoff: async (finalAnswer, transcript) => {
+        handoffCalls.push({ finalAnswer, transcriptLen: transcript.length });
+      },
+    }).run();
+
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    // handoff was invoked exactly once, with the final answer + a real transcript
+    expect(handoffCalls).toHaveLength(1);
+    expect(handoffCalls[0].finalAnswer).toContain('Implemented');
+    expect(handoffCalls[0].transcriptLen).toBeGreaterThan(0);
+  });
+
+  it('reaching review still succeeds when the handoff synthesiser throws', async () => {
+    const model = new ScriptedModel([say('Done; please review.')]);
+    const recorder = new FakeRecorder();
+    const outcome = await new LoopController({
+      model, tools, context: engine(), sandbox, recorder,
+      handoff: async () => { throw new Error('synth exploded'); },
+    }).run();
+    // a flaky handoff never blocks the run from reaching review
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+  });
+
   it('records a failing tool as an ok:false step but keeps going', async () => {
     const model = new ScriptedModel([
       callTool('c1', 'read_file', '{"path":"missing.txt"}'),

@@ -106,6 +106,12 @@ export interface LoopDeps {
   readonly isToolAllowed?: (toolName: string) => boolean;
   /** When set, grade the final result and revise on failure (Outcomes). */
   readonly grader?: Grader;
+  /**
+   * When set, synthesise + persist a structured handoff packet (what changed /
+   * unsure / needs / next action) as the run reaches AWAITING_REVIEW — the brief
+   * a human reviewer reads. Best-effort: a failure never blocks reaching review.
+   */
+  readonly handoff?: (finalAnswer: string, transcript: readonly ChatMessage[]) => Promise<void>;
   /** Max grade→revise cycles before handing off to a human. Default 2. */
   readonly maxRevisions?: number;
   /**
@@ -369,6 +375,7 @@ export class LoopController {
           turns,
           usage,
           `The model's replies kept exceeding the output limit (${MAX_LENGTH_NUDGES} continuation attempts); handing to human for review.`,
+          transcript,
         );
       }
       lengthNudges = 0;
@@ -404,9 +411,9 @@ export class LoopController {
           const summary = grade.passed
             ? response.content || 'Run complete; awaiting human review.'
             : `${response.content}\n\n[Outcome grading: handed to human after ${revisions} revision attempt(s) — ${firstLine(grade.feedback, 160)}]`;
-          return this.finishAwaitingReview(turns, usage, summary);
+          return this.finishAwaitingReview(turns, usage, summary, transcript);
         }
-        return this.finishAwaitingReview(turns, usage, response.content || 'Run complete; awaiting human review.');
+        return this.finishAwaitingReview(turns, usage, response.content || 'Run complete; awaiting human review.', transcript);
       }
 
       if (response.content.trim()) {
@@ -433,6 +440,7 @@ export class LoopController {
           turns,
           usage,
           `Stopped after ${repeatCount + 1} identical consecutive tool-call turns (no progress); handing to human for review.`,
+          transcript,
         );
       }
 
@@ -464,11 +472,11 @@ export class LoopController {
       await this.persist(transcript, turns, revisions, usage);
 
       if (usage.totalTokens >= this.maxTokens) {
-        return this.finishAwaitingReview(turns, usage, `Reached the token budget (${this.maxTokens}) after ${turns} turn(s); handing to human for review.`);
+        return this.finishAwaitingReview(turns, usage, `Reached the token budget (${this.maxTokens}) after ${turns} turn(s); handing to human for review.`, transcript);
       }
     }
 
-    return this.finishAwaitingReview(turns, usage, `Reached the ${this.maxSteps}-step ceiling; handing to human for review.`);
+    return this.finishAwaitingReview(turns, usage, `Reached the ${this.maxSteps}-step ceiling; handing to human for review.`, transcript);
   }
 
   /**
@@ -682,9 +690,20 @@ export class LoopController {
     }
   }
 
-  private async finishAwaitingReview(turns: number, usage: RunUsage, summary: string): Promise<LoopOutcome> {
+  private async finishAwaitingReview(
+    turns: number,
+    usage: RunUsage,
+    summary: string,
+    transcript?: readonly ChatMessage[],
+  ): Promise<LoopOutcome> {
     await this.d.recorder.step({ type: RunStepType.REVIEW_REQUEST, title: 'Request review', detail: firstLine(summary, 200) });
     await this.d.recorder.usage(usage);
+    // Handoff packet: synthesise the reviewer's brief from the final answer +
+    // transcript. Best-effort and BEFORE the transition so the drawer that opens
+    // on AWAITING_REVIEW already has it; a failure is swallowed by the dep.
+    if (this.d.handoff && transcript) {
+      await this.d.handoff(summary, transcript).catch(() => undefined);
+    }
     await this.d.recorder.transition(RunStatus.AWAITING_REVIEW, { summary });
     return { status: RunStatus.AWAITING_REVIEW, turns, tokensUsed: usage.totalTokens, summary };
   }

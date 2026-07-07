@@ -1335,6 +1335,7 @@ model AgentRun {
   pullRequests   RunPullRequest[]
   receipt        RunReceipt?
   transcript     RunTranscript?
+  handoff        RunHandoff?
 
   // ─── Tenancy (PR1) ─── denormalized from the task's project at enqueue
   // time, so fleet/gateway/audit rollups can scope by org without joins.
@@ -1632,6 +1633,26 @@ model RunTranscript {
   run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@map("run_transcripts")
+}
+
+// The handoff packet — the structured "what a reviewer needs to know" an agent
+// leaves when it hands a run back to a human (at AWAITING_REVIEW). Synthesised
+// from the run's own transcript by the runtime, so a reviewer reads a crisp
+// what-changed / what-I'm-unsure-about / what-I-need / next-action instead of
+// scrolling the raw trace. One per run (latest synthesis wins).
+model RunHandoff {
+  id          String   @id @default(uuid())
+  runId       String   @unique
+  whatChanged String   @db.Text // prose: the substance of the work delivered
+  unsure      String[] // open questions / assumptions the reviewer should check
+  needs       String[] // what the agent needs from a human to proceed/merge
+  nextAction  String   @db.Text // the single most useful next step
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@map("run_handoffs")
 }
 
 // A CI check on a run's PR (one GitHub check_run). Idempotent on `externalId` so
