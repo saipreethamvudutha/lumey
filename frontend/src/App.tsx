@@ -32,6 +32,7 @@ import { StandupViewPage } from '@/pages/admin/StandupViewPage';
 import { ModelsPage } from '@/pages/admin/ModelsPage';
 import { GatewayPage } from '@/pages/admin/GatewayPage';
 import { FleetPage } from '@/pages/admin/FleetPage';
+import { SkillsPage } from '@/pages/admin/SkillsPage';
 import { ObservabilityPage } from '@/pages/admin/ObservabilityPage';
 import { InboxPage } from '@/pages/InboxPage';
 
@@ -122,6 +123,8 @@ export function App() {
           <Route path="/gateway" element={<GatewayPage />} />
           {/* Fleet console — every agent run across the system. */}
           <Route path="/fleet" element={<FleetPage />} />
+          {/* Agent crew — skill packs (persona + tool subset + model). */}
+          <Route path="/skills" element={<SkillsPage />} />
           {/* Observability — runtime KPIs, activity, per-model health (PR3). */}
           <Route path="/observability" element={<ObservabilityPage />} />
           <Route path="/timeline" element={<TimelinePage />} />

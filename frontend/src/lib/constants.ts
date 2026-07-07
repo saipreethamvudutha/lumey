@@ -159,6 +159,8 @@ export const SIDEBAR_NAV = {
     { label: 'Agent Inbox', path: '/agent-inbox', icon: 'Bot' },
     // Fleet console — every agent run across the system.
     { label: 'Fleet', path: '/fleet', icon: 'Radio', permission: 'analytics.view_portfolio' },
+    // Agent crew — skill packs (persona + tool subset + model) for routing tasks.
+    { label: 'Crew', path: '/skills', icon: 'Bot', permission: 'analytics.view_portfolio' },
     // Observability — runtime KPIs, run volume, per-model health (PR3).
     { label: 'Observability', path: '/observability', icon: 'Gauge', permission: 'analytics.view_portfolio' },
     // Model tiers + routing (local / self-hosted / frontier).

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTask, useUpdateTask, useMoveTask, useDeleteTask, useUpdateSubtasks, useUpdateAcceptanceCriteria } from '@/hooks/useTasks';
 import { useProjectMembers } from '@/hooks/useProjects';
 import { useProjectSprints } from '@/hooks/useSprints';
+import { useAgentSkills } from '@/hooks/useAgentSkills';
 import { useHasAnyPermission } from '@/hooks/usePermission';
 import { useViewport } from '@/hooks/useViewport';
 import { useAuth } from '@/hooks/useAuth';
@@ -94,6 +95,9 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
   // full-page task view and the backlog use. Lets you re-sprint a task (or
   // send it back to the backlog) without leaving the board's quick-edit panel.
   const { data: sprints } = useProjectSprints(projectId);
+  // The org's skill crew — for the "Agent skill" routing picker.
+  const { data: skills } = useAgentSkills();
+  const activeSkill = skills?.find((s) => s.id === task?.skillId);
   const updateTask = useUpdateTask();
   const moveTask = useMoveTask();
   const deleteTask = useDeleteTask();
@@ -580,6 +584,26 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   </Select>
                 </Can>
               </Field>
+
+              {/* Agent skill — route this task to a crew skill (persona + tool
+                  subset + model). Shapes HOW an agent works it. Only shown when
+                  the org has skills defined. */}
+              {skills && skills.length > 0 && (
+                <Field label="Agent skill" hint={activeSkill?.description ?? 'Route this task to a specialist crew skill.'}>
+                  <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
+                    <div className="px-3 py-2 text-sm font-medium rounded-lg bg-surface-muted text-content-secondary">
+                      {activeSkill?.name ?? 'Default agent'}
+                    </div>
+                  }>
+                    <Select value={task.skillId || ''} onChange={(e) => handleUpdate({ skillId: e.target.value || null })}>
+                      <option value="">Default agent (no skill)</option>
+                      {skills.filter((s) => s.enabled || s.id === task.skillId).map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}{s.enabled ? '' : ' (disabled)'}</option>
+                      ))}
+                    </Select>
+                  </Can>
+                </Field>
+              )}
 
               {/* Sprint — assign this task to a sprint or send it to the
                   backlog. Mirrors the full-page TaskDetailPage control so

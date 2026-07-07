@@ -644,6 +644,15 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             <span className="truncate max-w-[8rem]">{task.reviewer.name}</span>
           </span>
         )}
+        {/* Skill routing — which crew specialist works this task. */}
+        {task.skill?.name && (
+          <span
+            className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 inline-flex items-center gap-0.5"
+            title={`Agent skill: ${task.skill.name}`}
+          >
+            <Bot size={9} /> {task.skill.name}
+          </span>
+        )}
         {task.storyPoints && (
           <span className="px-1.5 py-0.5 text-[10px] font-bold text-brand-600 dark:text-brand-300 bg-brand-50 dark:bg-brand-500/15 rounded">
             {task.storyPoints}pt
