@@ -256,7 +256,14 @@ export class LoopController {
     // continue the loop from there (the transcript is a complete conversation up
     // to a turn boundary, so the next model call is well-formed).
     const resume = this.d.resume;
-    const transcript: ChatMessage[] = resume ? [...resume.messages] : [];
+    // Fresh run: seed a kickoff USER turn. The task lives in the system prompt,
+    // so an un-seeded transcript would send an all-`system` message array —
+    // which real providers (Anthropic, strict OpenAI) reject with "at least one
+    // non-system message is required". A resumed run already has a full
+    // conversation, so it's left untouched.
+    const transcript: ChatMessage[] = resume
+      ? [...resume.messages]
+      : [{ role: 'user', content: 'Begin. Complete the task described in your instructions using the available tools, then stop and request review.' }];
     const usage = resume
       ? { ...resume.usage }
       : { inputTokens: 0, outputTokens: 0, totalTokens: 0 };

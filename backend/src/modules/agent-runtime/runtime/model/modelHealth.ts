@@ -51,9 +51,20 @@ export async function probeProvider(
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 8000);
   const start = Date.now();
   try {
+    // Send BOTH auth styles: OpenAI-compatible servers (vLLM/Ollama/OpenAI)
+    // read `Authorization: Bearer`, while Anthropic's own `/v1/models` requires
+    // `x-api-key` + `anthropic-version` and 401s on Bearer. Sending both is
+    // harmless (each server ignores the header it doesn't use) and makes the
+    // probe honest for an Anthropic frontier endpoint whose completions work.
+    const headers: Record<string, string> = {};
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+      headers['x-api-key'] = apiKey;
+      headers['anthropic-version'] = '2023-06-01';
+    }
     const res = await doFetch(`${baseUrl.replace(/\/$/, '')}/models`, {
       method: 'GET',
-      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      headers,
       signal: controller.signal,
     });
     const latencyMs = Date.now() - start;
