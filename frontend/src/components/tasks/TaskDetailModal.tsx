@@ -50,6 +50,23 @@ interface TaskDetailModalProps {
 
 const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 
+// Agent autonomy — the per-task trust level, enforced in the runtime. Order
+// runs least → most autonomous. Labels + hints mirror the backend's
+// describeAutonomy() so the UI and the run trace tell the same story.
+const AUTONOMY_ORDER = ['SUGGEST', 'DRAFT', 'EXECUTE_WITH_APPROVAL', 'EXECUTE'] as const;
+const AUTONOMY_LABELS: Record<string, string> = {
+  SUGGEST: 'Suggest only',
+  DRAFT: 'Draft (edit & test)',
+  EXECUTE_WITH_APPROVAL: 'Execute with approval',
+  EXECUTE: 'Execute (unattended)',
+};
+const AUTONOMY_HINTS: Record<string, string> = {
+  SUGGEST: 'Read-only analysis — the agent proposes but changes nothing.',
+  DRAFT: 'May edit files and run tests, but not commit or open a PR.',
+  EXECUTE_WITH_APPROVAL: 'Full toolset; outward actions (open a PR) hold for your OK.',
+  EXECUTE: 'Full autonomy — no approval gates.',
+};
+
 // Minimal shape we read off the project's sprint list for the picker. The
 // sprints API is currently untyped, so annotating just the fields this
 // control touches keeps it off the no-explicit-any warning list.
@@ -412,6 +429,26 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                   </Can>
                 </Field>
               </div>
+
+              {/* Agent autonomy — how much an agent may do on this task without a
+                  human. Enforced in the runtime (not just here): SUGGEST is
+                  read-only, DRAFT can edit/test but not commit or open a PR,
+                  Approve holds outward actions for an OK, Execute is unattended.
+                  A change applies to the NEXT run; a run already in flight keeps
+                  the mode it started with. */}
+              <Field label="Agent autonomy" hint={AUTONOMY_HINTS[task.autonomyMode] ?? undefined}>
+                <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
+                  <div className="px-3 py-2 text-sm font-medium rounded-lg bg-surface-muted text-content-secondary">
+                    {AUTONOMY_LABELS[task.autonomyMode] ?? task.autonomyMode}
+                  </div>
+                }>
+                  <Select value={task.autonomyMode} onChange={(e) => handleUpdate({ autonomyMode: e.target.value })}>
+                    {AUTONOMY_ORDER.map((m) => (
+                      <option key={m} value={m}>{AUTONOMY_LABELS[m]}</option>
+                    ))}
+                  </Select>
+                </Can>
+              </Field>
 
               {/* Review workflow — handles idle ("Request review" CTA),
                   active-review ("waiting on X" + Approve / Request-changes

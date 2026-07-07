@@ -290,8 +290,17 @@ export async function listTasks(
           id: true,
           status: true,
           model: true,
+          autonomyMode: true, // per-run trust level snapshot — powers the card's autonomy pill
           startedAt: true, // first RUNNING transition — for live/elapsed duration
           endedAt: true,   // terminal transition — for a finished run's duration
+          // The run's most recent step — the "reasoning strip" the card shows
+          // while an agent is live, so a human sees WHAT it's doing right now
+          // without opening the drawer.
+          steps: {
+            orderBy: { seq: 'desc' },
+            take: 1,
+            select: { type: true, title: true },
+          },
           // The run's most recent pull request (delivery signal on the card).
           pullRequests: {
             orderBy: { openedAt: 'desc' },
@@ -347,8 +356,11 @@ export async function listTasks(
             id: agentRuns[0].id,
             status: agentRuns[0].status,
             model: agentRuns[0].model,
+            autonomyMode: agentRuns[0].autonomyMode,
             startedAt: agentRuns[0].startedAt,
             endedAt: agentRuns[0].endedAt,
+            // The latest step title — the card's live "reasoning strip".
+            latestStep: agentRuns[0].steps?.[0] ?? null,
             pullRequest: agentRuns[0].pullRequests?.[0] ?? null,
           }
         : null,

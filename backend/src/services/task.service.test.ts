@@ -523,8 +523,9 @@ describe('listTasks', () => {
       id: 't1', status: 'IN_PROGRESS', createdAt: new Date(), statusHistory: [],
       assignee: null, creator: null, reviewer: null, reviewRequester: null, acceptanceCriteria: [],
       agentRuns: [{
-        id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8',
+        id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8', autonomyMode: 'EXECUTE_WITH_APPROVAL',
         startedAt: new Date('2026-07-04T10:00:00Z'), endedAt: null,
+        steps: [{ type: 'EDIT', title: 'Editing src/app.ts' }],
         pullRequests: [{ number: 473, url: 'https://gh/pr/473', state: 'OPEN' }],
       }],
     };
@@ -536,8 +537,9 @@ describe('listTasks', () => {
 
     const visible = await listTasks('proj-1', { role: UserRole.ADMIN, canViewAgents: true });
     expect((visible[0] as any).latestRun).toEqual({
-      id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8',
+      id: 'r1', status: 'RUNNING', model: 'claude-opus-4-8', autonomyMode: 'EXECUTE_WITH_APPROVAL',
       startedAt: new Date('2026-07-04T10:00:00Z'), endedAt: null,
+      latestStep: { type: 'EDIT', title: 'Editing src/app.ts' },
       pullRequest: { number: 473, url: 'https://gh/pr/473', state: 'OPEN' },
     });
     expect((visible[0] as any).agentCount).toBe(2);

@@ -1,5 +1,6 @@
 import { Bot, GitPullRequest } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { AgentThinking } from './AgentThinking';
 import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
 import { getAcceptanceCriterionStatus } from '@/lib/acceptanceCriteria';
@@ -32,6 +33,19 @@ const PR_STATE: Record<string, { label: string; text: string; chip: string }> = 
 
 /** Runs parked on a human — the two states that should visually pull the eye. */
 const AWAITING = new Set(['AWAITING_REVIEW', 'AWAITING_INPUT']);
+
+/**
+ * Autonomy mode → a compact pill (short label + tone). This is the per-task
+ * trust level enforced in the runtime — SUGGEST/DRAFT are read/draft-only,
+ * EXECUTE runs unattended. Shown so a human can read "how much rope this run
+ * has" at a glance. Neutral tone escalates to cobalt as autonomy widens.
+ */
+const AUTONOMY: Record<string, { label: string; cls: string; title: string }> = {
+  SUGGEST:               { label: 'Suggest',  cls: 'bg-surface-muted text-content-secondary', title: 'Suggest only — read-only analysis, no changes.' },
+  DRAFT:                 { label: 'Draft',    cls: 'bg-sky-500/12 text-sky-700 dark:text-sky-300', title: 'Draft — may edit and test, but not commit or open a PR.' },
+  EXECUTE_WITH_APPROVAL: { label: 'Approve',  cls: 'bg-brand-500/12 text-brand-700 dark:text-brand-300', title: 'Execute with approval — full toolset; outward actions need your OK.' },
+  EXECUTE:               { label: 'Execute',  cls: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300', title: 'Execute — full autonomy, no approval gates.' },
+};
 
 /**
  * Compact elapsed time for a run: live (startedAt → now) while it's still
@@ -749,8 +763,36 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
               </span>
             </div>
           )}
+          {/* Reasoning strip — while the agent is live, show WHAT it's doing
+              right now (its latest step), or the breathing "working" indicator
+              between steps. This is the card-level "live transcript" glance so a
+              human never has to open the drawer to know the run isn't frozen. */}
+          {task.latestRun.status === 'RUNNING' && (
+            <div className="flex items-center gap-1.5 rounded-md bg-accent-soft/40 px-2 py-1" data-no-dnd>
+              {task.latestRun.latestStep?.title ? (
+                <>
+                  <span className="agent-breathe grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                    <Bot size={9} />
+                  </span>
+                  <span className="truncate text-[10px] text-content-secondary" title={task.latestRun.latestStep.title}>
+                    {task.latestRun.latestStep.title}
+                  </span>
+                </>
+              ) : (
+                <AgentThinking className="text-[10px]" />
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-2 pt-0.5">
             <RunChip task={task} />
+            {task.latestRun.autonomyMode && AUTONOMY[task.latestRun.autonomyMode] && (
+              <span
+                className={cn('inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em]', AUTONOMY[task.latestRun.autonomyMode].cls)}
+                title={AUTONOMY[task.latestRun.autonomyMode].title}
+              >
+                {AUTONOMY[task.latestRun.autonomyMode].label}
+              </span>
+            )}
           </div>
         </div>
       )}
