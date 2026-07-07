@@ -35,6 +35,9 @@ export const createTaskSchema = z.object({
     epicId: z.string().uuid().nullable().optional(),
     milestoneId: z.string().uuid().nullable().optional(),
     assigneeId: z.string().uuid().optional(),
+    // Dual ownership: the human accountable for the task (the "driver"),
+    // independent of the executor (assigneeId). Verified as a project member.
+    driverId: z.string().uuid().nullable().optional(),
     dueDate: taskDate.optional(),
     labels: z.array(z.string().max(50)).max(20).optional().default([]),
     // Subtasks + AC use the SAME `{ id, text, done }` shape as the
@@ -80,6 +83,8 @@ export const updateTaskSchema = z.object({
     epicId: z.string().uuid().nullable().optional(),
     milestoneId: z.string().uuid().nullable().optional(),
     assigneeId: z.string().uuid().nullable().optional(),
+    // Dual ownership — reassign or clear the accountable human (the "driver").
+    driverId: z.string().uuid().nullable().optional(),
     // Mixed assignment: open the task to an agent capability pool (free-form
     // role, matched against User.agentRole). Ignored once assigneeId is set.
     agentPoolRole: z.string().max(50).nullable().optional(),

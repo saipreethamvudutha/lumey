@@ -551,6 +551,36 @@ export function TaskDetailModal({ taskId, projectId, onClose, siblings, onNaviga
                 </Field>
               </div>
 
+              {/* Driver — dual ownership: the human ACCOUNTABLE for this task,
+                  distinct from the executor (Assignee, which may be an agent).
+                  Lets a person own the outcome while an agent does the work. */}
+              <Field label="Driver (accountable)" hint="The human who owns the outcome — even when an agent executes the work.">
+                <Can permissions={['task.edit_any', 'task.edit_own']} fallback={
+                  <div className="flex items-center gap-2 px-3 h-10 rounded-lg border border-line bg-surface-raised">
+                    {task.driver ? (
+                      <>
+                        <div className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-[10px] font-semibold text-white">
+                          {task.driver.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="text-sm text-content">{task.driver.name}</span>
+                      </>
+                    ) : (
+                      <span className="text-sm text-content-muted">No driver</span>
+                    )}
+                  </div>
+                }>
+                  <Select
+                    value={task.driverId || ''}
+                    onChange={(e) => handleUpdate({ driverId: e.target.value || null })}
+                  >
+                    <option value="">No driver</option>
+                    {members?.map((m: any) => (
+                      <option key={m.userId} value={m.userId}>{m.user.name}</option>
+                    ))}
+                  </Select>
+                </Can>
+              </Field>
+
               {/* Sprint — assign this task to a sprint or send it to the
                   backlog. Mirrors the full-page TaskDetailPage control so
                   re-sprinting no longer means leaving the board's quick-edit

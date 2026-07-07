@@ -192,6 +192,9 @@ model User {
 
   projectMemberships      ProjectMember[]
   assignedTasks           Task[]                    @relation("TaskAssignee")
+  // Tasks this user drives — accountable for the outcome even when an agent
+  // executes the work (dual ownership: driver = human owner, assignee = executor).
+  drivenTasks             Task[]                    @relation("TaskDriver")
   createdTasks            Task[]                    @relation("TaskCreator")
   // Tasks currently waiting on this user to review (set by the explicit
   // "Request review" action; cleared on the review decision).
@@ -556,6 +559,12 @@ model Task {
   // here (FK rule below) so archiving a product preserves task history.
   productId           String?
   assigneeId          String?
+  // Dual ownership: the human accountable for this task (the "driver"), distinct
+  // from the executor (`assigneeId`, which may be an agent). Lets a person own the
+  // outcome while an agent does the work — the human↔agent pair the board shows.
+  // Independent of assignee: a task can have a driver and an agent executor, or a
+  // driver who is also the executor, or neither.
+  driverId            String?
   // Mixed assignment: when assigneeId is null and agentPoolRole is set, the
   // task is open for ANY agent whose `User.agentRole` matches — a capability
   // pool rather than a named assignee. The agent control-plane picker claims
@@ -598,6 +607,7 @@ model Task {
   milestone        Milestone?          @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   product          Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
   assignee         User?               @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  driver           User?               @relation("TaskDriver", fields: [driverId], references: [id], onDelete: SetNull)
   creator          User                @relation("TaskCreator", fields: [creatorId], references: [id])
   reviewer         User?               @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   reviewRequester  User?               @relation("TaskReviewRequester", fields: [reviewRequestedById], references: [id], onDelete: SetNull)
@@ -614,6 +624,8 @@ model Task {
   @@unique([projectId, taskNumber])
   @@index([projectId, status])
   @@index([assigneeId])
+  // "What am I accountable for" (driver dashboard) scoped to a project.
+  @@index([projectId, driverId])
   // Agent-pool pickup queries filter on (assigneeId IS NULL, agentPoolRole, status).
   @@index([agentPoolRole])
   // "What's assigned to X in project Y" is the engineer-dashboard query.

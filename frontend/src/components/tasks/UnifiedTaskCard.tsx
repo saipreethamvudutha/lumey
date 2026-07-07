@@ -229,6 +229,10 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
   // below uses `displayedAssignee` instead of `task.assignee`.
   const viewerRole = useAuthStore((s) => s.user?.role ?? null);
   const displayedAssignee = displayAssignee(task.assignee, viewerRole);
+  // Dual ownership: the accountable human (driver). Shown as a paired avatar in
+  // the footer when set and distinct from the executor — the human↔agent pair.
+  const displayedDriver = displayAssignee(task.driver, viewerRole);
+  const showDriverPair = displayedDriver && task.driverId && task.driverId !== task.assigneeId;
 
   const subtasks = task.subtasks || [];
   const subtasksDone = subtasks.filter((s: any) => s.done).length;
@@ -797,20 +801,37 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         </div>
       )}
 
-      {/* Footer: assignee + sprint. Agent identity masked for clients. */}
-      {(displayedAssignee || task.sprint) && (
+      {/* Footer: driver → executor pair + sprint. Agent identity masked for clients. */}
+      {(displayedAssignee || displayedDriver || task.sprint) && (
         <div className="flex items-center justify-between mt-1">
-          {displayedAssignee ? (
+          {(displayedAssignee || displayedDriver) ? (
             <div className="flex items-center gap-1.5 min-w-0">
-              <div className={cn(
-                'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0',
-                displayedAssignee.isAnonymous
-                  ? 'bg-gradient-to-br from-slate-400 to-slate-600'
-                  : 'bg-gradient-to-br from-brand-400 to-brand-600',
-              )}>
-                {displayedAssignee.isAnonymous ? '∗' : displayedAssignee.name.charAt(0).toUpperCase()}
-              </div>
-              <span className="text-[10px] text-content-secondary truncate">{displayedAssignee.name}</span>
+              {/* Driver (accountable human) — amber avatar, leads the pair. */}
+              {showDriverPair && (
+                <span className="flex items-center gap-1 shrink-0" title={`Driver: ${displayedDriver!.name}`}>
+                  <div className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-[10px] font-semibold text-white shrink-0">
+                    {displayedDriver!.isAnonymous ? '∗' : displayedDriver!.name.charAt(0).toUpperCase()}
+                  </div>
+                  {displayedAssignee && <span className="text-[10px] text-content-muted" aria-hidden>→</span>}
+                </span>
+              )}
+              {displayedAssignee && (
+                <>
+                  <div className={cn(
+                    'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0',
+                    displayedAssignee.isAnonymous
+                      ? 'bg-gradient-to-br from-slate-400 to-slate-600'
+                      : 'bg-gradient-to-br from-brand-400 to-brand-600',
+                  )}
+                  title={`Executor: ${displayedAssignee.name}`}>
+                    {displayedAssignee.isAnonymous ? '∗' : displayedAssignee.name.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="text-[10px] text-content-secondary truncate">{displayedAssignee.name}</span>
+                </>
+              )}
+              {!displayedAssignee && showDriverPair && (
+                <span className="text-[10px] text-content-secondary truncate">{displayedDriver!.name}</span>
+              )}
             </div>
           ) : <span />}
           {task.sprint && (

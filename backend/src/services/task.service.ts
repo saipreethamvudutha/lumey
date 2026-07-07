@@ -252,6 +252,7 @@ export async function listTasks(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
       // userType added to creator/reviewer/reviewRequester (2026-06-01)
       // so agent identities can be masked for unauthorised viewers on
       // otherwise-visible (human-assigned) tasks.
@@ -346,6 +347,7 @@ export async function listTasks(
     return {
       ...rest,
       assignee: maskAgentActor(rest.assignee, canSeeAgents),
+      driver: maskAgentActor(rest.driver, canSeeAgents),
       creator: maskAgentActor(rest.creator, canSeeAgents),
       reviewer: maskAgentActor(rest.reviewer, canSeeAgents),
       reviewRequester: maskAgentActor(rest.reviewRequester, canSeeAgents),
@@ -458,6 +460,7 @@ export async function getTask(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
       // userType added to creator/reviewer/reviewRequester (2026-06-01)
       // so agent identities can be masked for unauthorised viewers on
       // otherwise-visible (human-assigned) tasks.
@@ -492,6 +495,7 @@ export async function getTask(
   return {
     ...task,
     assignee: maskAgentActor(task.assignee, canSeeAgents),
+    driver: maskAgentActor(task.driver, canSeeAgents),
     creator: maskAgentActor(task.creator, canSeeAgents),
     reviewer: maskAgentActor(task.reviewer, canSeeAgents),
     reviewRequester: maskAgentActor(task.reviewRequester, canSeeAgents),
@@ -526,6 +530,8 @@ export async function createTask(
     : (data.status as TaskStatus | undefined) || TaskStatus.BACKLOG;
   const effectiveClientVisible = isClientActor ? true : !!data.clientVisible;
   const effectiveAssigneeId = isClientActor ? null : (data.assigneeId || null);
+  // Dual ownership: clients don't set a driver (an internal accountability role).
+  const effectiveDriverId = isClientActor ? null : (data.driverId || null);
   const effectiveSprintId = isClientActor ? null : (data.sprintId || null);
   const effectiveEpicId = isClientActor ? null : (data.epicId || null);
   // Clients don't pick milestones — that's a project-management decision.
@@ -543,6 +549,8 @@ export async function createTask(
     const customFieldValues = await validateValuesForProject(projectId, data.customFields, tx);
 
     await ensureAssignableProjectMember(tx, projectId, effectiveAssigneeId);
+    // The driver must likewise be a member of the task's project.
+    await ensureAssignableProjectMember(tx, projectId, effectiveDriverId);
 
     // Verify the productId (if any) belongs to this project. Without
     // this guard, a hand-crafted body could link a task into a product
@@ -600,6 +608,7 @@ export async function createTask(
         milestoneId: effectiveMilestoneId,
         productId: data.productId ?? null,
         assigneeId: effectiveAssigneeId,
+        driverId: effectiveDriverId,
         creatorId,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         labels: data.labels || [],
@@ -620,6 +629,7 @@ export async function createTask(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true, role: true } },
         project: { select: { slug: true } },
         sprint: { select: { id: true, name: true } },
@@ -711,6 +721,12 @@ export async function updateTask(
 
   if (data.assigneeId !== undefined) {
     await ensureAssignableProjectMember(prisma, existing.projectId, data.assigneeId);
+  }
+
+  // Dual ownership: a reassigned driver must be a member of this project
+  // (null clears the driver, which is always allowed).
+  if (data.driverId !== undefined) {
+    await ensureAssignableProjectMember(prisma, existing.projectId, data.driverId);
   }
 
   // Product re-scoping. Verify the new product belongs to the same
@@ -829,6 +845,7 @@ export async function updateTask(
         where: { id: taskId },
         include: {
           assignee: { select: { id: true, name: true, userType: true } },
+          driver: { select: { id: true, name: true, userType: true } },
           creator: { select: { id: true, name: true } },
         },
       });
@@ -842,6 +859,7 @@ export async function updateTask(
         data: updateData,
         include: {
           assignee: { select: { id: true, name: true, userType: true } },
+          driver: { select: { id: true, name: true, userType: true } },
           creator: { select: { id: true, name: true } },
         },
       });
@@ -1177,6 +1195,7 @@ export async function nudgeTask(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
       project: { select: { name: true } },
     },
   });
@@ -1827,6 +1846,7 @@ export async function moveTask(
     // Manjari). Backwards-compat — additive field.
     const moveInclude = {
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
       creator: { select: { id: true, name: true } },
     };
 
@@ -2023,6 +2043,7 @@ export async function requestReview(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
         reviewer: { select: { id: true, name: true, role: true } },
         reviewRequester: { select: { id: true, name: true } },
@@ -2160,6 +2181,7 @@ export async function decideReview(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
         reviewer: { select: { id: true, name: true } },
         project: { select: { id: true, name: true, slug: true } },
@@ -2275,6 +2297,7 @@ async function updateChecklistField(
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
       },
     });
@@ -2345,6 +2368,7 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
+      driver: { select: { id: true, name: true, userType: true } },
       creator: { select: { id: true, name: true } },
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },

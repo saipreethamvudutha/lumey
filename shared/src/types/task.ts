@@ -16,6 +16,8 @@ export interface Task {
   /** Per-task agent trust level (runtime-enforced). */
   autonomyMode: AutonomyMode;
   assigneeId?: string | null;
+  /** Dual ownership: the human accountable for the task (distinct from the executor). */
+  driverId?: string | null;
   creatorId: string;
   dueDate?: string | null;
   labels: string[];
@@ -42,6 +44,7 @@ export interface CreateTaskInput {
   priority?: TaskPriority;
   autonomyMode?: AutonomyMode;
   assigneeId?: string;
+  driverId?: string | null;
   dueDate?: string;
   labels?: string[];
   subtasks?: Subtask[];
@@ -55,6 +58,7 @@ export interface UpdateTaskInput {
   priority?: TaskPriority;
   autonomyMode?: AutonomyMode;
   assigneeId?: string | null;
+  driverId?: string | null;
   dueDate?: string | null;
   labels?: string[];
   subtasks?: Subtask[];
