@@ -10,8 +10,8 @@ vi.mock('./rbac.service', async (orig) => ({
   checkPermission: checkPermissionSpy,
 }));
 
-const runCtx = (over: object) => ({
-  run: { id: 'run1', taskId: 't1', task: { taskNumber: 6, title: 'Sales dashboard', projectId: 'p1', project: { name: 'BountiPOS', slug: 'bountipos' } } },
+const runCtx = (over: object, priority = 'P2') => ({
+  run: { id: 'run1', taskId: 't1', task: { taskNumber: 6, title: 'Sales dashboard', priority, projectId: 'p1', project: { name: 'BountiPOS', slug: 'bountipos' } } },
   ...over,
 });
 
@@ -20,6 +20,7 @@ beforeEach(() => {
   checkPermissionSpy.mockResolvedValue(true); // default: project.view_all
   prismaMock.runClarificationRequest.findMany.mockResolvedValue([] as never);
   prismaMock.runApprovalRequest.findMany.mockResolvedValue([] as never);
+  prismaMock.agentRun.findMany.mockResolvedValue([] as never);
 });
 
 describe('listInboxItems', () => {
@@ -63,5 +64,29 @@ describe('listInboxItems', () => {
     prismaMock.projectMember.findMany.mockResolvedValue([] as never);
     expect(await listInboxItems({ id: 'u1', role: UserRole.ENGINEER, canViewAgents: true })).toEqual([]);
     expect(prismaMock.runApprovalRequest.findMany).not.toHaveBeenCalled();
+  });
+
+  it('includes AWAITING_REVIEW runs as review items in the lane', async () => {
+    prismaMock.agentRun.findMany.mockResolvedValue([
+      { id: 'run9', taskId: 't9', summary: 'Implemented export; please review.', endedAt: new Date('2026-06-28T08:00:00Z'), updatedAt: new Date('2026-06-28T08:00:00Z'),
+        task: { taskNumber: 9, title: 'Export', priority: 'P2', projectId: 'p1', project: { name: 'BountiPOS', slug: 'bountipos' } } },
+    ] as never);
+    const items = await listInboxItems({ id: 'admin', role: UserRole.SUPER_ADMIN, canViewAgents: true });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: 'review', runId: 'run9', taskId: 't9', action: 'review', prompt: 'Implemented export; please review.' });
+  });
+
+  it('reprioritizes by task priority — a P0 item outranks an older P3 item', async () => {
+    // P3 clarification waiting much longer than a fresh P0 approval.
+    prismaMock.runClarificationRequest.findMany.mockResolvedValue([
+      { id: 'cOld', runId: 'run1', question: 'old low-pri question', askedAt: new Date('2026-06-01T00:00:00Z'), ...runCtx({}, 'P3') },
+    ] as never);
+    prismaMock.runApprovalRequest.findMany.mockResolvedValue([
+      { id: 'aHot', runId: 'run2', summary: 'urgent open_pr', detail: null, action: 'open_pr', requestedAt: new Date('2026-06-28T12:00:00Z'), ...runCtx({}, 'P0') },
+    ] as never);
+    const items = await listInboxItems({ id: 'admin', role: UserRole.SUPER_ADMIN, canViewAgents: true });
+    // priority beats age: the P0 approval leads despite being far newer
+    expect(items.map((i) => i.id)).toEqual(['aHot', 'cOld']);
+    expect(items[0].urgency).toBeGreaterThan(items[1].urgency);
   });
 });

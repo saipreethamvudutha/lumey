@@ -25,7 +25,7 @@ export function InboxPage() {
           Inbox
         </h1>
         <p className="mt-1 text-[13px] text-content-secondary">
-          Runs waiting on a human — answer questions and approve actions to unblock your agents.
+          Everything waiting on you — questions, approvals, and reviews — ordered by priority, most urgent first.
         </p>
       </header>
 
@@ -67,21 +67,33 @@ function InboxCard({ item }: { item: InboxItem }) {
   });
 
   const isClarification = item.kind === 'clarification';
-  const accent = isClarification
+  const isReview = item.kind === 'review';
+  const accent = isReview
+    ? 'border-emerald-300/70 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/[0.06]'
+    : isClarification
     ? 'border-amber-300/70 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/[0.06]'
     : 'border-blue-300/70 dark:border-blue-500/30 bg-blue-50/60 dark:bg-blue-500/[0.06]';
+  const priorityCls: Record<string, string> = {
+    P0: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
+    P1: 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300',
+    P2: 'bg-surface-muted text-content-secondary',
+    P3: 'bg-surface-muted text-content-muted',
+  };
 
   return (
     <div className={`rounded-lg border ${accent} p-4`}>
       <div className="flex items-start gap-3">
-        {isClarification ? (
+        {isReview ? (
+          <Check size={18} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        ) : isClarification ? (
           <MessageCircleQuestion size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
         ) : (
           <ShieldAlert size={18} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
         )}
         <div className="min-w-0 flex-1">
-          {/* Context: project · task number · title (clickable) */}
+          {/* Context: priority · project · task number · title (clickable) */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-content-secondary">
+            <span className={`rounded px-1 py-0.5 text-[9px] font-bold ${priorityCls[item.priority] ?? priorityCls.P2}`}>{item.priority}</span>
             <span className="font-medium uppercase tracking-wide">{item.projectName}</span>
             <span>·</span>
             <span className="font-mono">{item.projectSlug.toUpperCase()}-{item.taskNumber}</span>
@@ -97,7 +109,7 @@ function InboxCard({ item }: { item: InboxItem }) {
           </Link>
 
           <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
-            {isClarification ? 'Agent needs your input' : `Approval needed${item.action ? ` · ${item.action}` : ''}`}
+            {isReview ? 'Ready for your review' : isClarification ? 'Agent needs your input' : `Approval needed${item.action ? ` · ${item.action}` : ''}`}
           </p>
           <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-content">{item.prompt}</p>
           {item.detail && (
@@ -105,7 +117,16 @@ function InboxCard({ item }: { item: InboxItem }) {
           )}
 
           {/* Inline action */}
-          {isClarification ? (
+          {isReview ? (
+            <div className="mt-2.5 flex justify-end">
+              <Link
+                to={`/projects/${item.projectId}/tasks/${item.taskId}`}
+                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-emerald-700"
+              >
+                Review the work <ArrowRight size={13} />
+              </Link>
+            </div>
+          ) : isClarification ? (
             <div className="mt-2.5">
               <textarea
                 value={text}
