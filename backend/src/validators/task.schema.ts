@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TaskStatus, TaskPriority, TaskType } from '@prisma/client';
+import { TaskStatus, TaskPriority, TaskType, AutonomyMode } from '@prisma/client';
 
 // Same window we apply on Project — keeps analytics safe from year-9999 typos
 // and still wide enough for any realistic project plan.
@@ -26,6 +26,10 @@ export const createTaskSchema = z.object({
     taskType: z.nativeEnum(TaskType).default(TaskType.FEATURE),
     status: z.nativeEnum(TaskStatus).default(TaskStatus.BACKLOG),
     priority: z.nativeEnum(TaskPriority).default(TaskPriority.P2),
+    // How much an agent may do on this task without a human, enforced in the
+    // runtime (see agent-runtime/runtime/autonomy.ts). Default is the safe
+    // middle — full toolset, but outward actions hold for a human OK.
+    autonomyMode: z.nativeEnum(AutonomyMode).default(AutonomyMode.EXECUTE_WITH_APPROVAL),
     storyPoints: z.number().int().min(1).max(100).nullable().optional(),
     sprintId: z.string().uuid().nullable().optional(),
     epicId: z.string().uuid().nullable().optional(),
@@ -67,6 +71,10 @@ export const updateTaskSchema = z.object({
     taskType: z.nativeEnum(TaskType).optional(),
     status: z.nativeEnum(TaskStatus).optional(),
     priority: z.nativeEnum(TaskPriority).optional(),
+    // Re-grant/tighten how much an agent may do on this task (see create).
+    // A change applies to the NEXT run — a run already in flight keeps the
+    // mode it was dispatched under (snapshotted on AgentRun).
+    autonomyMode: z.nativeEnum(AutonomyMode).optional(),
     storyPoints: z.number().int().min(1).max(100).nullable().optional(),
     sprintId: z.string().uuid().nullable().optional(),
     epicId: z.string().uuid().nullable().optional(),

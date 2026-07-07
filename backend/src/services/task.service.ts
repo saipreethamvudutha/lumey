@@ -579,6 +579,9 @@ export async function createTask(
         taskType: effectiveTaskType,
         status: effectiveStatus,
         priority: data.priority || 'P2',
+        // Per-task agent trust level (runtime-enforced). Falls back to the safe
+        // default so older/client callers that never send it still get a value.
+        autonomyMode: data.autonomyMode || 'EXECUTE_WITH_APPROVAL',
         storyPoints: isClientActor ? null : (data.storyPoints || null),
         sprintId: effectiveSprintId,
         epicId: effectiveEpicId,

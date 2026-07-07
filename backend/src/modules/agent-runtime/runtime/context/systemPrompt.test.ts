@@ -13,6 +13,7 @@ function ctx(over: Partial<RunContext['task']> = {}): RunContext {
     runId: 'r1',
     taskId: 't1',
     agentId: 'a1',
+  autonomyMode: 'EXECUTE',
     task: { title: 'Add a logout button', description: 'Top-right of the navbar', acceptanceCriteria: ['Given a user, when they click logout, then the session ends'], ...over },
   };
 }

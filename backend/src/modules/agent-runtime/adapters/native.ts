@@ -28,6 +28,7 @@ import { PauseController } from '../runtime/loop/pauseController';
 import { ClarificationController } from '../runtime/loop/clarificationController';
 import { Rendezvous } from '../runtime/loop/rendezvous';
 import { askHumanTool } from '../runtime/tools/askHuman';
+import { autonomyGate, describeAutonomy, type AutonomyGate } from '../runtime/autonomy';
 import { createClarification, cancelOpenClarificationsForRun } from '../../../services/runClarification.service';
 import { createApproval, cancelOpenApprovalsForRun } from '../../../services/runApproval.service';
 import { ContextEngine } from '../runtime/context/contextEngine';
@@ -236,6 +237,7 @@ async function defaultRunTools(
   sandbox: Sandbox,
   model: ModelClient,
   policy: { allowedTools: string[] | null; subAgentMaxTokens: number | null; subAgentMaxSteps: number | null },
+  gate: AutonomyGate,
 ): Promise<ToolRunner> {
   const allowedTools = policy.allowedTools;
   const branch = runBranch(ctx.runId);
@@ -281,9 +283,16 @@ async function defaultRunTools(
       },
     }),
   ];
-  // Policy: least privilege — when an allowlist is set, the agent's lead toolset
-  // is filtered to it (so a denied tool isn't even advertised to the model).
-  return new ToolRunner(allowedTools ? tools.filter((t) => allowedTools.includes(t.name)) : tools);
+  // Two independent least-privilege filters, both applied so a denied tool is
+  // never even advertised to the model:
+  //   - policy allowlist — the agent's static entitlement (operator-configured);
+  //   - autonomy gate — the task's per-run trust level (SUGGEST can only read,
+  //     DRAFT can't commit/open a PR). This is the safety spine: a SUGGEST card's
+  //     agent literally has no write tool in its hand, not just a blocked one.
+  const permitted = tools
+    .filter((t) => (allowedTools ? allowedTools.includes(t.name) : true))
+    .filter((t) => gate.toolAllowed(t.name));
+  return new ToolRunner(permitted);
 }
 
 /** Lazily build the local embedding client from env (once); null if unconfigured. */
@@ -439,8 +448,19 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           agentId: ctx.agentId,
           projectId,
         }); // throws if no provider configured
+        // Autonomy: the task's per-run trust level, snapshotted at dispatch.
+        // It resolves a tool gate (what the agent may touch at all) + an approval
+        // gate (what additionally needs a human OK), layered on top of the
+        // deployment's base approval set. Recorded to the trace so the run is
+        // self-explaining ("this run was SUGGEST-only").
+        const gate = autonomyGate(ctx.autonomyMode, approvalTools);
+        await appendStep(ctx.runId, {
+          type: 'PLAN',
+          title: `Autonomy: ${ctx.autonomyMode}`,
+          detail: describeAutonomy(ctx.autonomyMode),
+        }).catch(() => undefined);
         sandbox = await (deps.sandboxFactory ?? repoAwareSandbox)(ctx);
-        const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy);
+        const tools = deps.toolsFactory ? deps.toolsFactory() : await defaultRunTools(ctx, sandbox, model, policy, gate);
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
         const preamble = projectId ? await memoryPreamble(projectId, queryText) : [];
         const context = new ContextEngine(buildSystemPrompt(ctx, tools.list()), {
@@ -500,10 +520,12 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
             maxTokens: policy.maxRunTokens ?? deps.budget?.maxTokens,
           },
           signal: controller.signal,
-          // Policy tool gate (defence-in-depth alongside the filtered toolset).
-          isToolAllowed: policy.allowedTools
-            ? (name) => policy.allowedTools!.includes(name)
-            : undefined,
+          // Tool gate (defence-in-depth alongside the filtered toolset): a call is
+          // permitted only if it clears BOTH the policy allowlist and the autonomy
+          // gate. So even if the model hallucinates a tool name it wasn't shown, a
+          // SUGGEST run still can't execute a write.
+          isToolAllowed: (name) =>
+            (policy.allowedTools ? policy.allowedTools.includes(name) : true) && gate.toolAllowed(name),
           pause, // honour human suspend/resume at turn boundaries
           // HITL: persist the question, then park on the in-memory gate until a
           // human answers (or the run is cancelled, which resolves null).
@@ -511,8 +533,11 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
             await createClarification({ runId: ctx.runId, taskId: ctx.taskId, question });
             return clarifyGate.wait(signal);
           },
-          // HITL approval gate: hold any high-risk tool call for a human OK.
-          requiresApproval: (tool) => approvalTools.has(tool),
+          // HITL approval gate: which tool calls hold for a human OK comes from
+          // the autonomy gate — EXECUTE_WITH_APPROVAL applies the deployment's base
+          // set (open_pr), EXECUTE drops the gates, and SUGGEST/DRAFT can't reach a
+          // gated tool at all.
+          requiresApproval: (tool) => gate.approvalTools.has(tool),
           approve: async (request, signal) => {
             await createApproval({ runId: ctx.runId, taskId: ctx.taskId, action: request.action, summary: request.summary, detail: request.detail });
             return approvalGate.wait(signal);

@@ -65,6 +65,7 @@ export async function executeClaimed(workerId: string, claimed: ClaimedRun, leas
     runId: claimed.runId,
     taskId: claimed.taskId,
     agentId: claimed.agentId,
+    autonomyMode: claimed.autonomyMode,
     task: claimed.task,
   };
 

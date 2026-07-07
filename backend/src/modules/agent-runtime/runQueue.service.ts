@@ -40,6 +40,7 @@ export interface ClaimedRun {
   readonly agentId: string;
   readonly adapterId: string;
   readonly attempts: number;
+  readonly autonomyMode: import('@prisma/client').AutonomyMode;
   readonly task: {
     readonly title: string;
     readonly description: string | null;
@@ -114,6 +115,7 @@ export async function claimNextRun(
         agentId: true,
         adapterId: true,
         attempts: true,
+        autonomyMode: true,
         task: { select: { title: true, description: true, acceptanceCriteria: true } },
       },
     });
@@ -124,6 +126,7 @@ export async function claimNextRun(
       agentId: run.agentId,
       adapterId: run.adapterId,
       attempts: run.attempts,
+      autonomyMode: run.autonomyMode,
       task: {
         title: run.task.title,
         description: run.task.description,

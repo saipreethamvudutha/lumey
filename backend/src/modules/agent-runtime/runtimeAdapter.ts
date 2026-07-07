@@ -19,6 +19,8 @@ export interface RunContext {
   readonly runId: string;
   readonly taskId: string;
   readonly agentId: string;
+  /** How much the agent may do without a human (snapshotted at dispatch). */
+  readonly autonomyMode: import('@prisma/client').AutonomyMode;
   readonly task: {
     readonly title: string;
     readonly description: string | null;

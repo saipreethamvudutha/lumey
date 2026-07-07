@@ -52,6 +52,21 @@ export enum MilestoneStatus {
   MISSED = 'MISSED',
 }
 
+/**
+ * How much an agent may do on a task without a human — enforced in the agent
+ * runtime, not just the UI. See backend autonomy.ts.
+ */
+export enum AutonomyMode {
+  /** Read-only analysis; the agent proposes but changes nothing. */
+  SUGGEST = 'SUGGEST',
+  /** May edit and run tests in its sandbox, but not commit or open a PR. */
+  DRAFT = 'DRAFT',
+  /** Full toolset; outward actions (open a PR) hold for a human OK. */
+  EXECUTE_WITH_APPROVAL = 'EXECUTE_WITH_APPROVAL',
+  /** Full autonomy, no approval gates. */
+  EXECUTE = 'EXECUTE',
+}
+
 export enum DecisionStatus {
   PROPOSED = 'PROPOSED',
   ACCEPTED = 'ACCEPTED',

@@ -74,6 +74,7 @@ const CTX: RunContext = {
   runId: 'r1',
   taskId: 't1',
   agentId: 'a1',
+  autonomyMode: 'EXECUTE',
   task: { title: 'Add an output file', description: null, acceptanceCriteria: [] },
 };
 

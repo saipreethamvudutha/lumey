@@ -43,7 +43,7 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
   // it fails one query earlier with a clearer message.
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
-    select: { project: { select: { organizationId: true } } },
+    select: { autonomyMode: true, project: { select: { organizationId: true } } },
   });
   if (!task) throw new NotFoundError('Task not found');
   const run = await prisma.agentRun.create({
@@ -54,6 +54,9 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
       adapterId: input.adapterId ?? 'reference',
       model: input.model ?? null,
       priority: input.priority ?? 0,
+      // Snapshot the task's autonomy at dispatch, so changing the task later
+      // never retroactively loosens a run already in flight.
+      autonomyMode: task.autonomyMode,
     },
   });
   await appendEvent(run.id, 'run.created', { taskId: run.taskId, agentId: run.agentId });

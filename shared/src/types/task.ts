@@ -1,4 +1,4 @@
-import { TaskStatus, TaskPriority } from '../enums.js';
+import { TaskStatus, TaskPriority, AutonomyMode } from '../enums.js';
 
 export interface Subtask {
   id: string;
@@ -13,6 +13,8 @@ export interface Task {
   description?: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  /** Per-task agent trust level (runtime-enforced). */
+  autonomyMode: AutonomyMode;
   assigneeId?: string | null;
   creatorId: string;
   dueDate?: string | null;
@@ -38,6 +40,7 @@ export interface CreateTaskInput {
   description?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
+  autonomyMode?: AutonomyMode;
   assigneeId?: string;
   dueDate?: string;
   labels?: string[];
@@ -50,6 +53,7 @@ export interface UpdateTaskInput {
   description?: string | null;
   status?: TaskStatus;
   priority?: TaskPriority;
+  autonomyMode?: AutonomyMode;
   assigneeId?: string | null;
   dueDate?: string | null;
   labels?: string[];

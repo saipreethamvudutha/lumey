@@ -25,6 +25,7 @@ const CTX: RunContext = {
   runId: 'r1',
   taskId: 't1',
   agentId: 'a1',
+  autonomyMode: 'EXECUTE',
   task: { title: 'Do a thing', description: null, acceptanceCriteria: [] },
 };
 

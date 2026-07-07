@@ -12,7 +12,7 @@ vi.mock('../../services/agentRun.service', async (orig) => ({
 import { dispatchRun, isRunInflight, inflightRunCount } from './runExecutor';
 import type { RuntimeAdapter, RunContext } from './runtimeAdapter';
 
-const ctx: RunContext = { runId: 'r1', taskId: 't1', agentId: 'a1', task: { title: 't', description: null, acceptanceCriteria: [] } };
+const ctx: RunContext = { runId: 'r1', taskId: 't1', agentId: 'a1', autonomyMode: 'EXECUTE', task: { title: 't', description: null, acceptanceCriteria: [] } };
 
 function adapter(execute: RuntimeAdapter['execute']): RuntimeAdapter {
   return {

@@ -65,6 +65,13 @@ enum TaskStatus {
   DONE
 }
 
+enum AutonomyMode {
+  SUGGEST                 // read-only: analyze + propose, no changes
+  DRAFT                   // may write/edit/test, but not commit or open a PR
+  EXECUTE_WITH_APPROVAL   // full toolset, but outward actions (open_pr) need a human OK
+  EXECUTE                 // full autonomy, no gates
+}
+
 enum TaskPriority {
   P0
   P1
@@ -529,6 +536,7 @@ model Task {
   title               String
   description         String?      @db.Text
   taskType            TaskType     @default(FEATURE)
+  autonomyMode  AutonomyMode @default(EXECUTE_WITH_APPROVAL)
   status              TaskStatus   @default(BACKLOG)
   priority            TaskPriority @default(P2)
   storyPoints         Int?
@@ -1284,6 +1292,7 @@ model AgentRun {
   id           String    @id @default(uuid())
   taskId       String
   agentId      String // the agent User executing this run
+  autonomyMode  AutonomyMode @default(EXECUTE_WITH_APPROVAL)
   status       RunStatus @default(QUEUED)
   // The runtime adapter that executed this run — so a cancel can reach the right
   // one to abort its in-flight (background) work.
