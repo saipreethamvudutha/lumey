@@ -20,7 +20,7 @@ import { ForbiddenError, NotFoundError } from '../utils/errors';
 //     making the agent's choices match the team's prior thinking.
 //   - `skills`: empty array in v1. The spec keeps skills filesystem-based;
 //     the field exists so the response shape doesn't break when a future
-//     slice moves skill loading into Command Center.
+//     slice moves skill loading into Lumey.
 //
 // Authorization: agent-only (userType === 'AGENT'), and the agent must be a
 // `ProjectMember` of the project. Both checks happen here so the route

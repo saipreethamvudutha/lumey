@@ -112,5 +112,5 @@ Full guide: [docs/RELEASE_HARDENING.md](docs/RELEASE_HARDENING.md).
 ## Hardening baseline
 
 The broader hardening work (secret rotation, super-admin armor, timing-safe paths,
-etc.) is tracked in [docs/HARDENING_PROGRESS.md](docs/HARDENING_PROGRESS.md) and the
+etc.) is tracked in the [archived hardening log](docs/archive/HARDENING_PROGRESS.md) and the
 [audits](docs/audits/) folder.

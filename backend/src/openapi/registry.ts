@@ -149,7 +149,7 @@ export function buildOpenApiDocument() {
       ].join('\n'),
       contact: {
         name: 'Exargen Engineering',
-        url: 'https://github.com/Exargen-AI/exargen-command-center',
+        url: 'https://github.com/Exargen-AI/lumey',
       },
     },
     servers: [

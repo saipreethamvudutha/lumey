@@ -1,6 +1,6 @@
 # Admin Playbook — User Onboarding & Security
 
-This guide is for admins (anyone with the `user.create` permission) running day-to-day account work on the Exargen Command Center.
+This guide is for admins (anyone with the `user.create` permission) running day-to-day account work on Lumey.
 
 ## TL;DR
 

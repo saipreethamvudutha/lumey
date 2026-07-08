@@ -150,14 +150,20 @@ that agent to a specific tier. No code changes — the seam is OpenAI-compatible
 ## Quality & status
 
 ```bash
-npm run typecheck     # backend + frontend + sdk
+npm run typecheck     # backend + frontend + sdk  → clean (0 errors)
 npm run test:unit     # backend + frontend + sdk
-npm run lint          # eslint
+npm run lint          # eslint                     → 0 errors, 568 warnings
+npm run lint:strict   # eslint --max-warnings 0    → currently FAILS on the warnings
 npm run dead-code     # ts-prune — no unused exports
 ```
 
-**1296 backend + 126 frontend + 39 SDK tests** green; typecheck + lint clean; zero
-dead exports. **All six phases of the [enterprise plan](docs/planning/ENTERPRISE-PLAN.md)
+**1542 backend + 126 frontend + 39 SDK tests green** (1707 total). **Typecheck is
+clean.** `npm run lint` passes with **0 errors and 568 style warnings** (mostly
+`no-explicit-any` and unused-vars in scripts/tests); the stricter
+`npm run lint:strict` (zero-warning gate) does **not** pass yet — driving that
+warning count to zero is tracked, not claimed. Zero dead exports.
+
+**All six phases of the [enterprise plan](docs/planning/ENTERPRISE-PLAN.md)
 are complete** — Glass Cockpit (live trace + controls), Human-in-the-Loop, SDLC
 graph, Governance, Fleet & Model Routing, and Packaging — plus the durable run
 queue, run resume, and the Lumey brand revamp. The full, dated build log is
