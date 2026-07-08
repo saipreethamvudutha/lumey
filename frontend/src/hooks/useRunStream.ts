@@ -19,10 +19,14 @@ export function useRunStream(
   taskId: string,
   runId: string | null,
   opts: { enabled: boolean },
-): { connected: boolean; liveStatus: RunStatus | null } {
+): { connected: boolean; liveStatus: RunStatus | null; liveAssistantText: string } {
   const qc = useQueryClient();
   const [connected, setConnected] = useState(false);
   const [liveStatus, setLiveStatus] = useState<RunStatus | null>(null);
+  // The in-flight assistant text, streamed token-by-token. Ephemeral: cleared
+  // the moment the turn lands as a recorded step/transition — the refetched
+  // durable transcript then carries the same text authoritatively.
+  const [liveAssistantText, setLiveAssistantText] = useState('');
 
   useEffect(() => {
     if (!opts.enabled || !runId) return;
@@ -55,7 +59,16 @@ export function useRunStream(
         source = es;
 
         es.addEventListener('connected', () => setConnected(true));
-        es.addEventListener('run.step.recorded', invalidate);
+        es.addEventListener('run.assistant.delta', (ev) => {
+          try {
+            const data = JSON.parse((ev as MessageEvent).data) as { delta?: string };
+            if (data.delta) setLiveAssistantText((t) => t + data.delta);
+          } catch { /* ignore a malformed frame */ }
+        });
+        es.addEventListener('run.step.recorded', (ev) => {
+          setLiveAssistantText(''); // the turn landed — the transcript takes over
+          void ev; invalidate();
+        });
         es.addEventListener('run.created', invalidate);
         es.addEventListener('run.transitioned', (ev) => {
           try {
@@ -64,6 +77,7 @@ export function useRunStream(
           } catch {
             /* malformed frame — the invalidate below still refetches the truth */
           }
+          setLiveAssistantText('');
           invalidate();
         });
         // The browser auto-reconnect can't be reused (single-use ticket); take over.
@@ -87,5 +101,5 @@ export function useRunStream(
     };
   }, [taskId, runId, opts.enabled, qc]);
 
-  return { connected, liveStatus };
+  return { connected, liveStatus, liveAssistantText };
 }

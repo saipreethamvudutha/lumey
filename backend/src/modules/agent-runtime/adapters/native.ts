@@ -43,6 +43,8 @@ import { createGitHubProvider } from '../runtime/git/githubProvider';
 import { createInstallationTokenSource, type InstallationTokenSource } from '../runtime/git/githubAppAuth';
 import type { GitProvider } from '../runtime/git/gitProvider';
 import { logger } from '../../../lib/logger';
+import { bus } from '../../../kernel';
+import type { RunAssistantDeltaEvent } from '../events';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
 import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
@@ -451,6 +453,41 @@ function approvalRequiredTools(): ReadonlySet<string> {
   return new Set(raw.split(',').map((t) => t.trim()).filter(Boolean));
 }
 
+
+/** Streaming is ON unless explicitly disabled (streamComplete degrades safely). */
+function streamingEnabled(): boolean {
+  return process.env.LUMEY_STREAM_ASSISTANT !== 'false';
+}
+
+/**
+ * A coalescing delta publisher: incremental assistant text is batched on a
+ * short window before hitting the bus, so a fast model doesn't turn into
+ * hundreds of SSE events per second. Ephemeral by design — nothing persists;
+ * the durable transcript remains the record. `close()` flushes the tail.
+ */
+function deltaPublisher(runId: string): { onDelta: (d: string) => void; close: () => void } {
+  let buffer = '';
+  let timer: NodeJS.Timeout | null = null;
+  const flush = () => {
+    timer = null;
+    if (!buffer) return;
+    const delta = buffer;
+    buffer = '';
+    void bus.publish<RunAssistantDeltaEvent>({ type: 'run.assistant.delta', runId, delta });
+  };
+  return {
+    onDelta: (d: string) => {
+      buffer += d;
+      if (!timer) timer = setTimeout(flush, 150);
+    },
+    close: () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      flush();
+    },
+  };
+}
+
 /**
  * Impact preview — a best-effort git summary of what a gated finalize action is
  * about to publish, attached to the approval so the human sees WHAT will change
@@ -532,6 +569,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
       const approvalGate = new Rendezvous<ApprovalDecision>();
       approvalGates.set(ctx.runId, approvalGate);
       let sandbox: Sandbox | undefined;
+      let deltas: ReturnType<typeof deltaPublisher> | null = null;
       try {
         const projectId = await projectIdForTask(ctx.taskId);
         // Governance: the agent's effective policy gates its toolset + budget,
@@ -625,12 +663,17 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           }
         }
 
+        // Live assistant streaming: ephemeral deltas over the bus → SSE. The
+        // publisher coalesces slices (150ms) and is closed in the finally so
+        // the tail always flushes. Kill switch: LUMEY_STREAM_ASSISTANT=false.
+        deltas = streamingEnabled() ? deltaPublisher(ctx.runId) : null;
         const loop = new LoopController({
           model,
           tools,
           context,
           sandbox,
           recorder: serviceRecorder(ctx.runId),
+          onAssistantDelta: deltas?.onDelta,
           // Per-run ceilings (the circuit breaker) come from policy, falling back
           // to the adapter default.
           budget: {
@@ -692,6 +735,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
       } catch (e) {
         await failRun(ctx.runId, e); // a setup error before the loop transitioned RUNNING
       } finally {
+        deltas?.close(); // flush the last coalesced slice
         inflight.delete(ctx.runId);
         pauses.delete(ctx.runId);
         clarifyGates.delete(ctx.runId);

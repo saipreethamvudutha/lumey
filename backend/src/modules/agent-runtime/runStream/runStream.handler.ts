@@ -28,7 +28,7 @@ import type { Unsubscribe } from '../../../kernel/eventBus';
 import { logger } from '../../../lib/logger';
 import { isTerminal } from '../../../lib/runLifecycle';
 import { NotFoundError } from '../../../utils/errors';
-import type { RunCreatedEvent, RunStepRecordedEvent, RunTransitionedEvent } from '../events';
+import type { RunAssistantDeltaEvent, RunCreatedEvent, RunStepRecordedEvent, RunTransitionedEvent } from '../events';
 import { consumeStreamTicket, issueStreamTicket } from './streamTicket';
 
 /** A stream is force-closed after this long, regardless of activity — leak guard. */
@@ -120,6 +120,13 @@ export async function streamRunHandler(req: Request, res: Response, next: NextFu
       }),
       bus.subscribe<RunCreatedEvent>('run.created', (e) => {
         if (e.runId === runId) send('run.created', { runId });
+      }),
+      // Live assistant text — the one deliberate exception to the signal-only
+      // payload rule: these deltas are the SAME text the (ticket-gated, same-
+      // auth) transcript API already serves, just earlier. Ephemeral: never
+      // persisted; the durable transcript remains the record.
+      bus.subscribe<RunAssistantDeltaEvent>('run.assistant.delta', (e) => {
+        if (e.runId === runId) send('run.assistant.delta', { runId, delta: e.delta });
       }),
     );
 

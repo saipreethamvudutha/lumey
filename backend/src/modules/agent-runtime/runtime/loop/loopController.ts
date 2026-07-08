@@ -24,6 +24,7 @@ import type { ToolRunner } from '../tools/toolRunner';
 import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
 import { estimateMessagesTokens } from '../context/tokens';
+import { streamComplete } from '../model/streamComplete';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
@@ -112,6 +113,13 @@ export interface LoopDeps {
    * a human reviewer reads. Best-effort: a failure never blocks reaching review.
    */
   readonly handoff?: (finalAnswer: string, transcript: readonly ChatMessage[]) => Promise<void>;
+  /**
+   * When set, assistant text is STREAMED: each incremental slice is handed to
+   * this sink as it arrives (the adapter forwards it to an ephemeral SSE
+   * event). The turn's result stays fully buffered via streamComplete, so tool
+   * dispatch and budget accounting are identical to the non-streaming path.
+   */
+  readonly onAssistantDelta?: (delta: string) => void;
   /** Max grade→revise cycles before handing off to a human. Default 2. */
   readonly maxRevisions?: number;
   /**
@@ -313,7 +321,12 @@ export class LoopController {
       try {
         response = await withSpan('run.loop.turn', { 'lumey.turn': turns }, async () => {
           assembled = await this.d.context.assemble(transcript);
-          return this.d.model.complete({ messages: assembled, tools: this.d.tools.list(), signal: this.d.signal });
+          const turnReq = { messages: assembled, tools: this.d.tools.list(), signal: this.d.signal };
+          // Streaming is an experience upgrade with a buffered-fallback inside
+          // streamComplete — the loop's semantics don't change either way.
+          return this.d.onAssistantDelta
+            ? streamComplete(this.d.model, turnReq, this.d.onAssistantDelta)
+            : this.d.model.complete(turnReq);
         });
       } catch (e) {
         if (this.aborted()) return this.finishCancelled(turns, usage);

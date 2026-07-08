@@ -11,21 +11,24 @@ import { cn } from '@/lib/cn';
  * the agent said and every tool's real arguments/results. Collapsed by default
  * (transcripts get long); renders only once the loop has written one.
  */
-export function RunTranscriptPanel({ taskId, runId, enabled, live = false }: { taskId: string; runId: string; enabled: boolean; live?: boolean }) {
+export function RunTranscriptPanel({ taskId, runId, enabled, live = false, liveTail }: { taskId: string; runId: string; enabled: boolean; live?: boolean; liveTail?: string }) {
   // `live` = the run is still moving: the panel polls, opens by default, and
   // follows the newest message — watch the agent think, Claude-style.
   const { data: transcript } = useRunTranscript(taskId, runId, { enabled, live });
   const [open, setOpen] = useState(live);
-  if (!transcript || transcript.messages.length === 0) return null;
-  return <TranscriptCard transcript={transcript} open={open} live={live} onToggle={() => setOpen((o) => !o)} />;
+  // With a streaming tail we render even before the first durable snapshot
+  // lands, so the very first turn is visible as it's being written.
+  if ((!transcript || transcript.messages.length === 0) && !liveTail) return null;
+  const shown: RunTranscript = transcript ?? { runId, messages: [], turns: 0, revisions: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, updatedAt: '' };
+  return <TranscriptCard transcript={shown} open={open} live={live} liveTail={liveTail} onToggle={() => setOpen((o) => !o)} />;
 }
 
-function TranscriptCard({ transcript, open, live, onToggle }: { transcript: RunTranscript; open: boolean; live?: boolean; onToggle: () => void }) {
+function TranscriptCard({ transcript, open, live, liveTail, onToggle }: { transcript: RunTranscript; open: boolean; live?: boolean; liveTail?: string; onToggle: () => void }) {
   const { messages, turns, totalTokens } = transcript;
   const endRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (open && live) endRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [open, live, messages.length]);
+  }, [open, live, messages.length, liveTail]);
   return (
     <div className="mt-2 rounded-md border border-line bg-gray-50/60 dark:bg-white/[0.02]">
       <button
@@ -54,6 +57,17 @@ function TranscriptCard({ transcript, open, live, onToggle }: { transcript: RunT
           {messages.map((m, i) => (
             <MessageRow key={i} message={m} />
           ))}
+          {/* The in-flight assistant turn, streamed token-by-token. Ephemeral:
+              once the turn is recorded, the durable message above replaces it. */}
+          {liveTail && (
+            <li className="flex items-start gap-1.5 text-[11px]">
+              <Bot size={11} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-content">
+                {liveTail}
+                <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-accent align-middle" aria-hidden />
+              </p>
+            </li>
+          )}
           <li ref={endRef} aria-hidden className="h-0" />
         </ol>
       )}

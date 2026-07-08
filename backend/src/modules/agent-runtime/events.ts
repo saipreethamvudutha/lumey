@@ -34,6 +34,16 @@ export interface RunStepRecordedEvent extends DomainEvent {
 }
 
 /** Fact: the agent raised a question for a human (the run is parking on AWAITING_INPUT). */
+/**
+ * EPHEMERAL: an incremental slice of the assistant's text for a live run.
+ * Bus + SSE only — never persisted (the durable transcript is the record).
+ */
+export interface RunAssistantDeltaEvent extends DomainEvent {
+  readonly type: 'run.assistant.delta';
+  readonly runId: string;
+  readonly delta: string;
+}
+
 export interface RunClarificationRequestedEvent extends DomainEvent {
   readonly type: 'run.clarification.requested';
   readonly runId: string;

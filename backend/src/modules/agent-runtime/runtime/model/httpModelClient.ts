@@ -36,6 +36,7 @@ import type {
   ModelResponse,
   ModelStreamChunk,
   ModelToolCall,
+  ModelToolCallDelta,
   TokenUsage,
 } from './types';
 
@@ -370,14 +371,37 @@ export class HttpModelClient implements ModelClient {
     } catch {
       return null; // tolerate keep-alive / non-JSON lines
     }
+    // Usage arrives (with stream_options.include_usage) on a FINAL chunk whose
+    // `choices` is empty — it must not be dropped by the choice guard below.
+    const usage = (json as { usage?: unknown }).usage != null ? parseUsage((json as { usage?: unknown }).usage) : undefined;
     const choice = (json as { choices?: unknown[] }).choices?.[0] as
-      | { delta?: { content?: unknown }; finish_reason?: unknown }
+      | { delta?: { content?: unknown; tool_calls?: unknown }; finish_reason?: unknown }
       | undefined;
-    if (!choice) return null;
+    if (!choice) return usage ? { delta: '', usage } : null;
     const delta = typeof choice.delta?.content === 'string' ? choice.delta.content : '';
     const finishReason = choice.finish_reason != null ? mapFinishReason(choice.finish_reason) : undefined;
-    if (!delta && !finishReason) return null;
-    return finishReason ? { delta, finishReason } : { delta };
+    // Tool-call fragments: each carries an index; id/name open a call, then
+    // argument slices accumulate on it. Assembly happens in streamComplete.
+    const rawCalls = Array.isArray(choice.delta?.tool_calls) ? (choice.delta.tool_calls as unknown[]) : [];
+    const toolCallDeltas = rawCalls
+      .map((raw): ModelToolCallDelta | null => {
+        const c = raw as { index?: unknown; id?: unknown; function?: { name?: unknown; arguments?: unknown } };
+        if (typeof c.index !== 'number') return null;
+        return {
+          index: c.index,
+          ...(typeof c.id === 'string' && c.id ? { id: c.id } : {}),
+          ...(typeof c.function?.name === 'string' && c.function.name ? { name: c.function.name } : {}),
+          ...(typeof c.function?.arguments === 'string' && c.function.arguments ? { argumentsDelta: c.function.arguments } : {}),
+        };
+      })
+      .filter((c): c is ModelToolCallDelta => c !== null);
+    if (!delta && !finishReason && !toolCallDeltas.length && !usage) return null;
+    return {
+      delta,
+      ...(toolCallDeltas.length ? { toolCallDeltas } : {}),
+      ...(finishReason ? { finishReason } : {}),
+      ...(usage ? { usage } : {}),
+    };
   }
 
   /** One full HTTP exchange (headers AND body, via `consume`) with deadline +

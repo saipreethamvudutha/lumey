@@ -1,0 +1,88 @@
+/**
+ * streamComplete — a buffered completion that ALSO surfaces assistant text as
+ * it arrives. This is the seam that lets the agentic loop stream "like Claude"
+ * without giving up any of the buffered path's correctness:
+ *
+ *   - the return value is a full {@link ModelResponse} (content + assembled
+ *     tool calls + finishReason + usage), so the loop's tool dispatch and
+ *     budget accounting are untouched;
+ *   - `onDelta` fires with each incremental text slice — the caller forwards
+ *     them wherever live UI lives (an ephemeral SSE event, never persisted);
+ *   - **fallback**: if the stream fails BEFORE yielding anything (backend
+ *     doesn't support streaming, rejects stream_options, immediate HTTP
+ *     error), we quietly fall back to the buffered `complete()` — streaming is
+ *     an experience upgrade, never a new failure mode. A MID-stream failure
+ *     surfaces, same doctrine as `stream()` itself (no double-spend retries);
+ *   - **usage fallback**: a backend that doesn't report usage in-stream gets a
+ *     conservative estimate (the context engine's estimator), so the loop's
+ *     token ceiling keeps functioning instead of silently counting zero.
+ */
+import { estimateMessagesTokens, estimateTokens } from '../context/tokens';
+import type { CompletionRequest, FinishReason, ModelClient, ModelResponse, ModelToolCall, TokenUsage } from './types';
+
+/** Mutable assembly state for one streamed tool call. */
+interface CallAssembly {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+export async function streamComplete(
+  model: ModelClient,
+  req: CompletionRequest,
+  onDelta: (delta: string) => void,
+): Promise<ModelResponse> {
+  let yieldedAnything = false;
+  let content = '';
+  const calls = new Map<number, CallAssembly>();
+  let finishReason: FinishReason = 'stop';
+  let usage: TokenUsage | undefined;
+
+  try {
+    for await (const chunk of model.stream(req)) {
+      yieldedAnything = true;
+      if (chunk.delta) {
+        content += chunk.delta;
+        try {
+          onDelta(chunk.delta);
+        } catch {
+          // A broken delta sink must never fail the completion.
+        }
+      }
+      for (const d of chunk.toolCallDeltas ?? []) {
+        const existing = calls.get(d.index) ?? { id: '', name: '', arguments: '' };
+        if (d.id) existing.id = d.id;
+        if (d.name) existing.name = d.name;
+        if (d.argumentsDelta) existing.arguments += d.argumentsDelta;
+        calls.set(d.index, existing);
+      }
+      if (chunk.finishReason) finishReason = chunk.finishReason;
+      if (chunk.usage) usage = chunk.usage;
+    }
+  } catch (err) {
+    // Nothing arrived → the backend likely can't stream (or rejected
+    // stream_options). The buffered path is the source of truth; use it.
+    if (!yieldedAnything) return model.complete(req);
+    throw err; // mid-stream failure: surface, don't double-spend
+  }
+  if (!yieldedAnything) return model.complete(req); // empty stream = unsupported
+
+  // Assemble tool calls in index order; drop fragments that never got an
+  // id+name (a malformed stream) rather than handing the loop a broken call.
+  const toolCalls: ModelToolCall[] = [...calls.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([, c]) => c)
+    .filter((c) => c.id && c.name)
+    .map((c) => ({ id: c.id, name: c.name, arguments: c.arguments || '{}' }));
+
+  if (!usage) {
+    // Conservative estimate so budget ceilings keep working. Prompt side uses
+    // the same estimator the context engine budgets with; completion side
+    // covers both prose and tool-call JSON.
+    const promptTokens = estimateMessagesTokens(req.messages);
+    const completionTokens = estimateTokens(content + toolCalls.map((c) => c.arguments).join(''));
+    usage = { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens };
+  }
+
+  return { content, toolCalls, finishReason, usage, model: model.model };
+}

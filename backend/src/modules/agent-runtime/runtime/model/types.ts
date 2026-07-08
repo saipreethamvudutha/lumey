@@ -79,12 +79,27 @@ export interface ModelResponse {
   readonly model: string;
 }
 
+/** One incremental fragment of a streamed tool call (OpenAI wire shape). */
+export interface ModelToolCallDelta {
+  /** Which call in the turn this fragment belongs to (calls stream interleaved). */
+  readonly index: number;
+  /** Set on the fragment that opens the call. */
+  readonly id?: string;
+  readonly name?: string;
+  /** Incremental slice of the call's JSON arguments. */
+  readonly argumentsDelta?: string;
+}
+
 /** One incremental slice of a streamed completion. */
 export interface ModelStreamChunk {
   /** Incremental assistant text for this chunk (may be empty). */
   readonly delta: string;
+  /** Incremental tool-call fragments carried by this chunk, if any. */
+  readonly toolCallDeltas?: readonly ModelToolCallDelta[];
   /** Set on the terminal chunk. */
   readonly finishReason?: FinishReason;
+  /** Usage, when the backend reports it in the stream (stream_options.include_usage). */
+  readonly usage?: TokenUsage;
 }
 
 export interface ModelClient {

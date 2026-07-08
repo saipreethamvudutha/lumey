@@ -54,7 +54,7 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
   // The "Live" badge must mean live: subscribe to the run's SSE stream so the
   // timeline/status move in real time while the drawer is open (the 5s poll
   // in useTaskRun is the fallback when SSE drops).
-  useRunStream(taskId, runId, { enabled: !terminal });
+  const { liveAssistantText } = useRunStream(taskId, runId, { enabled: !terminal });
   const tone = run ? STATUS_TONE[run.status] : null;
   const actionError = pause.error ?? resume.error ?? cancel.error;
 
@@ -134,7 +134,7 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
         {tab === 'logs' ? (
           /* The durable model transcript — the run's ground truth. */
           <>
-            <RunTranscriptPanel taskId={taskId} runId={runId} enabled live={!terminal} />
+            <RunTranscriptPanel taskId={taskId} runId={runId} enabled live={!terminal} liveTail={terminal ? undefined : liveAssistantText || undefined} />
             <p className="rounded-md border border-dashed border-line py-4 text-center text-[11px] text-content-muted only:block hidden">
               No conversation recorded yet — the transcript appears once the agent loop starts talking to the model.
             </p>
