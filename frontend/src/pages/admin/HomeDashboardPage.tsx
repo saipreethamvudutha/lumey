@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity as ActivityIcon, CheckCircle2, Timer, DollarSign, UserCheck,
-  ShieldCheck, ChevronRight,
+  ShieldCheck, ChevronRight, Sparkles,
 } from 'lucide-react';
 import {
   ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip as ChartTooltip,
@@ -14,6 +14,7 @@ import { useObservabilitySummary } from '@/hooks/useObservability';
 import { useGatewaySummary } from '@/hooks/useGateway';
 import { useFleetOverview, useFleetActivity, useFleetRuns } from '@/hooks/useFleet';
 import { useInbox } from '@/hooks/useInbox';
+import { useDigest } from '@/hooks/useDigest';
 import { getPortfolioGrid } from '@/api/analytics';
 import { fmtUsdMicros } from '@/api/gateway';
 import { formatRelative } from '@/lib/formatters';
@@ -37,6 +38,7 @@ export function HomeDashboardPage() {
   const { data: activity } = useFleetActivity(14);
   const { data: runs } = useFleetRuns();
   const { data: inbox } = useInbox();
+  const { data: digest } = useDigest(24);
   const { data: grid } = useQuery({ queryKey: ['portfolio-grid'], queryFn: getPortfolioGrid, refetchInterval: 60_000 });
 
   const firstName = user?.name?.split(' ')[0] ?? 'there';
@@ -88,6 +90,30 @@ export function HomeDashboardPage() {
           ))}
         </div>
       </header>
+
+      {/* ── Chief of staff — the board-level briefing. Model-written when a
+          model is configured; deterministic otherwise, so it never sits empty. ── */}
+      {digest && (
+        <section className="mb-5 rounded-xl border border-accent/25 bg-accent-soft/25 px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">
+              <Sparkles size={13} /> Chief of staff · last {digest.windowHours}h
+            </h2>
+            <span className="text-[10px] text-content-muted">as of {formatRelative(digest.generatedAt)}</span>
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-content">{digest.narrative}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px]">
+            <span className="rounded bg-emerald-500/12 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">{digest.runsSucceeded} runs done</span>
+            {digest.runsFailed > 0 && <span className="rounded bg-rose-500/12 px-1.5 py-0.5 font-semibold text-rose-700 dark:text-rose-300">{digest.runsFailed} failed</span>}
+            <span className="rounded bg-surface-muted px-1.5 py-0.5 font-semibold text-content-secondary">{digest.tasksCompleted} tasks completed</span>
+            {(digest.pendingQuestions + digest.pendingApprovals + digest.awaitingReview) > 0 && (
+              <Link to="/agent-inbox" className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-700 hover:underline dark:text-amber-300">
+                {digest.pendingQuestions + digest.pendingApprovals + digest.awaitingReview} need you →
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* ── KPI row ── */}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5 stagger-fade">
