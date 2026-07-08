@@ -151,7 +151,9 @@ const MAX_BULK = 200;
 const bulkChangeSchema = z.object({
   sprintId: z.string().uuid().nullable().optional(),
   epicId: z.string().uuid().nullable().optional(),
-  milestoneId: z.string().uuid().nullable().optional(),
+  // NOTE: no `milestoneId` here — the bulk service does not apply it, so
+  // accepting it would report success on a silent no-op. Re-milestone via the
+  // per-task PUT (which does honour it) until bulk support lands.
   assigneeId: z.string().uuid().nullable().optional(),
   // Bulk status moves. The service runs the same state-machine + AC done-gate
   // + assignee gate per task (partial failure for illegal/unowned moves).

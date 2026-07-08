@@ -75,6 +75,26 @@ describe('processFeedbackEvent', () => {
     expect(appendSpy).not.toHaveBeenCalled();
   });
 
+  it('a run under a LIVE lease is left alone (a live loop would clobber the append)', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue({
+      id: 'r1', status: 'RUNNING', claimedBy: 'worker-1', leaseExpiresAt: new Date(Date.now() + 60_000),
+    } as never);
+    const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
+    expect(result.ignored).toMatch(/busy/i);
+    expect(appendSpy).not.toHaveBeenCalled();
+  });
+
+  it('a run parked on a tool call is left alone (appending would brick its resume)', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue({ id: 'r1', status: 'AWAITING_INPUT' } as never);
+    getTranscriptSpy.mockResolvedValue({
+      messages: [{ role: 'assistant', content: '', toolCalls: [{ id: 'c1', name: 'ask_human', arguments: '{}' }] }],
+    } as never);
+    const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
+    expect(result.ignored).toMatch(/busy/i);
+    expect(appendSpy).not.toHaveBeenCalled();
+    getTranscriptSpy.mockResolvedValue(null as never); // restore default
+  });
+
   it('a merged PR no longer re-engages (dead branch)', async () => {
     prismaMock.runPullRequest.findUnique.mockResolvedValue({ runId: 'r1', state: 'MERGED' } as never);
     const result = await processFeedbackEvent('pull_request_review', REVIEW as never);

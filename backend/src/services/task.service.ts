@@ -815,6 +815,12 @@ export async function updateTask(
   // checks `moveTask` runs so the gate can't be sidestepped from a different
   // endpoint.
   if (data.status !== undefined && data.status !== existing.status) {
+    // A status change is a board move — gate it on task.move_status, so PUT
+    // can't be used to sidestep the RBAC that moveTask enforces (harmless under
+    // the default matrix where editors also move, but correct as a policy surface).
+    if (!(await checkPermission(userRole, 'task.move_status'))) {
+      throw new ForbiddenError('You do not have permission to change task status.');
+    }
     assertLegalTransition(existing.status, data.status);
     enforceDoneGate(existing, data.status);
     await enforceAgentDoneGate(data.status, { userType, role: userRole });

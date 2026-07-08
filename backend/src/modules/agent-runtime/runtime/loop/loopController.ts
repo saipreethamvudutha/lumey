@@ -435,8 +435,11 @@ export class LoopController {
 
       // Human-in-the-loop: if the agent asked a question this turn, park on it
       // (record it, park AWAITING_INPUT, resume with the answer) instead of
-      // dispatching tools to the sandbox.
-      const askCall = this.d.clarify ? response.toolCalls.find((c) => c.name === ASK_HUMAN_TOOL) : undefined;
+      // dispatching tools to the sandbox. Honour the policy gate — a policy that
+      // excludes ask_human shouldn't be able to park the run on a human via a
+      // hallucinated call (it falls through to runTools, which refuses it).
+      const askAllowed = this.d.isToolAllowed ? this.d.isToolAllowed(ASK_HUMAN_TOOL) : true;
+      const askCall = this.d.clarify && askAllowed ? response.toolCalls.find((c) => c.name === ASK_HUMAN_TOOL) : undefined;
       if (askCall) {
         const cancelled = await this.handleClarification(response.toolCalls, askCall, transcript, turns, usage);
         if (cancelled) return cancelled;

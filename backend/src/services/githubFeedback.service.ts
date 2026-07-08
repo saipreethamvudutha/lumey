@@ -17,7 +17,7 @@ import { PrState, RunStatus } from '@prisma/client';
 import prisma from '../config/database';
 import { logger } from '../lib/logger';
 import { transitionRun } from './agentRun.service';
-import { appendReviewFeedback, getTranscript } from './runTranscript.service';
+import { appendReviewFeedback, getTranscript, pendingParkCalls } from './runTranscript.service';
 import { isTerminal } from '../lib/runLifecycle';
 
 /** Mentioning this handle in a plain PR comment addresses the agent. */
@@ -113,18 +113,30 @@ export async function processFeedbackEvent(
 
   const run = await prisma.agentRun.findUnique({
     where: { id: link.runId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, claimedBy: true, leaseExpiresAt: true },
   });
   if (!run) return { ignored: 'run gone' };
 
-  // Feedback is CAPTURED for any live run, not just AWAITING_REVIEW: reviewer
-  // B commenting 30s after reviewer A re-engaged the run used to be dropped
-  // forever. The append is idempotent; only the TRANSITION is status-gated —
-  // an in-flight run sees the feedback on its next rehydrate/compaction.
   const marker = `[${extracted.markerId}]`;
   if (isTerminal(run.status)) {
     return { runId: run.id, ignored: `run is ${run.status} — terminal runs are not re-engaged` };
   }
+
+  // Only append when it's SAFE to mutate the stored transcript:
+  //   - no live loop owns the run (a live lease means an in-memory transcript
+  //     will overwrite our append on its next per-turn persist → lost feedback);
+  //   - the stored transcript is NOT parked on a tool call (appending a user
+  //     turn after a parked assistant turn breaks pendingParkCalls, bricking the
+  //     clarification/approval resume).
+  // If either is unsafe, DON'T corrupt the transcript — tell the reviewer to
+  // comment again once the run is awaiting review (honest over lossy).
+  const hasLiveLease = run.claimedBy != null && run.leaseExpiresAt != null && run.leaseExpiresAt.getTime() > Date.now();
+  const stored = await getTranscript(run.id);
+  const isParked = stored ? pendingParkCalls(stored.messages) != null : false;
+  if (hasLiveLease || isParked) {
+    return { runId: run.id, ignored: 'run is busy (executing or awaiting a human) — comment again once it is awaiting review' };
+  }
+
   const appended = await appendReviewFeedback(run.id, extracted.feedback, marker);
 
   if (run.status !== RunStatus.AWAITING_REVIEW) {
