@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Pause, Play, Square, Bot, ExternalLink, AlertTriangle } from 'lucide-react';
+import { X, Pause, Play, Square, Bot, ExternalLink, AlertTriangle, Undo2 } from 'lucide-react';
 import { useRunDrawerStore, type RunDrawerTarget } from '@/stores/runDrawerStore';
-import { useTaskRun, usePauseTaskRun, useResumeTaskRun, useCancelTaskRun } from '@/hooks/useAgentRuns';
+import { useTaskRun, usePauseTaskRun, useResumeTaskRun, useCancelTaskRun, useRollbackTaskRun } from '@/hooks/useAgentRuns';
 import { useRunStream } from '@/hooks/useRunStream';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
 import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
@@ -64,6 +64,22 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
       body: 'The run is cancelled and its worktree is cleaned up. The task itself is untouched.',
       confirmLabel: 'Stop run', cancelLabel: 'Keep running', tone: 'danger',
     })) cancel.mutate(runId);
+  };
+
+  const rollback = useRollbackTaskRun(taskId);
+  const [rollbackNote, setRollbackNote] = useState<string | null>(null);
+  const doRollback = async () => {
+    if (!(await confirm({
+      title: 'Roll back this run\u2019s work?',
+      body: 'Deletes the run\u2019s local commit branch and WIP snapshot — the work is discarded. A pushed branch or open PR is NOT touched; close those on GitHub. This cannot be undone.',
+      confirmLabel: 'Roll back', cancelLabel: 'Keep the work', tone: 'danger',
+    }))) return;
+    try {
+      const result = await rollback.mutateAsync(runId);
+      setRollbackNote(result.remoteNote ?? 'Work rolled back.');
+    } catch (err) {
+      setRollbackNote(err instanceof Error ? err.message : 'Rollback failed.');
+    }
   };
 
   return (
@@ -288,6 +304,24 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
             <Square size={12} /> Stop run
           </button>
         </div>
+        </div>
+      )}
+
+      {/* Undo — discard a finished / review-parked run's local work product
+          (commit branch + WIP snapshot). Local-only by design: a pushed
+          branch/PR is left for a human to close on GitHub, and we say so. */}
+      {run && (terminal || run.status === 'AWAITING_REVIEW') && (
+        <div className="border-t border-line px-4 py-2.5">
+          {rollbackNote && (
+            <p className="mb-2 text-[11px] text-amber-700 dark:text-amber-400">{rollbackNote}</p>
+          )}
+          <button
+            onClick={() => void doRollback()}
+            disabled={rollback.isPending}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-content transition-colors hover:bg-surface-muted disabled:opacity-60"
+          >
+            <Undo2 size={13} /> {rollback.isPending ? 'Rolling back…' : 'Roll back work'}
+          </button>
         </div>
       )}
     </aside>

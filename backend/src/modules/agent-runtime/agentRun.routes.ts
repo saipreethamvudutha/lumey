@@ -49,6 +49,13 @@ router.post(
   handler.cancelTaskRunHandler,
 );
 router.post(
+  '/tasks/:id/runs/:runId/rollback',
+  authenticate,
+  taskAccess,
+  authorizeAny('task.edit_any', 'task.edit_own'),
+  handler.rollbackTaskRunHandler,
+);
+router.post(
   '/tasks/:id/runs/:runId/pause',
   authenticate,
   taskAccess,

@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import { rollbackRun } from '../../services/runRollback.service';
 import * as service from '../../services/agentRun.service';
 import { listClarificationsForRun } from '../../services/runClarification.service';
 import { listApprovalsForRun } from '../../services/runApproval.service';
@@ -77,6 +78,20 @@ export async function startTaskRunHandler(req: Request, res: Response, next: Nex
 }
 
 // POST /api/v1/tasks/:id/runs/:runId/cancel — stop a non-terminal run.
+// POST /tasks/:id/runs/:runId/rollback — discard the run's local work product
+// (commit branch + WIP snapshot). Live runs must be cancelled first; an
+// AWAITING_REVIEW run is cancelled as part of the rollback ("reject entirely").
+export async function rollbackTaskRunHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const run = await service.getRun(req.params.runId);
+    if (run.taskId !== req.params.id) throw new NotFoundError('Run');
+    const result = await rollbackRun(req.params.runId);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function cancelTaskRunHandler(req: Request, res: Response, next: NextFunction) {
   try {
     const run = await service.getRun(req.params.runId);

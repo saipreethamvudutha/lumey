@@ -29,6 +29,7 @@ import { ClarificationController } from '../runtime/loop/clarificationController
 import { Rendezvous } from '../runtime/loop/rendezvous';
 import { askHumanTool } from '../runtime/tools/askHuman';
 import { autonomyGate, describeAutonomy, type AutonomyGate } from '../runtime/autonomy';
+import { runBranch, wipRefForRun } from '../runRefs';
 import { createClarification, cancelOpenClarificationsForRun } from '../../../services/runClarification.service';
 import { createApproval, cancelOpenApprovalsForRun } from '../../../services/runApproval.service';
 import { ContextEngine } from '../runtime/context/contextEngine';
@@ -107,16 +108,12 @@ async function tempDirSandbox(): Promise<Sandbox> {
  *   2. a `LUMEY_RUN_REPO_PATH` local repo (single-repo override);
  *   3. a fresh temp dir (no repo configured — the simulator path).
  */
-/** The per-run branch `git_commit` commits onto — the run's committed work. */
-function runBranch(runId: string): string {
-  return `lumey/run-${runId}`;
-}
 
 async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {
   // Durable worktree state: the run's uncommitted edits are snapshotted to
   // `wipRef` at park points and restored here on resume; `resumeBranch` is the
   // run's commit branch, checked out first so committed history continues.
-  const wip = { wipRef: `refs/lumey-wip/${ctx.runId}`, resumeBranch: runBranch(ctx.runId) };
+  const wip = { wipRef: wipRefForRun(ctx.runId), resumeBranch: runBranch(ctx.runId) };
   const cfg = await resolveRunRepoConfig(ctx.taskId);
   if (cfg) {
     const token = await resolveGitHubToken(cfg.owner, cfg.repo);
@@ -455,6 +452,39 @@ function approvalRequiredTools(): ReadonlySet<string> {
 }
 
 /**
+ * Impact preview — a best-effort git summary of what a gated finalize action is
+ * about to publish, attached to the approval so the human sees WHAT will change
+ * before saying yes, not just that "open_pr wants to run". Two sections:
+ * uncommitted edits (what a git_commit would commit) and the branch's diff vs
+ * the clone's default branch (what an open_pr would ship). Any git failure — a
+ * temp-dir sandbox, no origin — silently omits that section: the preview is a
+ * bonus, never a blocker.
+ */
+async function impactPreview(sandbox: Sandbox): Promise<string | null> {
+  const run = async (args: string[]): Promise<string | null> => {
+    try {
+      const r = await sandbox.exec('git', args, { timeoutMs: 10_000, maxOutputBytes: 64_000 });
+      return r.exitCode === 0 ? r.stdout.trim() : null;
+    } catch {
+      return null;
+    }
+  };
+  const clip = (s: string, lines = 14) => {
+    const all = s.split('\n');
+    return all.length > lines ? [...all.slice(0, lines - 1), `… (${all.length - lines + 1} more lines)`].join('\n') : s;
+  };
+  const sections: string[] = [];
+  const status = await run(['status', '--porcelain']);
+  if (status) {
+    const stat = await run(['diff', '--stat']);
+    sections.push(`Uncommitted changes:\n${clip(stat || status)}`);
+  }
+  const committed = await run(['diff', '--stat', 'origin/HEAD...HEAD']);
+  if (committed) sections.push(`Committed on this branch vs base:\n${clip(committed)}`);
+  return sections.length ? `--- Impact preview ---\n${sections.join('\n\n')}` : null;
+}
+
+/**
  * Combine two tool allowlists into the effective one. `null` on either side means
  * "no constraint from that source"; when both are set the result is their
  * intersection — so a skill's subset can only ever narrow the policy's, never
@@ -627,7 +657,14 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           // gated tool at all.
           requiresApproval: (tool) => gate.approvalTools.has(tool),
           approve: async (request, signal) => {
-            await createApproval({ runId: ctx.runId, taskId: ctx.taskId, action: request.action, summary: request.summary, detail: request.detail });
+            // Impact preview: attach a git summary of what this gated action is
+            // about to publish, so the approver decides on substance.
+            let detail = request.detail;
+            if (sandbox) {
+              const impact = await impactPreview(sandbox);
+              if (impact) detail = detail ? `${detail}\n\n${impact}` : impact;
+            }
+            await createApproval({ runId: ctx.runId, taskId: ctx.taskId, action: request.action, summary: request.summary, detail });
             return approvalGate.wait(signal);
           },
 

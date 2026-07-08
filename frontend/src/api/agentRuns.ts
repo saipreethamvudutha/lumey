@@ -77,6 +77,20 @@ export async function startTaskRun(taskId: string): Promise<AgentRunSummary> {
   return data.data;
 }
 
+/** The result of discarding a run's local work product (undo). */
+export interface RollbackResult {
+  branchDeleted: boolean;
+  wipCleared: boolean;
+  cancelled: boolean;
+  remoteNote: string | null;
+}
+
+/** Discard the run's local work (commit branch + WIP snapshot). Local-only; remote PRs are left for GitHub. */
+export async function rollbackTaskRun(taskId: string, runId: string): Promise<RollbackResult> {
+  const { data } = await api.post(`/tasks/${taskId}/runs/${runId}/rollback`, {});
+  return data.data;
+}
+
 export async function cancelTaskRun(taskId: string, runId: string): Promise<{ id: string }> {
   const { data } = await api.post(`/tasks/${taskId}/runs/${runId}/cancel`, {});
   return data.data;

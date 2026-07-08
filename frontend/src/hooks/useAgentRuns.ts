@@ -46,6 +46,19 @@ export function useCancelTaskRun(taskId: string) {
   });
 }
 
+/** Roll back (discard) a finished/review-parked run's local work product. */
+export function useRollbackTaskRun(taskId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => runApi.rollbackTaskRun(taskId, runId),
+    onSuccess: (_data, runId) => {
+      qc.invalidateQueries({ queryKey: ['task-runs', taskId] });
+      qc.invalidateQueries({ queryKey: ['task-run', taskId, runId] });
+      qc.invalidateQueries({ queryKey: ['inbox'] });
+    },
+  });
+}
+
 export function usePauseTaskRun(taskId: string) {
   const qc = useQueryClient();
   return useMutation({

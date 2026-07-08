@@ -68,6 +68,18 @@ function withAuth(authHeader: string | undefined, args: string[]): string[] {
 }
 
 /**
+ * The cache path a repo clone lives at (whether or not it exists yet) — the
+ * same computation `ensureRepoClone` uses. Lets platform services (e.g. run
+ * rollback) locate an existing clone WITHOUT cloning or fetching.
+ */
+export function repoClonePath(cacheKey: string, cacheRoot?: string): string {
+  const root = cacheRoot ?? path.join(os.tmpdir(), 'lumey-repos');
+  const segments = safeSegments(cacheKey);
+  if (segments.length === 0) throw new Error('repoClonePath: invalid cacheKey');
+  return path.join(root, ...segments);
+}
+
+/**
  * Ensure a current local clone of the repo exists in the cache; return its path.
  * Clones if absent, fetches if present. The returned path is suitable for
  * `WorktreeSandbox.create({ repoPath, ref: 'origin/<branch>' })`.
