@@ -88,11 +88,19 @@ function deterministicNarrative(s: DigestStats): string {
   return parts.join(' ');
 }
 
-/** Model-written briefing; any failure falls back to the deterministic one. */
+/** A cap so a cold/slow model can't pin the dashboard request (the model
+ *  client has its own long deadline; the digest wants a snappy fallback). */
+const NARRATE_TIMEOUT_MS = 12_000;
+
+/** Model-written briefing; any failure OR slowness falls back to deterministic. */
 async function narrate(stats: DigestStats): Promise<string> {
   try {
     const model = modelClientFromEnv();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NARRATE_TIMEOUT_MS);
+    try {
     const res = await model.complete({
+      signal: controller.signal,
       messages: [
         {
           role: 'system',
@@ -106,8 +114,11 @@ async function narrate(stats: DigestStats): Promise<string> {
     });
     const text = res.content.trim();
     return text || deterministicNarrative(stats);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (err) {
-    logger.debug({ err }, '[digest] model narrative unavailable — deterministic fallback');
+    logger.debug({ err }, '[digest] model narrative unavailable/slow — deterministic fallback');
     return deterministicNarrative(stats);
   }
 }

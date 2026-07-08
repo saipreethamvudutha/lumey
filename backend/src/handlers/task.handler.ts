@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import * as taskService from '../services/task.service';
 import * as taskSubscriptionService from '../services/taskSubscription.service';
 import { listAutonomyGrants } from '../services/autonomyGrant.service';
+import { viewerCanSeeAgents } from '../lib/agentVisibility';
 
 export async function listTasksHandler(req: Request, res: Response, next: NextFunction) {
   try {
@@ -66,6 +67,13 @@ export async function getTaskHandler(req: Request, res: Response, next: NextFunc
 // (who set/changed how much an agent may do, from→to, when). taskAccess-gated.
 export async function autonomyGrantsHandler(req: Request, res: Response, next: NextFunction) {
   try {
+    // Agent-governance surface: hidden from viewers who can't see agents (e.g.
+    // a CLIENT on a client-visible task) — consistent with every other agent
+    // surface, which never reveals that agents are involved at all.
+    if (!viewerCanSeeAgents(req.user!)) {
+      res.json({ success: true, data: [] });
+      return;
+    }
     res.json({ success: true, data: await listAutonomyGrants(req.params.id) });
   } catch (err) {
     next(err);
@@ -186,6 +194,7 @@ export async function previewBulkDeleteCascadeHandler(req: Request, res: Respons
       req.body.taskIds || [],
       req.user!.id,
       req.user!.role,
+      req.user!.organizationId,
     );
     res.json({ success: true, data });
   } catch (err) {

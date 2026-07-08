@@ -17,6 +17,7 @@
  *   - safety: items land in BACKLOG (triage), never auto-dispatched — intake
  *     widens the funnel, it does not widen agent autonomy.
  */
+import { createHash } from 'node:crypto';
 import { UserRole, TaskPriority } from '@prisma/client';
 import prisma from '../config/database';
 import { logger } from '../lib/logger';
@@ -45,7 +46,11 @@ function sourceLabel(source: string | undefined): string {
 }
 
 function refMarker(source: string, externalRef: string): string {
-  return `intake:${source}:${externalRef}`.slice(0, 50);
+  // Hash the discriminating part so two distinct externalRefs never collide
+  // after truncation (a raw slice(0,50) can drop the differing tail of long
+  // URLs / timestamped ids and match the WRONG existing task → silent loss).
+  const digest = createHash('sha256').update(externalRef).digest('hex').slice(0, 32);
+  return `intake:${source}:${digest}`;
 }
 
 export async function ingestIntakeItem(

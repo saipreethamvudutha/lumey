@@ -12,6 +12,7 @@
  * This module is CRUD + the single resolve the runtime uses. All reads/writes are
  * org-scoped so one tenant never sees or edits another's crew.
  */
+import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
 
@@ -90,7 +91,9 @@ export async function updateSkill(organizationId: string, id: string, input: Par
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
       ...(input.persona !== undefined ? { persona: input.persona } : {}),
-      ...(input.allowedTools !== undefined ? { allowedTools: normalizeTools(input.allowedTools) ?? undefined } : {}),
+      // An explicit null/[] clears the subset ("all the agent's tools") — use
+      // Prisma.DbNull so the column is actually written, not skipped as undefined.
+      ...(input.allowedTools !== undefined ? { allowedTools: normalizeTools(input.allowedTools) ?? Prisma.DbNull } : {}),
       ...(input.model !== undefined ? { model: input.model?.trim() || null } : {}),
       ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
     },

@@ -24,6 +24,8 @@ import { ApprovalStatus, ClarificationStatus, RunStatus, TaskPriority, type User
 
 export interface InboxViewer {
   readonly id: string;
+  /** The viewer's tenant — every result is scoped to it, admins included. */
+  readonly organizationId: string;
   readonly role: UserRole;
   readonly canViewAgents?: boolean | null;
 }
@@ -110,9 +112,12 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
   // Project scope: admins see all; everyone else only their memberships. Two
   // shapes of the same constraint: `runScope` reaches through the side-request
   // row's `run.task`; `reviewScope` sits directly on the AgentRun's `task`.
+  // Tenancy first, ALWAYS: even a `project.view_all` admin only ever sees their
+  // OWN org's runs (AgentRun carries a denormalized organizationId). Without
+  // this an admin of org A would see org B's questions/approvals/reviews.
   const canViewAll = await checkPermission(viewer.role, 'project.view_all');
-  let runScope: object = {};
-  let reviewScope: object = {};
+  let runScope: object = { run: { organizationId: viewer.organizationId } };
+  let reviewScope: object = { organizationId: viewer.organizationId };
   if (!canViewAll) {
     const memberships = await prisma.projectMember.findMany({
       where: { userId: viewer.id },
@@ -120,8 +125,9 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
     });
     const projectIds = memberships.map((m) => m.projectId);
     if (projectIds.length === 0) return [];
-    runScope = { run: { task: { projectId: { in: projectIds } } } };
-    reviewScope = { task: { projectId: { in: projectIds } } };
+    // Membership scope is strictly narrower than the org scope, so it subsumes it.
+    runScope = { run: { organizationId: viewer.organizationId, task: { projectId: { in: projectIds } } } };
+    reviewScope = { organizationId: viewer.organizationId, task: { projectId: { in: projectIds } } };
   }
 
   const [clarifications, approvals, reviews] = await Promise.all([

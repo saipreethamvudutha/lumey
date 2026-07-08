@@ -8,6 +8,7 @@ export async function listInboxHandler(req: Request, res: Response, next: NextFu
   try {
     const items = await listInboxItems({
       id: req.user!.id,
+      organizationId: req.user!.organizationId,
       role: req.user!.role,
       canViewAgents: req.user!.canViewAgents,
     });

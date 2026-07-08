@@ -1149,6 +1149,32 @@ describe('updateTask', () => {
     ).rejects.toThrow(NotFoundError);
   });
 
+  describe('agent trust boundary', () => {
+    it('forbids an AGENT actor from raising its own task autonomy', async () => {
+      prismaMock.task.findUnique.mockResolvedValue({ ...existingTask, autonomyMode: 'SUGGEST' } as any);
+      checkPermissionSpy.mockResolvedValue(true);
+      await expect(
+        updateTask('t1', { autonomyMode: 'EXECUTE' }, 'assignee-1', UserRole.ENGINEER, 'AGENT'),
+      ).rejects.toThrow(/agent cannot change/i);
+      expect(prismaMock.task.update).not.toHaveBeenCalled();
+    });
+
+    it('forbids an AGENT actor from rerouting its own task skill', async () => {
+      prismaMock.task.findUnique.mockResolvedValue({ ...existingTask, autonomyMode: 'SUGGEST', skillId: 's1' } as any);
+      checkPermissionSpy.mockResolvedValue(true);
+      await expect(
+        updateTask('t1', { skillId: null }, 'assignee-1', UserRole.ENGINEER, 'AGENT'),
+      ).rejects.toThrow(/agent cannot change/i);
+    });
+
+    it('lets a HUMAN actor change autonomy freely', async () => {
+      prismaMock.task.findUnique.mockResolvedValue({ ...existingTask, autonomyMode: 'SUGGEST' } as any);
+      checkPermissionSpy.mockResolvedValue(true);
+      await updateTask('t1', { autonomyMode: 'EXECUTE' }, 'creator-1', UserRole.ENGINEER, 'HUMAN');
+      expect(prismaMock.task.update).toHaveBeenCalled();
+    });
+  });
+
   describe('authorization', () => {
     it('throws ForbiddenError when caller lacks edit_any AND is neither creator nor assignee', async () => {
       prismaMock.task.findUnique.mockResolvedValue(existingTask as any);
@@ -2314,7 +2340,7 @@ describe('bulkUpdateTasks', () => {
 
 describe('previewBulkDeleteCascade', () => {
   it('returns a zero-filled summary when no taskIds are passed', async () => {
-    const result = await previewBulkDeleteCascade([], 'u1', UserRole.ADMIN);
+    const result = await previewBulkDeleteCascade([], 'u1', UserRole.ADMIN, 'org1');
 
     expect(result).toEqual({
       taskCount: 0,
@@ -2345,7 +2371,7 @@ describe('previewBulkDeleteCascade', () => {
       .mockResolvedValueOnce(1); // to
     prismaMock.taskStatusHistory.count.mockResolvedValue(20);
 
-    const result = await previewBulkDeleteCascade(['t1', 't2'], 'u-super', UserRole.SUPER_ADMIN);
+    const result = await previewBulkDeleteCascade(['t1', 't2'], 'u-super', UserRole.SUPER_ADMIN, 'org1');
 
     expect(result).toEqual({
       taskCount: 2,
@@ -2404,6 +2430,7 @@ describe('previewBulkDeleteCascade', () => {
       ['t-own-1', 't-own-2', 't-foreign-1', 't-foreign-2'],
       'u-pm',
       UserRole.PRODUCT_MANAGER,
+      'org1',
     );
 
     // taskCount only counts the in-membership tasks (2, not 4).
@@ -2433,7 +2460,7 @@ describe('previewBulkDeleteCascade', () => {
       { projectId: 'proj-1' },
     ] as any);
 
-    const result = await previewBulkDeleteCascade(['t-foreign-1'], 'u-pm', UserRole.PRODUCT_MANAGER);
+    const result = await previewBulkDeleteCascade(['t-foreign-1'], 'u-pm', UserRole.PRODUCT_MANAGER, 'org1');
 
     expect(result).toEqual({
       taskCount: 0,

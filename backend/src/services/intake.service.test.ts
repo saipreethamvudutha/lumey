@@ -50,7 +50,7 @@ describe('ingestIntakeItem', () => {
     expect(result).toEqual({ taskId: 'existing1', duplicate: true });
     expect(createTaskSpy).not.toHaveBeenCalled();
     expect(prismaMock.task.findFirst).toHaveBeenCalledWith({
-      where: { projectId: 'p1', labels: { has: 'intake:email:msg-42' } },
+      where: { projectId: 'p1', labels: { has: 'intake:email:22ca0cc9586a0c8e0644939617f12c52' } },
       select: { id: true },
     });
   });

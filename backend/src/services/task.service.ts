@@ -547,6 +547,12 @@ export async function createTask(
     ? TaskStatus.BACKLOG
     : (data.status as TaskStatus | undefined) || TaskStatus.BACKLOG;
   const effectiveClientVisible = isClientActor ? true : !!data.clientVisible;
+  // Governance fields a client must not choose: autonomy (how much an agent may
+  // do unattended) and priority are internal decisions — force the safe default
+  // for a CLIENT actor so a client-submitted request can't pre-set EXECUTE or a
+  // P0. clientRequested provenance is preserved separately.
+  const effectiveAutonomyMode = isClientActor ? 'EXECUTE_WITH_APPROVAL' : (data.autonomyMode || 'EXECUTE_WITH_APPROVAL');
+  const effectivePriority = isClientActor ? 'P2' : (data.priority || 'P2');
   const effectiveAssigneeId = isClientActor ? null : (data.assigneeId || null);
   // Dual ownership: clients don't set a driver (an internal accountability role).
   const effectiveDriverId = isClientActor ? null : (data.driverId || null);
@@ -618,10 +624,10 @@ export async function createTask(
         description: data.description || null,
         taskType: effectiveTaskType,
         status: effectiveStatus,
-        priority: data.priority || 'P2',
+        priority: effectivePriority,
         // Per-task agent trust level (runtime-enforced). Falls back to the safe
         // default so older/client callers that never send it still get a value.
-        autonomyMode: data.autonomyMode || 'EXECUTE_WITH_APPROVAL',
+        autonomyMode: effectiveAutonomyMode,
         storyPoints: isClientActor ? null : (data.storyPoints || null),
         sprintId: effectiveSprintId,
         epicId: effectiveEpicId,
@@ -673,7 +679,7 @@ export async function createTask(
   // autonomy history starts from creation, not the first later change.
   await recordAutonomyGrant({
     taskId: task.id,
-    toMode: (data.autonomyMode || 'EXECUTE_WITH_APPROVAL') as any,
+    toMode: effectiveAutonomyMode as any,
     fromMode: null,
     changedById: creatorId,
   }).catch(() => undefined);
@@ -746,6 +752,20 @@ export async function updateTask(
     });
     if (!membership) {
       throw new ForbiddenError('Not a member of this project');
+    }
+  }
+
+  // Trust boundary: an AGENT actor may not raise or reroute its OWN task's
+  // autonomy or skill — that would let an agent grant itself more freedom than
+  // a human gave it, defeating the whole point of the autonomy gate (mirrors
+  // enforceAgentDoneGate for status). Changing to the SAME value is a harmless
+  // no-op and allowed.
+  if (userType === 'AGENT') {
+    if (data.autonomyMode !== undefined && data.autonomyMode !== existing.autonomyMode) {
+      throw new ForbiddenError('An agent cannot change a task\'s autonomy mode — a human must set it.');
+    }
+    if (data.skillId !== undefined && data.skillId !== existing.skillId) {
+      throw new ForbiddenError('An agent cannot change a task\'s skill routing — a human must set it.');
     }
   }
 
@@ -1614,6 +1634,14 @@ export async function bulkUpdateTasks(
     try {
       await prisma.$transaction(async (tx) => {
         await tx.task.update({ where: { id }, data: updateData });
+        // Audit parity with updateTask/moveTask: a bulk status move must also
+        // write a TaskStatusHistory row, or the digest's tasksCompleted count,
+        // kanban aging, and the Done-gate trail silently miss bulk moves.
+        if ('status' in updateData && updateData.status !== task.status) {
+          await tx.taskStatusHistory.create({
+            data: { taskId: id, fromStatus: task.status, toStatus: updateData.status as TaskStatus, changedBy: userId },
+          });
+        }
         await logActivity({
           userId,
           projectId: task.projectId,
@@ -1708,21 +1736,24 @@ export async function previewBulkDeleteCascade(
   taskIds: string[],
   userId: string,
   userRole: UserRole,
+  organizationId: string,
 ) {
   if (taskIds.length === 0) {
     return { taskCount: 0, comments: 0, timeEntries: 0, loggedHours: 0, externalLinks: 0, taskLinks: 0, statusHistory: 0 };
   }
 
   // ── Filter taskIds to caller-authorized ones ────────────────────
+  // Tenancy first: only ever consider tasks in the caller's own org, so even a
+  // `project.view_all` admin can't probe another tenant's cascade counts.
   const tasks = await prisma.task.findMany({
-    where: { id: { in: taskIds } },
+    where: { id: { in: taskIds }, project: { organizationId } },
     select: { id: true, projectId: true },
   });
 
   const canViewAll = await checkPermission(userRole, 'project.view_all');
   let allowedTaskIds: string[];
   if (canViewAll) {
-    allowedTaskIds = tasks.map((t) => t.id);
+    allowedTaskIds = tasks.map((t) => t.id); // already org-filtered above
   } else {
     const projectIds = Array.from(new Set(tasks.map((t) => t.projectId)));
     const memberRows = await prisma.projectMember.findMany({
