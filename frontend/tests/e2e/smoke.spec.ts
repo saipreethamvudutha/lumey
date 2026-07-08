@@ -14,13 +14,13 @@ test.describe('Smoke — Login', () => {
     const errors = setupConsoleErrorTracking(page);
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
-    await expect(page.getByPlaceholder('you@exargen.in')).toBeVisible();
+    await expect(page.getByPlaceholder('you@lumey.in')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test('login submit drives user into the right dashboard', async ({ page }) => {
     await page.goto('/login');
-    await page.getByPlaceholder('you@exargen.in').fill('admin@exargen.in');
+    await page.getByPlaceholder('you@lumey.in').fill('admin@exargen.in');
     await page.getByPlaceholder('Enter your password').fill('Admin@1234');
     await page.getByRole('button', { name: /sign in/i }).click();
     // SUPER_ADMIN lands on the admin /dashboard
