@@ -1,11 +1,28 @@
-# Lumey, Explained
+<div align="center">
+
+# ✦ Lumey, Explained ✦
+
+### *The enterprise platform where AI agents and humans deliver software together*
+
+**Lumey by Exargen**
+
+`sovereign-first` · `human-in-the-loop` · `runtime-enforced trust` · `self-hostable`
+
+![runtime](https://img.shields.io/badge/agent%20runtime-in--house-6366f1?style=flat-square)
+![models](https://img.shields.io/badge/models-local%20%C2%B7%20self--hosted%20%C2%B7%20frontier-10b981?style=flat-square)
+![data](https://img.shields.io/badge/data%20model-55%20tables-38bdf8?style=flat-square)
+![tests](https://img.shields.io/badge/backend%20tests-~1%2C534%20green-22c55e?style=flat-square)
+![stack](https://img.shields.io/badge/stack-TS%20%C2%B7%20Express%20%C2%B7%20Prisma%20%C2%B7%20React-f59e0b?style=flat-square)
+
+</div>
 
 > A complete, plain-English-yet-technical tour of what we built: how it works, why
 > it's shaped the way it is, and where every piece lives. Read top to bottom for the
-> full picture, or jump to a section.
+> full picture, or jump to a section. **Every diagram below renders live on GitHub.**
 
 **Version of record:** this document describes the platform as of the trust-program
-completion (autonomy → intake, plus live streaming). Backend test suite: ~1,534 green.
+completion (autonomy → intake, plus live streaming) and the post-ship security
+audit. Backend test suite: ~1,534 green.
 
 ---
 
@@ -78,45 +95,46 @@ Lumey is a TypeScript monorepo with four workspaces. At runtime there are two
 long-lived processes (an API server and, inside it, a background worker pool) plus a
 Postgres database and whatever model endpoints you point it at.
 
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│  BROWSER (React SPA)                                                        │
-│  Kanban · Dashboard/Chief-of-staff · Attention lane · Fleet · Gateway ·    │
-│  Crew · Observability · Governance · Run drawer (live transcript)          │
-└───────────────┬───────────────────────────────▲────────────────────────────┘
-                │ REST (/api/v1/*)               │ SSE (live run stream)
-                ▼                                 │
-┌──────────────────────────────────────────────────────────────────────────┐
-│  EXPRESS API SERVER  (backend/src/index.ts)                                │
-│                                                                            │
-│  Middleware: auth (JWT) · org context · RBAC · rate-limit · validation     │
-│  36 route groups → handlers → services (the business logic)                │
-│                                                                            │
-│  KERNEL: capability modules mounted by per-org entitlement                 │
-│    · comments  · notifications  · agent-runtime  (the big one)             │
-│                                                                            │
-│  EVENT BUS (in-process): run.created / run.transitioned / run.step /       │
-│    run.assistant.delta …  → drives SSE + observability                     │
-│                                                                            │
-│  ┌────────────────────────────────────────────────────────────────────┐   │
-│  │  AGENT RUNTIME  (the in-house agent engine)                         │   │
-│  │                                                                    │   │
-│  │  Durable queue ──► Worker pool ──► Runtime adapter (native)        │   │
-│  │       (claim/lease)      (heartbeat)      │                        │   │
-│  │                                           ▼                        │   │
-│  │   LoopController ── ContextEngine ── ModelClient ── ToolRunner     │   │
-│  │        │                                                │          │   │
-│  │        └── HITL gates (clarify / approve / pause)       └─ Sandbox │   │
-│  │        └── Autonomy gate · Skill · Grader · Handoff     (worktree) │   │
-│  └────────────────────────────────────────────────────────────────────┘   │
-└──────────┬─────────────────────────┬──────────────────────┬───────────────┘
-           ▼                         ▼                      ▼
-    ┌────────────┐          ┌─────────────────┐     ┌────────────────────┐
-    │ PostgreSQL │          │ Model endpoints │     │ Git repos (GitHub) │
-    │ (Prisma)   │          │ local/self/     │     │ clone + worktrees  │
-    │  55 models │          │ frontier via    │     │ per run            │
-    └────────────┘          │ AI Gateway      │     └────────────────────┘
-                            └─────────────────┘
+```mermaid
+flowchart TB
+    subgraph BROWSER["🖥️  Browser — React SPA"]
+        UI["Kanban · Dashboard / Chief-of-staff · Attention lane<br/>Fleet · Gateway · Crew · Observability · Governance<br/>Run drawer (live transcript)"]
+    end
+
+    subgraph API["⚙️  Express API Server &nbsp;·&nbsp; backend/src/index.ts"]
+        MW["Middleware: auth (JWT) · org context · RBAC · rate-limit · validation"]
+        RT["36 route groups → handlers → services (business logic)"]
+        KERNEL["Kernel: capability modules by per-org entitlement<br/>comments · notifications · <b>agent-runtime</b>"]
+        BUS(["Event bus (in-process)<br/>run.created / run.transitioned / run.step / run.assistant.delta"])
+
+        subgraph RUNTIME["🤖  Agent Runtime — the in-house engine"]
+            direction TB
+            Q["Durable queue<br/>(claim / lease)"] --> W["Worker pool<br/>(heartbeat)"] --> AD["Native adapter"]
+            AD --> LOOP["LoopController"]
+            LOOP --- CE["ContextEngine"]
+            LOOP --- MC["ModelClient"]
+            LOOP --- TR["ToolRunner"]
+            LOOP -->|"HITL · autonomy · skill · grader · handoff"| GATES{{"Gates & seams"}}
+            TR --- SB["Sandbox<br/>(git worktree)"]
+        end
+    end
+
+    DB[("PostgreSQL<br/>Prisma · 55 models")]
+    MODELS["Model endpoints<br/>local / self-hosted / frontier<br/>via AI Gateway"]
+    GIT["Git repos (GitHub)<br/>clone + per-run worktrees"]
+
+    UI -- "REST /api/v1/*" --> MW
+    BUS -- "SSE live stream" --> UI
+    MW --> RT --> KERNEL --> RUNTIME
+    RUNTIME --> BUS
+    API --> DB
+    MC --> MODELS
+    SB --> GIT
+
+    classDef store fill:#1e293b,stroke:#38bdf8,color:#e2e8f0;
+    classDef ext fill:#312e2b,stroke:#f59e0b,color:#fde68a;
+    class DB store;
+    class MODELS,GIT ext;
 ```
 
 **Two mental layers to hold:**
@@ -204,6 +222,30 @@ Fifty-five Prisma models. You don't need all of them, but a dozen tell the story
   per-org encrypted provider connections, routing rules, and a flight recorder of
   every model request.
 
+**How the core entities relate** (the runtime tables all hang off `AgentRun`):
+
+```mermaid
+erDiagram
+    Organization ||--o{ User : "has"
+    Organization ||--o{ Project : "owns"
+    Project ||--o{ Task : "contains"
+    User ||--o{ Task : "assigned / drives"
+    Task ||--o{ AgentRun : "executed by"
+    Task ||--o{ AutonomyGrant : "audit trail"
+    Task }o--o| AgentSkill : "routed to"
+    AgentSkill }o--|| Organization : "scoped to"
+
+    AgentRun ||--o{ RunStep : "trace"
+    AgentRun ||--o| RunTranscript : "raw conversation"
+    AgentRun ||--o| RunHandoff : "reviewer brief"
+    AgentRun ||--o{ RunClarificationRequest : "HITL question"
+    AgentRun ||--o{ RunApprovalRequest : "HITL approval"
+    AgentRun ||--o{ RunCommit : "committed"
+    AgentRun ||--o| RunPullRequest : "opened"
+    AgentRun ||--o| RunReceipt : "signed record"
+    User ||--o| AgentPolicy : "governed by"
+```
+
 > **A note on the schema's shape:** the agent-runtime tables are all *additive* and
 > hang off `AgentRun`. You could delete the entire agent-runtime module and the
 > platform (projects/tasks/boards) would still run. That's the seam doing its job.
@@ -215,56 +257,70 @@ Fifty-five Prisma models. You don't need all of them, but a dozen tell the story
 This is the single most important flow to understand. Everything else is support
 for it. Here's what happens from "start an agent on this task" to "here's a PR."
 
+```mermaid
+flowchart TD
+    START(["👤 Human clicks 'Run with agent'<br/>(or a schedule / webhook triggers it)"]) --> SR
+
+    SR["<b>startRun</b><br/>create AgentRun in QUEUED · snapshot the task's<br/>autonomy mode onto the run · publish run.created"] --> QUEUE
+
+    QUEUE[["<b>Durable queue</b> (Postgres)<br/>not tied to the HTTP request —<br/>a crash loses nothing, a restart picks it up"]] --> WORKER
+
+    WORKER["<b>Worker pool</b><br/>atomically CLAIM under a lease (FOR UPDATE SKIP LOCKED)<br/>heartbeat while running · per-org concurrency caps"] --> BUILD
+
+    BUILD["<b>Native adapter builds the run's world</b><br/>• resolve agent POLICY (tools · budgets · model)<br/>• resolve task SKILL (persona · tool subset · model)<br/>• compute AUTONOMY GATE (which tools are allowed)<br/>• pick MODEL via AI gateway (local → self → frontier)<br/>• create git WORKTREE sandbox (clone · per-run branch)<br/>• assemble SYSTEM PROMPT + memory of past runs"] --> LOOP
+
+    DONE["<b>On finish</b><br/>grade vs acceptance criteria (revise on fail) ·<br/>synthesize the HANDOFF PACKET · record learnings"]
+
+    subgraph LOOP["🔁 &nbsp;LoopController — one turn at a time"]
+        direction TB
+        L1["1 · ContextEngine assembles a token-budgeted prompt"] --> L2
+        L2["2 · Model completes → assistant text + tool calls<br/>(streamComplete also streams text live to the UI)"] --> L3
+        L3{"3 · tool call?"}
+        L3 -- "needs approval / ask_human" --> PARK[["⏸️ PARK the run<br/>durable checkpoint · wait for a human"]]
+        L3 -- "allowed tool" --> L4["run it in the sandbox<br/>read / write / bash / tests / commit"]
+        L3 -- "final answer" --> DONE
+        L4 --> L5["record step · persist transcript"] --> L1
+        PARK -.->|"human answers → resume"| L1
+    end
+
+    DONE --> REVIEW
+
+    REVIEW{"👤 Human reviews<br/>reads handoff · inspects diff"}
+    REVIEW -- "approve" --> MERGE(["✅ Merge the PR"])
+    REVIEW -- "request changes" --> REENGAGE(["🔄 Run re-engages<br/>revises the same PR"])
+    REENGAGE -.-> QUEUE
+
+    classDef park fill:#3a2e12,stroke:#f59e0b,color:#fde68a;
+    classDef good fill:#12321f,stroke:#10b981,color:#a7f3d0;
+    class PARK park;
+    class MERGE,DONE good;
 ```
-  Human clicks "Run with agent" (or a schedule/webhook triggers it)
-        │
-        ▼
-  startRun ── creates an AgentRun row in QUEUED, snapshots the task's
-              autonomy mode onto the run, publishes run.created
-        │
-        ▼
-  DURABLE QUEUE  ── the run sits in Postgres, not tied to the HTTP request.
-                    A crash here loses nothing; a restart picks it back up.
-        │
-        ▼
-  WORKER POOL ── a background worker atomically CLAIMS the run under a lease
-                 (FOR UPDATE SKIP LOCKED, so N workers never collide), then
-                 heartbeats the lease while it runs. Per-org concurrency caps
-                 keep one tenant's burst from starving everyone else.
-        │
-        ▼
-  NATIVE ADAPTER.execute(ctx)  ── builds the run's world:
-      · resolve the agent's effective POLICY (tools, budgets, model)
-      · resolve the task's SKILL (persona + tool subset + model)      [new]
-      · compute the AUTONOMY GATE (what tools are even allowed)        [new]
-      · pick the MODEL via the AI gateway (local → self → frontier)
-      · create a git WORKTREE sandbox (clone the repo, branch for this run)
-      · assemble the SYSTEM PROMPT + memory of past runs on this project
-        │
-        ▼
-  LOOP CONTROLLER  ── the agentic loop, one turn at a time:
-      ┌─────────────────────────────────────────────────────────────┐
-      │  1. ContextEngine assembles the prompt (token-budgeted)      │
-      │  2. ModelClient.complete()  → assistant text + tool calls    │
-      │     (or streamComplete() → also streams text live to the UI) │
-      │  3. If the model called a tool:                              │
-      │       · autonomy gate + policy allowlist check it            │
-      │       · if it needs approval → PARK the run, wait for human  │
-      │       · else run it in the sandbox (read/write/bash/tests)   │
-      │  4. If the model asked a human (ask_human) → PARK, wait       │
-      │  5. Record the step + persist the transcript                 │
-      │  6. Repeat until: final answer, budget ceiling, or park      │
-      └─────────────────────────────────────────────────────────────┘
-        │
-        ▼
-  ON FINISH ── grade the result against acceptance criteria (revise if it
-               fails), synthesize the HANDOFF PACKET, transition the run to
-               AWAITING_REVIEW, and record what it learned to project memory.
-        │
-        ▼
-  HUMAN REVIEWS ── the run shows up in the attention lane. The human reads the
-                   handoff, inspects the diff, and either approves (→ merge) or
-                   sends feedback (→ the run re-engages and revises the same PR).
+
+**The run's status is a validated state machine** — the loop and the API can only
+move a run through legal transitions, never resurrect a finished one:
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED
+    QUEUED --> RUNNING
+    QUEUED --> FAILED: setup failed
+    RUNNING --> AWAITING_INPUT: ask_human / approval
+    RUNNING --> PAUSED: human suspend
+    RUNNING --> AWAITING_REVIEW: work done
+    RUNNING --> BLOCKED
+    RUNNING --> SUCCEEDED
+    RUNNING --> FAILED
+    AWAITING_INPUT --> RUNNING: answered (in-process)
+    AWAITING_INPUT --> QUEUED: answered (durable resume)
+    PAUSED --> RUNNING: resume
+    PAUSED --> QUEUED: durable resume
+    AWAITING_REVIEW --> SUCCEEDED: approved
+    AWAITING_REVIEW --> QUEUED: feedback re-engages
+    AWAITING_REVIEW --> CANCELLED: rolled back
+    RUNNING --> CANCELLED: stop
+    SUCCEEDED --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
 ```
 
 **The properties that make this production-grade, not a demo:**
@@ -380,14 +436,47 @@ never retroactively loosens a run already in flight.
 
 Three independent gates stack, and a tool call must clear **all** of them:
 
-```
-   Agent Policy allowlist   ∩   Skill tool subset   ∩   Autonomy gate
-   (operator-configured)        (per-task specialist)   (per-task trust)
+```mermaid
+flowchart LR
+    CALL["🛠️ Model wants to<br/>call a tool"] --> G1
+    G1{"Agent Policy<br/>allowlist?<br/><i>operator-configured</i>"} -- no --> DENY
+    G1 -- yes --> G2{"Skill tool<br/>subset?<br/><i>per-task specialist</i>"}
+    G2 -- no --> DENY
+    G2 -- yes --> G3{"Autonomy<br/>gate?<br/><i>per-task trust</i>"}
+    G3 -- no --> DENY
+    G3 -- "yes" --> G4{"Needs human<br/>approval?"}
+    G4 -- yes --> APPROVE[["⏸️ Park for approval<br/>(with impact preview)"]]
+    G4 -- no --> RUN(["✅ Run in sandbox"])
+    APPROVE -- "human OK" --> RUN
+    DENY(["🚫 Refused — the tool isn't even<br/>advertised to the model"])
+
+    classDef bad fill:#3a1518,stroke:#ef4444,color:#fecaca;
+    classDef good fill:#12321f,stroke:#10b981,color:#a7f3d0;
+    class DENY bad;
+    class RUN good;
 ```
 
-Each can only ever *narrow*. A skill can't widen what the policy allows; autonomy
-can't widen what either allows. When two constraints don't overlap, the result is
-"no tools" — it **fails closed**.
+Each gate can only ever *narrow*. A skill can't widen what the policy allows;
+autonomy can't widen what either allows. When two constraints don't overlap, the
+result is "no tools" — it **fails closed**.
+
+**Human-in-the-loop, survivable across a crash.** When an agent needs a decision,
+the run *parks* into a durable checkpoint — and a completely different process can
+pick it back up:
+
+```mermaid
+sequenceDiagram
+    participant A as Agent loop
+    participant DB as Postgres (transcript + checkpoint)
+    participant H as Human
+    A->>A: model wants to open_pr (gated)
+    A->>DB: persist transcript + create ApprovalRequest (with impact preview)
+    A-->>A: PARK → run status AWAITING_INPUT, worker slot freed
+    Note over A,DB: process could die here — nothing is lost
+    H->>DB: approve / reject (from the attention lane)
+    DB->>A: rehydrate loop from transcript + verdict
+    A->>A: run the tool (approve) or refuse it (reject) and continue
+```
 
 ### The other trust pieces
 
@@ -410,6 +499,27 @@ can't widen what either allows. When two constraints don't overlap, the result i
 
 The trust program shipped as twelve coherent capabilities. Each went schema →
 runtime/service → API → shared types → UI → tests, end to end.
+
+```mermaid
+mindmap
+  root((Lumey trust program))
+    Control the leash
+      Autonomy Mode
+      Reasoning strip + selector
+      Autonomy-grant audit
+    Shape the work
+      Skill crew
+      Dual ownership
+      Context-fed intake
+    Stay in the loop
+      Attention lane
+      Chief-of-staff digest
+      Live streaming
+    Trust but verify
+      Handoff packet
+      Impact preview
+      Run rollback
+```
 
 | # | Capability | One-line what & why |
 |---|---|---|
@@ -463,6 +573,29 @@ transcript, rollback), the **attention lane** (`/agent-inbox`), the **Crew page*
 ## 11. The AI gateway and model routing
 
 Lumey never hard-codes a model. The **AI Gateway** is the sovereign routing layer:
+
+```mermaid
+flowchart TD
+    REQ["A run needs a model"] --> POL{"Route policy match?<br/>task type · priority · project<br/>agent · risk/privacy labels"}
+    POL --> T1{"LOCAL tier<br/>configured & healthy?"}
+    T1 -- yes --> USE1(["🟢 Ollama / vLLM<br/>on your box"])
+    T1 -- "no / down" --> T2{"SELF_HOSTED<br/>configured & healthy?"}
+    T2 -- yes --> USE2(["🟢 Self-hosted endpoint"])
+    T2 -- "no / down" --> BUD{"FRONTIER within<br/>org budget?"}
+    BUD -- yes --> USE3(["🟡 Frontier API<br/>Claude / etc."])
+    BUD -- "over budget" --> FALL(["↩️ fall back to a<br/>sovereign tier"])
+
+    USE1 --> LOG[["📼 Flight recorder<br/>provider · latency · tokens · cost ·<br/>the explainable routing decision"]]
+    USE2 --> LOG
+    USE3 --> LOG
+    FALL --> LOG
+
+    classDef sov fill:#12321f,stroke:#10b981,color:#a7f3d0;
+    classDef fr fill:#3a2e12,stroke:#f59e0b,color:#fde68a;
+    class USE1,USE2 sov;
+    class USE3 fr;
+```
+
 
 - **Three tiers** in priority order: `LOCAL` (Ollama/vLLM on your box) → `SELF_HOSTED`
   → `FRONTIER` (an external API). A deployment picks what it configures; the default
