@@ -59,17 +59,30 @@ export function SkillsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = skills?.find((s) => s.id === selectedId) ?? null;
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  // Surfaced inline so a failed save/delete (e.g. 403 for a non-SUPER_ADMIN,
+  // validation, network) isn't a silent no-op that looks like success.
+  const [error, setError] = useState<string | null>(null);
 
-  const startNew = () => { setSelectedId(null); setDraft(EMPTY_DRAFT); };
-  const startEdit = (s: AgentSkill) => { setSelectedId(s.id); setDraft(toDraft(s)); };
+  const errMsg = (e: unknown): string => {
+    const r = (e as { response?: { data?: { error?: { message?: string } | string } } })?.response?.data?.error;
+    return (typeof r === 'object' ? r?.message : r) || (e instanceof Error ? e.message : 'Something went wrong.');
+  };
+
+  const startNew = () => { setSelectedId(null); setDraft(EMPTY_DRAFT); setError(null); };
+  const startEdit = (s: AgentSkill) => { setSelectedId(s.id); setDraft(toDraft(s)); setError(null); };
 
   const save = async () => {
     if (!draft.name.trim() || !draft.persona.trim()) return;
-    if (selectedId) {
-      await updateSkill.mutateAsync({ id: selectedId, input: toInput(draft) });
-    } else {
-      const created = await createSkill.mutateAsync(toInput(draft));
-      setSelectedId(created.id);
+    setError(null);
+    try {
+      if (selectedId) {
+        await updateSkill.mutateAsync({ id: selectedId, input: toInput(draft) });
+      } else {
+        const created = await createSkill.mutateAsync(toInput(draft));
+        setSelectedId(created.id);
+      }
+    } catch (e) {
+      setError(errMsg(e));
     }
   };
 
@@ -81,8 +94,13 @@ export function SkillsPage() {
       tone: 'danger',
     });
     if (!ok) return;
-    await deleteSkill.mutateAsync(s.id);
-    if (selectedId === s.id) startNew();
+    setError(null);
+    try {
+      await deleteSkill.mutateAsync(s.id);
+      if (selectedId === s.id) startNew();
+    } catch (e) {
+      setError(errMsg(e));
+    }
   };
 
   const saving = createSkill.isPending || updateSkill.isPending;
@@ -182,6 +200,11 @@ export function SkillsPage() {
               <Power size={13} /> Enabled (a disabled skill pauses without unrouting its tasks)
             </label>
 
+            {error && (
+              <p className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11.5px] text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400">
+                {error}
+              </p>
+            )}
             <div className="flex items-center gap-2 pt-1">
               <Button onClick={save} disabled={saving || !draft.name.trim() || !draft.persona.trim()}>
                 {saving ? 'Saving…' : selectedId ? 'Save changes' : 'Create skill'}

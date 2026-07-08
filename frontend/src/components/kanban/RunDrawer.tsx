@@ -27,6 +27,7 @@ const STATUS_TONE: Record<string, { label: string; cls: string }> = {
   PAUSED: { label: 'Paused', cls: 'text-amber-600 dark:text-amber-400' },
   AWAITING_INPUT: { label: 'Waiting on you', cls: 'text-amber-600 dark:text-amber-400' },
   AWAITING_REVIEW: { label: 'Awaiting review', cls: 'text-amber-600 dark:text-amber-400' },
+  BLOCKED: { label: 'Blocked', cls: 'text-rose-600 dark:text-rose-400' },
   SUCCEEDED: { label: 'Succeeded', cls: 'text-emerald-600 dark:text-emerald-400' },
   FAILED: { label: 'Failed', cls: 'text-rose-600 dark:text-rose-400' },
   CANCELLED: { label: 'Cancelled', cls: 'text-content-muted' },
@@ -272,8 +273,11 @@ function DrawerBody({ target, onClose }: { target: RunDrawerTarget; onClose: () 
         )}
       </div>
 
-      {/* Footer controls — pause / resume / stop for non-terminal runs. */}
-      {(live || run?.status === 'QUEUED' || run?.status === 'PAUSED') && (
+      {/* Footer controls — pause / resume / stop for non-terminal runs. Stop is
+          offered for every non-terminal state (the lifecycle allows → CANCELLED
+          from all of them), so a run parked on input or blocked can be killed
+          from the drawer; Pause stays gated to a live RUNNING run. */}
+      {run && !terminal && (
         <div className="border-t border-line px-4 py-2.5">
         {actionError && (
           <p className="mb-2 text-[11px] text-rose-600 dark:text-rose-400">

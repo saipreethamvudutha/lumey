@@ -126,6 +126,8 @@ export function useUpdateTask() {
       qc.invalidateQueries({ queryKey: ['tasks-infinite'] });
       qc.invalidateQueries({ queryKey: ['task-counts'] });
       qc.invalidateQueries({ queryKey: ['task'] });
+      // An autonomy change records a grant — keep the open history disclosure fresh.
+      qc.invalidateQueries({ queryKey: ['autonomy-grants'] });
     },
   });
 }

@@ -218,7 +218,7 @@ export function HomeDashboardPage() {
                   <div className="flex items-start justify-between gap-2">
                     <p className="line-clamp-2 text-[11.5px] font-medium leading-snug text-content">{item.prompt}</p>
                     <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent">
-                      {item.kind === 'approval' ? (item.action ?? 'Approval') : 'Question'}
+                      {item.kind === 'review' ? 'Review' : item.kind === 'approval' ? (item.action ?? 'Approval') : 'Question'}
                     </span>
                   </div>
                   <p className="mt-0.5 text-[10px] text-content-muted">{item.projectName} · {formatRelative(item.waitingSince)}</p>
