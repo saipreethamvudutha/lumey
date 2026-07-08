@@ -16,7 +16,7 @@ beforeEach(() => {
   prismaMock.agentRun.count.mockResolvedValue(0 as never);
   prismaMock.taskStatusHistory.count.mockResolvedValue(0 as never);
   prismaMock.agentRun.aggregate.mockResolvedValue({ _sum: { totalTokens: 0 } } as never);
-  prismaMock.agentRun.groupBy.mockResolvedValue([] as never);
+  vi.mocked(prismaMock.agentRun.groupBy).mockResolvedValue([] as never);
   prismaMock.runClarificationRequest.count.mockResolvedValue(0 as never);
   prismaMock.runApprovalRequest.count.mockResolvedValue(0 as never);
 });
@@ -31,7 +31,7 @@ describe('buildDigest', () => {
       .mockResolvedValueOnce(2 as never); // awaiting review
     prismaMock.taskStatusHistory.count.mockResolvedValue(4 as never);
     prismaMock.agentRun.aggregate.mockResolvedValue({ _sum: { totalTokens: 123_456 } } as never);
-    prismaMock.agentRun.groupBy.mockResolvedValue([{ agentId: 'a1' }, { agentId: 'a2' }] as never);
+    vi.mocked(prismaMock.agentRun.groupBy).mockResolvedValue([{ agentId: 'a1' }, { agentId: 'a2' }] as never);
     prismaMock.runClarificationRequest.count.mockResolvedValue(1 as never);
     prismaMock.runApprovalRequest.count.mockResolvedValue(1 as never);
 

@@ -47,6 +47,7 @@ import openapiRoutes from './routes/openapi.routes';
 import organizationRoutes from './routes/organization.routes';
 import agentSkillRoutes from './routes/agentSkill.routes';
 import digestRoutes from './routes/digest.routes';
+import intakeRoutes from './routes/intake.routes';
 import scimRoutes from './routes/scim.routes';
 import metricsRoutes from './routes/metrics.routes';
 import observabilityRoutes from './routes/observability.routes';
@@ -227,6 +228,8 @@ app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/organization', organizationRoutes);
 app.use('/api/v1/agent-skills', agentSkillRoutes);
 app.use('/api/v1/digest', digestRoutes);
+// Public machine intake — token-gated inside the router (no user session).
+app.use('/api/v1/intake', intakeRoutes);
 app.use('/api/v1/observability', observabilityRoutes);
 // SCIM 2.0 provisioning (PR2). IdPs send Content-Type application/scim+json,
 // which the global JSON parser ignores — parse both types here. Bearer-token
