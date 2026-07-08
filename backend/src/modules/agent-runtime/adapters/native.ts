@@ -28,7 +28,7 @@ import { PauseController } from '../runtime/loop/pauseController';
 import { ClarificationController } from '../runtime/loop/clarificationController';
 import { Rendezvous } from '../runtime/loop/rendezvous';
 import { askHumanTool } from '../runtime/tools/askHuman';
-import { autonomyGate, describeAutonomy, type AutonomyGate } from '../runtime/autonomy';
+import { autonomyGate, autonomyDenyPatterns, describeAutonomy, type AutonomyGate } from '../runtime/autonomy';
 import { runBranch, wipRefForRun } from '../runRefs';
 import { createClarification, cancelOpenClarificationsForRun } from '../../../services/runClarification.service';
 import { createApproval, cancelOpenApprovalsForRun } from '../../../services/runApproval.service';
@@ -36,6 +36,7 @@ import { ContextEngine } from '../runtime/context/contextEngine';
 import { buildSystemPrompt } from '../runtime/context/systemPrompt';
 import { ToolRunner } from '../runtime/tools/toolRunner';
 import { defaultTools } from '../runtime/tools/builtins';
+import { DEFAULT_ALLOWED_BINARIES } from '../runtime/tools/guardrails';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from '../runtime/tools/finalize';
 import { createDelegateTool } from '../runtime/tools/delegate';
 import { referenceGitProvider } from '../runtime/git/referenceProvider';
@@ -243,10 +244,17 @@ async function defaultRunTools(
   const allowedTools = policy.allowedTools;
   const branch = runBranch(ctx.runId);
   const { provider, base } = await resolveGitProviderAndBase(ctx, sandbox);
+  // Autonomy-derived command guardrails: block `git commit`/`push` in bash +
+  // run_tests for modes that forbid them, so a mode can't be side-stepped by
+  // shelling out to git instead of calling the (gated) named finalize tools.
+  const bashPolicy = {
+    allowedBinaries: DEFAULT_ALLOWED_BINARIES,
+    extraDenyPatterns: autonomyDenyPatterns(ctx.autonomyMode),
+  };
   const tools = [
-    ...defaultTools(),
+    ...defaultTools({ bashPolicy }),
     askHumanTool, // HITL: the lead may ask a human and park (loop-intercepted)
-    createRunTestsTool({ command: process.env.LUMEY_TEST_CMD }),
+    createRunTestsTool({ command: process.env.LUMEY_TEST_CMD, policy: bashPolicy }),
     createGitCommitTool({
       branch,
       // SDLC graph: record the commit on the run as it lands.
@@ -274,7 +282,15 @@ async function defaultRunTools(
     }),
     createDelegateTool({
       model,
-      makeSubTools: () => new ToolRunner(defaultTools()),
+      // A worker inherits the SAME least-privilege filters as the lead: the
+      // effective allowlist (policy ∩ skill) and the autonomy gate. Without
+      // this a "researcher" skill scoped to read-only could delegate and have
+      // its worker write files / run bash — a skill widening access it can't
+      // widen directly. (Workers still get no delegate/finalize tools; that's
+      // enforced by defaultTools() not including them.)
+      makeSubTools: () => new ToolRunner(
+        defaultTools({ bashPolicy }).filter((t) => (allowedTools ? allowedTools.includes(t.name) : true) && gate.toolAllowed(t.name)),
+      ),
       // Governance: sub-agent budgets come from the agent's policy so an
       // operator can raise them from the UI instead of workers stopping at
       // the hardcoded defaults mid-task.
@@ -570,6 +586,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
       approvalGates.set(ctx.runId, approvalGate);
       let sandbox: Sandbox | undefined;
       let deltas: ReturnType<typeof deltaPublisher> | null = null;
+      let outcomeStatus: RunStatus | undefined;
       try {
         const projectId = await projectIdForTask(ctx.taskId);
         // Governance: the agent's effective policy gates its toolset + budget,
@@ -727,6 +744,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           resume,
         });
         const outcome = await loop.run();
+        outcomeStatus = outcome.status;
         // Persist what this run learned (with its embedding) so future runs recall it.
         if (projectId && outcome.summary) {
           const embedding = await embedText(outcome.summary);
@@ -748,7 +766,12 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // The run has finished (this block runs only when the loop returns, not
         // while parked) — drop its uncommitted-state snapshot before tearing down.
         if (sandbox) {
-          await sandbox.clearSnapshot?.().catch(() => undefined);
+          // Keep the WIP snapshot for a run that PARKED for a human and can be
+          // re-engaged (AWAITING_REVIEW via PR feedback, AWAITING_INPUT via an
+          // answer) — clearing it would lose the uncommitted work a resumed run
+          // restores. Only a run that truly finished drops its snapshot.
+          const reEngageable = outcomeStatus === RunStatus.AWAITING_REVIEW || outcomeStatus === RunStatus.AWAITING_INPUT;
+          if (!reEngageable) await sandbox.clearSnapshot?.().catch(() => undefined);
           await sandbox.dispose();
         }
       }

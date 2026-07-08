@@ -86,6 +86,17 @@ export async function rollbackRun(runId: string, opts: { git?: GitExec } = {}): 
     throw new ConflictError(`Run is ${run.status} — cancel it before rolling back its work.`);
   }
 
+  // Transition FIRST (compare-and-swap), THEN delete refs. If a PR-feedback
+  // re-engage moved this AWAITING_REVIEW run to QUEUED between our read and now,
+  // the CAS in transitionRun throws — and we abort BEFORE destroying the branch,
+  // so we never orphan a now-resumable run's committed work. A terminal run has
+  // nothing to transition and skips straight to the deletes.
+  let cancelled = false;
+  if (run.status === RunStatus.AWAITING_REVIEW) {
+    await transitionRun(runId, RunStatus.CANCELLED, { summary: 'Work rolled back by a human.' });
+    cancelled = true;
+  }
+
   let branchDeleted = false;
   let wipCleared = false;
   const repoPath = await resolveRepoPath(run.taskId);
@@ -96,14 +107,6 @@ export async function rollbackRun(runId: string, opts: { git?: GitExec } = {}): 
     branchDeleted = branch.exitCode === 0;
     const wip = await git(['update-ref', '-d', wipRefForRun(runId)], repoPath);
     wipCleared = wip.exitCode === 0;
-  }
-
-  // "Reject the work entirely": a run parked at review moves to CANCELLED so
-  // the board stops advertising work that no longer exists.
-  let cancelled = false;
-  if (run.status === RunStatus.AWAITING_REVIEW) {
-    await transitionRun(runId, RunStatus.CANCELLED, { summary: 'Work rolled back by a human.' });
-    cancelled = true;
   }
 
   const remoteNote = run.pullRequests.length

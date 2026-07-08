@@ -1,5 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { autonomyGate, describeAutonomy, READ_ONLY_TOOLS, FINALIZE_TOOLS } from './autonomy';
+import { autonomyGate, autonomyDenyPatterns, describeAutonomy, READ_ONLY_TOOLS, FINALIZE_TOOLS } from './autonomy';
+
+const matchesAny = (patterns: RegExp[], cmd: string) => patterns.some((re) => re.test(cmd));
+
+describe('autonomyDenyPatterns', () => {
+  it('DRAFT blocks git commit AND push (no shelling around the finalize gate)', () => {
+    const p = autonomyDenyPatterns('DRAFT');
+    expect(matchesAny(p, 'git add -A && git commit -m x')).toBe(true);
+    expect(matchesAny(p, 'git push origin HEAD:main')).toBe(true);
+    expect(matchesAny(p, 'git status')).toBe(false); // read-only git is fine
+  });
+
+  it('EXECUTE_WITH_APPROVAL blocks a raw push (must go through open_pr) but allows commit', () => {
+    const p = autonomyDenyPatterns('EXECUTE_WITH_APPROVAL');
+    expect(matchesAny(p, 'git push origin x')).toBe(true);
+    expect(matchesAny(p, 'git commit -m x')).toBe(false);
+  });
+
+  it('EXECUTE adds no extra denials (full autonomy)', () => {
+    expect(autonomyDenyPatterns('EXECUTE')).toEqual([]);
+  });
+});
 
 const BASE_APPROVAL: ReadonlySet<string> = new Set(['open_pr']);
 

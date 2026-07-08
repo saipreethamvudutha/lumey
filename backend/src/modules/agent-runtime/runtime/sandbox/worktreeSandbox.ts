@@ -97,10 +97,15 @@ export class WorktreeSandbox implements Sandbox {
     const dir = await fs.mkdtemp(path.join(base, 'run-'));
 
     const wipExists = opts.wipRef ? await refExists(opts.repoPath, opts.wipRef) : false;
-    // Resuming with committed work → check out the run branch tip; else the base.
+    // Resume from the run's COMMIT branch whenever it exists — independent of the
+    // WIP ref. The two are separate concerns: the branch carries committed work
+    // (must always be continued so a re-engaged run doesn't reset onto the base
+    // branch and clobber its own commits), the WIP ref is just an uncommitted
+    // overlay restored on top. A fresh run has neither and starts from `ref`.
     let checkoutRef = opts.ref ?? 'HEAD';
-    if (wipExists && opts.resumeBranch && (await refExists(opts.repoPath, opts.resumeBranch))) {
-      checkoutRef = opts.resumeBranch;
+    const resumeBranchExists = opts.resumeBranch ? await refExists(opts.repoPath, opts.resumeBranch) : false;
+    if (resumeBranchExists) {
+      checkoutRef = opts.resumeBranch!;
     }
 
     const res = await runGit(opts.repoPath, ['worktree', 'add', '--detach', dir, checkoutRef]);

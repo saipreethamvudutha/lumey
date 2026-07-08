@@ -53,6 +53,27 @@ export function autonomyGate(mode: AutonomyMode, baseApprovalTools: ReadonlySet<
   }
 }
 
+/**
+ * Command-guardrail deny patterns implied by the mode. The tool GATE blocks the
+ * NAMED finalize tools (git_commit/open_pr), but `bash` and `run_tests` can run
+ * `git` directly — so DRAFT/SUGGEST must also block `git commit` (a branch write
+ * the mode forbids) and `git push` (an outward action), and EXECUTE_WITH_APPROVAL
+ * must block a raw `git push` that would side-step the open_pr approval gate.
+ * Layered on top of the built-in denylist for the bash + run_tests guardrails.
+ */
+export function autonomyDenyPatterns(mode: AutonomyMode): RegExp[] {
+  switch (mode) {
+    case 'SUGGEST': // bash is unreachable in SUGGEST anyway — defence-in-depth
+    case 'DRAFT':
+      return [/\bgit\s+(commit|push|tag)\b/i]; // no branch write, nothing outward
+    case 'EXECUTE_WITH_APPROVAL':
+      return [/\bgit\s+push\b/i]; // committing locally is fine; a push needs the gate
+    case 'EXECUTE':
+    default:
+      return [];
+  }
+}
+
 /** A one-line, human-readable description of what a mode permits (for the trace/UI). */
 export function describeAutonomy(mode: AutonomyMode): string {
   switch (mode) {
