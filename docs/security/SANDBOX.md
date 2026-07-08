@@ -1,0 +1,115 @@
+# Sandbox isolation & threat model
+
+Every action an agent takes — reading files, running `bash`, running tests,
+committing — goes through a **Sandbox**. The Sandbox is where the blast radius of
+untrusted model output is contained. Lumey ships two isolation modes behind one
+interface; **which one you need is a trust decision**, and this document states
+exactly what each protects against so that decision is honest.
+
+> TL;DR: the default `WorktreeSandbox` is the right boundary for **trusted**
+> execution (a repo + model your deployment vets). For **untrusted** execution,
+> set `LUMEY_SANDBOX_MODE=container` to run every command in a locked-down,
+> throwaway container. Container mode is **fail-closed**: if the container
+> runtime isn't available, the run refuses to start rather than silently
+> downgrading.
+
+---
+
+## What both modes always guarantee
+
+Regardless of mode, the Sandbox contract enforces:
+
+| Guarantee | How |
+|---|---|
+| **Path containment** | Every file path resolves *inside* the workspace root, or the call throws. A tool cannot read `/etc/passwd` or write outside the workspace. |
+| **No implicit shell** | Commands run with an explicit argv (`spawn`, `shell: false`). No shell metacharacter injection through the command layer. |
+| **Bounded exec** | Every process has a timeout, an output-size cap, and is killed as a whole process *group* (a backgrounded grandchild can't survive or hang the run). |
+| **Minimal env** | Sandbox commands get only `PATH`/`HOME`/locale essentials plus explicitly-injected setup secrets — never the backend's `process.env` (so `printenv` can't read the JWT secret, DB URL, or GitHub token). |
+| **`bash` guardrail** | The `bash` tool screens the leading binary against an allowlist and denies known-dangerous patterns (and, under `DRAFT`/`SUGGEST` autonomy, blocks `git commit`/`git push`). |
+
+Autonomy modes and the policy/skill tool gates sit **above** the Sandbox: a
+`SUGGEST` run can't call a write tool at all, so it never reaches exec with a
+mutating command. The Sandbox is the *last* line, not the only one.
+
+---
+
+## Mode 1 — `WorktreeSandbox` (default): trusted execution
+
+Each run gets its own **git worktree** (or a temp dir) — a cheap, isolated
+checkout that shares the object store. Commands run as ordinary **host
+processes** with the guarantees above.
+
+**Threats it stops:** path traversal, secret exfiltration via env, runaway/OOM
+of a single command (timeout + output cap), zombie background processes.
+
+**Threats it does NOT stop** (by design — this mode assumes trust):
+- **Network egress** — a command can reach the internet / your intranet.
+- **Host resource exhaustion** beyond a single command's timeout — no global
+  memory/CPU/pid cap on what the command spawns within the timeout window.
+- **Kernel capabilities** — the process runs with the backend user's ambient
+  privileges; there's no capability drop or user-namespace remap.
+
+Use this when **you vet the repo and the model** — internal repos, self-hosted
+models, local development. It is the right, low-overhead boundary there.
+
+---
+
+## Mode 2 — `ContainerSandbox`: untrusted execution (opt-in)
+
+Set `LUMEY_SANDBOX_MODE=container` (and `LUMEY_SANDBOX_IMAGE`). The workspace
+still lives on the host (so git and the durable WIP-snapshot machinery are
+unchanged and simple), but **every agent command runs inside a throwaway
+container** via `docker run --rm`, with the workspace bind-mounted read-write and
+nothing else persistent.
+
+Each command runs with:
+
+| Hardening | Flag | Stops |
+|---|---|---|
+| No network | `--network none` (default) | egress / exfiltration / calling home |
+| No kernel caps | `--cap-drop ALL` | raw sockets, mount, ptrace, module load, … |
+| No privilege escalation | `--security-opt no-new-privileges` | setuid escalation |
+| Memory cap | `--memory` (default `2g`) | host OOM |
+| CPU cap | `--cpus` (default `2`) | host CPU starvation |
+| Process cap | `--pids-limit` (default `512`) | fork bombs |
+| Read-only root | `--read-only` + tmpfs `/tmp` | tampering with the image / persistence outside the workspace |
+| Non-root | `--user` (default `1000:1000`) | running as root inside the container |
+
+Secrets (resolved per-repo setup env) are forwarded by **name** (`-e KEY`, value
+read from the docker client's env) so they never appear on the container's argv
+or in host `ps`.
+
+**Fail-closed:** before an untrusted run starts, the adapter probes the runtime
+(`docker version`); if it's missing or the daemon is unreachable, the run
+**fails with a clear error** instead of falling back to Mode 1. Untrusted
+execution never silently loses its isolation.
+
+### Configuration
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `LUMEY_SANDBOX_MODE` | `worktree` | Set to `container` to enable Mode 2. |
+| `LUMEY_SANDBOX_IMAGE` | — (required in container mode) | Image agent commands run inside. Must carry the repo's toolchain (git, node, test runners, …). |
+| `LUMEY_SANDBOX_NETWORK` | `none` | `none` / `bridge` / a named docker network. Keep `none` unless a run genuinely needs egress. |
+| `LUMEY_SANDBOX_MEMORY` | `2g` | Per-command memory cap. |
+| `LUMEY_SANDBOX_CPUS` | `2` | Per-command CPU cap. |
+| `LUMEY_SANDBOX_PIDS` | `512` | Max processes per command. |
+| `LUMEY_SANDBOX_USER` | `1000:1000` | `uid:gid` commands run as. |
+| `LUMEY_SANDBOX_WRITABLE_ROOT` | unset | Set `true` to drop `--read-only` (rarely needed). |
+
+---
+
+## Honest limits & roadmap
+
+- Container mode uses the Docker CLI. A gVisor/Kata/Firecracker runtime (stronger
+  kernel isolation) is a drop-in via the same seam but not yet a first-class,
+  tested option here.
+- The command-construction, config parsing, delegation, and fail-closed probe are
+  unit-tested (`containerSandbox.test.ts`); an end-to-end run against a live
+  Docker daemon is validated per-deployment, not in this repo's CI.
+- Network policy is all-or-nothing per run (`--network none` vs a network); a
+  per-destination egress allowlist would be a future refinement.
+
+If your threat model requires isolation stronger than a hardened container (e.g.
+fully multi-tenant untrusted code at scale), pair container mode with a
+microVM/gVisor runtime and per-run network policy at the infrastructure layer.

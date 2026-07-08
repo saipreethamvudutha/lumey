@@ -9,10 +9,16 @@
  *   2. **Bounded exec** — every process runs with a timeout, an output cap, and
  *      no implicit shell; a runaway or a flood can't hang or OOM the host.
  *
- * Implementations escalate isolation without changing this contract:
- * `WorktreeSandbox` (git worktree, local dev) → a container sandbox (dropped
- * caps, controlled egress) → a self-hosted/air-gapped sandbox. The runtime
- * above never knows which it got.
+ * Implementations escalate isolation WITHOUT changing this contract, so the
+ * runtime above never knows which it got:
+ *   - `WorktreeSandbox` — path containment + bounded, minimal-env exec. Correct
+ *     for TRUSTED execution; does not confine network / host resources / caps.
+ *   - `ContainerSandbox` — wraps a worktree and runs every command inside a
+ *     throwaway container (dropped caps, `--network none` by default, memory/pid
+ *     caps, read-only rootfs). Opt-in for UNTRUSTED execution
+ *     (`LUMEY_SANDBOX_MODE=container`), fail-closed if the runtime is absent.
+ * Which boundary a deployment needs is a trust decision — see
+ * `docs/security/SANDBOX.md` for the threat model per mode.
  */
 
 /** Result of a process run inside the sandbox. Never throws on a non-zero exit. */

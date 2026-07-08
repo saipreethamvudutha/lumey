@@ -62,6 +62,7 @@ import { embeddingClientFromEnv, type EmbeddingClient } from '../runtime/model/e
 import type { ModelClient, ChatMessage } from '../runtime/model/types';
 import type { Sandbox } from '../runtime/sandbox/sandbox';
 import { WorktreeSandbox } from '../runtime/sandbox/worktreeSandbox';
+import { ContainerSandbox, containerConfigFromEnv, assertContainerRuntime } from '../runtime/sandbox/containerSandbox';
 
 export interface NativeAdapterDeps {
   /** Resolve the model for a run (may consult route policies + health-probe,
@@ -112,6 +113,21 @@ async function tempDirSandbox(): Promise<Sandbox> {
  *   3. a fresh temp dir (no repo configured — the simulator path).
  */
 
+/**
+ * Wrap a worktree sandbox in the hardened container sandbox when the deployment
+ * has opted into it (`LUMEY_SANDBOX_MODE=container`). Fail-closed: if container
+ * mode is requested but the runtime isn't usable, this throws — an untrusted run
+ * never silently downgrades to the weaker (host-process) isolation. Without the
+ * opt-in it's a no-op and the worktree sandbox is returned unchanged.
+ */
+async function hardenSandbox(base: Sandbox): Promise<Sandbox> {
+  const cfg = containerConfigFromEnv();
+  if (!cfg) return base;
+  await assertContainerRuntime(base);
+  logger.info({ image: cfg.image, network: cfg.network }, '[agent-runtime] container isolation enabled for this run');
+  return new ContainerSandbox(base, cfg);
+}
+
 async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {
   // Durable worktree state: the run's uncommitted edits are snapshotted to
   // `wipRef` at park points and restored here on resume; `resumeBranch` is the
@@ -126,14 +142,16 @@ async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {
         cacheKey: `${cfg.owner}/${cfg.repo}`,
         authHeader: `Authorization: Bearer ${token}`,
       });
-      const sandbox = await WorktreeSandbox.create({ repoPath, ref: `origin/${cfg.baseBranch}`, ...wip });
+      const worktree = await WorktreeSandbox.create({ repoPath, ref: `origin/${cfg.baseBranch}`, ...wip });
+      // Harden BEFORE setup so the setup commands run inside the container too.
+      const sandbox = await hardenSandbox(worktree);
       await runSandboxSetup(sandbox, cfg.setupCommands, cfg.setupEnvRefs);
       return sandbox;
     }
   }
   const repoPath = process.env.LUMEY_RUN_REPO_PATH;
-  if (repoPath) return WorktreeSandbox.create({ repoPath, ref: process.env.LUMEY_RUN_REF, ...wip });
-  return tempDirSandbox();
+  if (repoPath) return hardenSandbox(await WorktreeSandbox.create({ repoPath, ref: process.env.LUMEY_RUN_REF, ...wip }));
+  return hardenSandbox(await tempDirSandbox());
 }
 
 /**

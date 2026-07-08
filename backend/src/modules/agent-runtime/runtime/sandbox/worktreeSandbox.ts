@@ -7,9 +7,18 @@
  * For non-git workspaces and tests, `forDir` wraps a plain directory with the
  * same guarantees.
  *
- * Isolation here is *process + path* level (good enough for trusted local dev).
- * Untrusted execution must move to a container sandbox (dropped caps, read-only
- * rootfs, controlled egress) — same `Sandbox` contract, stronger boundary.
+ * ISOLATION POSTURE (read this before pointing an untrusted repo at it):
+ * this layer guarantees **path containment** (no path escapes `root`) and
+ * **bounded, minimal-env exec** (timeout, output cap, process-group kill, no
+ * inherited secrets, no implicit shell). That is the correct boundary for
+ * *trusted* execution — a repo and model your deployment vets. It does NOT
+ * confine the network, host memory/CPU, or kernel capabilities: a command runs
+ * as an ordinary host process, so it can reach the network and use host
+ * resources. For **untrusted** execution, opt into `ContainerSandbox` (env
+ * `LUMEY_SANDBOX_MODE=container`) — same `Sandbox` contract, but every command
+ * runs in a throwaway container with dropped caps, `--network none` by default,
+ * memory/pid caps, and a read-only rootfs. See `containerSandbox.ts` and
+ * `docs/security/SANDBOX.md`.
  */
 import { spawn } from 'child_process';
 import { recordSandboxCommand } from '../../../../observability/metrics';

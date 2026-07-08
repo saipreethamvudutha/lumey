@@ -401,6 +401,14 @@ The agent acts through a fixed toolset: `read_file`, `list_dir`, `grep`,
   (`refs/lumey-wip/<id>`) for uncommitted state — the exact refs the rollback
   feature later cleans up.
 
+The worktree sandbox is the right boundary for **trusted** execution (path
+containment + bounded, minimal-env, shell-free exec). For **untrusted** repos or
+models, `LUMEY_SANDBOX_MODE=container` wraps it so every command runs in a
+throwaway container (dropped caps, `--network none` by default, memory/pid caps,
+read-only rootfs), **fail-closed** if the runtime is absent — same `Sandbox`
+contract, stronger boundary. Full threat model per mode:
+[`docs/security/SANDBOX.md`](security/SANDBOX.md).
+
 ### 7.5 The adapter — wiring it together
 `adapters/native.ts`
 

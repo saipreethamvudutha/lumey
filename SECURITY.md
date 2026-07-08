@@ -32,8 +32,13 @@ state-changing routes; rate limiting on the API.
 ### Agent sandbox
 Agent tools act **only through a sandbox**: a per-run git worktree that is
 **path-contained** (no access outside the workspace), executes commands
-**shell-free and bounded** (allow-listed binaries, timeouts, output caps), and
-turns tool errors into data rather than crashes. See
+**shell-free and bounded** (allow-listed binaries, timeouts, output caps, minimal
+env), and turns tool errors into data rather than crashes. That is the boundary
+for **trusted** execution. For **untrusted** repos/models, `LUMEY_SANDBOX_MODE=container`
+runs every command in a locked-down throwaway container (dropped caps,
+`--network none`, memory/pid caps, read-only rootfs), **fail-closed** if the
+runtime is absent. The full threat model per mode is in
+[docs/security/SANDBOX.md](docs/security/SANDBOX.md); see also
 [docs/modules/AGENT-RUNTIME.md](docs/modules/AGENT-RUNTIME.md).
 
 ### Agent governance (least privilege + human control)
