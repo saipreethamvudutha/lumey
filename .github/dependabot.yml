@@ -23,6 +23,14 @@ updates:
       development-dependencies:
         dependency-type: development
         update-types: ['minor', 'patch']
+    # Majors are breaking by definition and often peer-coupled (zod is pinned
+    # to ^3 by @asteasolutions/zod-to-openapi; vitest 4 reworked its config +
+    # coverage). Auto-opened major PRs (#4 zod, #5 vitest) merged on stale-green
+    # checks and took `main` red. We do majors as deliberate, validated
+    # migrations — so Dependabot never opens a standalone major-bump PR.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     labels: ['dependencies']
     commit-message:
       prefix: 'chore(deps)'
