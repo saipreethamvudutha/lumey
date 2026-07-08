@@ -147,7 +147,7 @@ export function HomeDashboardPage() {
         <Kpi
           label="Needs a Human"
           value={inbox ? String(inbox.length) : '—'}
-          sub="approvals + questions"
+          sub="questions · approvals · reviews"
           icon={<UserCheck size={14} />}
         />
       </div>
