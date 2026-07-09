@@ -24,16 +24,19 @@ export interface ProviderConfigView {
   model: string;
   hasApiKey: boolean;
   enabled: boolean;
+  /** Per-provider in-flight request cap (governor). null = env/unlimited. */
+  maxConcurrentRequests: number | null;
   updatedAt: Date;
 }
 
-function toView(row: { kind: string; baseUrl: string | null; model: string; apiKeySealed: string | null; enabled: boolean; updatedAt: Date }): ProviderConfigView {
+function toView(row: { kind: string; baseUrl: string | null; model: string; apiKeySealed: string | null; enabled: boolean; maxConcurrentRequests: number | null; updatedAt: Date }): ProviderConfigView {
   return {
     kind: row.kind as ModelProviderKind,
     baseUrl: row.baseUrl,
     model: row.model,
     hasApiKey: Boolean(row.apiKeySealed),
     enabled: row.enabled,
+    maxConcurrentRequests: row.maxConcurrentRequests,
     updatedAt: row.updatedAt,
   };
 }
@@ -50,6 +53,8 @@ export interface UpsertProviderConfigInput {
   /** Set = replace the stored key; null = clear it; undefined = keep as-is. */
   apiKey?: string | null;
   enabled?: boolean;
+  /** Per-provider in-flight cap; null clears it (env default), undefined keeps. */
+  maxConcurrentRequests?: number | null;
 }
 
 /** Create/update one tier's connection for the org. */
@@ -82,6 +87,9 @@ export async function upsertProviderConfig(
   if (kind === 'FRONTIER' && input.apiKey === null) {
     throw new ValidationError('A frontier connection requires an API key.');
   }
+  if (input.maxConcurrentRequests != null && (!Number.isInteger(input.maxConcurrentRequests) || input.maxConcurrentRequests < 1)) {
+    throw new ValidationError('maxConcurrentRequests must be a positive integer, or null to clear it.');
+  }
 
   const sealed = input.apiKey === undefined ? undefined : input.apiKey === null ? null : sealSecret(input.apiKey);
   const row = await prisma.modelProviderConfig.upsert({
@@ -93,12 +101,14 @@ export async function upsertProviderConfig(
       model,
       apiKeySealed: sealed ?? null,
       enabled: input.enabled ?? true,
+      maxConcurrentRequests: input.maxConcurrentRequests ?? null,
     },
     update: {
       baseUrl,
       model,
       ...(sealed !== undefined ? { apiKeySealed: sealed } : {}),
       ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+      ...(input.maxConcurrentRequests !== undefined ? { maxConcurrentRequests: input.maxConcurrentRequests } : {}),
     },
   });
   if (row.kind === 'FRONTIER' && !row.apiKeySealed) {
@@ -139,20 +149,27 @@ export async function envWithOrgProviders(
         continue;
       }
     }
+    // A per-provider concurrency cap overlays onto the same env key the
+    // governor reads (LUMEY_<KIND>_MAX_CONCURRENT), so an operator setting it
+    // from the Gateway UI needs no env change. null = leave the env default.
+    const cap = row.maxConcurrentRequests;
     switch (row.kind) {
       case 'LOCAL':
         merged.LUMEY_LOCAL_MODEL = row.model;
         if (row.baseUrl) merged.LUMEY_LOCAL_MODEL_URL = row.baseUrl;
+        if (cap != null) merged.LUMEY_LOCAL_MAX_CONCURRENT = String(cap);
         break;
       case 'SELF_HOSTED':
         merged.LUMEY_SELFHOSTED_MODEL = row.model;
         merged.LUMEY_SELFHOSTED_URL = row.baseUrl ?? merged.LUMEY_SELFHOSTED_URL;
         if (apiKey) merged.LUMEY_SELFHOSTED_API_KEY = apiKey;
+        if (cap != null) merged.LUMEY_SELFHOSTED_MAX_CONCURRENT = String(cap);
         break;
       case 'FRONTIER':
         merged.LUMEY_FRONTIER_MODEL = row.model;
         merged.LUMEY_FRONTIER_URL = row.baseUrl ?? merged.LUMEY_FRONTIER_URL;
         if (apiKey) merged.LUMEY_FRONTIER_API_KEY = apiKey;
+        if (cap != null) merged.LUMEY_FRONTIER_MAX_CONCURRENT = String(cap);
         break;
     }
   }

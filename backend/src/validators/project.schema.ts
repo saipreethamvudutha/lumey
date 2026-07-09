@@ -59,6 +59,10 @@ const updateProjectBody = z.object({
   phase: z.nativeEnum(ProjectPhase).optional(),
   healthStatus: z.nativeEnum(HealthStatus).optional(),
   autoHealth: z.boolean().optional(),
+  // Fair-share scheduling: per-project concurrent-run cap. Positive int, or
+  // null to clear it (fall back to the org cap + fair-share ordering only).
+  // See docs/modules/CONCURRENCY.md.
+  maxConcurrentRuns: z.number().int().min(1).max(1000).nullable().optional(),
   tags: z.array(z.string().max(50)).max(20).optional(),
   startDate: dateOnlyOrDateTime.nullable().optional(),
   targetDate: dateOnlyOrDateTime.nullable().optional(),

@@ -5,6 +5,11 @@ it. Starting a run no longer fires the agent loop inline on the request thread �
 it persists a **QUEUED** row and returns. A background **worker pool** drains the
 queue: each worker claims a run under a lease, executes it, and releases it.
 
+> **Scheduling & fairness** — which QUEUED run a free worker claims next (org +
+> per-project caps, least-loaded-first anti-starvation ordering) — is documented
+> in [CONCURRENCY.md](CONCURRENCY.md). This page covers the lease/durability
+> protocol underneath it.
+
 **Why it matters:** two properties that a demo doesn't need but a production fleet
 does.
 

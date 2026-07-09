@@ -117,6 +117,11 @@ export async function upsertProviderConfigHandler(req: Request, res: Response, n
       model: typeof body.model === 'string' ? body.model : '',
       apiKey: typeof body.apiKey === 'string' ? body.apiKey : body.apiKey === null ? null : undefined,
       enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+      // Provider concurrency cap (governor). number = set, null = clear, omitted = keep.
+      maxConcurrentRequests:
+        typeof body.maxConcurrentRequests === 'number' ? body.maxConcurrentRequests
+          : body.maxConcurrentRequests === null ? null
+          : undefined,
     });
     res.json({ success: true, data: config });
   } catch (err) {

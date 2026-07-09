@@ -43,7 +43,7 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
   // it fails one query earlier with a clearer message.
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
-    select: { autonomyMode: true, project: { select: { organizationId: true } } },
+    select: { autonomyMode: true, projectId: true, project: { select: { organizationId: true } } },
   });
   if (!task) throw new NotFoundError('Task not found');
   const run = await prisma.agentRun.create({
@@ -51,6 +51,9 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
       taskId: input.taskId,
       agentId: input.agentId,
       organizationId: task.project.organizationId,
+      // Denormalized alongside organizationId so the fair-share claim query can
+      // scope per-project without joining tasks on the hot path.
+      projectId: task.projectId,
       adapterId: input.adapterId ?? 'reference',
       model: input.model ?? null,
       priority: input.priority ?? 0,

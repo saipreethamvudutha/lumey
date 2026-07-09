@@ -72,15 +72,34 @@ export async function claimNextRun(
   // trace shows who picked the run up and how the handoff went.
   return withSpan('run.claim', { 'lumey.worker_id': workerId }, () => prisma.$transaction(async (tx) => {
     // Pick + lock a single eligible row. SKIP LOCKED makes concurrent claims
-    // disjoint instead of serialized. Scheduling policy:
-    //   - priority DESC first, FIFO within a priority band;
-    //   - per-org fairness: an org at its `maxConcurrentRuns` cap (live =
-    //     RUNNING, or QUEUED under a current lease) is skipped this pass —
-    //     its runs become eligible again as its live runs finish, so one
-    //     org's burst can't starve every other tenant.
+    // disjoint instead of serialized. Scheduling policy (deterministic; see
+    // docs/modules/CONCURRENCY.md):
+    //   1. **Caps are hard filters.** A run is ineligible this pass if its ORG
+    //      is at `organizations.maxConcurrentRuns`, or its PROJECT is at
+    //      `projects.maxConcurrentRuns`. "Live" = RUNNING, or QUEUED under a
+    //      current lease (already picked, mid-setup). Capped work simply isn't
+    //      claimed until a live run of that org/project finishes.
+    //   2. **Fair-share ordering.** Among eligible runs, pick from the
+    //      *least-loaded project first* (fewest live runs), so a project that
+    //      floods the queue can't starve a quieter one — as slots free up they
+    //      alternate toward balance. Priority DESC then FIFO break ties within
+    //      the same load level. `live_by_project` is computed once per claim, so
+    //      the decision is a pure function of the current table state.
     const rows = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      WITH live_by_project AS (
+        SELECT "projectId", COUNT(*)::int AS live
+        FROM "agent_runs"
+        WHERE "projectId" IS NOT NULL
+          AND (
+            "status" = 'RUNNING'::"RunStatus"
+            OR ("status" = ${RunStatus.QUEUED}::"RunStatus" AND "leaseExpiresAt" >= ${now})
+          )
+        GROUP BY "projectId"
+      )
       SELECT r."id" FROM "agent_runs" r
       JOIN "organizations" o ON o."id" = r."organizationId"
+      LEFT JOIN "projects" p ON p."id" = r."projectId"
+      LEFT JOIN live_by_project lp ON lp."projectId" = r."projectId"
       WHERE r."status" = ${RunStatus.QUEUED}::"RunStatus"
         AND (r."leaseExpiresAt" IS NULL OR r."leaseExpiresAt" < ${now})
         AND (
@@ -94,9 +113,13 @@ export async function claimNextRun(
               )
           ) < o."maxConcurrentRuns"
         )
-      ORDER BY r."priority" DESC, r."createdAt" ASC
+        AND (
+          p."maxConcurrentRuns" IS NULL
+          OR COALESCE(lp.live, 0) < p."maxConcurrentRuns"
+        )
+      ORDER BY COALESCE(lp.live, 0) ASC, r."priority" DESC, r."createdAt" ASC
       LIMIT 1
-      FOR UPDATE SKIP LOCKED
+      FOR UPDATE OF r SKIP LOCKED
     `);
     const picked = rows[0];
     if (!picked) return null;

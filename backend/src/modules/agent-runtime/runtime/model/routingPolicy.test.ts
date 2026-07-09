@@ -121,6 +121,50 @@ describe('resolveRoute — policy path', () => {
   });
 });
 
+describe('resolveRoute — strict routing (no silent fallback)', () => {
+  it('strict + all targets unconfigured → throws instead of dropping to default routing', async () => {
+    // Non-strict, this exact policy falls back to LOCAL (see the test above).
+    // Strict must NOT silently switch providers — it fails loudly.
+    prismaMock.modelRoutePolicy.findMany.mockResolvedValue([
+      policyRow({ orderedTargets: [{ kind: 'SELF_HOSTED' }], fallbackRules: { strict: true } }),
+    ] as never);
+    await expect(resolveRoute(CTX, ENV)).rejects.toMatchObject({ code: 'ROUTE_STRICT_NO_TARGET' });
+  });
+
+  it('strict still uses its OWN declared tier when merely unreachable (no provider switch)', async () => {
+    // FRONTIER is configured but the probe says it's down. Strict keeps it on
+    // FRONTIER "anyway" (same tier) so the run fails with a clear model error,
+    // rather than switching to LOCAL.
+    probeSpy.mockResolvedValue({ status: 'unreachable' });
+    prismaMock.modelRoutePolicy.findMany.mockResolvedValue([
+      policyRow({ orderedTargets: [{ kind: 'FRONTIER' }], fallbackRules: { strict: true } }),
+    ] as never);
+    const route = await resolveRoute(CTX, ENV);
+    expect(route.kind).toBe('FRONTIER'); // did not escape to LOCAL
+  });
+
+  it('strict still falls through the policy\'s OWN ordered targets (explicit, not silent)', async () => {
+    // Operator listed FRONTIER then LOCAL. FRONTIER down → falling to LOCAL is
+    // allowed under strict because both are in THIS policy's orderedTargets.
+    probeSpy.mockImplementation(async (kind: string) => ({ status: kind === 'FRONTIER' ? 'unreachable' : 'healthy' }));
+    prismaMock.modelRoutePolicy.findMany.mockResolvedValue([
+      policyRow({ orderedTargets: [{ kind: 'FRONTIER' }, { kind: 'LOCAL' }], fallbackRules: { strict: true } }),
+    ] as never);
+    const route = await resolveRoute(CTX, ENV);
+    expect(route.kind).toBe('LOCAL');
+    expect(route.decision.fallback).toMatchObject({ from: 'FRONTIER', to: 'LOCAL' });
+  });
+
+  it('non-strict (default) preserves the silent fall-to-default behavior', async () => {
+    prismaMock.modelRoutePolicy.findMany.mockResolvedValue([
+      policyRow({ orderedTargets: [{ kind: 'SELF_HOSTED' }], fallbackRules: {} }),
+    ] as never);
+    const route = await resolveRoute(CTX, ENV);
+    expect(route.kind).toBe('LOCAL'); // fell back to default routing
+    expect(route.decision.source).toBe('default');
+  });
+});
+
 describe('resolveRoute — default path', () => {
   it('no policy → sovereign-first default with an explain string', async () => {
     const route = await resolveRoute(CTX, ENV);

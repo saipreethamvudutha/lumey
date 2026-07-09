@@ -63,6 +63,25 @@ export interface FallbackRules {
   /** 'next-target' (default): probe each target, fall through when down.
    *  'stay': always use the first configured target, even if unreachable. */
   onUnreachable?: 'next-target' | 'stay';
+  /**
+   * Strict routing. When true, the policy is CONFINED to its own
+   * `orderedTargets`: if none is usable, the run fails loudly rather than
+   * silently dropping to default routing or another tier (the sovereign-first
+   * default path, budget fallback, or the opt-in health walk). Falling through
+   * the policy's OWN listed targets is still allowed — the operator declared
+   * them, so that's explicit, not silent. Use this when a project must never
+   * leave its declared provider(s) for compliance/data-boundary reasons.
+   */
+  strict?: boolean;
+}
+
+/** A strict route policy matched but none of its declared targets is usable. */
+export class RouteStrictError extends Error {
+  readonly code = 'ROUTE_STRICT_NO_TARGET';
+  constructor(policyName: string, tried: string[]) {
+    super(`strict route policy "${policyName}" has no usable declared target (tried: ${tried.join(', ') || 'none'}); fallback to another provider is disabled`);
+    this.name = 'RouteStrictError';
+  }
 }
 
 /** The resolved choice: which tier + model to build, and the explain trail. */
@@ -122,6 +141,7 @@ async function resolveTargets(
   const targets = (Array.isArray(policy.orderedTargets) ? policy.orderedTargets : []) as RouteTarget[];
   const fallback = (policy.fallbackRules ?? {}) as FallbackRules;
   const probing = fallback.onUnreachable !== 'stay';
+  const strict = fallback.strict === true;
   const tried: string[] = [];
   const byKind = new Map(providers.map((p) => [p.kind, p]));
 
@@ -176,6 +196,8 @@ async function resolveTargets(
   // use the first configured one anyway (surface a clear model error at
   // request time rather than silently ignoring the policy) — unless it was
   // budget-blocked: a budget must bind, so that case falls to default routing.
+  // NOTE this "use it anyway" stays on the policy's OWN declared tier — no
+  // provider switch — so it's allowed even under strict routing.
   if (firstChoice && !firstChoiceBlocked) {
     return {
       kind: firstChoice.kind,
@@ -189,6 +211,12 @@ async function resolveTargets(
         fallback: null,
       },
     };
+  }
+  // Strict routing: the policy matched but its declared targets are all
+  // unconfigured or budget-blocked. Do NOT silently drop to default routing (it
+  // could pick another provider). Fail loudly so the run surfaces the reason.
+  if (strict) {
+    throw new RouteStrictError(policy.name, tried);
   }
   logger.warn({ policyId: policy.id, name: policy.name }, '[gateway] route policy has no configured target — falling back to default routing');
   return null;

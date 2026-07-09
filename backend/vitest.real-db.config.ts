@@ -29,6 +29,10 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['src/**/*.real.test.ts'],
+    // Align the config/database singleton with the harness's test DB before any
+    // service is imported, so service-level real-DB tests (e.g. the run-queue
+    // fairness suite) are hermetic. See src/test/realDb/setup.ts.
+    setupFiles: ['src/test/realDb/setup.ts'],
     // Hermetic suite: each test resets the DB. Run files serially so two
     // resetDb()s don't race across workers truncating each other's setup.
     pool: 'forks',

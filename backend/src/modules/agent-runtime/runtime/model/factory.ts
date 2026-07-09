@@ -15,6 +15,7 @@ import type { ModelClient } from './types';
 import { listModelProviders, selectProvider, type ModelProvider } from './modelProviders';
 import { probeProviderCached } from './modelHealth';
 import { resolveRoute, type RouteRequestContext } from './routingPolicy';
+import { governModelClient } from './providerGovernor';
 import { envWithOrgProviders } from '../../../../services/modelProviderConfig.service';
 import { logger } from '../../../../lib/logger';
 import { withSpan } from '../../../../observability/tracing';
@@ -72,25 +73,29 @@ export function buildClientForTarget(
   routeContext?: ModelRouteContext,
 ): ModelClient {
   if (!model) throw new Error(`native runtime: provider ${kind} has no model configured`);
+  // Every client is wrapped by the provider governor (capacity + backpressure +
+  // circuit breaker). Transparent unless a cap/breaker is configured for the
+  // kind, so behavior is unchanged by default. See providerGovernor.ts.
+  const govern = (client: ModelClient) => governModelClient(client, kind, env);
   switch (kind) {
     case 'FRONTIER': {
       const baseUrl = env.LUMEY_FRONTIER_URL;
       const apiKey = env.LUMEY_FRONTIER_API_KEY;
       if (!baseUrl || !apiKey) throw new Error('native runtime: frontier model not fully configured (LUMEY_FRONTIER_URL, LUMEY_FRONTIER_API_KEY)');
       // Frontier APIs are fast but a cold/long generation still warrants headroom.
-      return new HttpModelClient({ providerKind: 'FRONTIER', baseUrl, model, apiKey, timeoutMs: timeoutFromEnv(env, 120_000), routeContext });
+      return govern(new HttpModelClient({ providerKind: 'FRONTIER', baseUrl, model, apiKey, timeoutMs: timeoutFromEnv(env, 120_000), routeContext }));
     }
     case 'SELF_HOSTED': {
       const baseUrl = env.LUMEY_SELFHOSTED_URL;
       if (!baseUrl) throw new Error('native runtime: self-hosted model not configured (LUMEY_SELFHOSTED_URL)');
       // OpenAI-compatible; optional bearer key. Self-hosted GPUs are quicker than
       // a laptop but slower than frontier — a middle-ground deadline.
-      return new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000), routeContext });
+      return govern(new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000), routeContext }));
     }
     default: {
       // Local models on consumer hardware are slow — a cold load alone can take
       // ~30s, and an agentic generation longer — so default to a generous deadline.
-      return new HttpModelClient({ providerKind: 'LOCAL', model, baseUrl: env.LUMEY_LOCAL_MODEL_URL ?? DEFAULT_LOCAL_BASE_URL, timeoutMs: timeoutFromEnv(env, 300_000), routeContext });
+      return govern(new HttpModelClient({ providerKind: 'LOCAL', model, baseUrl: env.LUMEY_LOCAL_MODEL_URL ?? DEFAULT_LOCAL_BASE_URL, timeoutMs: timeoutFromEnv(env, 300_000), routeContext }));
     }
   }
 }

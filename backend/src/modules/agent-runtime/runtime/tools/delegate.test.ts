@@ -83,4 +83,47 @@ describe('delegate (multi-agent worker)', () => {
     const out = await tool.handler({ objective: 'loop forever' }, ctx);
     expect((out.data as { turns: number }).turns).toBe(3);
   });
+
+  it('caps cumulative fanout: refuses (as data) past maxTotal sub-agents', async () => {
+    const model = new ScriptedModel([say('done')]);
+    const tool = createDelegateTool({ model, makeSubTools: () => new ToolRunner(defaultTools()), maxTotal: 2 });
+    const a = await tool.handler({ objective: '1' }, ctx);
+    const b = await tool.handler({ objective: '2' }, ctx);
+    const c = await tool.handler({ objective: '3' }, ctx); // over the cap
+    expect((a.data as { refused?: boolean }).refused).toBeUndefined();
+    expect((b.data as { refused?: boolean }).refused).toBeUndefined();
+    expect((c.data as { refused?: boolean; reason?: string }).refused).toBe(true);
+    expect((c.data as { reason: string }).reason).toBe('max-total-subagents');
+    expect(c.content).toContain('sub-agent limit');
+  });
+
+  it('caps concurrency: never runs more than maxConcurrent workers at once', async () => {
+    // A model whose complete() blocks until released lets us observe in-flight count.
+    let active = 0;
+    let peak = 0;
+    const gates: Array<() => void> = [];
+    const model: ModelClient = {
+      model: 'mock',
+      async complete(): Promise<ModelResponse> {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise<void>((resolve) => gates.push(resolve));
+        active -= 1;
+        return say('done');
+      },
+      // eslint-disable-next-line require-yield
+      async *stream(): AsyncIterable<never> { throw new Error('unused'); },
+    };
+    const tool = createDelegateTool({ model, makeSubTools: () => new ToolRunner(defaultTools()), maxConcurrent: 2, maxTotal: 10 });
+
+    // Fire 5 delegate calls "in parallel" (as the loop's batch would).
+    const runs = [1, 2, 3, 4, 5].map((n) => tool.handler({ objective: String(n) }, ctx));
+    // Let the admitted ones reach complete().
+    await new Promise((r) => setTimeout(r, 10));
+    expect(active).toBe(2); // only 2 admitted despite 5 pending
+    // Release gates progressively until all finish.
+    while (gates.length) { gates.shift()!(); await new Promise((r) => setTimeout(r, 5)); }
+    await Promise.all(runs);
+    expect(peak).toBe(2); // concurrency never exceeded the cap
+  });
 });

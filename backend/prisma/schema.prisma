@@ -303,6 +303,11 @@ model Project {
   phase             ProjectPhase    @default(IDEA)
   healthStatus      HealthStatus    @default(GREEN)
   autoHealth        Boolean         @default(true)
+  // Fair-share scheduling: at most this many of the project's runs execute at
+  // once (RUNNING, or QUEUED under a live lease). Null = no per-project cap —
+  // the org cap and least-loaded-first ordering still apply. See
+  // docs/modules/CONCURRENCY.md.
+  maxConcurrentRuns Int?
   tags              String[]
   startDate         DateTime?
   targetDate        DateTime?
@@ -326,6 +331,7 @@ model Project {
   githubIntegration      ProjectGitHubIntegration?
   documents              ProjectDocument[]
   products               Product[]
+  agentRuns              AgentRun[]
 
   // ─── Tenancy (PR1) ───
   organizationId String
@@ -1361,6 +1367,13 @@ model AgentRun {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
 
+  // Fair-share scheduling: the run's project, denormalized from the task at
+  // enqueue time (like organizationId). Lets the claim query enforce the
+  // per-project cap and least-loaded-first ordering without joining tasks on
+  // the hot path. See docs/modules/CONCURRENCY.md.
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+
   @@index([taskId])
   @@index([agentId])
   @@index([status])
@@ -1368,6 +1381,8 @@ model AgentRun {
   @@index([status, leaseExpiresAt])
   @@index([status, priority, createdAt])
   @@index([organizationId])
+  // Fair-share: count a project's live runs, and scope the claim scan by project.
+  @@index([projectId, status])
   @@map("agent_runs")
 }
 
@@ -1581,6 +1596,10 @@ model ModelProviderConfig {
   model          String
   // AES-256-GCM sealed API key ('v1:<iv>:<tag>:<ct>' base64), or null.
   apiKeySealed   String?  @db.Text
+  // Provider admission control: at most this many in-flight model requests to
+  // this provider from this process (backpressure above it). Null = the env
+  // default (LUMEY_PROVIDER_MAX_CONCURRENT) or unlimited.
+  maxConcurrentRequests Int?
   enabled        Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

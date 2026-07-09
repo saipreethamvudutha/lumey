@@ -11,7 +11,7 @@
  * All wire points call the record* helpers below rather than touching
  * instruments directly, so the label discipline has one home.
  */
-import { Registry, collectDefaultMetrics, Counter, Histogram } from 'prom-client';
+import { Registry, collectDefaultMetrics, Counter, Histogram, Gauge } from 'prom-client';
 
 export const metricsRegistry = new Registry();
 
@@ -198,6 +198,43 @@ export function recordRouteDecision(source: string, fallbackReason?: string | nu
 /** A request the budget gate refused before any tokens were spent. */
 export function recordBudgetBlock(): void {
   try { budgetBlocksTotal.inc(); } catch { /* never throws */ }
+}
+
+// ─── Provider governance (capacity + backpressure + circuit breaker) ─────────
+// Provider kind is a CLOSED ENUM, so these are safe metric labels. Per-PROJECT
+// concurrency is intentionally NOT a metric (project id is unbounded
+// cardinality) — it is exposed through the concurrency snapshot API instead.
+
+const providerInflight = new Gauge({
+  name: 'lumey_provider_inflight_requests',
+  help: 'In-flight model requests currently occupying a provider concurrency slot.',
+  labelNames: ['provider_kind'] as const,
+  registers: [metricsRegistry],
+});
+const providerAdmissionBlocksTotal = new Counter({
+  name: 'lumey_provider_admission_blocks_total',
+  help: 'Model requests refused admission to a provider, by reason.',
+  labelNames: ['provider_kind', 'reason'] as const, // reason: at_capacity | circuit_open
+  registers: [metricsRegistry],
+});
+const providerCircuitOpen = new Gauge({
+  name: 'lumey_provider_circuit_open',
+  help: 'Provider circuit-breaker state (1 = open / shedding, 0 = closed).',
+  labelNames: ['provider_kind'] as const,
+  registers: [metricsRegistry],
+});
+
+/** A request took (delta=+1) or released (delta=-1) a provider concurrency slot. */
+export function recordProviderInflight(providerKind: string, delta: 1 | -1): void {
+  try { providerInflight.inc({ provider_kind: providerKind || 'unknown' }, delta); } catch { /* never throws */ }
+}
+/** A request was refused admission to a provider (backpressure or open circuit). */
+export function recordProviderAdmissionBlock(providerKind: string, reason: 'at_capacity' | 'circuit_open'): void {
+  try { providerAdmissionBlocksTotal.inc({ provider_kind: providerKind || 'unknown', reason }); } catch { /* never throws */ }
+}
+/** The circuit breaker for a provider opened (true) or closed (false). */
+export function recordProviderCircuit(providerKind: string, open: boolean): void {
+  try { providerCircuitOpen.set({ provider_kind: providerKind || 'unknown' }, open ? 1 : 0); } catch { /* never throws */ }
 }
 
 /** The scrape payload (Prometheus text exposition format). */

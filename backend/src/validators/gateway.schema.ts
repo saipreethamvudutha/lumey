@@ -26,6 +26,9 @@ const target = z
 const fallbackRules = z
   .object({
     onUnreachable: z.enum(['next-target', 'stay']).optional(),
+    // Strict routing: confine to this policy's orderedTargets; never silently
+    // drop to default routing or another provider. See routingPolicy.ts.
+    strict: z.boolean().optional(),
   })
   .strict();
 

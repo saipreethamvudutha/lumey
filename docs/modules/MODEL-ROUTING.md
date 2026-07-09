@@ -8,6 +8,11 @@ Code: registry `backend/src/modules/agent-runtime/runtime/model/modelProviders.t
 `models.handler.ts` (`GET /models/providers`) · UI
 `frontend/src/pages/admin/ModelsPage.tsx`.
 
+> **Under contention** — provider-aware routing per project, **strict** (no
+> silent fallback) mode, provider concurrency limits + circuit breaker, and how
+> to run two projects on two different backends — is documented in
+> [CONCURRENCY.md](CONCURRENCY.md).
+
 ## The three tiers
 
 | Tier | What | Auth | Env |

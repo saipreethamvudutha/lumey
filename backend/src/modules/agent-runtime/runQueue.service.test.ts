@@ -157,16 +157,23 @@ describe('recoverInterruptedRuns', () => {
   });
 });
 
-describe('claim scheduling policy (priority + org fairness)', () => {
-  it('orders by priority DESC then FIFO, and fences orgs at their concurrency cap', async () => {
+describe('claim scheduling policy (fair-share + org/project caps)', () => {
+  it('orders least-loaded-project first, then priority/FIFO, and fences org + project caps', async () => {
     prismaMock.$transaction.mockImplementation(async (fn: any) => fn(prismaMock));
     prismaMock.$queryRaw.mockResolvedValue([]);
     await claimNextRun('w1', { leaseMs: 60_000, now: NOW });
-    // Assert the shape of the scheduling SQL (Prisma.sql templates expose .strings)
+    // Assert the shape of the scheduling SQL (Prisma.sql templates expose .strings).
+    // The real behavioral proof (fairness + cap enforcement against live rows)
+    // is in runQueue.fairness.real.test.ts — this only pins the query shape.
     const sqlArg = prismaMock.$queryRaw.mock.calls[0][0] as { strings?: string[] };
     const sql = (sqlArg.strings ?? []).join('?');
-    expect(sql).toContain('ORDER BY r."priority" DESC, r."createdAt" ASC');
-    expect(sql).toContain('"maxConcurrentRuns" IS NULL');
+    // Fair-share: least-loaded project wins, priority/FIFO break ties.
+    expect(sql).toContain('ORDER BY COALESCE(lp.live, 0) ASC, r."priority" DESC, r."createdAt" ASC');
+    // Live-per-project CTE drives both the ordering and the project cap.
+    expect(sql).toContain('WITH live_by_project AS');
+    // Org cap fence (unchanged).
     expect(sql).toContain('< o."maxConcurrentRuns"');
+    // Project cap fence (new).
+    expect(sql).toContain('COALESCE(lp.live, 0) < p."maxConcurrentRuns"');
   });
 });
