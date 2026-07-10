@@ -16,7 +16,12 @@ export interface RoutePolicy {
   enabled: boolean;
   matchRules: { taskType?: string; priority?: string; projectId?: string; agentId?: string; labels?: string[] };
   orderedTargets: RouteTarget[];
-  fallbackRules: { onUnreachable?: 'next-target' | 'stay' };
+  /**
+   * `strict`: when true the run must NOT silently leave this policy's declared
+   * targets — a budget/health failure is a hard error unless one of the policy's
+   * own ordered targets can take it. See docs/modules/MODEL-ROUTING.md.
+   */
+  fallbackRules: { onUnreachable?: 'next-target' | 'stay'; strict?: boolean };
   budgetRules: { monthlyUsdMicros?: number; perAgentMonthlyUsdMicros?: number };
   createdAt: string;
   updatedAt: string;
@@ -128,6 +133,12 @@ export interface ProviderConnection {
   /** The key itself never leaves the server. */
   hasApiKey: boolean;
   enabled: boolean;
+  /**
+   * Provider admission control: at most this many in-flight model requests to
+   * this provider from one process (backpressure above it). Null = the env
+   * default / unlimited. See docs/modules/CONCURRENCY.md.
+   */
+  maxConcurrentRequests: number | null;
   updatedAt: string;
 }
 
@@ -138,7 +149,7 @@ export async function listProviderConnections(): Promise<ProviderConnection[]> {
 
 export async function saveProviderConnection(
   kind: TierKind,
-  input: { baseUrl?: string | null; model: string; apiKey?: string | null; enabled?: boolean },
+  input: { baseUrl?: string | null; model: string; apiKey?: string | null; enabled?: boolean; maxConcurrentRequests?: number | null },
 ): Promise<ProviderConnection> {
   const { data } = await api.put(`/gateway/providers/${kind}`, input);
   return data.data;

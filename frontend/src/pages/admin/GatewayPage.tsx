@@ -232,12 +232,13 @@ function ProviderConnectionsSection() {
   );
 }
 
-function ProviderConnectionCard({ kind, existing, readOnly }: { kind: TierKind; existing?: ProviderConnection; readOnly: boolean }) {
+export function ProviderConnectionCard({ kind, existing, readOnly }: { kind: TierKind; existing?: ProviderConnection; readOnly: boolean }) {
   const meta = TIER_META[kind];
   const qc = useQueryClient();
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '');
   const [model, setModel] = useState(existing?.model ?? '');
   const [apiKey, setApiKey] = useState('');
+  const [maxConc, setMaxConc] = useState(existing?.maxConcurrentRequests != null ? String(existing.maxConcurrentRequests) : '');
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
   const [seeded, setSeeded] = useState(Boolean(existing));
@@ -247,6 +248,7 @@ function ProviderConnectionCard({ kind, existing, readOnly }: { kind: TierKind; 
     if (existing && !seeded) {
       setBaseUrl(existing.baseUrl ?? '');
       setModel(existing.model);
+      setMaxConc(existing.maxConcurrentRequests != null ? String(existing.maxConcurrentRequests) : '');
       setSeeded(true);
     }
   }, [existing, seeded]);
@@ -260,6 +262,7 @@ function ProviderConnectionCard({ kind, existing, readOnly }: { kind: TierKind; 
       baseUrl: baseUrl.trim() || null,
       model: model.trim(),
       ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+      maxConcurrentRequests: maxConc.trim() === '' ? null : Number(maxConc),
     }),
     onSuccess: () => { setApiKey(''); setErr(''); setSaved(true); setTimeout(() => setSaved(false), 2000); invalidate(); },
     onError: (e: any) => setErr(e.response?.data?.error?.message || 'Could not save the connection'),
@@ -295,6 +298,17 @@ function ProviderConnectionCard({ kind, existing, readOnly }: { kind: TierKind; 
             onChange={(e) => setApiKey(e.target.value)}
           />
         )}
+        {/* Provider admission control: cap in-flight requests to this backend. */}
+        <input
+          className={input}
+          disabled={readOnly}
+          type="number"
+          min="1"
+          step="1"
+          placeholder="max concurrent requests · blank = unlimited"
+          value={maxConc}
+          onChange={(e) => setMaxConc(e.target.value)}
+        />
       </div>
       {err && <p className="mt-1.5 text-[10.5px] text-rose-600 dark:text-rose-400">{err}</p>}
       {!readOnly && (
@@ -381,6 +395,11 @@ function RoutePoliciesSection() {
               <span className="font-mono text-[10.5px] text-content-secondary">
                 {p.orderedTargets.map((t) => t.model ? `${t.kind}:${t.model}` : t.kind).join(' → ')}
               </span>
+              {p.fallbackRules?.strict && (
+                <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-violet-700 dark:bg-violet-500/10 dark:text-violet-300" title="No silent fallback to another provider/tier">
+                  strict
+                </span>
+              )}
               {p.budgetRules.monthlyUsdMicros != null && (
                 <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
                   ≤{fmtUsdMicros(p.budgetRules.monthlyUsdMicros)}/mo
@@ -415,9 +434,9 @@ function describeMatch(rules: RoutePolicy['matchRules']): string {
   return parts.length ? `for ${parts.join(' · ')}` : 'for all runs';
 }
 
-function PolicyForm({ onDone }: { onDone: () => void }) {
+export function PolicyForm({ onDone }: { onDone: () => void }) {
   const create = useCreateRoutePolicy();
-  const [form, setForm] = useState({ name: '', taskType: '', labels: '', targets: 'LOCAL', budgetUsd: '' });
+  const [form, setForm] = useState({ name: '', taskType: '', labels: '', targets: 'LOCAL', budgetUsd: '', strict: false });
   const [err, setErr] = useState('');
 
   const submit = async (e: React.FormEvent) => {
@@ -435,6 +454,7 @@ function PolicyForm({ onDone }: { onDone: () => void }) {
           ...(form.labels.trim() ? { labels: form.labels.split(',').map((l) => l.trim()).filter(Boolean) } : {}),
         },
         orderedTargets: targets,
+        ...(form.strict ? { fallbackRules: { strict: true } } : {}),
         ...(form.budgetUsd ? { budgetRules: { monthlyUsdMicros: Math.round(Number(form.budgetUsd) * 1_000_000) } } : {}),
       });
       onDone();
@@ -460,6 +480,10 @@ function PolicyForm({ onDone }: { onDone: () => void }) {
         <input className={field} placeholder="Targets: FRONTIER, LOCAL" value={form.targets} onChange={(e) => setForm({ ...form, targets: e.target.value })} required />
         <input className={field} type="number" min="0" step="0.01" placeholder="Monthly frontier budget $" value={form.budgetUsd} onChange={(e) => setForm({ ...form, budgetUsd: e.target.value })} />
       </div>
+      <label className="flex items-center gap-2 text-[11px] text-content-secondary">
+        <input type="checkbox" className="accent-accent" checked={form.strict} onChange={(e) => setForm({ ...form, strict: e.target.checked })} />
+        <span><span className="font-medium text-content">Strict routing</span> — never silently fall back to another provider/tier; a budget or health failure is a hard error unless one of THIS policy's ordered targets can take it.</span>
+      </label>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px] leading-snug text-content-secondary">
           Targets are tried in order (e.g. <span className="font-mono">FRONTIER:gpt-4o-mini, LOCAL</span>). Valid tiers: {TIER_OPTIONS.join(', ')}.
