@@ -41,10 +41,16 @@ row-level locking:
 SELECT "id" FROM "agent_runs"
 WHERE "status" = 'QUEUED'
   AND ("leaseExpiresAt" IS NULL OR "leaseExpiresAt" < now)
-ORDER BY "createdAt" ASC
+  -- …plus org/project cap fences and least-loaded-first ordering (CONCURRENCY.md)
+ORDER BY "createdAt" ASC   -- simplified; the live query orders by fair-share first
 LIMIT 1
 FOR UPDATE SKIP LOCKED   -- a row another worker is claiming is skipped, not waited on
 ```
+
+The `WHERE`/`ORDER BY` above is the durability core, trimmed for clarity. The
+live claim also skips runs whose org or project is at its concurrency cap and
+orders least-loaded-project-first — the fairness half, documented in
+[CONCURRENCY.md](CONCURRENCY.md).
 
 `SKIP LOCKED` is the crux: two workers scanning at once take *different* rows
 instead of serializing on the same one, so the pool scales without a coordinator.
@@ -56,19 +62,28 @@ from other workers) until the adapter itself transitions it to RUNNING. The
 
 `recoverInterruptedRuns()` runs once at startup, before the pool starts:
 
-- **QUEUED survivors** — any orphaned lease is cleared and the run is left for a
-  worker to drain. **This is the durability win: a submitted run survives the
-  restart and still executes.**
-- **Interrupted mid-execution** (RUNNING / PAUSED / AWAITING_INPUT) — these carry
-  in-memory-only work (a live loop, or a paused run's transcript + sandbox) that
-  no persisted state can resume yet, so they are failed and their open human
-  questions cancelled. The trace never lies about a run that can't continue.
+- **QUEUED survivors** — any *expired* orphaned lease is cleared and the run is
+  left for a worker to drain (a *live* lease means another replica just claimed
+  it, so it's left alone). **This is the durability win: a submitted run survives
+  the restart and still executes.** A QUEUED run that keeps crash-looping the
+  claim/setup phase (`attempts ≥ 5`) is dead-lettered rather than re-claimed forever.
+- **Parked by a human** (PAUSED / AWAITING_INPUT) — these **survive** and resume.
+  Each carries a [durable transcript](RUN-TRANSCRIPT.md) and a git-ref
+  [worktree snapshot](RUN-RESUME.md), so a human resume/answer/approval re-enqueues
+  it (`→ QUEUED`) and a worker rehydrates the loop — conversation *and* workspace,
+  committed *and* uncommitted, intact. The one exception failed here is an
+  **AWAITING_INPUT run with no pending question/approval** — an invisible dead end
+  (the park crashed mid-write), failed honestly so it isn't stuck forever.
+- **Interrupted mid-execution** (RUNNING with an expired/absent lease) — a live
+  loop with no clean checkpoint, so it's failed and its open human questions
+  cancelled. A RUNNING run with a *live* lease is healthy on another replica and
+  left alone. The trace never lies about a run that can't continue.
 
-> **Known limit (honest):** a **PAUSED** run now survives a restart and resumes —
-> re-enqueued and rehydrated from its [durable transcript](RUN-TRANSCRIPT.md); see
-> [Resuming a Parked Run](RUN-RESUME.md). Still open: resuming an **AWAITING_INPUT**
-> run (needs the human's answer injected at the pending call), and persisting the
-> **git worktree** (committed work survives; uncommitted edits don't yet).
+> **Now durable (was a known limit):** every human park — PAUSED, clarification,
+> **and** approval — resumes after a restart, and the **git worktree** is restored
+> with committed *and* uncommitted edits. The full mechanism and its one residual
+> bound (a multi-tool-call approval park) are in
+> [Resuming a Parked Run](RUN-RESUME.md).
 
 ## Configuration
 

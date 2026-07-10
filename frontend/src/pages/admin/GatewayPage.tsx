@@ -49,7 +49,8 @@ export function GatewayPage() {
       </header>
       <p className="mb-5 text-[13px] text-content-secondary">
         Every model request, routed <span className="font-medium text-content">sovereign-first</span> — local before
-        self-hosted before frontier, with automatic fall-through to the next configured tier.
+        self-hosted before frontier. Health-probed fall-through to the next configured tier is opt-in
+        (<code className="text-[12px]">LUMEY_MODEL_FALLBACK</code>); by default a run commits to its chosen tier.
       </p>
 
       {/* ── Sovereign routing lane ── */}

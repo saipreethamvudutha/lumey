@@ -96,6 +96,12 @@ start gate, the adapter, and the API. `GET /api/v1/agents/:id/policy` (read,
 `user.view`) returns the effective policy; `PUT` (admin, `user.edit`) sets it.
 FE: a "Governed by policy" panel on the run card.
 
+> **Per-run vs capacity governance.** The ceilings above are the *per-agent, per-run*
+> circuit breaker (one run's token/step budget). Governance at the *fleet/provider*
+> layer — org & per-project concurrency caps, provider admission control, and a
+> provider-level circuit breaker that fails fast when a backend is unhealthy — is a
+> separate, complementary control plane documented in [CONCURRENCY.md](CONCURRENCY.md).
+
 ![Policy enforcement in the trace](images/run-policy.png)
 
 *Enforcement in action: the agent tried `bash`, which isn't in its allowlist — the

@@ -248,9 +248,9 @@ function RoutingRules() {
         </li>
       </ol>
       <p className="mt-3 border-t border-line pt-3 text-[12px] text-content-secondary">
-        <span className="font-medium text-content">Health-probed fallback</span> (opt-in): if the chosen tier is unreachable, the
-        run falls through the remaining configured tiers automatically — cached so a burst of runs never storms the endpoints.
-        Endpoints and keys are never exposed to the browser.
+        <span className="font-medium text-content">Health-probed fallback</span> (opt-in, <code>LUMEY_MODEL_FALLBACK</code>): when enabled, an
+        unreachable chosen tier falls through the remaining configured tiers — cached so a burst of runs never storms the endpoints.
+        Off by default: a run commits to its chosen tier. Endpoints and keys are never exposed to the browser.
       </p>
     </div>
   );

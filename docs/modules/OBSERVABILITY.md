@@ -27,6 +27,9 @@ defaults are included under the `lumey_` prefix.
 | `lumey_gateway_route_decisions_total` | counter | `source` (route-policy/agent-policy/default/fallback) |
 | `lumey_gateway_fallbacks_total` | counter | `reason` (unreachable/budget-exceeded/unconfigured) |
 | `lumey_budget_blocks_total` | counter | — (requests refused by a budget ceiling) |
+| `lumey_provider_inflight_requests` | gauge | `provider_kind` (live model requests to a provider — saturation) |
+| `lumey_provider_circuit_open` | gauge | `provider_kind` (1 = breaker open, failing fast) |
+| `lumey_provider_admission_blocks_total` | counter | `provider_kind` (requests refused by the provider concurrency/breaker gate) |
 
 **Cardinality discipline** (enforced in `observability/metrics.ts`, pinned by
 a test): label values are closed enums — never ids, titles, prompts, emails,
@@ -82,6 +85,24 @@ The **Observability** page (`/observability`, Workspace nav) renders the KPI
 row, a 14-day run-volume line, the HITL-backlog callout, and the model-health
 table with a 7/14/30-day window switcher. These are the same numbers the
 exact-replica dashboard's KPI row consumes.
+
+## Live contention snapshot (`/observability/concurrency`)
+
+`GET /api/v1/observability/concurrency` answers the "what's competing *right
+now*" questions the historical summary can't — the live fairness/pressure
+picture, scoped to the caller's fleet:
+
+- **per project** — `active` (RUNNING + leased), `queued`, the project's
+  `maxConcurrentRuns`, and `atCap` (is this project fenced this instant?);
+- **org rollup** — `active` / `queued` / `maxConcurrentRuns` / `atOrgCap`;
+- **per provider** — `inflight`, configured limit, `circuitOpen`, and queue
+  depth — i.e. which backend is saturated or failing fast.
+
+This is the API behind the operator questions in
+[CONCURRENCY.md](CONCURRENCY.md) ("how many runs are active/queued per project?
+which provider is saturated? is a run blocked by a cap, a budget, or an
+unhealthy provider?"). The provider gauges above (`lumey_provider_*`) are the
+same signal on the Prometheus side for alerting.
 
 ## Verified
 

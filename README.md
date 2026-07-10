@@ -66,8 +66,14 @@ Each is documented — with screenshots — in [`docs/modules/`](docs/modules/):
 [SDLC graph](docs/modules/SDLC-GRAPH.md) ·
 [Governance](docs/modules/GOVERNANCE.md) ·
 [Model routing](docs/modules/MODEL-ROUTING.md) ·
+[Concurrency & fairness](docs/modules/CONCURRENCY.md) ·
+[Observability](docs/modules/OBSERVABILITY.md) ·
 [Fleet](docs/modules/FLEET.md) ·
 [Agent runtime](docs/modules/AGENT-RUNTIME.md).
+
+For an honest, at-a-glance maturity map — what's production-grade vs
+single-node vs early-stage — see
+[**Architecture status**](docs/ARCHITECTURE_STATUS.md).
 
 The run card brings the SDLC + governance story together:
 
