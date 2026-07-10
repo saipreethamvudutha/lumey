@@ -197,6 +197,64 @@ describe('resolveRoute — default path', () => {
   });
 });
 
+describe('resolveRoute — two projects, two backends, simultaneously', () => {
+  // The headline enterprise scenario: Project A is pinned STRICTLY to a
+  // self-hosted backend (must never silently leave it), while Project B prefers
+  // frontier with a local fallback. Both policies live at once, matched by
+  // projectId — one env, two independent routing outcomes.
+  const ENV3 = {
+    LUMEY_LOCAL_MODEL: 'qwen2.5-coder:14b',
+    LUMEY_SELFHOSTED_MODEL: 'llama-3.1-70b',
+    LUMEY_SELFHOSTED_URL: 'http://vllm.internal:8000/v1',
+    LUMEY_FRONTIER_MODEL: 'gpt-4o-mini',
+    LUMEY_FRONTIER_URL: 'https://gw.example/v1',
+    LUMEY_FRONTIER_API_KEY: 'k',
+  } as NodeJS.ProcessEnv;
+
+  const ctxA: RouteRequestContext = { ...CTX, projectId: 'pA' };
+  const ctxB: RouteRequestContext = { ...CTX, projectId: 'pB' };
+
+  function twoPolicies() {
+    prismaMock.modelRoutePolicy.findMany.mockResolvedValue([
+      policyRow({ id: 'polA', name: 'A-selfhosted-strict', matchRules: { projectId: 'pA' }, orderedTargets: [{ kind: 'SELF_HOSTED' }], fallbackRules: { strict: true } }),
+      policyRow({ id: 'polB', name: 'B-frontier-then-local', matchRules: { projectId: 'pB' }, orderedTargets: [{ kind: 'FRONTIER' }, { kind: 'LOCAL' }], fallbackRules: {} }),
+    ] as never);
+  }
+
+  it('routes A→SELF_HOSTED and B→FRONTIER from the same env when both are healthy', async () => {
+    twoPolicies();
+    const a = await resolveRoute(ctxA, ENV3);
+    const b = await resolveRoute(ctxB, ENV3);
+    expect(a.kind).toBe('SELF_HOSTED');
+    expect(a.decision.policyId).toBe('polA');
+    expect(b.kind).toBe('FRONTIER');
+    expect(b.decision.policyId).toBe('polB');
+  });
+
+  it('A stays on SELF_HOSTED even when it is down (strict — never silently falls back)', async () => {
+    twoPolicies();
+    probeSpy.mockImplementation(async (kind: string) => ({ status: kind === 'SELF_HOSTED' ? 'unreachable' : 'healthy' }));
+    const a = await resolveRoute(ctxA, ENV3);
+    // Strict + single declared tier: keeps SELF_HOSTED so the run fails with a
+    // clear model error, rather than leaking to LOCAL or the paid FRONTIER tier.
+    expect(a.kind).toBe('SELF_HOSTED');
+    expect(a.decision.fallback).toBeFalsy(); // no fallback edge — it never left SELF_HOSTED
+    // B is entirely unaffected by A's provider being down.
+    const b = await resolveRoute(ctxB, ENV3);
+    expect(b.kind).toBe('FRONTIER');
+  });
+
+  it('B falls FRONTIER→LOCAL when frontier is down, while A remains isolated on SELF_HOSTED', async () => {
+    twoPolicies();
+    probeSpy.mockImplementation(async (kind: string) => ({ status: kind === 'FRONTIER' ? 'unreachable' : 'healthy' }));
+    const b = await resolveRoute(ctxB, ENV3);
+    expect(b.kind).toBe('LOCAL'); // fell through its own ordered targets
+    expect(b.decision.fallback).toMatchObject({ from: 'FRONTIER', to: 'LOCAL' });
+    const a = await resolveRoute(ctxA, ENV3);
+    expect(a.kind).toBe('SELF_HOSTED'); // unaffected
+  });
+});
+
 describe('routeContextForRun', () => {
   it('assembles org + task facts from one read each', async () => {
     prismaMock.agentRun.findUnique.mockResolvedValue({ organizationId: 'org1' } as never);

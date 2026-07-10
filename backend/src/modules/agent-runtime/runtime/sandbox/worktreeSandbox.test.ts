@@ -218,6 +218,45 @@ describe('env isolation (C1 — no backend secret leakage)', () => {
       await sandbox.dispose();
     }
   });
+
+  it('none of the real backend secrets leak into a sandbox command', async () => {
+    // The full set an agent tool could try to exfiltrate — DB creds, GitHub
+    // token, model API keys, receipt/JWT secrets. NONE may appear in the
+    // sandbox environment (only PATH/HOME/locale + explicitly-injected setup
+    // vars pass through). One test, every secret, via a real `env` dump.
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-secrets-'));
+    const sandbox = new WorktreeSandbox(dir, { owned: true });
+    const SECRETS: Record<string, string> = {
+      DATABASE_URL: 'postgresql://u:LEAK-db-pw@host:5432/db',
+      GITHUB_TOKEN: 'ghp_LEAKthisTokenShouldNeverAppear',
+      GITHUB_APP_PRIVATE_KEY: 'LEAK-----BEGIN PRIVATE KEY-----',
+      OPENAI_API_KEY: 'sk-LEAKopenaikey',
+      LUMEY_FRONTIER_API_KEY: 'LEAK-frontier-key',
+      LUMEY_RECEIPT_SECRET: 'LEAK-receipt-hmac',
+      JWT_ACCESS_SECRET: 'LEAK-jwt-access',
+      JWT_REFRESH_SECRET: 'LEAK-jwt-refresh',
+    };
+    const prev: Record<string, string | undefined> = {};
+    for (const k of Object.keys(SECRETS)) { prev[k] = process.env[k]; process.env[k] = SECRETS[k]; }
+    try {
+      // Dump the WHOLE environment the sandbox command sees.
+      const dump = await sandbox.exec('env', []);
+      const text = dump.stdout;
+      for (const [k, v] of Object.entries(SECRETS)) {
+        expect(text, `secret ${k} name leaked`).not.toContain(k);
+        expect(text, `secret ${k} value leaked`).not.toContain(v);
+      }
+      // Sanity: the dump did run and produced *some* env (PATH etc.), so an
+      // empty stdout isn't masking the assertion.
+      expect(text).toMatch(/PATH=/);
+    } finally {
+      for (const k of Object.keys(SECRETS)) {
+        if (prev[k] === undefined) delete process.env[k];
+        else process.env[k] = prev[k];
+      }
+      await sandbox.dispose();
+    }
+  });
 });
 
 describe('symlink escape containment (M1)', () => {

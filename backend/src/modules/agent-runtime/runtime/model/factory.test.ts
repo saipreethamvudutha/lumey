@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createLocalModelClient, createFrontierModelClient, modelClientFromEnv, modelClientForContext, modelClientForContextWithFallback } from './factory';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createLocalModelClient, createFrontierModelClient, buildClientForTarget, modelClientFromEnv, modelClientForContext, modelClientForContextWithFallback } from './factory';
 
 // The fallback resolver consults cached health; drive it directly per tier.
 const { probeSpy } = vi.hoisted(() => ({ probeSpy: vi.fn() }));
@@ -35,6 +35,49 @@ describe('createLocalModelClient', () => {
     const f = captureFetch();
     await createLocalModelClient({ model: 'mixtral', baseUrl: 'http://gpu-box:8000/v1', fetchImpl: f }).complete(REQ);
     expect(f.calls[0].url).toBe('http://gpu-box:8000/v1/chat/completions');
+  });
+});
+
+describe('tier auth invariant — LOCAL never authenticates, SELF_HOSTED may', () => {
+  // Pins the product rule the operator relies on: "LOCAL is for no-auth local
+  // servers; an Ollama behind a bearer token must be configured as SELF_HOSTED,
+  // not LOCAL." Enforced by buildClientForTarget: the LOCAL branch never reads
+  // an API key, so even keys sitting in env can't turn into an Authorization
+  // header on a LOCAL request.
+  const headersOf = (f: ReturnType<typeof captureFetch>) => f.calls[0].init.headers as Record<string, string>;
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('a LOCAL client sends no Authorization even when API keys sit in env', async () => {
+    const f = captureFetch();
+    vi.stubGlobal('fetch', f);
+    // Env is polluted with every key — a LOCAL run must ignore all of them.
+    const env = {
+      LUMEY_LOCAL_MODEL_URL: 'http://localhost:11434/v1',
+      LUMEY_SELFHOSTED_API_KEY: 'sk-selfhosted-should-not-be-used',
+      LUMEY_FRONTIER_API_KEY: 'sk-frontier-should-not-be-used',
+    } as NodeJS.ProcessEnv;
+    await buildClientForTarget('LOCAL', 'llama3.1', env).complete(REQ);
+    expect(headersOf(f).authorization).toBeUndefined();
+  });
+
+  it('a SELF_HOSTED client sends the bearer when LUMEY_SELFHOSTED_API_KEY is set', async () => {
+    const f = captureFetch();
+    vi.stubGlobal('fetch', f);
+    const env = {
+      LUMEY_SELFHOSTED_URL: 'http://gpu-box:8000/v1',
+      LUMEY_SELFHOSTED_API_KEY: 'sk-self',
+    } as NodeJS.ProcessEnv;
+    await buildClientForTarget('SELF_HOSTED', 'qwen2.5-coder', env).complete(REQ);
+    expect(headersOf(f).authorization).toBe('Bearer sk-self');
+  });
+
+  it('a SELF_HOSTED client with NO key sends no Authorization (auth is optional)', async () => {
+    const f = captureFetch();
+    vi.stubGlobal('fetch', f);
+    const env = { LUMEY_SELFHOSTED_URL: 'http://gpu-box:8000/v1' } as NodeJS.ProcessEnv;
+    await buildClientForTarget('SELF_HOSTED', 'qwen2.5-coder', env).complete(REQ);
+    expect(headersOf(f).authorization).toBeUndefined();
   });
 });
 

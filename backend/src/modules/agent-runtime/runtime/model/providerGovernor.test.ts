@@ -79,6 +79,43 @@ describe('ProviderGovernor — concurrency + backpressure', () => {
     await Promise.resolve();
     await expect(g.acquire('LOCAL')).rejects.toBeInstanceOf(ProviderOverloadedError);
   });
+
+  it('caps are PER KIND — a saturated LOCAL does not block FRONTIER', async () => {
+    const g = makeGovernor(cfg({ maxConcurrent: 1, maxQueue: 0 }), clock);
+    await g.acquire('LOCAL'); // LOCAL now at capacity (1/1)
+    // FRONTIER has its own independent slot → admits immediately, no queueing.
+    const f = await g.acquire('FRONTIER');
+    expect(f).toBeTruthy();
+    // And LOCAL is genuinely full (queue size 0 → sheds).
+    await expect(g.acquire('LOCAL')).rejects.toBeInstanceOf(ProviderOverloadedError);
+    const kinds = g.snapshot().map((p) => `${p.kind}:${p.inflight}`).sort();
+    expect(kinds).toEqual(['FRONTIER:1', 'LOCAL:1']);
+  });
+
+  it('admits queued waiters in FIFO order as slots free', async () => {
+    const g = makeGovernor(cfg({ maxConcurrent: 1, maxQueue: 5 }), clock);
+    const held = await g.acquire('LOCAL'); // holds the only slot
+    const order: number[] = [];
+    const w1 = g.acquire('LOCAL').then((l) => { order.push(1); return l; });
+    const w2 = g.acquire('LOCAL').then((l) => { order.push(2); return l; });
+    await Promise.resolve();
+    expect(g.snapshot()[0].queued).toBe(2);
+
+    held.success();           // frees slot → first waiter (w1) admitted
+    (await w1).success();     // w1 done → second waiter (w2) admitted
+    await w2;
+    expect(order).toEqual([1, 2]); // strict FIFO, not LIFO or arbitrary
+  });
+
+  it('a double-settled lease frees the slot exactly once (no negative inflight)', async () => {
+    const g = makeGovernor(cfg({ maxConcurrent: 2 }), clock);
+    const a = await g.acquire('LOCAL');
+    await g.acquire('LOCAL'); // inflight = 2
+    a.success();
+    a.success(); // second call must be a no-op (settled guard)
+    a.failure(); // and this too
+    expect(g.snapshot()[0].inflight).toBe(1); // exactly one slot freed, not three
+  });
 });
 
 describe('ProviderGovernor — circuit breaker', () => {
