@@ -35,8 +35,9 @@ export default defineConfig({
     setupFiles: ['src/test/realDb/setup.ts'],
     // Hermetic suite: each test resets the DB. Run files serially so two
     // resetDb()s don't race across workers truncating each other's setup.
+    // (Vitest 4: `poolOptions.forks.singleFork` → top-level `fileParallelism`.)
     pool: 'forks',
-    poolOptions: { forks: { singleFork: true } },
+    fileParallelism: false,
     // Real Postgres + migrate deploy on first run takes time. Give each
     // test 30s (vs 15s for unit) so a slow CI runner doesn't flake.
     testTimeout: 30_000,
