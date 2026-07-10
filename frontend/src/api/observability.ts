@@ -29,3 +29,39 @@ export async function getObservabilitySummary(days = 7): Promise<ObservabilitySu
   const { data } = await api.get('/observability/summary', { params: { days } });
   return data.data;
 }
+
+/** ─── Live contention snapshot (/observability/concurrency) ─── */
+
+export interface ProviderPressure {
+  kind: 'LOCAL' | 'SELF_HOSTED' | 'FRONTIER';
+  /** Live model requests in flight to this provider (this replica). */
+  inflight: number;
+  /** Requests waiting for a provider slot. */
+  queued: number;
+  maxConcurrent: number | null;
+  circuit: 'closed' | 'open' | 'half-open';
+  saturated: boolean;
+}
+
+export interface ProjectConcurrency {
+  projectId: string;
+  projectName: string;
+  /** RUNNING + QUEUED-but-leased (mid-setup). */
+  active: number;
+  /** QUEUED with no live lease — waiting for a slot. */
+  queued: number;
+  maxConcurrentRuns: number | null;
+  atProjectCap: boolean;
+}
+
+export interface ConcurrencySnapshot {
+  org: { active: number; queued: number; maxConcurrentRuns: number | null; atOrgCap: boolean };
+  projects: ProjectConcurrency[];
+  /** Live provider capacity/breaker state (this replica). Empty until traffic flows. */
+  providers: ProviderPressure[];
+}
+
+export async function getConcurrencySnapshot(): Promise<ConcurrencySnapshot> {
+  const { data } = await api.get('/observability/concurrency');
+  return data.data;
+}
