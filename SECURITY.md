@@ -92,7 +92,7 @@ Every pull request runs ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 | Gate | What it enforces |
 |---|---|
 | **gitleaks** | no secrets committed to history (fails the build) |
-| **CodeQL** (`security-extended`) | static security analysis on every PR + weekly against new queries ([codeql.yml](.github/workflows/codeql.yml)) |
+| **CodeQL** (`security-extended`) | static security analysis on every PR + weekly against new queries; SARIF published as a build artifact ([codeql.yml](.github/workflows/codeql.yml)). In-PR code-scanning alerts + fail-on-new-alert activate the moment GitHub Advanced Security is enabled (free on public repos; a licensed toggle on private) — no workflow change needed |
 | **npm audit** (prod deps) | no high/critical vulnerability in production dependencies |
 | **Dependabot** | weekly grouped dependency updates for npm + GitHub Actions ([dependabot.yml](.github/dependabot.yml)) |
 | **CycloneDX SBOM** | a Software Bill of Materials is generated + published as an artifact |

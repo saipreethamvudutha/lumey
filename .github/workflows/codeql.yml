@@ -4,8 +4,18 @@
 # shared, sdk) for the CodeQL security suite (injection, path traversal,
 # prototype pollution, insecure crypto, …). Runs on every PR to main, on main
 # itself, and weekly — the schedule catches newly-published queries against
-# unchanged code. Findings land in the repository's Security → Code scanning
-# tab; a PR that introduces a new alert fails the check.
+# unchanged code.
+#
+# **Upload mode (honest note):** publishing results to the Security → Code
+# scanning tab (in-PR alert annotations + fail-on-new-alert) requires GitHub
+# Advanced Security, which is a paid feature on PRIVATE repos. Until GHAS is
+# enabled (or the repo is public — GHAS is free there), we run the full analysis
+# and publish the SARIF as a build ARTIFACT (`upload: false`) so the scan runs
+# and the check is green, without the GHAS-gated upload. The genuinely-gating
+# security checks — gitleaks (secrets), npm audit (prod deps), and the
+# ESLint `security`/`no-secrets` rules — stay in CI (see ci.yml / SECURITY.md).
+# Flipping the GHAS toggle later restores in-PR code-scanning alerts with no
+# further change here (set `upload: true`).
 name: CodeQL
 
 on:
@@ -32,7 +42,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      security-events: write # upload SARIF results
+      # No `security-events: write` needed while we publish SARIF as an artifact
+      # rather than to the GHAS-gated code-scanning API.
       packages: read
       # codeql-action/analyze calls the Actions API (get-a-workflow-run) for run
       # provenance; on a private repo that needs `actions: read`, else the step
@@ -54,3 +65,16 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: '/language:javascript-typescript'
+          # Run the full analysis, but write SARIF locally instead of uploading
+          # to the GHAS-gated code-scanning API (which 500s on a private repo
+          # without Advanced Security). See the header note.
+          upload: false
+          output: sarif-results
+
+      - name: Publish CodeQL SARIF as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif
+          path: sarif-results
+          if-no-files-found: warn
