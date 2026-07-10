@@ -1,91 +1,21 @@
-import { Bot, GitPullRequest } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { AgentThinking } from './AgentThinking';
-import { formatDate, isOverdue } from '@/lib/formatters';
 import { PRIORITY_COLORS, PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TYPE_LABELS, TASK_TYPE_COLORS } from '@/lib/constants';
 import { getAcceptanceCriterionStatus } from '@/lib/acceptanceCriteria';
 import { useAuthStore } from '@/stores/authStore';
-import { useRunDrawerStore } from '@/stores/runDrawerStore';
-
-/**
- * Agent-run status → a compact dot + label for the board card, so a task shows
- * its *execution* state, not just its column. Cobalt for live work; a pulse on
- * the two states that want a human's eye (RUNNING, AWAITING_INPUT).
- */
-const RUN_STATUS: Record<string, { label: string; dot: string; text: string }> = {
-  QUEUED:          { label: 'Queued',      dot: 'bg-gray-400',                text: 'text-content-secondary' },
-  RUNNING:         { label: 'Running',     dot: 'bg-brand-500 animate-pulse', text: 'text-brand-600 dark:text-brand-400' },
-  PAUSED:          { label: 'Paused',      dot: 'bg-indigo-400',              text: 'text-indigo-600 dark:text-indigo-400' },
-  AWAITING_REVIEW: { label: 'In review',   dot: 'bg-amber-500',               text: 'text-amber-600 dark:text-amber-400' },
-  AWAITING_INPUT:  { label: 'Needs input', dot: 'bg-amber-500 animate-pulse', text: 'text-amber-600 dark:text-amber-400' },
-  BLOCKED:         { label: 'Blocked',     dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
-  SUCCEEDED:       { label: 'Succeeded',   dot: 'bg-emerald-500',             text: 'text-emerald-600 dark:text-emerald-400' },
-  FAILED:          { label: 'Failed',      dot: 'bg-rose-500',                text: 'text-rose-600 dark:text-rose-400' },
-  CANCELLED:       { label: 'Cancelled',   dot: 'bg-gray-400',                text: 'text-content-secondary' },
-};
-
-/** The run's pull-request state → a coloured chip (on-brand, no purple). */
-const PR_STATE: Record<string, { label: string; text: string; chip: string }> = {
-  OPEN:   { label: 'Open',   text: 'text-brand-600 dark:text-brand-400', chip: 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300' },
-  MERGED: { label: 'Merged', text: 'text-emerald-600 dark:text-emerald-400', chip: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' },
-  CLOSED: { label: 'Closed', text: 'text-content-secondary', chip: 'bg-surface-muted text-content-secondary' },
-};
-
-/** Runs parked on a human — the two states that should visually pull the eye. */
-const AWAITING = new Set(['AWAITING_REVIEW', 'AWAITING_INPUT']);
-
-/**
- * Autonomy mode → a compact pill (short label + tone). This is the per-task
- * trust level enforced in the runtime — SUGGEST/DRAFT are read/draft-only,
- * EXECUTE runs unattended. Shown so a human can read "how much rope this run
- * has" at a glance. Neutral tone escalates to cobalt as autonomy widens.
- */
-const AUTONOMY: Record<string, { label: string; cls: string; title: string }> = {
-  SUGGEST:               { label: 'Suggest',  cls: 'bg-surface-muted text-content-secondary', title: 'Suggest only — read-only analysis, no changes.' },
-  DRAFT:                 { label: 'Draft',    cls: 'bg-sky-500/12 text-sky-700 dark:text-sky-300', title: 'Draft — may edit and test, but not commit or open a PR.' },
-  EXECUTE_WITH_APPROVAL: { label: 'Approve',  cls: 'bg-brand-500/12 text-brand-700 dark:text-brand-300', title: 'Execute with approval — full toolset; outward actions need your OK.' },
-  EXECUTE:               { label: 'Execute',  cls: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300', title: 'Execute — full autonomy, no approval gates.' },
-};
-
-/**
- * Compact elapsed time for a run: live (startedAt → now) while it's still
- * going, or fixed (startedAt → endedAt) once it's finished. `12m 04s`, `3h 8m`,
- * `45s`. Returns null when the run never started (still QUEUED).
- */
-function runElapsed(startedAt?: string | null, endedAt?: string | null): string | null {
-  if (!startedAt) return null;
-  const start = new Date(startedAt).getTime();
-  const end = endedAt ? new Date(endedAt).getTime() : Date.now();
-  const s = Math.max(0, Math.round((end - start) / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m${s % 60 ? ` ${String(s % 60).padStart(2, '0')}s` : ''}`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
-}
-
-/**
- * 2026-05-22 Pankaj policy: CLIENT viewers don't see the identity of
- * AGENT users (e.g. Manjari). Masking lives here, at the rendering
- * boundary, so every consumer of UnifiedTaskCard gets the policy
- * applied without having to remember it.
- *
- * Returns the assignee as the renderer should display it:
- *   - HUMAN assignee, any viewer  → pass-through (real name)
- *   - AGENT assignee, CLIENT viewer → masked to "Internal team"
- *   - AGENT assignee, non-client  → pass-through (full transparency
- *     for the team; agents are normal teammates internally)
- *
- * The `isAnonymous` flag lets the rendering code drop the avatar
- * initial in favor of a generic icon when masked.
- */
-function displayAssignee(assignee: any, viewerRole: string | null): { name: string; isAnonymous: boolean } | null {
-  if (!assignee?.name) return null;
-  if (viewerRole === 'CLIENT' && assignee.userType === 'AGENT') {
-    return { name: 'Internal team', isAnonymous: true };
-  }
-  return { name: assignee.name, isAnonymous: false };
-}
+import {
+  STICKY_TINT,
+  STICKY_PAPER_SHADOW,
+  STICKY_PAPER_SHADOW_HOVER,
+  STICKY_PAPER_SHADOW_DARK,
+  STICKY_PAPER_SHADOW_HOVER_DARK,
+  STATUS_PILL,
+  displayAssignee,
+  stickyRotation,
+} from './taskCard/helpers';
+import { ClaimLock } from './taskCard/ClaimLock';
+import { KanbanBadgesRow } from './taskCard/KanbanBadgesRow';
+import { AgentExecutionBlock } from './taskCard/AgentExecutionBlock';
+import { CardFooter } from './taskCard/CardFooter';
 
 interface UnifiedTaskCardProps {
   task: any;
@@ -112,111 +42,6 @@ interface UnifiedTaskCardProps {
   className?: string;
 }
 
-/**
- * Per-column tints for the sticky variant. Light/dark pairs match the rest of
- * the app's tokens — coral/peach for unstarted work, teal for active, slate
- * for review, mint for done. The gradients are subtle so the title text
- * stays readable on light AND dark mode without per-column text-color
- * gymnastics.
- */
-/**
- * 2026-05-22 sticky-note refresh (Pankaj: "doesn't feel like a real sticky").
- *
- * Switched to a classic Post-it palette — saturated enough that each
- * column reads as a DIFFERENT COLOR of paper at a glance, not just a
- * subtle tint.
- *
- *   BACKLOG     → slate paper      (gray, "to be filed")
- *   TODO        → classic yellow   (canonical Post-it)
- *   IN_PROGRESS → sky blue         (active / in motion)
- *   IN_REVIEW   → coral peach      (attention / waiting)
- *   DONE        → mint green       (completed)
- *
- * Dark-mode opacity bumped from ~0.18 → ~0.32. The old values were so
- * faint the dark cards looked like uniformly-tinted dark panels. The
- * new values keep contrast for readable text while letting the color
- * actually read as paper.
- *
- * `paperShadow` adds an asymmetric drop shadow (down + slightly right)
- * so each sticky reads as "lifted off the board" — that's the
- * paper-on-cork cue your eye actually catches, more than the gradient.
- */
-const STICKY_TINT: Record<string, { lightBg: string; darkBg: string; ring: string; dot: string }> = {
-  BACKLOG: {
-    lightBg: 'bg-gradient-to-br from-slate-200 via-slate-100 to-slate-50',
-    darkBg:  'dark:bg-gradient-to-br dark:from-slate-400/[0.30] dark:via-slate-400/[0.22] dark:to-slate-500/[0.18]',
-    ring:    'ring-1 ring-slate-400/40 dark:ring-slate-300/30',
-    dot:     'bg-slate-500 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] dark:shadow-[0_0_0_2px_rgba(20,20,20,0.7)]',
-  },
-  TODO: {
-    // The canonical yellow Post-it.
-    lightBg: 'bg-gradient-to-br from-yellow-200 via-yellow-100 to-amber-100',
-    darkBg:  'dark:bg-gradient-to-br dark:from-yellow-400/[0.32] dark:via-yellow-300/[0.24] dark:to-amber-400/[0.20]',
-    ring:    'ring-1 ring-yellow-400/50 dark:ring-yellow-300/30',
-    dot:     'bg-yellow-500 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] dark:shadow-[0_0_0_2px_rgba(20,20,20,0.7)]',
-  },
-  IN_PROGRESS: {
-    lightBg: 'bg-gradient-to-br from-sky-200 via-sky-100 to-blue-100',
-    darkBg:  'dark:bg-gradient-to-br dark:from-sky-400/[0.32] dark:via-sky-300/[0.24] dark:to-blue-400/[0.20]',
-    ring:    'ring-1 ring-sky-400/50 dark:ring-sky-300/30',
-    dot:     'bg-sky-500 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] dark:shadow-[0_0_0_2px_rgba(20,20,20,0.7)]',
-  },
-  IN_REVIEW: {
-    // Peach/coral — "warm and waiting on you."
-    lightBg: 'bg-gradient-to-br from-orange-200 via-amber-100 to-orange-100',
-    darkBg:  'dark:bg-gradient-to-br dark:from-orange-400/[0.32] dark:via-amber-300/[0.24] dark:to-orange-400/[0.20]',
-    ring:    'ring-1 ring-orange-400/50 dark:ring-orange-300/30',
-    dot:     'bg-amber-500 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] dark:shadow-[0_0_0_2px_rgba(20,20,20,0.7)]',
-  },
-  DONE: {
-    lightBg: 'bg-gradient-to-br from-emerald-200 via-green-100 to-lime-100',
-    darkBg:  'dark:bg-gradient-to-br dark:from-emerald-400/[0.30] dark:via-green-300/[0.22] dark:to-lime-400/[0.18]',
-    ring:    'ring-1 ring-emerald-400/50 dark:ring-emerald-300/30',
-    dot:     'bg-emerald-500 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] dark:shadow-[0_0_0_2px_rgba(20,20,20,0.7)]',
-  },
-};
-
-/**
- * Asymmetric drop shadow shared by every sticky. Heavier than the
- * default `shadow-lift` and offset down-right so the card reads as
- * paper sitting on a board, not a UI panel. Pulled into a single
- * constant so the hover state can grow it consistently.
- */
-const STICKY_PAPER_SHADOW =
-  'shadow-[0_2px_3px_-1px_rgba(15,23,42,0.12),0_6px_12px_-3px_rgba(15,23,42,0.14),0_18px_28px_-12px_rgba(15,23,42,0.18)]';
-const STICKY_PAPER_SHADOW_HOVER =
-  'hover:shadow-[0_4px_6px_-1px_rgba(15,23,42,0.16),0_12px_22px_-5px_rgba(15,23,42,0.20),0_28px_44px_-16px_rgba(15,23,42,0.26)]';
-const STICKY_PAPER_SHADOW_DARK =
-  'dark:shadow-[0_2px_3px_-1px_rgba(0,0,0,0.45),0_8px_18px_-4px_rgba(0,0,0,0.55),0_20px_36px_-12px_rgba(0,0,0,0.65)]';
-const STICKY_PAPER_SHADOW_HOVER_DARK =
-  'dark:hover:shadow-[0_6px_8px_-1px_rgba(0,0,0,0.55),0_16px_28px_-6px_rgba(0,0,0,0.62),0_32px_50px_-16px_rgba(0,0,0,0.75)]';
-
-/**
- * Deterministic small rotation per task. Same input → same output, so cards
- * don't visually re-shuffle on every re-render. Range: -1.4° to +1.4°.
- * Hash on the task id (uuid → first 4 hex chars are random enough for the
- * spread we want).
- */
-function stickyRotation(taskId: string | undefined): string {
-  if (!taskId) return '0deg';
-  // Sum the first 4 hex chars to get a number in [0, 60].
-  const slice = taskId.replace(/-/g, '').slice(0, 4);
-  let n = 0;
-  for (const ch of slice) n += parseInt(ch, 16) || 0;
-  const angle = ((n % 29) - 14) / 10; // -1.4 .. +1.4
-  return `${angle}deg`;
-}
-
-// Status → tone for the small status pill in the list variant. Brand violet for
-// active work, amber for review, emerald for done — matches the Kanban column dots.
-const STATUS_PILL: Record<string, string> = {
-  TODO:        'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  IN_PROGRESS: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
-  IN_REVIEW:   'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  DONE:        'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  BACKLOG:     'bg-surface-muted text-content-secondary dark:bg-surface-raised dark:text-content-secondary',
-};
-
 export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact', showProject = true, isDone, className }: UnifiedTaskCardProps) {
   const priorityColor = PRIORITY_COLORS[task.priority as keyof typeof PRIORITY_COLORS] || '#6b7280';
   const typeColor = TASK_TYPE_COLORS[task.taskType as keyof typeof TASK_TYPE_COLORS] || '#6b7280';
@@ -232,7 +57,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
   // Dual ownership: the accountable human (driver). Shown as a paired avatar in
   // the footer when set and distinct from the executor — the human↔agent pair.
   const displayedDriver = displayAssignee(task.driver, viewerRole);
-  const showDriverPair = displayedDriver && task.driverId && task.driverId !== task.assigneeId;
+  const showDriverPair = !!(displayedDriver && task.driverId && task.driverId !== task.assigneeId);
 
   const subtasks = task.subtasks || [];
   const subtasksDone = subtasks.filter((s: any) => s.done).length;
@@ -565,22 +390,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           silently grabs a card an agent is working. RUNNING = actively working
           (bot + pulse), AWAITING_INPUT = needs you, AWAITING_REVIEW = ready to
           review. Terminal/idle runs show nothing. */}
-      {(() => {
-        const rs = task.latestRun?.status;
-        const lock =
-          rs === 'RUNNING' ? { label: 'Agent working', cls: 'bg-brand-500/12 text-brand-600 dark:text-brand-300', dot: 'bg-brand-500 animate-pulse', bot: true }
-          : rs === 'AWAITING_INPUT' ? { label: 'Needs you', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', dot: 'bg-amber-500 animate-pulse', bot: false }
-          : rs === 'AWAITING_REVIEW' ? { label: 'Review', cls: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500', bot: false }
-          : rs === 'PAUSED' ? { label: 'Paused', cls: 'bg-surface-muted text-content-muted', dot: 'bg-content-muted', bot: true }
-          : null;
-        if (!lock) return null;
-        return (
-          <span className={cn('absolute top-1.5 right-2 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em]', lock.cls)}>
-            {lock.bot ? <Bot size={9} /> : <span className={cn('h-1.5 w-1.5 rounded-full', lock.dot)} />}
-            {lock.label}
-          </span>
-        );
-      })()}
+      <ClaimLock task={task} />
 
       {/* Task ID + Epic — slightly tighter spacing for sticky now too. */}
       {(taskId || task.epic) && (
@@ -611,69 +421,13 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
 
       {/* Badges row — tighter gap + margin on sticky so the card
           doesn't grow vertically just because there are 3 badges. */}
-      <div className={cn('flex items-center flex-wrap', isSticky ? 'gap-1 mb-1.5' : 'gap-1.5 mb-1.5')}>
-        <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded" style={{ backgroundColor: priorityColor + '15', color: priorityColor }}>
-          {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
-        </span>
-        {task.taskType && task.taskType !== 'FEATURE' && (
-          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded" style={{ backgroundColor: typeColor + '15', color: typeColor }}>
-            {TASK_TYPE_LABELS[task.taskType as keyof typeof TASK_TYPE_LABELS]}
-          </span>
-        )}
-        {/* Client-request marker — surfaces the provenance of incoming work so
-            the triage team can read it at a glance. Visible to everyone, on
-            every variant of the card. */}
-        {task.clientRequested && (
-          <span
-            className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-            title="Submitted by the client — needs triage"
-          >
-            Client request
-          </span>
-        )}
-        {/* Reviewer marker — explicit "→ name" arrow makes the handoff
-            visible without the user having to open the card. Only shown
-            while the task is IN_REVIEW; once a decision lands the reviewer
-            field clears server-side. */}
-        {task.status === 'IN_REVIEW' && task.reviewer && (
-          <span
-            className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 inline-flex items-center gap-0.5"
-            title={`Awaiting review from ${task.reviewer.name}${task.reviewer.role === 'CLIENT' ? ' (client)' : ''}`}
-          >
-            <span aria-hidden>→</span>
-            <span className="truncate max-w-[8rem]">{task.reviewer.name}</span>
-          </span>
-        )}
-        {/* Skill routing — which crew specialist works this task. */}
-        {task.skill?.name && (
-          <span
-            className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 inline-flex items-center gap-0.5"
-            title={`Agent skill: ${task.skill.name}`}
-          >
-            <Bot size={9} /> {task.skill.name}
-          </span>
-        )}
-        {task.storyPoints && (
-          <span className="px-1.5 py-0.5 text-[10px] font-bold text-brand-600 dark:text-brand-300 bg-brand-50 dark:bg-brand-500/15 rounded">
-            {task.storyPoints}pt
-          </span>
-        )}
-        {task.isBlocked && (
-          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
-            Blocked
-          </span>
-        )}
-        {task.dueDate && (
-          <span className={cn(
-            'text-[10px]',
-            isOverdue(task.dueDate) && !done
-              ? 'text-rose-600 dark:text-rose-400 font-medium'
-              : 'text-content-muted',
-          )}>
-            {formatDate(task.dueDate)}
-          </span>
-        )}
-      </div>
+      <KanbanBadgesRow
+        task={task}
+        priorityColor={priorityColor}
+        typeColor={typeColor}
+        isSticky={isSticky}
+        done={done}
+      />
 
       {/* Subtask progress bar */}
       {subtaskTotal > 0 && (
@@ -734,185 +488,15 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           then the run-status chip that opens the BOARD-SIDE run drawer — the
           operator inspects a run without leaving the kanban. Only present for
           agent-visible viewers (backend nulls latestRun otherwise). */}
-      {task.latestRun && RUN_STATUS[task.latestRun.status] && (
-        <div className="mb-2 space-y-1">
-          {task.latestRun.pullRequest && PR_STATE[task.latestRun.pullRequest.state] && (
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="w-9 shrink-0 text-content-muted">PR</span>
-              <a
-                href={task.latestRun.pullRequest.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-no-dnd
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 font-medium text-content-secondary hover:underline"
-              >
-                <GitPullRequest size={10} />
-                {task.latestRun.pullRequest.number ? `#${task.latestRun.pullRequest.number}` : 'PR'}
-              </a>
-              <span className={cn('rounded px-1 py-0.5 text-[8.5px] font-semibold', PR_STATE[task.latestRun.pullRequest.state].chip ?? PR_STATE[task.latestRun.pullRequest.state].text)}>
-                {PR_STATE[task.latestRun.pullRequest.state].label}
-              </span>
-            </div>
-          )}
-          {task.latestRun.model && (
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="w-9 shrink-0 text-content-muted">Model</span>
-              <span className="truncate font-mono text-[9.5px] text-content-secondary" title={task.latestRun.model}>{task.latestRun.model}</span>
-            </div>
-          )}
-          {typeof task.agentCount === 'number' && task.agentCount > 0 && (
-            <div className="flex items-center gap-2 text-[10px]">
-              <span className="w-9 shrink-0 text-content-muted">Agents</span>
-              <span className="flex items-center gap-1">
-                <span className="flex -space-x-1.5">
-                  {Array.from({ length: Math.min(task.agentCount, 3) }).map((_, i) => (
-                    <span key={i} className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 ring-2 ring-surface">
-                      <Bot size={9} className="text-white" />
-                    </span>
-                  ))}
-                </span>
-                <span className="text-content-secondary">{task.agentCount}</span>
-              </span>
-            </div>
-          )}
-          {/* Reasoning strip — while the agent is live, show WHAT it's doing
-              right now (its latest step), or the breathing "working" indicator
-              between steps. This is the card-level "live transcript" glance so a
-              human never has to open the drawer to know the run isn't frozen. */}
-          {task.latestRun.status === 'RUNNING' && (
-            <div className="flex items-center gap-1.5 rounded-md bg-accent-soft/40 px-2 py-1" data-no-dnd>
-              {task.latestRun.latestStep?.title ? (
-                <>
-                  <span className="agent-breathe grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-                    <Bot size={9} />
-                  </span>
-                  <span className="truncate text-[10px] text-content-secondary" title={task.latestRun.latestStep.title}>
-                    {task.latestRun.latestStep.title}
-                  </span>
-                </>
-              ) : (
-                <AgentThinking className="text-[10px]" />
-              )}
-            </div>
-          )}
-          <div className="flex items-center gap-2 pt-0.5">
-            <RunChip task={task} />
-            {task.latestRun.autonomyMode && AUTONOMY[task.latestRun.autonomyMode] && (
-              <span
-                className={cn('inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em]', AUTONOMY[task.latestRun.autonomyMode].cls)}
-                title={AUTONOMY[task.latestRun.autonomyMode].title}
-              >
-                {AUTONOMY[task.latestRun.autonomyMode].label}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
+      <AgentExecutionBlock task={task} />
 
       {/* Footer: driver → executor pair + sprint. Agent identity masked for clients. */}
-      {(displayedAssignee || displayedDriver || task.sprint) && (
-        <div className="flex items-center justify-between mt-1">
-          {(displayedAssignee || displayedDriver) ? (
-            <div className="flex items-center gap-1.5 min-w-0">
-              {/* Driver (accountable human) — amber avatar, leads the pair. */}
-              {showDriverPair && (
-                <span className="flex items-center gap-1 shrink-0" title={`Driver: ${displayedDriver!.name}`}>
-                  <div className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-[10px] font-semibold text-white shrink-0">
-                    {displayedDriver!.isAnonymous ? '∗' : displayedDriver!.name.charAt(0).toUpperCase()}
-                  </div>
-                  {displayedAssignee && <span className="text-[10px] text-content-muted" aria-hidden>→</span>}
-                </span>
-              )}
-              {displayedAssignee && (
-                <>
-                  <div className={cn(
-                    'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0',
-                    displayedAssignee.isAnonymous
-                      ? 'bg-gradient-to-br from-slate-400 to-slate-600'
-                      : 'bg-gradient-to-br from-brand-400 to-brand-600',
-                  )}
-                  title={`Executor: ${displayedAssignee.name}`}>
-                    {displayedAssignee.isAnonymous ? '∗' : displayedAssignee.name.charAt(0).toUpperCase()}
-                  </div>
-                  <span className="text-[10px] text-content-secondary truncate">{displayedAssignee.name}</span>
-                </>
-              )}
-              {!displayedAssignee && showDriverPair && (
-                <span className="text-[10px] text-content-secondary truncate">{displayedDriver!.name}</span>
-              )}
-            </div>
-          ) : <span />}
-          {task.sprint && (
-            <span className="text-[9px] text-content-muted shrink-0">Sprint {task.sprint.number}</span>
-          )}
-        </div>
-      )}
+      <CardFooter
+        task={task}
+        displayedAssignee={displayedAssignee}
+        displayedDriver={displayedDriver}
+        showDriverPair={showDriverPair}
+      />
     </div>
   );
-}
-
-// ─── The run-status chip (reference footer): Queued outline · ● Run #id +
-//     elapsed while executing · amber "Needs you" when parked · Succeeded /
-//     Failed when done. Clicking opens the board-side run drawer. ───
-function RunChip({ task }: { task: any }) {
-  const openDrawer = useRunDrawerStore((s) => s.open);
-  const run = task.latestRun;
-  if (!run) return null;
-  const elapsed = runElapsed(run.startedAt, run.endedAt);
-
-  const open = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    openDrawer({
-      taskId: task.id,
-      runId: run.id,
-      taskTitle: task.title,
-      taskRef: typeof task.taskNumber === 'number' && task.taskNumber > 0 ? `#${task.taskNumber}` : undefined,
-      projectId: task.projectId,
-    });
-  };
-
-  const noDnd = { 'data-no-dnd': true } as const;
-  const base = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors';
-  switch (run.status) {
-    case 'RUNNING':
-      return (
-        <button {...noDnd} onClick={open} className={cn(base, 'bg-accent-soft text-accent hover:bg-accent/15')} title="Open run drawer">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-          Run #{run.id.slice(0, 6)}{elapsed ? ` · ${elapsed}` : ''}
-        </button>
-      );
-    case 'QUEUED':
-      return (
-        <button {...noDnd} onClick={open} className={cn(base, 'border border-line bg-surface text-content-secondary hover:bg-surface-muted')} title="Open run drawer">
-          Queued
-        </button>
-      );
-    case 'AWAITING_INPUT':
-    case 'AWAITING_REVIEW':
-    case 'PAUSED':
-      return (
-        <button {...noDnd} onClick={open} className={cn(base, 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20')} title="Open run drawer">
-          {RUN_STATUS[run.status]?.label ?? run.status}
-        </button>
-      );
-    case 'SUCCEEDED':
-      return (
-        <button {...noDnd} onClick={open} className={cn(base, 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20')} title="Open run drawer">
-          Succeeded
-        </button>
-      );
-    case 'FAILED':
-      return (
-        <button {...noDnd} onClick={open} className={cn(base, 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20')} title="Open run drawer">
-          Failed
-        </button>
-      );
-    default:
-      return (
-        <button {...noDnd} onClick={open} className={cn(base, 'bg-surface-muted text-content-secondary hover:bg-surface-raised')} title="Open run drawer">
-          {RUN_STATUS[run.status]?.label ?? run.status}
-        </button>
-      );
-  }
 }
