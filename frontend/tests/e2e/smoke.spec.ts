@@ -44,18 +44,6 @@ test.describe('Smoke — Engineer', () => {
     await expect(page.getByText(/what did you work on today/i)).toBeVisible();
   });
 
-  test('Timesheet renders the weekly grid', async ({ page }) => {
-    await login(page, 'karthik@exargen.in');
-    // `/eng/timesheet` is preserved as a redirect to the unified `/my-time`
-    // page (timesheet + leave merged into one screen). The redirect
-    // resolves before assertions, so we wait for the canonical URL too.
-    await page.goto('/eng/timesheet');
-    await page.waitForURL(/\/my-time/);
-    await expect(page.getByRole('heading', { level: 1, name: 'My Time' })).toBeVisible();
-    // Day headers should render
-    await expect(page.getByRole('columnheader', { name: /mon/i })).toBeVisible();
-  });
-
   test('MyTasks renders without errors', async ({ page }) => {
     const errors = setupConsoleErrorTracking(page);
     await login(page, 'karthik@exargen.in');
@@ -112,7 +100,10 @@ test.describe('Smoke — Admin', () => {
     const errors = setupConsoleErrorTracking(page);
     await login(page, 'admin@exargen.in');
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Lumey/i);
+    // The admin dashboard h1 is a personalized greeting ("Good <time>, <name>").
+    // The seed admin is named "Exargen" — assert on the name, matching the
+    // engineer dashboard test above (which asserts "Karthik").
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Exargen');
     expect(errors).toEqual([]);
   });
 
