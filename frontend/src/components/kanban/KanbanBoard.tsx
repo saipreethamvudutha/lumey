@@ -1,61 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RunDrawer } from './RunDrawer';
 import { useRunDrawerStore } from '@/stores/runDrawerStore';
-import {
-  DndContext,
-  DragOverlay,
-  closestCorners,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragStartEvent,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import { LayoutGrid, StickyNote, Rows, Maximize2, Minimize2, Plus } from 'lucide-react';
-import { UnifiedTaskCard } from '@/components/tasks/UnifiedTaskCard';
+import { DndContext, DragOverlay, closestCorners } from '@dnd-kit/core';
+import { Plus } from 'lucide-react';
 import { useTasksInfinite, useTaskCounts, useCreateTask, useMoveTask, useUpdateTask } from '@/hooks/useTasks';
-import * as taskApi from '@/api/tasks';
 import { usePermission } from '@/hooks/usePermission';
 import { useAuthStore } from '@/stores/authStore';
 import { useViewport } from '@/hooks/useViewport';
-import { TASK_STATUS_ORDER, TASK_STATUS_LABELS, PRIORITY_COLORS, PRIORITY_LABELS } from '@/lib/constants';
+import { TASK_STATUS_ORDER, TASK_STATUS_LABELS } from '@/lib/constants';
 import { cn } from '@/lib/cn';
-import { extractApiErrorMessage } from '@/lib/apiErrorMessage';
-import { formatDate, isOverdue } from '@/lib/formatters';
 import { KanbanColumn } from './KanbanColumn';
 import { MoveErrorToast } from './MoveErrorToast';
-import type { MoveErrorState } from './MoveErrorToast';
 import { KanbanFilterChips, EMPTY_FILTERS, applyKanbanFilters, isAnyFilterActive, type KanbanFilters } from './KanbanFilterChips';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { BulkActionBar } from './BulkActionBar';
 import { useKanbanSelection } from '@/stores/kanbanSelectionStore';
-
-/**
- * Custom PointerSensor that ignores pointer events originating from any
- * element with `data-no-dnd` (or any of its ancestors). This is dnd-kit's
- * documented way to make interactive controls inside a draggable —
- * checkboxes, popover triggers, link buttons — work without accidentally
- * starting a drag (kanban follow-up #17).
- *
- * The static `activators` field replaces the default onPointerDown; we
- * re-implement the "primary button only" check the default sensor does.
- */
-class NoDndPointerSensor extends PointerSensor {
-  static activators = [
-    {
-      eventName: 'onPointerDown' as const,
-      handler: ({ nativeEvent: event }: { nativeEvent: PointerEvent }) => {
-        if (!event.isPrimary || event.button !== 0) return false;
-        let el: HTMLElement | null = event.target as HTMLElement | null;
-        while (el) {
-          if (el.hasAttribute?.('data-no-dnd')) return false;
-          el = el.parentElement;
-        }
-        return true;
-      },
-    },
-  ];
-}
+import { DragOverlayCard } from './DragOverlayCard';
+import { KanbanToolbar } from './KanbanToolbar';
+import { KanbanMobileTabs } from './KanbanMobileTabs';
+import { useKanbanViewPrefs } from './hooks/useKanbanViewPrefs';
+import { useKanbanBulkSelection } from './hooks/useKanbanBulkSelection';
+import { useKanbanKeyboard } from './hooks/useKanbanKeyboard';
+import { useKanbanDnd } from './hooks/useKanbanDnd';
 
 interface KanbanBoardProps {
   projectId: string;
@@ -97,23 +63,6 @@ const WIP_LIMITS: Record<string, number | undefined> = {
   IN_PROGRESS: 8,
   IN_REVIEW:   5,
   DONE:        undefined,
-};
-
-/**
- * Keys that fire shortcuts only when the user isn't typing into an input.
- * Returning true means "skip this keypress, let the input have it".
- */
-function isTypingTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName?.toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
-  if ((el as HTMLElement).isContentEditable) return true;
-  return false;
-}
-
-const PRIORITY_FROM_KEY: Record<string, 'P0' | 'P1' | 'P2' | 'P3'> = {
-  '1': 'P0', '2': 'P1', '3': 'P2', '4': 'P3',
 };
 
 export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCreateMode = false, productId }: KanbanBoardProps) {
@@ -175,22 +124,8 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   const canMove   = canMovePerm && !readOnly && !clientCreateMode && !isMobile;
   const userId     = useAuthStore((s) => s.user?.id ?? null);
 
-  const [activeTask, setActiveTask] = useState<any>(null);
   const [quickAdd, setQuickAdd] = useState<{ column: string; title: string } | null>(null);
   const [quickAddError, setQuickAddError] = useState<string | null>(null);
-  // 2026-05-23 Pankaj report: silent rollback on move failure was making the
-  // board feel "broken" — drag a Review card to Done, nothing happens, no
-  // feedback. Surface the actual server error so the user knows whether
-  // it's a permission, an acceptance-criteria gate, an illegal transition,
-  // or something else. Auto-dismisses after 6s.
-  //
-  // 2026-05-23 v2 (this PR): the toast also carries the task that failed
-  // so the user can click into it directly. The most common failure is
-  // "N acceptance criteria still unchecked" — the user needs to open the
-  // task, tick them, then drag again. Without this button they had to
-  // hunt for the card on the board, click it, find the AC section,
-  // come back, drag again. Now it's one click.
-  const [moveError, setMoveError] = useState<MoveErrorState | null>(null);
   const [filters, setFilters] = useState<KanbanFilters>(EMPTY_FILTERS);
 
   // Filters run CLIENT-SIDE over the pages that have been loaded so far. On a
@@ -215,77 +150,9 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   // blank column. Switching tabs is a pure client-side affair; nothing
   // server-side cares about which mobile tab is selected.
   const [mobileStatus, setMobileStatus] = useState<string>('IN_PROGRESS');
-  // View mode: compact (dense card) vs sticky (column-tinted "wall of
-  // stickies" look — the canonical board aesthetic and now the default
-  // per May 2026 feedback). Persisted per-PROJECT in localStorage so an
-  // admin can prefer sticky on a marketing project's kanban while
-  // keeping engineering projects compact (QA K-M2: previously a single
-  // `kanban.view` key shared across every project on every tab — toggling
-  // in one unexpectedly flipped the others).
-  //
-  // Falls back to a global `kanban.view` if the per-project key isn't
-  // set, so an existing user's preference still applies on a new
-  // project. Wrapped in try/catch to survive Safari private mode
-  // QuotaExceededError (QA K-L4).
-  const viewKey = `kanban.view.${projectId}`;
-  const [view, setView] = useState<'compact' | 'sticky' | 'dense'>(() => {
-    if (typeof window === 'undefined') return 'sticky';
-    try {
-      const projectScoped = window.localStorage.getItem(viewKey);
-      if (projectScoped === 'sticky' || projectScoped === 'compact' || projectScoped === 'dense') {
-        return projectScoped;
-      }
-      const global = window.localStorage.getItem('kanban.view');
-      if (global === 'compact' || global === 'dense') return global;
-      // Default → sticky. The compact + dense views stay available
-      // behind the toggle for users who prefer information density.
-      return 'sticky';
-    } catch {
-      return 'sticky';
-    }
-  });
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try { window.localStorage.setItem(viewKey, view); } catch { /* private mode etc. */ }
-  }, [view, viewKey]);
 
-  // ─── Collapsed columns (2026-05-21 Pankaj feedback) ─────────────────
-  //
-  // Per-project Set of collapsed column ids. Persisted in localStorage so
-  // a user who folds Done + Backlog once doesn't have to re-fold on
-  // every visit. Try/catch survives Safari private mode (same pattern as
-  // the view-mode key above).
-  //
-  // Key choice: `kanban.collapsed.{projectId}` so the preference is
-  // per-project, like the view mode. Folding Done in an engineering
-  // project shouldn't fold it in a CMS project.
-  const collapsedKey = `kanban.collapsed.${projectId}`;
-  const [collapsedColumns, setCollapsedColumns] = useState<Set<string>>(() => {
-    if (typeof window === 'undefined') return new Set();
-    try {
-      const raw = window.localStorage.getItem(collapsedKey);
-      if (!raw) return new Set();
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return new Set();
-      return new Set(parsed.filter((s: unknown) => typeof s === 'string'));
-    } catch {
-      return new Set();
-    }
-  });
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(collapsedKey, JSON.stringify(Array.from(collapsedColumns)));
-    } catch { /* private mode etc. */ }
-  }, [collapsedColumns, collapsedKey]);
-  const toggleCollapsed = (status: string) => {
-    setCollapsedColumns((prev) => {
-      const next = new Set(prev);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return next;
-    });
-  };
+  // View mode + collapsed columns — both persisted per-project in localStorage.
+  const { view, setView, collapsedColumns, toggleCollapsed } = useKanbanViewPrefs(projectId);
 
   // Expanded / focus mode: when true, the board takes over the viewport in
   // a fixed overlay so the user can work the kanban without sidebar +
@@ -303,15 +170,9 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   }, [expanded]);
   const boardRef = useRef<HTMLDivElement | null>(null);
 
-  const sensors = useSensors(
-    // Custom sensor: skip pointer events that originated inside (or
-    // descend from) any element marked `data-no-dnd`. Without this,
-    // clicking the per-card selection checkbox + a 9px wiggle (i.e.
-    // exceeding the activation distance) starts a drag instead of a
-    // toggle (kanban follow-up #17). The selection checkbox + every
-    // BulkActionBar trigger carry the data-no-dnd attribute.
-    useSensor(NoDndPointerSensor, { activationConstraint: { distance: 8 } }),
-  );
+  // ─── Drag-and-drop wiring ───
+  const { sensors, activeTask, moveError, setMoveError, handleDragStart, handleDragEnd } =
+    useKanbanDnd({ canMove, tasks, moveTask });
 
   // ─── Group tasks by status, applying filters ───
   // We keep two maps — one for display (filtered) and one for raw counts so
@@ -364,217 +225,40 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   }, [flatVisible, focusedTaskId]);
 
   // ─── Selection store wiring ───
-  // Reset selection when the user navigates between projects so a stale
-  // task id from elsewhere can't sneak into a bulk PATCH (defense in depth
-  // — the backend rejects it too).
-  const setSelectionScope = useKanbanSelection((s) => s.setProjectScope);
-  const toggleSelection = useKanbanSelection((s) => s.toggle);
   const setAllSelection = useKanbanSelection((s) => s.setAll);
-  const selectMany = useKanbanSelection((s) => s.selectMany);
-  const deselectMany = useKanbanSelection((s) => s.deselectMany);
+  const toggleSelection = useKanbanSelection((s) => s.toggle);
   const clearSelection = useKanbanSelection((s) => s.clear);
   const clearAnchor = useKanbanSelection((s) => s.clearAnchor);
-  const pruneStale = useKanbanSelection((s) => s.pruneStale);
-
-  // "Select all in column" needs to cover tasks that haven't been paged in
-  // yet — otherwise on a 1,000-task project you'd only ever be able to bulk-
-  // act on the first 200. We fetch the flat id list for the column on demand
-  // (server-side filter + visibility identical to the listing) and feed it
-  // into the selection store. Per-column in-flight state hides the click
-  // briefly so a slow request doesn't look like a no-op.
-  const [selectingColumn, setSelectingColumn] = useState<string | null>(null);
-  const handleColumnSelectAll = async (status: string, currentlyAllSelected: boolean) => {
-    if (currentlyAllSelected) {
-      // Deselect is cheap — we already know every loaded id, and any
-      // unloaded id can't be selected, so loaded == selected for this column.
-      const loadedIds = (tasksByStatus[status] ?? []).map((t: any) => t.id);
-      deselectMany(loadedIds);
-      return;
-    }
-    try {
-      setSelectingColumn(status);
-      const params: Record<string, string> = { status };
-      if (productId) params.productId = productId;
-      const ids = await taskApi.getTaskIds(projectId, params);
-      selectMany(ids);
-    } catch {
-      // Fall back to the loaded slice so the click isn't a complete no-op.
-      const loadedIds = (tasksByStatus[status] ?? []).map((t: any) => t.id);
-      selectMany(loadedIds);
-    } finally {
-      setSelectingColumn(null);
-    }
-  };
-  useEffect(() => { setSelectionScope(projectId); }, [projectId, setSelectionScope]);
-  // After every refetch (which is what react-query triggers on a bulk
-  // mutation invalidate), prune ids that are no longer in the live list.
-  // Without this, a deleted task lingers in the selection set, the count
-  // badge lies, and the next bulk action quietly errors per stale id
-  // (kanban follow-up #24).
-  useEffect(() => {
-    if (!tasks) return;
-    pruneStale(tasks.map((t: any) => t.id));
-  }, [tasks, pruneStale]);
-  // Memoize the visible-id list once per render — used for shift-click range
-  // selection in SortableTaskCard.
-  const visibleIds = useMemo(() => flatVisible.map((t) => t.id), [flatVisible]);
+  const { selectingColumn, handleColumnSelectAll, visibleIds } = useKanbanBulkSelection({
+    projectId,
+    productId,
+    tasks,
+    tasksByStatus,
+    flatVisible,
+  });
 
   // ─── Keyboard handler ───
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      // Skip when the user is typing in an input or modifier keys are held.
-      if (isTypingTarget(e.target)) return;
-      // Cmd/Ctrl-A → select all visible. We DO listen for the modifier here
-      // because the existing rule ("ignore modifiers") would block it.
-      if ((e.key === 'a' || e.key === 'A') && (e.metaKey || e.ctrlKey)) {
-        if (flatVisible.length === 0) return;
-        e.preventDefault();
-        setAllSelection(visibleIds);
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-      // Help — works anywhere on the board.
-      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
-        e.preventDefault();
-        setShortcutsOpen((v) => !v);
-        return;
-      }
-
-      // Quick add — anchors to the focused task's column or first non-empty.
-      if ((e.key === 'c' || e.key === 'C') && canCreate) {
-        e.preventDefault();
-        const focused = flatVisible.find((t) => t.id === focusedTaskId);
-        const column = focused?.status ?? 'TODO';
-        setQuickAdd({ column, title: '' });
-        return;
-      }
-
-      // Esc — close panels first, then drop focus, then clear selection,
-      // then exit expanded mode last. Order matters: a user expanding the
-      // board to focus on tasks expects Esc to close the help panel first,
-      // not exit the focus mode unexpectedly.
-      // BulkActionBar has its own Escape handler that fires first when a
-      // popover is open; we land here only when the bar's popover is closed.
-      if (e.key === 'Escape') {
-        if (shortcutsOpen) { setShortcutsOpen(false); return; }
-        if (quickAdd)      { setQuickAdd(null); return; }
-        if (focusedTaskId) { setFocusedTaskId(null); return; }
-        if (useKanbanSelection.getState().selected.size > 0) {
-          clearSelection();
-          return;
-        }
-        if (expanded) { setExpanded(false); return; }
-        return;
-      }
-
-      // F — toggle full-screen / expanded board. Works anywhere; the
-      // letter F is unused by the existing shortcuts.
-      if (e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        setExpanded((v) => !v);
-        return;
-      }
-
-      // Space → toggle selection on focused card. Doesn't depend on the
-      // selection set being non-empty; first Space starts a selection.
-      if ((e.key === ' ' || e.code === 'Space') && focusedTaskId) {
-        e.preventDefault();
-        toggleSelection(focusedTaskId);
-        return;
-      }
-
-      if (flatVisible.length === 0) return;
-
-      // Navigation. Treat ↓ + j as identical, ↑ + k as identical, and arrows
-      // as a richer 2-D nav (←→ jumps columns; ↑↓ stays within column).
-      const focusedIndex = focusedTaskId
-        ? flatVisible.findIndex((t) => t.id === focusedTaskId)
-        : -1;
-
-      // J/K — flat list, doesn't care about column boundaries.
-      if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown') {
-        const next = focusedIndex < 0 ? 0 : Math.min(flatVisible.length - 1, focusedIndex + 1);
-        if (next !== focusedIndex) {
-          e.preventDefault();
-          setFocusedTaskId(flatVisible[next].id);
-        }
-        return;
-      }
-      if (e.key === 'k' || e.key === 'K' || e.key === 'ArrowUp') {
-        const next = focusedIndex < 0 ? 0 : Math.max(0, focusedIndex - 1);
-        if (next !== focusedIndex) {
-          e.preventDefault();
-          setFocusedTaskId(flatVisible[next].id);
-        }
-        return;
-      }
-      // Left/right — move focus between columns, picking the first task in the target column.
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const focused = flatVisible[focusedIndex];
-        const currentStatus = focused?.status ?? TASK_STATUS_ORDER[0];
-        const colIdx = TASK_STATUS_ORDER.indexOf(currentStatus as any);
-        const nextColIdx = e.key === 'ArrowRight'
-          ? Math.min(TASK_STATUS_ORDER.length - 1, colIdx + 1)
-          : Math.max(0, colIdx - 1);
-        for (let i = nextColIdx; i >= 0 && i < TASK_STATUS_ORDER.length;
-             i += e.key === 'ArrowRight' ? 1 : -1) {
-          const candidate = (tasksByStatus[TASK_STATUS_ORDER[i]] ?? [])[0];
-          if (candidate) {
-            e.preventDefault();
-            setFocusedTaskId(candidate.id);
-            return;
-          }
-        }
-        return;
-      }
-
-      // Enter — open the focused task.
-      if (e.key === 'Enter' && focusedTaskId) {
-        e.preventDefault();
-        onTaskClick?.(focusedTaskId);
-        return;
-      }
-
-      // 1-4 → priority on the focused task.
-      const prio = PRIORITY_FROM_KEY[e.key];
-      if (prio && focusedTaskId && canEdit) {
-        const t = flatVisible[focusedIndex];
-        if (t && t.priority !== prio) {
-          e.preventDefault();
-          updateTask.mutate({ id: focusedTaskId, data: { priority: prio } });
-        }
-        return;
-      }
-
-      // 1-5 → jump focus to that column (Pankaj 2026-05-21 feedback).
-      // Repurposed digits — overloads with the priority shortcut above,
-      // but only fires when NO task is focused. Predictable: digits-while-
-      // focused = set priority, digits-while-unfocused = navigate.
-      // Map: 1=Backlog, 2=Todo, 3=In Progress, 4=In Review, 5=Done.
-      // Skips a collapsed column's empty placeholder — if the user
-      // explicitly folded it, focusing it would be surprising.
-      if (!focusedTaskId && /^[1-5]$/.test(e.key)) {
-        const colIdx = parseInt(e.key, 10) - 1;
-        const target = TASK_STATUS_ORDER[colIdx];
-        if (target && !collapsedColumns.has(target)) {
-          const candidate = (tasksByStatus[target] ?? [])[0];
-          if (candidate) {
-            e.preventDefault();
-            setFocusedTaskId(candidate.id);
-          }
-        }
-        return;
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [
-    flatVisible, focusedTaskId, tasksByStatus, shortcutsOpen, quickAdd, expanded,
-    canCreate, canEdit, onTaskClick, updateTask,
-    visibleIds, setAllSelection, toggleSelection, clearSelection,
+  useKanbanKeyboard({
+    flatVisible,
+    focusedTaskId,
+    setFocusedTaskId,
+    tasksByStatus,
+    shortcutsOpen,
+    setShortcutsOpen,
+    quickAdd,
+    setQuickAdd,
+    expanded,
+    setExpanded,
+    canCreate,
+    canEdit,
+    onTaskClick,
+    updateTask,
+    visibleIds,
+    setAllSelection,
+    toggleSelection,
+    clearSelection,
     collapsedColumns,
-  ]);
+  });
 
   if (isLoading) {
     return (
@@ -589,120 +273,6 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
       </div>
     );
   }
-
-  const handleDragStart = (event: DragStartEvent) => {
-    if (!canMove) return;
-    const task = event.active.data.current?.task;
-    if (task) setActiveTask(task);
-  };
-
-  // Surfaces the server's rejection message into the `moveError` toast.
-  // Extraction logic lives in `lib/apiErrorMessage.ts` so it's unit-tested
-  // independently from this 900-line component (the test pins the
-  // contract that every surface relies on for "what does the user see
-  // when a mutation rejects").
-  //
-  // `task` is optional — when supplied, the toast renders an "Open task"
-  // button that opens the task detail modal so the user can immediately
-  // address the cause (tick the unchecked AC, etc.).
-  const showMoveError = (
-    err: unknown,
-    fallback = 'Could not move that task.',
-    task?: { id: string; title?: string },
-  ) => {
-    setMoveError({
-      message: extractApiErrorMessage(err, fallback),
-      taskId: task?.id,
-      taskTitle: task?.title,
-    });
-    // 8 seconds — the original 6s was tight for multi-clause errors
-    // like "Cannot mark this task Done — 3 acceptance criteria are still
-    // unchecked." and most users want to click "Open task" before it
-    // auto-dismisses.
-    setTimeout(() => setMoveError(null), 8000);
-  };
-
-  const handleDragEnd = async (event: DragEndEvent) => {
-    setActiveTask(null);
-    if (!canMove) return;
-    const { active, over } = event;
-    if (!over) return;
-
-    const taskId = active.id as string;
-    const activeTaskData = active.data.current?.task;
-    if (!activeTaskData) return;
-
-    let targetStatus: string | undefined;
-    if (over.data.current?.type === 'column') {
-      targetStatus = over.data.current.status;
-    } else if (over.data.current?.type === 'task') {
-      targetStatus = over.data.current.task.status;
-    }
-    if (!targetStatus || targetStatus === activeTaskData.status) return;
-
-    // QA K-H3: if the dragged card is part of an active multi-selection,
-    // move the WHOLE selection to the target column. Power users select
-    // 8 cards then drag one expecting all 8 to follow (Linear/Asana
-    // behaviour). Limited to selection cards in the same source status
-    // — dragging a TODO card doesn't sweep selected DONE cards along.
-    const selectedIds = useKanbanSelection.getState().selected;
-    const draggedIsSelected = selectedIds.has(taskId);
-    if (draggedIsSelected && selectedIds.size > 1) {
-      const movable = (tasks ?? [])
-        .filter((t: any) => selectedIds.has(t.id) && t.status === activeTaskData.status)
-        .map((t: any) => ({ id: t.id, expectedUpdatedAt: t.updatedAt }));
-      // Fire each move sequentially via mutateAsync so we can surface a
-      // single combined error if anything fails. The optimistic-update +
-      // rollback inside the hook still runs per-task; the await here
-      // gives us the error to display. Each move carries its own
-      // expectedUpdatedAt so a card someone else just moved 409s instead
-      // of getting clobbered.
-      const failures: string[] = [];
-      for (const { id, expectedUpdatedAt } of movable) {
-        try {
-          await moveTask.mutateAsync({ id, status: targetStatus, expectedUpdatedAt });
-        } catch (err) {
-          failures.push(extractApiErrorMessage(err, 'Move failed'));
-        }
-      }
-      if (failures.length > 0) {
-        // Dedupe identical failure messages so the toast doesn't read like
-        // "Cannot transition to Done. Cannot transition to Done. Cannot…"
-        const unique = Array.from(new Set(failures));
-        const summary =
-          failures.length === movable.length
-            ? `Couldn't move ${failures.length} task${failures.length === 1 ? '' : 's'}: ${unique.join(' · ')}`
-            : `${failures.length} of ${movable.length} moves failed: ${unique.join(' · ')}`;
-        // Bulk failures don't get a single "Open task" target — multiple
-        // cards failed, picking one to focus would be arbitrary.
-        showMoveError(new Error(summary), summary);
-      }
-      return;
-    }
-
-    try {
-      await moveTask.mutateAsync({
-        id: taskId,
-        status: targetStatus,
-        // Optimistic-lock guard: the value the dragging client last saw.
-        // If someone else moved this card first, the server 409s and the
-        // catch below rolls back + surfaces the conflict.
-        expectedUpdatedAt: activeTaskData?.updatedAt,
-      });
-    } catch (err) {
-      // Server rejected the move. The optimistic-update rollback inside
-      // useMoveTask's onError has already returned the card to its source
-      // column — without this toast the user would see no signal at all
-      // and assume drag is broken. Quote the exact server message
-      // (acceptance-criteria gate, permission gate, illegal transition,
-      // etc.) so the user knows what to fix, AND pass the task so the
-      // toast can offer a one-click "Open task" affordance.
-      showMoveError(err, undefined, {
-        id: taskId,
-        title: activeTaskData?.title,
-      });
-    }
-  };
 
   const handleQuickAdd = async (status: string) => {
     if (!quickAdd?.title.trim()) { setQuickAdd(null); setQuickAddError(null); return; }
@@ -760,137 +330,32 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
       />
 
       {/* Toolbar — filter chips + view-mode toggle + maximize + help hint */}
-      <div className={cn(
-        'flex items-center justify-between gap-3 flex-wrap',
-        expanded ? 'mb-4 px-1' : 'mb-3',
-      )}>
-        <KanbanFilterChips
-          filters={filters}
-          onChange={(next) => {
-            // Invalidate the shift-click anchor when filters change so
-            // the next shift-click doesn't fill a stale range across
-            // cards the user can no longer see (QA K-M1).
-            setFilters(next);
-            clearAnchor();
-          }}
-          counts={filterCounts}
-          projectId={projectId}
-          clientView={clientCreateMode}
-        />
-        {/* Desktop-only toolbar controls. The view toggle, focus mode, and
-            keyboard-shortcuts hint don't apply on mobile (no keyboard, no
-            multi-column layout that benefits from focus mode), so we
-            hide them rather than try to squeeze them onto a 390px row. */}
-        <div className="hidden lg:flex items-center gap-3">
-          {/* View toggle — three modes, in order of decreasing visual
-              richness:
-                Sticky  — wall of color-tinted Post-its, slight rotation,
-                          paper-on-cork shadow (default; classic kanban)
-                Compact — neutral cards with multi-line content
-                          (the "professional" mode)
-                Dense   — single-line rows (~32px each), status dot ·
-                          title · priority · avatar. Designed for boards
-                          with 25+ tasks per column where you want every
-                          item visible without scrolling. Pankaj
-                          2026-05-22 ask.
-              Choice persists per project via localStorage. */}
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-surface-muted">
-            <ViewToggleButton
-              active={view === 'sticky'}
-              onClick={() => setView('sticky')}
-              icon={<StickyNote size={13} />}
-              label="Sticky"
-            />
-            <ViewToggleButton
-              active={view === 'compact'}
-              onClick={() => setView('compact')}
-              icon={<LayoutGrid size={13} />}
-              label="Compact"
-            />
-            <ViewToggleButton
-              active={view === 'dense'}
-              onClick={() => setView('dense')}
-              icon={<Rows size={13} />}
-              label="Dense"
-            />
-          </div>
-          {/* Maximize / Minimize — toggles the focus-mode overlay. */}
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium transition-colors',
-              'border border-line',
-              'bg-surface-raised',
-              'text-content-secondary',
-              'hover:text-content',
-              'hover:border-brand-300 dark:hover:border-brand-500/40',
-            )}
-            title={expanded ? 'Exit full screen (Esc or F)' : 'Full screen (F)'}
-            aria-pressed={expanded}
-          >
-            {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-            <span>{expanded ? 'Exit' : 'Focus'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShortcutsOpen(true)}
-            className="inline-flex items-center gap-1.5 text-[11px] text-content-muted hover:text-content transition-colors"
-            title="Keyboard shortcuts"
-          >
-            <kbd className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded text-[10px] font-mono border border-line bg-surface-muted">
-              ?
-            </kbd>
-            shortcuts
-          </button>
-        </div>
-      </div>
+      <KanbanToolbar
+        filters={filters}
+        onFiltersChange={(next) => {
+          // Invalidate the shift-click anchor when filters change so
+          // the next shift-click doesn't fill a stale range across
+          // cards the user can no longer see (QA K-M1).
+          setFilters(next);
+          clearAnchor();
+        }}
+        filterCounts={filterCounts}
+        projectId={projectId}
+        clientCreateMode={clientCreateMode}
+        view={view}
+        setView={setView}
+        expanded={expanded}
+        setExpanded={setExpanded}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
 
-      {/* ─── Mobile status tab strip ───────────────────────────────────
-          Below the filter chips, above the column. Horizontally
-          scrollable pills, one per status. Active pill is brand-tinted;
-          the count badge mirrors what the desktop column header shows
-          (filtered count when filters are active, raw otherwise).
-          Quickly tappable + one-finger-scrollable, so the lack of a
-          full kanban view doesn't feel like a downgrade.
-
-          The strip hides at lg+ because the desktop layout already
-          shows every column at once. */}
-      <div className="lg:hidden mb-3 -mx-1 px-1 overflow-x-auto">
-        <div className="flex items-center gap-1.5 min-w-min">
-          {TASK_STATUS_ORDER.map((status) => {
-            const count = (tasksByStatus[status] ?? []).length;
-            const unfiltered = unfilteredCounts[status] ?? 0;
-            const isActive = mobileStatus === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => { setMobileStatus(status); setQuickAdd(null); }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-3 h-9 rounded-full',
-                  'text-[12px] font-medium transition-colors whitespace-nowrap shrink-0',
-                  'min-h-[44px]',
-                  isActive
-                    ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200'
-                    : 'bg-surface-muted text-content-secondary dark:bg-surface-raised hover:bg-surface-muted',
-                )}
-                aria-pressed={isActive}
-              >
-                <span>{TASK_STATUS_LABELS[status]}</span>
-                <span className={cn(
-                  'text-[10px] font-bold rounded-full px-1.5 py-0.5 tabular-nums',
-                  isActive
-                    ? 'bg-brand-200 text-brand-800 dark:bg-brand-500/30 dark:text-brand-100'
-                    : 'bg-surface text-content',
-                )}>
-                  {filterActive ? `${count}/${unfiltered}` : count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <KanbanMobileTabs
+        tasksByStatus={tasksByStatus}
+        unfilteredCounts={unfilteredCounts}
+        mobileStatus={mobileStatus}
+        onSelect={(status) => { setMobileStatus(status); setQuickAdd(null); }}
+        filterActive={filterActive}
+      />
 
       <DndContext
         sensors={sensors}
@@ -1070,79 +535,5 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
         {boardCore}
       </div>
     </>
-  );
-}
-
-// ─── Drag overlay (the "ghost" card following the cursor) ───
-//
-// In sticky mode we reuse `UnifiedTaskCard` so the overlay carries the
-// same column tint, gradient, and rotation as the in-place card. In
-// compact mode we keep the more pronounced "lifted brand-ringed paper"
-// styling that hints at active drag intent. (QA K-H2.)
-function DragOverlayCard({ task, cardStyle }: { task: any; cardStyle: 'compact' | 'sticky' | 'dense' }) {
-  if (cardStyle === 'sticky') {
-    return (
-      <div className="w-72">
-        <UnifiedTaskCard task={task} variant="kanban" cardStyle="sticky" showProject={false} className="ring-2 ring-brand-400/40 shadow-pop dark:shadow-pop-dark" />
-      </div>
-    );
-  }
-  const priorityColor = PRIORITY_COLORS[task.priority as keyof typeof PRIORITY_COLORS];
-  return (
-    <div className={cn(
-      'w-72 rounded-xl p-3 rotate-2',
-      'bg-surface border-2 dark:bg-surface-raised',
-      'shadow-pop dark:shadow-pop-dark',
-      'ring-2 ring-brand-400/60 dark:ring-brand-400/50',
-      task.isBlocked
-        ? 'border-rose-300 dark:border-rose-500/40'
-        : 'border-brand-300 dark:border-brand-500/40',
-    )}>
-      <h4 className="text-[13px] font-medium text-content line-clamp-2 mb-2">{task.title}</h4>
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded"
-          style={{ backgroundColor: priorityColor + '20', color: priorityColor }}>
-          {PRIORITY_LABELS[task.priority as keyof typeof PRIORITY_LABELS]}
-        </span>
-        {task.isBlocked && (
-          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
-            Blocked
-          </span>
-        )}
-        {task.dueDate && (
-          <span className={cn(
-            'text-[10px]',
-            isOverdue(task.dueDate) ? 'text-rose-600 dark:text-rose-400 font-medium' : 'text-content-muted',
-          )}>
-            {formatDate(task.dueDate)}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── View-mode toggle button ───
-function ViewToggleButton({
-  active, onClick, icon, label,
-}: {
-  active: boolean; onClick: () => void; icon: React.ReactNode; label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-medium transition-colors',
-        active
-          ? 'bg-surface text-content shadow-sm'
-          : 'text-content-secondary hover:text-content',
-      )}
-      aria-pressed={active}
-      title={`${label} view`}
-    >
-      {icon}
-      {label}
-    </button>
   );
 }
