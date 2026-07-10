@@ -16,6 +16,8 @@ interface ProjectFormData {
   tags: string;
   startDate: string;
   targetDate: string;
+  /** Fair-share cap: max agent runs live at once for this project. '' = unlimited. */
+  maxConcurrentRuns: string;
 }
 
 export function ProjectFormPage() {
@@ -47,6 +49,7 @@ export function ProjectFormPage() {
       tags: '',
       startDate: '',
       targetDate: '',
+      maxConcurrentRuns: '',
     },
   });
 
@@ -61,6 +64,7 @@ export function ProjectFormPage() {
       tags: Array.isArray(project.tags) ? project.tags.join(', ') : project.tags || '',
       startDate: project.startDate ? project.startDate.split('T')[0] : '',
       targetDate: project.targetDate ? project.targetDate.split('T')[0] : '',
+      maxConcurrentRuns: project.maxConcurrentRuns != null ? String(project.maxConcurrentRuns) : '',
     });
 
     setSelectedMembers(
@@ -88,6 +92,9 @@ export function ProjectFormPage() {
         startDate: data.startDate || undefined,
         targetDate: data.targetDate || undefined,
         memberIds: Object.entries(selectedMembers).map(([userId, role]) => ({ userId, role })),
+        // Per-project fair-share cap — a governance knob, only sent when editing
+        // an existing project (blank clears it → unlimited).
+        ...(isEditing ? { maxConcurrentRuns: data.maxConcurrentRuns.trim() ? Number(data.maxConcurrentRuns) : null } : {}),
       };
 
       const project = isEditing
@@ -244,6 +251,27 @@ export function ProjectFormPage() {
             />
           </div>
         </div>
+
+        {/* Fair-share cap — governance knob, only for an existing project. */}
+        {isEditing && (
+          <div>
+            <label htmlFor="maxConcurrentRuns" className="block text-sm font-medium text-content-secondary mb-1">
+              Max concurrent agent runs <span className="font-normal text-content-muted">(empty = unlimited)</span>
+            </label>
+            <input
+              id="maxConcurrentRuns"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="e.g. 3 — this project's runs never exceed this at once"
+              {...register('maxConcurrentRuns')}
+              className="w-full px-3 py-2 border border-line-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+            <p className="mt-1 text-xs text-content-muted">
+              Caps how many of this project's agent runs execute at once, so one project can't starve another. Enforced by the fair-share scheduler.
+            </p>
+          </div>
+        )}
 
         {/* Members */}
         <div>
