@@ -261,3 +261,8 @@ the API snapshot instead):
 - **Per-destination network egress allowlist** for the container sandbox.
 - **Adaptive provider limits** — caps are static config, not auto-tuned from
   observed latency/error rate.
+
+Each of these is designed, scoped, and effort-estimated (with the condition that
+should *trigger* its build) in the
+[Scale & isolation roadmap](../planning/SCALE_AND_ISOLATION_ROADMAP.md) — planned
+work, not an open-ended wish list.

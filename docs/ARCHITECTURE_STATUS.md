@@ -46,6 +46,11 @@ limiter lands (see ⚪ below).
 | **Reserved slots / weighted fair-share** | ⚪ | Today fairness is least-loaded-first (equal weight). Guaranteed per-project minimums / priority weights are deferred. |
 | **Cross-run budget accounting** | ⚪ | Ceilings are per-run today; a cumulative windowed `Budget` model is deferred until a client needs it. |
 
+The ⚪ scale + isolation items above (cluster-wide limiter, reserved slots /
+weighted fair-share, and the sandbox hardening steps) are designed, scoped, and
+effort-estimated with build triggers in the
+[Scale & isolation roadmap](planning/SCALE_AND_ISOLATION_ROADMAP.md).
+
 ## How to read this
 
 - Building on a 🟢 subsystem: fine, it's load-bearing.
