@@ -3,7 +3,7 @@ import { z } from 'zod';
 // The shared validate() middleware parses `{ body, query, params }` — schemas
 // here wrap their payload accordingly (same convention as project.schema).
 
-/** PATCH /organization — rename / adjust settings. Slug is identity: not editable. */
+/** PATCH /organization — rename / adjust settings / concurrency cap. Slug is identity: not editable. */
 export const updateOrganizationSchema = z.object({
   body: z
     .object({
@@ -11,9 +11,14 @@ export const updateOrganizationSchema = z.object({
       // Free-form org-level knobs; kept shallow so this can't become a
       // dumping ground (the global JSON body cap also applies).
       settings: z.record(z.unknown()).optional(),
+      // Fair-share guardrail: max live agent runs across the org. null clears
+      // it (unlimited). The service re-validates; this must be DECLARED here or
+      // zod's strip mode silently drops it (the bug that made the org-cap UI a
+      // no-op: a cap-only body also failed the refine below).
+      maxConcurrentRuns: z.number().int().min(1).max(10_000).nullable().optional(),
     })
-    .refine((d) => d.name !== undefined || d.settings !== undefined, {
-      message: 'Provide name and/or settings',
+    .refine((d) => d.name !== undefined || d.settings !== undefined || d.maxConcurrentRuns !== undefined, {
+      message: 'Provide name, settings, and/or maxConcurrentRuns',
     }),
 });
 
