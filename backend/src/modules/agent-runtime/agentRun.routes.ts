@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { taskAccess } from '../../middleware/taskAccess';
-import { authorizeAny } from '../../middleware/authorizeAny';
+import { authorize } from '../../middleware/authorize';
 import * as handler from './agentRun.handler';
 import * as stream from './runStream/runStream.handler';
 
@@ -38,35 +38,35 @@ router.post(
   '/tasks/:id/runs',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.startTaskRunHandler,
 );
 router.post(
   '/tasks/:id/runs/:runId/cancel',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.cancelTaskRunHandler,
 );
 router.post(
   '/tasks/:id/runs/:runId/rollback',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.rollbackTaskRunHandler,
 );
 router.post(
   '/tasks/:id/runs/:runId/pause',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.pauseTaskRunHandler,
 );
 router.post(
   '/tasks/:id/runs/:runId/resume',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.resumeTaskRunHandler,
 );
 
@@ -82,7 +82,7 @@ router.post(
   '/tasks/:id/runs/:runId/clarifications/:clarificationId/answer',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.answerClarificationHandler,
 );
 
@@ -98,14 +98,14 @@ router.post(
   '/tasks/:id/runs/:runId/approvals/:approvalId/approve',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.approveRunApprovalHandler,
 );
 router.post(
   '/tasks/:id/runs/:runId/approvals/:approvalId/reject',
   authenticate,
   taskAccess,
-  authorizeAny('task.edit_any', 'task.edit_own'),
+  authorize('run.control'),
   handler.rejectRunApprovalHandler,
 );
 

@@ -40,6 +40,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSIONS.TASK_TRANSITION_DONE,
     PERMISSIONS.TASK_VIEW_INTERNAL,
     PERMISSIONS.TASK_MARK_BLOCKED,
+    PERMISSIONS.RUN_CONTROL,
     PERMISSIONS.MILESTONE_CREATE,
     PERMISSIONS.MILESTONE_EDIT,
     PERMISSIONS.MILESTONE_VIEW,
@@ -83,6 +84,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSIONS.TASK_TRANSITION_DONE,
     PERMISSIONS.TASK_VIEW_INTERNAL,
     PERMISSIONS.TASK_MARK_BLOCKED,
+    PERMISSIONS.RUN_CONTROL,
     PERMISSIONS.MILESTONE_CREATE,
     PERMISSIONS.MILESTONE_EDIT,
     PERMISSIONS.MILESTONE_VIEW,
@@ -114,6 +116,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSIONS.TASK_TRANSITION_DONE,
     PERMISSIONS.TASK_VIEW_INTERNAL,
     PERMISSIONS.TASK_MARK_BLOCKED,
+    PERMISSIONS.RUN_CONTROL,
     PERMISSIONS.MILESTONE_VIEW,
     PERMISSIONS.ANALYTICS_VIEW_PROJECT,
     PERMISSIONS.DECISION_CREATE,
@@ -151,6 +154,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     // requests + bug submissions to the right product. They can't
     // create/edit/delete — the team owns naming.
     PERMISSIONS.PRODUCT_VIEW,
+    // DELIBERATELY ABSENT: PERMISSIONS.RUN_CONTROL — clients never start,
+    // steer, or approve agent runs, even if a future admin grants them task
+    // editing. Policy: agents are commanded by the internal team only.
   ],
 };
 

@@ -34,6 +34,7 @@ import {
   useDecideRunApproval,
 } from '@/hooks/useAgentRuns';
 import { useRunStream } from '@/hooks/useRunStream';
+import { Can } from '@/components/auth/Can';
 import { AgentThinking } from '@/components/tasks/AgentThinking';
 import { SdlcPipeline } from '@/components/tasks/SdlcPipeline';
 import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
@@ -369,17 +370,22 @@ export function RunsSection({ taskId }: { taskId: string }) {
           <Bot size={11} />
           Agent runs
         </h3>
-        <Button
-          variant="secondary"
-          size="xs"
-          leadingIcon={<Play size={12} />}
-          loading={start.isPending}
-          disabled={hasActiveRun}
-          title={hasActiveRun ? 'A run is already in flight for this task' : undefined}
-          onClick={() => start.mutate(undefined, { onSuccess: (run) => setOpenRunId(run.id) })}
-        >
-          Run with agent
-        </Button>
+        {/* Gated on the dedicated agent-control permission (run.control) — the
+            server enforces the same gate on every run action; hiding the button
+            keeps the UI honest for roles (e.g. CLIENT) that can't launch agents. */}
+        <Can permissions={['run.control']}>
+          <Button
+            variant="secondary"
+            size="xs"
+            leadingIcon={<Play size={12} />}
+            loading={start.isPending}
+            disabled={hasActiveRun}
+            title={hasActiveRun ? 'A run is already in flight for this task' : undefined}
+            onClick={() => start.mutate(undefined, { onSuccess: (run) => setOpenRunId(run.id) })}
+          >
+            Run with agent
+          </Button>
+        </Can>
       </div>
 
       {startError && <p className="mb-2 text-[11px] text-rose-500">{startError}</p>}

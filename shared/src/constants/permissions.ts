@@ -40,6 +40,15 @@ export const PERMISSIONS = {
   TASK_VIEW_CLIENT_VISIBLE: 'task.view_client_visible',
   TASK_MARK_BLOCKED: 'task.mark_blocked',
 
+  // Agent runs — start/pause/resume/cancel/rollback a run, answer its
+  // clarifications, and decide its approvals. A FIRST-CLASS permission,
+  // deliberately decoupled from task.edit_*: being able to edit a task must
+  // not silently grant the power to command agents (and vice versa). Denied
+  // to CLIENT by default — clients never launch or steer agents, even if an
+  // admin later grants them task editing. Combined with project membership
+  // (taskAccess), this is the per-project "who may run agents here" control.
+  RUN_CONTROL: 'run.control',
+
   // Product (PR C feature #6) — a discrete shipping unit inside a
   // Project. VIEW is granted to every project member (clients
   // included); EDIT/DELETE stay admin + PM so the team controls the

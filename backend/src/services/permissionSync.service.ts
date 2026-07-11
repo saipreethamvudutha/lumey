@@ -28,6 +28,8 @@ const PERMISSION_DEFINITIONS: Array<{ key: string; label: string; category: stri
   { key: PERMISSIONS.TASK_VIEW_INTERNAL, label: 'View Internal Tasks', category: 'task' },
   { key: PERMISSIONS.TASK_VIEW_CLIENT_VISIBLE, label: 'View Client-Visible Tasks', category: 'task' },
   { key: PERMISSIONS.TASK_MARK_BLOCKED, label: 'Mark Task as Blocked', category: 'task' },
+  // Agent runs — first-class, decoupled from task editing (see permissions.ts).
+  { key: PERMISSIONS.RUN_CONTROL, label: 'Start & Control Agent Runs', category: 'agent' },
   { key: PERMISSIONS.MILESTONE_CREATE, label: 'Create Milestones', category: 'milestone' },
   { key: PERMISSIONS.MILESTONE_EDIT, label: 'Edit Milestones', category: 'milestone' },
   { key: PERMISSIONS.MILESTONE_VIEW, label: 'View Milestones', category: 'milestone' },
