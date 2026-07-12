@@ -41,6 +41,7 @@ import { RunReceiptPanel } from '@/components/tasks/RunReceiptPanel';
 import { RunTranscriptPanel } from '@/components/tasks/RunTranscriptPanel';
 import { RunPolicyPanel } from '@/components/tasks/RunPolicyPanel';
 import type { RunStatus, AgentRunSummary } from '@/api/agentRuns';
+import { evaluateRunEligibility } from '@/lib/runEligibility';
 import { formatRelative } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 
@@ -351,13 +352,19 @@ function RunRow({
  * (a deterministic simulator); the in-house runtime slots in behind the same
  * API as it lands.
  */
-export function RunsSection({ taskId }: { taskId: string }) {
+export function RunsSection({ taskId, task }: { taskId: string; task?: any }) {
   const { data: runs, isLoading } = useTaskRuns(taskId);
   const start = useStartTaskRun(taskId);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   // One run at a time from the UI: a double-click (or an impatient re-click on
   // a slow network) used to dispatch two parallel runs, two branches, two PRs.
   const hasActiveRun = (runs ?? []).some((r) => !TERMINAL.includes(r.status));
+
+  // Same eligibility model the board card uses — so the detail panel agrees with
+  // the card on whether a task is runnable AND explains the same reason when it
+  // isn't (readiness / not-Done / one-run-at-a-time), instead of only surfacing
+  // it after a rejected click. `runs` is authoritative for the live-run check.
+  const eligibility = evaluateRunEligibility(task, { hasActiveRun });
 
   const startError =
     start.isError && ((start.error as { response?: { data?: { error?: { message?: string } } } })
@@ -379,14 +386,24 @@ export function RunsSection({ taskId }: { taskId: string }) {
             size="xs"
             leadingIcon={<Play size={12} />}
             loading={start.isPending}
-            disabled={hasActiveRun}
-            title={hasActiveRun ? 'A run is already in flight for this task' : undefined}
+            disabled={!eligibility.canDispatch}
+            title={eligibility.reason ?? undefined}
             onClick={() => start.mutate(undefined, { onSuccess: (run) => setOpenRunId(run.id) })}
           >
             Run with agent
           </Button>
         </Can>
       </div>
+
+      {/* Same reason the card uses to hide its Run button — shown here (where
+          there's room) so the operator knows exactly what to fix, not just that
+          the button is greyed out. Suppressed while a run is active (that state
+          is obvious from the run list below). */}
+      {!eligibility.canDispatch && eligibility.reason && !hasActiveRun && (
+        <Can permissions={['run.control']}>
+          <p className="mb-2 text-[11px] text-content-secondary">{eligibility.reason}</p>
+        </Can>
+      )}
 
       {startError && <p className="mb-2 text-[11px] text-rose-500">{startError}</p>}
 

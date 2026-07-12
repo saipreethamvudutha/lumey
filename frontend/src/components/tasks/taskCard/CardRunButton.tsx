@@ -1,10 +1,8 @@
 import { Play } from 'lucide-react';
 import { Can } from '@/components/auth/Can';
 import { useStartTaskRun } from '@/hooks/useAgentRuns';
-import { isAgentReady } from '@/lib/agentReadiness';
+import { evaluateRunEligibility } from '@/lib/runEligibility';
 import { cn } from '@/lib/cn';
-
-const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED']);
 
 /**
  * "Run with agent" straight from the board card — the most common operator
@@ -23,10 +21,13 @@ const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED']);
  * skips these), and stopPropagation keeps it from opening the task.
  */
 export function CardRunButton({ task }: { task: any }) {
-  const liveRun = task.latestRun && !TERMINAL.has(task.latestRun.status);
-  const dispatchable = task.status !== 'DONE' && isAgentReady(task) && !liveRun;
+  // Same eligibility model the task-detail panel uses — one source of truth for
+  // "is this runnable?" so the affordance never disagrees across surfaces. On
+  // the calm board we still HIDE when not dispatchable (the detail panel shows
+  // the reason instead); the shared helper keeps the *decision* identical.
+  const { canDispatch } = evaluateRunEligibility(task);
   const start = useStartTaskRun(task.id);
-  if (!dispatchable) return null;
+  if (!canDispatch) return null;
 
   return (
     <Can permissions={['run.control']}>

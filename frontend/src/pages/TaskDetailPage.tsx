@@ -299,7 +299,7 @@ export function TaskDetailPage() {
 
           {/* Agent runs — dispatch an agent and watch its run trace */}
           <div className="bg-surface rounded-xl border border-line p-6">
-            <RunsSection taskId={taskId} />
+            <RunsSection taskId={taskId} task={task} />
           </div>
 
           {/* Comments */}

@@ -1003,7 +1003,22 @@ but an operator had no native way to work from it. Now:
   paginated cursor cleanly (query key includes the param). New reusable
   `useDebouncedValue` hook.
 
+## Cross-surface run eligibility (audit P1)
+
+The board card and the task-detail panel disagreed on "can this run?": the card
+hid its Run button when a task lacked acceptance criteria / was Done / had a live
+run, but the detail panel's "Run with agent" only disabled on a live run — so you
+could click it on a not-ready task and only learn why from a rejected request.
+
+- One shared model, `evaluateRunEligibility(task)` (`lib/runEligibility.ts`) →
+  `{ canDispatch, reason }`, with reasons that **mirror the server-side dispatch
+  gates** (readiness / not-Done / one-run-at-a-time) so a permitted click is
+  never rejected.
+- Both surfaces consume it: the **card** hides when not dispatchable (calm
+  board); the **detail** panel disables the button **and shows the same reason
+  inline** — the operator sees exactly what to fix, not just a greyed button.
+
 ## Health (current)
 
-1639 backend + 156 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1639 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.
