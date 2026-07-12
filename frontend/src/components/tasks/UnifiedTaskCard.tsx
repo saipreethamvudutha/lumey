@@ -13,6 +13,7 @@ import {
   stickyRotation,
 } from './taskCard/helpers';
 import { ClaimLock } from './taskCard/ClaimLock';
+import { CardRunButton } from './taskCard/CardRunButton';
 import { KanbanBadgesRow } from './taskCard/KanbanBadgesRow';
 import { AgentExecutionBlock } from './taskCard/AgentExecutionBlock';
 import { CardFooter } from './taskCard/CardFooter';
@@ -296,7 +297,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         // breathing room (titles read better with space on the sides)
         // but trims 2-3px of vertical chrome. Combined with the tighter
         // internal margins below this knocks ~10px off each sticky.
-        isSticky ? 'px-3 py-2.5 relative' : 'px-2.5 py-2 relative',
+        isSticky ? 'px-3 py-2.5 relative group/card' : 'px-2.5 py-2 relative group/card',
         isSticky
           ? cn(
               'rounded-lg',
@@ -391,6 +392,11 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
           (bot + pulse), AWAITING_INPUT = needs you, AWAITING_REVIEW = ready to
           review. Terminal/idle runs show nothing. */}
       <ClaimLock task={task} />
+
+      {/* Run-with-agent — appears on hover when the card is dispatch-able and the
+          viewer holds run.control (self-hides otherwise). ClaimLock owns the
+          corner while a run is live; this owns it when one can be started. */}
+      <CardRunButton task={task} />
 
       {/* Task ID + Epic — slightly tighter spacing for sticky now too. */}
       {(taskId || task.epic) && (
