@@ -739,8 +739,14 @@ extended with optional provenance `labels`) + `adapters/native.ts` (wiring).
 - **Provenance by construction** — the child's **creator is the agent User**
   (`ctx.agentId`, so activity shows the agent 🤖), it carries a **`SPAWNED_FROM`
   link** to the current task, and an **`agent-filed` label** so a human can
-  filter the board for "what did the agents propose?". Scope (product +
-  `clientVisible`) is inherited from the parent.
+  filter the board for "what did the agents propose?". Product scope is inherited
+  from the parent.
+- **Internal until promoted** — the child is filed **`clientVisible: false`
+  regardless of the parent's visibility**. An un-triaged agent proposal must not
+  surface on the client board even when the task the agent was working is itself
+  client-visible; a human promotes it by editing the task's visibility. (Human
+  "spin off subtask" still inherits the parent's visibility — only the agent path
+  forces internal.)
 - **Guardrails.** (1) **Autonomy-gated for free** — it's a `mutates` tool, so the
   autonomy gate excludes it in **SUGGEST** (read-only); available from **DRAFT**
   up. (2) **Per-run cap** (`LUMEY_AGENT_CREATE_TASK_MAX`, default **5**) — past it

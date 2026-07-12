@@ -309,7 +309,16 @@ async function defaultRunTools(
       fileTask: async (input) => {
         const child = await spawnSubtask(
           ctx.taskId,
-          { title: input.title, description: input.description ?? null, taskType: input.taskType, labels: ['agent-filed'] },
+          {
+            title: input.title,
+            description: input.description ?? null,
+            taskType: input.taskType,
+            labels: ['agent-filed'],
+            // Internal by default — an agent-filed follow-up must not surface on
+            // the client board before a human triages/promotes it, even if the
+            // task the agent was working is itself client-visible.
+            clientVisible: false,
+          },
           ctx.agentId,
         );
         return { ref: `${child.project.slug.toUpperCase()}-${child.taskNumber}`, title: child.title };

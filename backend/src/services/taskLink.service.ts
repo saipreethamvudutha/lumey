@@ -266,6 +266,14 @@ export async function spawnSubtask(
     taskType?: 'FEATURE' | 'BUG' | 'CHORE' | 'SPIKE';
     /** Provenance labels for the child (e.g. `agent-filed` for the agent create_task tool). */
     labels?: string[];
+    /**
+     * Force the child's client visibility. Omit to INHERIT the parent's
+     * (human "spin off subtask" keeps the parent's bucket). The agent
+     * create_task tool passes `false` so agent-filed follow-ups stay
+     * internal until a human promotes them — a client-visible parent must
+     * not leak an un-triaged agent proposal onto the client board.
+     */
+    clientVisible?: boolean;
   },
   userId: string,
 ) {
@@ -311,10 +319,12 @@ export async function spawnSubtask(
         priority: 'P2',
         creatorId: userId,
         ...(data.labels && data.labels.length > 0 ? { labels: data.labels } : {}),
-        // Inherit scope from the parent — a fix for a bug stays in the
-        // same product + visibility bucket.
+        // Inherit scope from the parent — a fix for a bug stays in the same
+        // product bucket. Visibility inherits UNLESS the caller forces it
+        // (agent create_task forces `false`): a client-visible parent must
+        // not surface an un-triaged agent follow-up on the client board.
         productId: parent.productId,
-        clientVisible: parent.clientVisible,
+        clientVisible: data.clientVisible ?? parent.clientVisible,
         sortOrder: (maxOrder._max.sortOrder ?? 0) + 1,
       },
       include: {

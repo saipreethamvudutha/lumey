@@ -5,11 +5,13 @@
  * a task, and a human triages it later.
  *
  * Guardrails make this safe by construction:
- *   - **BACKLOG only, human-triaged.** The filed task is inert until a person
- *     picks it up; the agent never works it in this run. Provenance is the
- *     injected filer's job (creator = the agent user, a SPAWNED_FROM link to the
- *     current task, an `agent-filed` label) so every agent-filed task is
- *     auditable and findable on the board.
+ *   - **BACKLOG only, human-triaged, internal until promoted.** The filed task
+ *     is inert until a person picks it up; the agent never works it in this run.
+ *     Provenance + visibility are the injected filer's job (creator = the agent
+ *     user, a SPAWNED_FROM link to the current task, an `agent-filed` label, and
+ *     `clientVisible: false` so an un-triaged proposal never surfaces on the
+ *     client board — even off a client-visible parent). A human promotes it by
+ *     editing the task's visibility.
  *   - **Per-run cap.** At most `maxPerRun` filings per run (env
  *     `LUMEY_AGENT_CREATE_TASK_MAX`, default 5). Past it the tool refuses and
  *     tells the model to summarise the rest in its handoff — a runaway loop

@@ -952,7 +952,26 @@ commit pipeline (dedup, atomic insert, validation unchanged).
 - Tests: 7 tokenizer + 8 CSV-plan (grouping, sprint-date fallback, milestone
   column, dedup, no-title-column error).
 
+## Control-plane hardening — audit P0s
+
+Back to the control plane (policy enforcement + visibility safety), the gaps a
+recent audit flagged as the highest-priority enterprise risks:
+
+- **One readiness contract, both dispatch paths.** The scheduler enforced the
+  Definition of Ready when it *picks* a task (`evaluateAgentReadiness` — ≥1
+  checkable acceptance criterion), but manual **"Run with agent"** dispatch
+  (`runOrchestrator.startRun`) didn't — an honest board button over a bypassable
+  API. `startRun` now calls the **same** helper and refuses a poison task before
+  creating the run; the best-of-N `attempts` loop funnels through it, so one gate
+  covers all manual dispatch.
+- **Agent-filed follow-ups are internal by default.** `create_task` inherited the
+  parent's `clientVisible`, so an agent's un-triaged proposal could surface on the
+  **client board** off a client-visible parent. Agent-filed tasks now land
+  `clientVisible: false` regardless of parent (`spawnSubtask` gained a visibility
+  override; human "spin off subtask" still inherits). A human promotes one by
+  editing the task's visibility — the promote step already exists via task edit.
+
 ## Health (current)
 
-1629 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1633 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

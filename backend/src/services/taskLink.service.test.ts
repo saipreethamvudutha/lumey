@@ -222,8 +222,8 @@ describe('searchTasksForLinking — clientVisible filter (CLIENT internal-title 
   });
 });
 
-// ─── spawnSubtask: optional provenance labels (agent create_task) ─────
-describe('spawnSubtask — labels passthrough', () => {
+// ─── spawnSubtask: provenance labels + client-visibility (agent create_task) ─────
+describe('spawnSubtask — labels + visibility', () => {
   const wireHappyPath = () => {
     prismaMock.task.findUnique.mockResolvedValue({
       id: 'parent-1',
@@ -262,5 +262,19 @@ describe('spawnSubtask — labels passthrough', () => {
     await spawnSubtask('parent-1', { title: 'Fix leak' }, 'user-1');
     const createArgs = prismaMock.task.create.mock.calls[0]?.[0] as any;
     expect('labels' in createArgs.data).toBe(false);
+  });
+
+  it('INHERITS the parent client-visibility when not overridden (human spin-off)', async () => {
+    wireHappyPath(); // parent clientVisible: true
+    await spawnSubtask('parent-1', { title: 'Follow-up' }, 'user-1');
+    const createArgs = prismaMock.task.create.mock.calls[0]?.[0] as any;
+    expect(createArgs.data.clientVisible).toBe(true);
+  });
+
+  it('FORCES internal (clientVisible:false) when overridden, even off a client-visible parent (agent-filed safety)', async () => {
+    wireHappyPath(); // parent clientVisible: true — an un-triaged agent proposal must NOT inherit it
+    await spawnSubtask('parent-1', { title: 'Latent bug', labels: ['agent-filed'], clientVisible: false }, 'agent-user-1');
+    const createArgs = prismaMock.task.create.mock.calls[0]?.[0] as any;
+    expect(createArgs.data.clientVisible).toBe(false);
   });
 });
