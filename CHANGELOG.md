@@ -1018,6 +1018,21 @@ could click it on a not-ready task and only learn why from a rejected request.
   board); the **detail** panel disables the button **and shows the same reason
   inline** — the operator sees exactly what to fix, not just a greyed button.
 
+## Control-plane E2E — the audit sequence, closed (P2)
+
+Real-Postgres coverage for the P0/P1 control-plane fixes (the class of bug a
+prismaMock can't catch — a column default, a transaction boundary, a query
+filter): `agentControlPlane.real.test.ts` proves, end to end, that (1) an
+agent-filed follow-up is `clientVisible: false` even off a client-visible parent
+**and** never appears in a `clientVisible: true` board query; (2) the durable
+create_task quota persists on the run row and a fresh read (a resumed process)
+sees it; (3) the follow-up carries the `agent-filed` label + a `SPAWNED_FROM`
+link, so the operator "Agent proposals" label query surfaces exactly it.
+
+With this the reviewer's audit sequence is complete: **P0** manual-dispatch
+readiness gate + internal agent-filed tasks; **P1** durable quota + operator
+view/search + unified run eligibility; **P2** these E2E tests.
+
 ## Health (current)
 
 1639 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
