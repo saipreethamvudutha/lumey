@@ -724,7 +724,43 @@ coding tools; the worker budget bounds a runaway.
 With M2.18 the `native` runtime's capabilities are **all on**: self-hosted ✓ ·
 memory ✓ · outcomes ✓ · multi-agent ✓.
 
-## Next — beyond M2.18
+## M2.19 — `create_task` (the agent files the follow-ups it finds)
+
+A run that fixes one thing routinely **discovers** others — a latent bug, a
+missing test, a refactor it shouldn't do in scope. Before this, that knowledge
+died in the handoff prose. Now the agent **files it as a task**. Code:
+`runtime/tools/createTask.ts` + `services/taskLink.service.ts` (`spawnSubtask`,
+extended with optional provenance `labels`) + `adapters/native.ts` (wiring).
+
+- **`create_task({ title, description?, taskType? })`** — files a follow-up into
+  the **same project's BACKLOG**. The run does **not** work it; a human triages
+  it. Built the decoupled way (like `git_commit`/`open_pr`): the tool holds no DB
+  import — the adapter injects a `fileTask` callback that calls `spawnSubtask`.
+- **Provenance by construction** — the child's **creator is the agent User**
+  (`ctx.agentId`, so activity shows the agent 🤖), it carries a **`SPAWNED_FROM`
+  link** to the current task, and an **`agent-filed` label** so a human can
+  filter the board for "what did the agents propose?". Scope (product +
+  `clientVisible`) is inherited from the parent.
+- **Guardrails.** (1) **Autonomy-gated for free** — it's a `mutates` tool, so the
+  autonomy gate excludes it in **SUGGEST** (read-only); available from **DRAFT**
+  up. (2) **Per-run cap** (`LUMEY_AGENT_CREATE_TASK_MAX`, default **5**) — past it
+  the tool refuses and tells the model to summarise the rest in its handoff, so a
+  runaway loop can't spam the backlog. (3) **Least-privilege allowlist** still
+  applies — an agent policy that omits `create_task` never sees the tool.
+
+**Scope (MoSCoW):** Must ✅ (create_task tool → BACKLOG via spawnSubtask; agent-
+User authorship + SPAWNED_FROM + `agent-filed` label; per-run cap; autonomy
+gating; tests) · Should ✅ (errors-as-data — a filing failure never throws; a
+failed attempt doesn't burn the cap; countdown in the success message) · Won't
+this increment (agent-set priority/assignee; dedup against existing tasks; a
+board "agent-filed" saved view — the label makes it a one-filter query already).
+
+**Tests:** contract (schema, `mutates`, cap refusal stops calling the filer,
+default cap, error-as-content, cap not consumed on failure) in
+`runtime/tools/createTask.test.ts`; `spawnSubtask` labels-passthrough + omission
+in `services/taskLink.service.test.ts`.
+
+## Next — beyond M2.19
 
 A real **local-model live run** (Ollama/vLLM) to exercise the loop end to end
 against an actual model; then **parallel fan-out** of workers and a

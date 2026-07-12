@@ -260,7 +260,13 @@ export async function createTaskLink(
  */
 export async function spawnSubtask(
   parentTaskId: string,
-  data: { title: string; description?: string | null; taskType?: 'FEATURE' | 'BUG' | 'CHORE' | 'SPIKE' },
+  data: {
+    title: string;
+    description?: string | null;
+    taskType?: 'FEATURE' | 'BUG' | 'CHORE' | 'SPIKE';
+    /** Provenance labels for the child (e.g. `agent-filed` for the agent create_task tool). */
+    labels?: string[];
+  },
   userId: string,
 ) {
   const parent = await prisma.task.findUnique({
@@ -304,6 +310,7 @@ export async function spawnSubtask(
         status: 'BACKLOG',
         priority: 'P2',
         creatorId: userId,
+        ...(data.labels && data.labels.length > 0 ? { labels: data.labels } : {}),
         // Inherit scope from the parent — a fix for a bug stays in the
         // same product + visibility bucket.
         productId: parent.productId,

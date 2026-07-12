@@ -888,7 +888,29 @@ The user's pinned end goal: make Lumey look like the three reference images.
   ModelClient turns it into a model/policy quality eval with zero harness
   changes. Sprint #72–#79 complete.
 
+## Agent-native kanban board — P0 slice
+
+Make the board the shared control surface for **humans and agents**, not just a
+list humans stare at. Three coherent, tested, documented slices:
+
+- **Readiness & HITL surfaced on the card** — board-side mirrors of the backend
+  gate (`isAgentReady` = the exact Definition-of-Ready the scheduler enforces)
+  and HITL state (`runNeedsHuman`), rendered as badges (**Needs AC**, **Needs
+  input/review**) + two board filters (**Agent-ready**, **Needs you**), gated to
+  agent-capable viewers. The board now says what an agent picker will refuse
+  *before* you dispatch. (`frontend/src/lib/agentReadiness.ts`.)
+- **Run from the card** — a hover-reveal **Run** button dispatches an agent on a
+  dispatch-able card (ready, not DONE, no live run), gated behind the
+  `run.control` permission — so **no client can run agents**, consistent with the
+  RBAC split. (`taskCard/CardRunButton.tsx`.)
+- **`create_task` — agents file the follow-ups they find** — a guarded runtime
+  tool (M2.19). Discovered out-of-scope work lands in the same project's BACKLOG,
+  authored by the agent User, `SPAWNED_FROM`-linked to the current task, labeled
+  `agent-filed`; per-run cap (`LUMEY_AGENT_CREATE_TASK_MAX`, default 5) and
+  autonomy-gated (excluded in SUGGEST). (`runtime/tools/createTask.ts` +
+  `spawnSubtask` labels · [`docs/modules/AGENT-RUNTIME.md`](docs/modules/AGENT-RUNTIME.md).)
+
 ## Health (current)
 
-1423 backend + 126 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1602 backend + 145 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

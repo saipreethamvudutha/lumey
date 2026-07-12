@@ -59,7 +59,7 @@ vi.mock('./activity.service', () => ({
   logActivity: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { deleteTaskLink, searchTasksForLinking } from './taskLink.service';
+import { deleteTaskLink, searchTasksForLinking, spawnSubtask } from './taskLink.service';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 
 beforeEach(() => {
@@ -219,5 +219,48 @@ describe('searchTasksForLinking — clientVisible filter (CLIENT internal-title 
 
     const findManyCall = prismaMock.task.findMany.mock.calls[0]?.[0] as any;
     expect(findManyCall.where.OR).toContainEqual({ taskNumber: 42 });
+  });
+});
+
+// ─── spawnSubtask: optional provenance labels (agent create_task) ─────
+describe('spawnSubtask — labels passthrough', () => {
+  const wireHappyPath = () => {
+    prismaMock.task.findUnique.mockResolvedValue({
+      id: 'parent-1',
+      projectId: 'proj-1',
+      productId: 'prod-1',
+      clientVisible: true,
+      title: 'Parent',
+      taskType: 'FEATURE',
+    } as any);
+    prismaMock.project.update.mockResolvedValue({ taskCounter: 7 } as any);
+    prismaMock.task.aggregate.mockResolvedValue({ _max: { sortOrder: 3 } } as any);
+    prismaMock.task.create.mockImplementation((async (args: any) => ({
+      id: 'child-1',
+      title: args.data.title,
+      taskNumber: args.data.taskNumber,
+      project: { slug: 'proj' },
+    })) as any);
+    prismaMock.taskLink.create.mockResolvedValue({} as any);
+  };
+
+  it('sets labels on the child when provided (e.g. agent-filed)', async () => {
+    wireHappyPath();
+    await spawnSubtask('parent-1', { title: 'Fix leak', labels: ['agent-filed'] }, 'agent-user-1');
+    const createArgs = prismaMock.task.create.mock.calls[0]?.[0] as any;
+    expect(createArgs.data.labels).toEqual(['agent-filed']);
+    expect(createArgs.data.status).toBe('BACKLOG');
+    expect(createArgs.data.creatorId).toBe('agent-user-1');
+    // SPAWNED_FROM link records provenance back to the parent.
+    const linkArgs = prismaMock.taskLink.create.mock.calls[0]?.[0] as any;
+    expect(linkArgs.data.type).toBe(TaskLinkType.SPAWNED_FROM);
+    expect(linkArgs.data.toTaskId).toBe('parent-1');
+  });
+
+  it('omits the labels field entirely when none given (no empty-array write)', async () => {
+    wireHappyPath();
+    await spawnSubtask('parent-1', { title: 'Fix leak' }, 'user-1');
+    const createArgs = prismaMock.task.create.mock.calls[0]?.[0] as any;
+    expect('labels' in createArgs.data).toBe(false);
   });
 });

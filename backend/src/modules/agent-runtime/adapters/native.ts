@@ -39,6 +39,7 @@ import { defaultTools } from '../runtime/tools/builtins';
 import { DEFAULT_ALLOWED_BINARIES } from '../runtime/tools/guardrails';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from '../runtime/tools/finalize';
 import { createDelegateTool } from '../runtime/tools/delegate';
+import { createCreateTaskTool, DEFAULT_MAX_TASKS_PER_RUN } from '../runtime/tools/createTask';
 import { referenceGitProvider } from '../runtime/git/referenceProvider';
 import { createGitHubProvider } from '../runtime/git/githubProvider';
 import { createInstallationTokenSource, type InstallationTokenSource } from '../runtime/git/githubAppAuth';
@@ -47,6 +48,7 @@ import { logger } from '../../../lib/logger';
 import { bus } from '../../../kernel';
 import type { RunAssistantDeltaEvent } from '../events';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
+import { spawnSubtask } from '../../../services/taskLink.service';
 import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
 import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
 import { saveHandoff, type HandoffPacket } from '../../../services/runHandoff.service';
@@ -298,6 +300,21 @@ async function defaultRunTools(
         }).catch(() => undefined);
       },
     }),
+    createCreateTaskTool({
+      // Follow-ups discovered mid-run land in the SAME project's BACKLOG, filed
+      // by the agent User (creator = ctx.agentId → activity shows the agent) with
+      // a SPAWNED_FROM link to the current task and an `agent-filed` label so a
+      // human can find and triage them. The run does NOT work them.
+      maxPerRun: createTaskMaxFromEnv(),
+      fileTask: async (input) => {
+        const child = await spawnSubtask(
+          ctx.taskId,
+          { title: input.title, description: input.description ?? null, taskType: input.taskType, labels: ['agent-filed'] },
+          ctx.agentId,
+        );
+        return { ref: `${child.project.slug.toUpperCase()}-${child.taskNumber}`, title: child.title };
+      },
+    }),
     createDelegateTool({
       model,
       // A worker inherits the SAME least-privilege filters as the lead: the
@@ -460,6 +477,16 @@ function parseHandoffJson(raw: string): HandoffPacket | null {
 function contextTokensFromEnv(): number | undefined {
   const v = Number(process.env.LUMEY_MODEL_CONTEXT_TOKENS);
   return Number.isFinite(v) && v > 0 ? v : undefined;
+}
+
+/**
+ * Per-run cap on the agent `create_task` tool (env `LUMEY_AGENT_CREATE_TASK_MAX`).
+ * Unset/invalid → {@link DEFAULT_MAX_TASKS_PER_RUN}. Bounds a runaway loop from
+ * spamming the backlog; an operator can raise it without a redeploy of logic.
+ */
+function createTaskMaxFromEnv(): number {
+  const v = Number(process.env.LUMEY_AGENT_CREATE_TASK_MAX);
+  return Number.isInteger(v) && v > 0 ? v : DEFAULT_MAX_TASKS_PER_RUN;
 }
 
 /** A model-backed compaction summarizer for the ContextEngine. */
