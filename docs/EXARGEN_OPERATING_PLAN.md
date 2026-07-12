@@ -196,12 +196,17 @@ only if the budget policy is actually set (so set it, §3).
    (Expected occasionally; investigate if persistent all day.) Provider row
    **saturated** or circuit not `closed`? → back-off signals (§6).
 2. **HITL / Attention inbox → zero:** answer clarifications, decide approvals,
-   review AWAITING_REVIEW handoffs. This is the throughput lever.
+   review AWAITING_REVIEW handoffs. This is the throughput lever. On the board
+   itself, the **"Needs you"** filter chip (and the amber *Needs input / Needs
+   review* card badges) collapses the board to exactly the runs parked on a
+   person — the fastest way to clear the queue without leaving the board.
 3. **Fleet:** any run RUNNING implausibly long, or FAILED overnight? Read its
    trace/receipt; cancel zombies.
 4. **Gateway:** spend vs budget on pace? Any `error` outcomes or fallback
    edges in the request log?
-5. **Board hygiene:** does TODO hold only agent-ready tasks (AC + assignee +
-   autonomy)? Anything DONE-able stuck in IN_REVIEW?
+5. **Board hygiene:** the **"Agent-ready"** chip shows what's dispatch-able now;
+   a **Needs AC** badge flags a card sitting in Ready that an agent can't take
+   (no acceptance criteria) — fix those first. Anything DONE-able stuck in
+   IN_REVIEW?
 6. Weekly, not daily: success-rate trend (30d), token/cost trend, and whether
    the green signals (§6) justify the next concurrency step.

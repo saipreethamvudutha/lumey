@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useViewport } from '@/hooks/useViewport';
 import { TASK_STATUS_ORDER, TASK_STATUS_LABELS } from '@/lib/constants';
 import { cn } from '@/lib/cn';
+import { isAgentReady, runNeedsHuman } from '@/lib/agentReadiness';
 import { KanbanColumn } from './KanbanColumn';
 import { MoveErrorToast } from './MoveErrorToast';
 import { KanbanFilterChips, EMPTY_FILTERS, applyKanbanFilters, isAnyFilterActive, type KanbanFilters } from './KanbanFilterChips';
@@ -180,7 +181,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   const { tasksByStatus, unfilteredCounts, filterCounts } = useMemo(() => {
     const filtered: Record<string, any[]> = {};
     const counts: Record<string, number> = {};
-    let mine = 0, unassigned = 0, p0 = 0, p1 = 0, blocked = 0;
+    let mine = 0, unassigned = 0, p0 = 0, p1 = 0, blocked = 0, needsHuman = 0, agentReady = 0;
     TASK_STATUS_ORDER.forEach((s) => { filtered[s] = []; counts[s] = 0; });
     (tasks ?? []).forEach((t: any) => {
       counts[t.status] = (counts[t.status] ?? 0) + 1;
@@ -194,11 +195,13 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
       if (t.priority === 'P0') p0++;
       if (t.priority === 'P1') p1++;
       if (t.isBlocked) blocked++;
+      if (runNeedsHuman(t)) needsHuman++;
+      if (t.status !== 'DONE' && isAgentReady(t)) agentReady++;
     });
     return {
       tasksByStatus: filtered,
       unfilteredCounts: counts,
-      filterCounts: { mine, unassigned, p0, p1, blocked },
+      filterCounts: { mine, unassigned, p0, p1, blocked, needsHuman, agentReady },
     };
   }, [tasks, filters, userId]);
 

@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
-import { User, UserX, AlertOctagon, Filter, X, Users, Check, Search, Bot } from 'lucide-react';
+import { User, UserX, AlertOctagon, Filter, X, Users, Check, Search, Bot, Hand, Zap } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useProjectMembers } from '@/hooks/useProjects';
 import { useAuthStore } from '@/stores/authStore';
+import { isAgentReady, runNeedsHuman } from '@/lib/agentReadiness';
 
 export interface KanbanFilters {
   mine: boolean;
@@ -28,6 +29,19 @@ export interface KanbanFilters {
    * agent activity by design — Pankaj 2026-05-22 policy).
    */
   agentsOnly?: boolean;
+  /**
+   * Show only tasks whose latest run is parked awaiting a human — a
+   * clarification to answer or a finished run awaiting review. The
+   * "what needs me right now?" view; review bandwidth is the real
+   * constraint at our scale. Agent-run state, so agent-viewers only.
+   */
+  needsHuman?: boolean;
+  /**
+   * Show only tasks an agent could pick up right now: agent-ready
+   * (≥1 acceptance criterion) and not yet Done. The triage target —
+   * "what's actually dispatch-able?". Agent-viewers only.
+   */
+  agentReady?: boolean;
 }
 
 export const EMPTY_FILTERS: KanbanFilters = {
@@ -38,10 +52,12 @@ export const EMPTY_FILTERS: KanbanFilters = {
   blocked: false,
   assigneeId: null,
   agentsOnly: false,
+  needsHuman: false,
+  agentReady: false,
 };
 
 export function isAnyFilterActive(f: KanbanFilters): boolean {
-  return f.mine || f.unassigned || f.p0 || f.p1 || f.blocked || !!f.assigneeId || !!f.agentsOnly;
+  return f.mine || f.unassigned || f.p0 || f.p1 || f.blocked || !!f.assigneeId || !!f.agentsOnly || !!f.needsHuman || !!f.agentReady;
 }
 
 /**
@@ -108,6 +124,12 @@ export function applyKanbanFilters(task: any, filters: KanbanFilters, currentUse
   // Blocked
   if (filters.blocked && !task.isBlocked) return false;
 
+  // Needs-human: the latest run is parked awaiting a person.
+  if (filters.needsHuman && !runNeedsHuman(task)) return false;
+
+  // Agent-ready: dispatch-able now (has AC, not Done).
+  if (filters.agentReady && (task.status === 'DONE' || !isAgentReady(task))) return false;
+
   return true;
 }
 
@@ -121,6 +143,8 @@ interface KanbanFilterChipsProps {
     p0?: number;
     p1?: number;
     blocked?: number;
+    needsHuman?: number;
+    agentReady?: number;
   };
   /**
    * The project the board is scoped to. Used to fetch the member list
@@ -213,6 +237,29 @@ export function KanbanFilterChips({ filters, onChange, counts, projectId, client
           tone="brand"
         />
       )}
+      {/* Needs you — runs parked awaiting a human (clarification / review).
+          The single highest-value board signal for keeping agents unblocked. */}
+      {canSeeAgents && (
+        <Chip
+          label="Needs you"
+          icon={<Hand size={11} />}
+          active={!!filters.needsHuman}
+          count={counts?.needsHuman}
+          onClick={() => set({ needsHuman: !filters.needsHuman })}
+          tone="amber"
+        />
+      )}
+      {/* Agent-ready — dispatch-able now (has AC, not Done). The triage target. */}
+      {canSeeAgents && (
+        <Chip
+          label="Agent-ready"
+          icon={<Zap size={11} />}
+          active={!!filters.agentReady}
+          count={counts?.agentReady}
+          onClick={() => set({ agentReady: !filters.agentReady })}
+          tone="emerald"
+        />
+      )}
       <Chip
         label="P0"
         active={filters.p0}
@@ -250,7 +297,7 @@ export function KanbanFilterChips({ filters, onChange, counts, projectId, client
   );
 }
 
-const TONE_CHIP: Record<'brand' | 'amber' | 'rose' | 'orange', { active: string; idle: string }> = {
+const TONE_CHIP: Record<'brand' | 'amber' | 'rose' | 'orange' | 'emerald', { active: string; idle: string }> = {
   brand:  { active: 'border-brand-500/60 bg-brand-500/10 text-brand-700 dark:text-brand-200',
             idle:   'text-content-secondary hover:border-brand-300 dark:hover:border-brand-500/40 hover:text-brand-700 dark:hover:text-brand-300' },
   amber:  { active: 'border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-300',
@@ -259,6 +306,8 @@ const TONE_CHIP: Record<'brand' | 'amber' | 'rose' | 'orange', { active: string;
             idle:   'text-content-secondary hover:border-rose-300 dark:hover:border-rose-500/40 hover:text-rose-700 dark:hover:text-rose-300' },
   orange: { active: 'border-orange-500/60 bg-orange-500/10 text-orange-700 dark:text-orange-300',
             idle:   'text-content-secondary hover:border-orange-300 dark:hover:border-orange-500/40 hover:text-orange-700 dark:hover:text-orange-300' },
+  emerald:{ active: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+            idle:   'text-content-secondary hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:text-emerald-700 dark:hover:text-emerald-300' },
 };
 
 function Chip({
@@ -269,7 +318,7 @@ function Chip({
   active: boolean;
   count?: number;
   onClick: () => void;
-  tone: 'brand' | 'amber' | 'rose' | 'orange';
+  tone: 'brand' | 'amber' | 'rose' | 'orange' | 'emerald';
   dotClassName?: string;
 }) {
   return (

@@ -230,3 +230,45 @@ describe('isAnyFilterActive', () => {
     expect(isAnyFilterActive({ ...EMPTY_FILTERS, blocked: true })).toBe(true);
   });
 });
+
+/**
+ * 2026-07-10: agent-native board filters. "Needs you" surfaces runs parked on a
+ * human (the throughput constraint); "Agent-ready" surfaces dispatch-able work.
+ */
+describe('applyKanbanFilters — needsHuman', () => {
+  const f: KanbanFilters = { ...EMPTY_FILTERS, needsHuman: true };
+  it('keeps tasks whose latest run awaits input or review', () => {
+    expect(applyKanbanFilters({ ...makeTask({}), latestRun: { status: 'AWAITING_INPUT' } }, f, ME)).toBe(true);
+    expect(applyKanbanFilters({ ...makeTask({}), latestRun: { status: 'AWAITING_REVIEW' } }, f, ME)).toBe(true);
+  });
+  it('drops tasks with a running / terminal / no run', () => {
+    expect(applyKanbanFilters({ ...makeTask({}), latestRun: { status: 'RUNNING' } }, f, ME)).toBe(false);
+    expect(applyKanbanFilters({ ...makeTask({}), latestRun: { status: 'SUCCEEDED' } }, f, ME)).toBe(false);
+    expect(applyKanbanFilters({ ...makeTask({}), latestRun: null }, f, ME)).toBe(false);
+    expect(applyKanbanFilters(makeTask({}), f, ME)).toBe(false); // no latestRun field
+  });
+});
+
+describe('applyKanbanFilters — agentReady', () => {
+  const f: KanbanFilters = { ...EMPTY_FILTERS, agentReady: true };
+  const withAc = (status: string, text = 'ship it') =>
+    ({ ...makeTaskWithStatus({ status }), acceptanceCriteria: [{ text, done: false }] });
+  it('keeps non-Done tasks with ≥1 non-empty acceptance criterion', () => {
+    expect(applyKanbanFilters(withAc('TODO'), f, ME)).toBe(true);
+    expect(applyKanbanFilters(withAc('BACKLOG'), f, ME)).toBe(true);
+  });
+  it('drops tasks with no / empty acceptance criteria', () => {
+    expect(applyKanbanFilters(makeTaskWithStatus({ status: 'TODO' }), f, ME)).toBe(false);
+    expect(applyKanbanFilters(withAc('TODO', '   '), f, ME)).toBe(false); // whitespace-only
+  });
+  it('drops DONE tasks even when they have AC (not dispatch-able)', () => {
+    expect(applyKanbanFilters(withAc('DONE'), f, ME)).toBe(false);
+  });
+});
+
+describe('isAnyFilterActive — new axes', () => {
+  it('true when needsHuman or agentReady is on', () => {
+    expect(isAnyFilterActive({ ...EMPTY_FILTERS, needsHuman: true })).toBe(true);
+    expect(isAnyFilterActive({ ...EMPTY_FILTERS, agentReady: true })).toBe(true);
+  });
+});
