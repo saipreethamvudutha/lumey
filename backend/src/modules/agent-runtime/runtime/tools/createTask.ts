@@ -42,11 +42,21 @@ export interface CreateTaskToolOptions {
   readonly fileTask: (input: CreateTaskArgs) => Promise<{ ref: string; title: string }>;
   /** Max filings per run. Default {@link DEFAULT_MAX_TASKS_PER_RUN}. */
   readonly maxPerRun?: number;
+  /**
+   * Durable count of filings already made on this run, read from the run row at
+   * (re)dispatch. Seeds the in-memory counter so the per-run cap SURVIVES a
+   * pause/resume/restart — without this the counter reset to 0 on every resume
+   * and a runaway loop could file `maxPerRun` again each cycle. The adapter's
+   * `fileTask` persists each success so the next dispatch reseeds correctly.
+   */
+  readonly initialFiled?: number;
 }
 
 export function createCreateTaskTool(opts: CreateTaskToolOptions): ToolDefinition<CreateTaskArgs> {
   const cap = opts.maxPerRun ?? DEFAULT_MAX_TASKS_PER_RUN;
-  let filed = 0;
+  // Seed from the durable per-run count (resume-safe); in-memory increments keep
+  // enforcement correct within a batch of tool calls (which run sequentially).
+  let filed = Math.max(0, opts.initialFiled ?? 0);
 
   return {
     name: CREATE_TASK_TOOL,

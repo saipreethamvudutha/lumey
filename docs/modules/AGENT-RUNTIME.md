@@ -749,9 +749,12 @@ extended with optional provenance `labels`) + `adapters/native.ts` (wiring).
   forces internal.)
 - **Guardrails.** (1) **Autonomy-gated for free** — it's a `mutates` tool, so the
   autonomy gate excludes it in **SUGGEST** (read-only); available from **DRAFT**
-  up. (2) **Per-run cap** (`LUMEY_AGENT_CREATE_TASK_MAX`, default **5**) — past it
-  the tool refuses and tells the model to summarise the rest in its handoff, so a
-  runaway loop can't spam the backlog. (3) **Least-privilege allowlist** still
+  up. (2) **Durable per-run cap** (`LUMEY_AGENT_CREATE_TASK_MAX`, default **5**) —
+  the count is persisted on the run (`AgentRun.agentTasksFiled`, bumped only on a
+  real filing), and the tool reseeds its in-memory counter from it on every
+  (re)dispatch, so the cap **survives a pause/resume/restart** — a resumed run
+  can't re-file the whole quota. Past the cap the tool refuses and tells the model
+  to summarise the rest in its handoff. (3) **Least-privilege allowlist** still
   applies — an agent policy that omits `create_task` never sees the tool.
 
 **Scope (MoSCoW):** Must ✅ (create_task tool → BACKLOG via spawnSubtask; agent-

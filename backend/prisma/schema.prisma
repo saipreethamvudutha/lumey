@@ -1347,6 +1347,12 @@ model AgentRun {
   leaseExpiresAt DateTime? // lease deadline; a time in the past = reclaimable
   attempts       Int       @default(0) // times a worker has claimed this run
 
+  // Durable per-run quota for the agent `create_task` tool. Incremented on each
+  // SUCCESSFUL filing so the cap survives a pause/resume/restart — the tool's
+  // in-memory counter reseeds from this on every (re)dispatch, and errors-as-data
+  // failures/refusals never touch it (only a real task-create bumps it).
+  agentTasksFiled Int      @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

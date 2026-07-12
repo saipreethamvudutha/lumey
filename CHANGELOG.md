@@ -971,7 +971,23 @@ recent audit flagged as the highest-priority enterprise risks:
   override; human "spin off subtask" still inherits). A human promotes one by
   editing the task's visibility — the promote step already exists via task edit.
 
+## Control-plane hardening — durable agent quota (audit P1)
+
+The agent `create_task` per-run cap was **in-memory** — a paused/resumed run
+(or a restart that re-dispatches it) rebuilt the toolset with a fresh counter,
+so a runaway loop could re-file the whole quota each cycle. Not enterprise-grade
+once runs can pause/resume.
+
+- The count now lives on the run (`AgentRun.agentTasksFiled`, additive
+  migration), bumped **only on a real filing** (errors-as-data failures + cap
+  refusals never touch it). The tool **reseeds its in-memory counter from the
+  persisted value on every (re)dispatch** (`getAgentTasksFiled`), and increments
+  it on success (`incrementAgentTasksFiled`) — so the cap survives
+  pause/resume/restart while staying batch-safe (sequential tool calls).
+- Tests: seeded-cap refusal (resumed run can't re-file), partial-seed
+  (`cap-1` → one more then refuse), negative-seed guard, + service get/increment.
+
 ## Health (current)
 
-1633 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1639 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

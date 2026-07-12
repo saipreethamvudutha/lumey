@@ -20,7 +20,7 @@ import os from 'os';
 import path from 'path';
 import { RunStatus } from '@prisma/client';
 import prisma from '../../../config/database';
-import { appendStep, transitionRun, recordUsage } from '../../../services/agentRun.service';
+import { appendStep, transitionRun, recordUsage, getAgentTasksFiled, incrementAgentTasksFiled } from '../../../services/agentRun.service';
 import { isTerminal } from '../../../lib/runLifecycle';
 import type { RuntimeAdapter, RunContext } from '../runtimeAdapter';
 import { LoopController, type LoopBudget, type RunRecorder, type Grader, type ApprovalDecision, type LoopResume } from '../runtime/loop/loopController';
@@ -306,6 +306,10 @@ async function defaultRunTools(
       // a SPAWNED_FROM link to the current task and an `agent-filed` label so a
       // human can find and triage them. The run does NOT work them.
       maxPerRun: createTaskMaxFromEnv(),
+      // Durable per-run quota: seed the cap from the count already persisted on
+      // the run so it survives a pause/resume/restart (a fresh toolset is built
+      // on every re-dispatch). `fileTask` persists each success below.
+      initialFiled: await getAgentTasksFiled(ctx.runId),
       fileTask: async (input) => {
         const child = await spawnSubtask(
           ctx.taskId,
@@ -321,6 +325,9 @@ async function defaultRunTools(
           },
           ctx.agentId,
         );
+        // Only a real task-create bumps the durable quota (after the task
+        // exists), so errors-as-data failures never burn a filing.
+        await incrementAgentTasksFiled(ctx.runId).catch(() => undefined);
         return { ref: `${child.project.slug.toUpperCase()}-${child.taskNumber}`, title: child.title };
       },
     }),

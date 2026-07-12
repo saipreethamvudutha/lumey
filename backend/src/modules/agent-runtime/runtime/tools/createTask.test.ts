@@ -82,3 +82,28 @@ describe('createCreateTaskTool — per-run cap', () => {
     expect((await tool.handler({ title: 'b' }, ctx)).content).toMatch(/1 more filing\b/);
   });
 });
+
+describe('createCreateTaskTool — durable quota (resume-safe)', () => {
+  it('seeds the counter from initialFiled so a resumed run cannot re-file the whole cap', async () => {
+    // Simulates resume: 2 already filed on this run (persisted), cap 2 → refuse.
+    const fileTask = vi.fn(ok);
+    const tool = createCreateTaskTool({ fileTask, maxPerRun: 2, initialFiled: 2 });
+    const out = await tool.handler({ title: 'after-resume' }, ctx);
+    expect(out.content).toMatch(/Refused/i);
+    expect(fileTask).not.toHaveBeenCalled();
+  });
+
+  it('seeds a partial count: initialFiled = cap-1 allows exactly one more, then refuses', async () => {
+    const fileTask = vi.fn(ok);
+    const tool = createCreateTaskTool({ fileTask, maxPerRun: 3, initialFiled: 2 });
+    expect((await tool.handler({ title: 'one-more' }, ctx)).content).toContain('PROJ-42');
+    expect((await tool.handler({ title: 'over' }, ctx)).content).toMatch(/Refused/i);
+    expect(fileTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a negative/absent initialFiled as zero (fresh run)', async () => {
+    const tool = createCreateTaskTool({ fileTask: ok, maxPerRun: 1, initialFiled: -5 });
+    expect((await tool.handler({ title: 'a' }, ctx)).content).toContain('PROJ-42');
+    expect((await tool.handler({ title: 'b' }, ctx)).content).toMatch(/Refused/i);
+  });
+});

@@ -8,6 +8,8 @@ import {
   appendStep,
   getRun,
   listRunsForTask,
+  getAgentTasksFiled,
+  incrementAgentTasksFiled,
 } from './agentRun.service';
 import { ValidationError, NotFoundError, ConflictError } from '../utils/errors';
 
@@ -139,6 +141,31 @@ describe('getRun / listRunsForTask', () => {
     expect(prismaMock.agentRun.findMany).toHaveBeenCalledWith({
       where: { taskId: 't1' },
       orderBy: { createdAt: 'desc' },
+    });
+  });
+});
+
+describe('agent create_task durable quota', () => {
+  it('getAgentTasksFiled reads the persisted per-run count', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue({ agentTasksFiled: 3 } as any);
+    expect(await getAgentTasksFiled('r1')).toBe(3);
+    expect(prismaMock.agentRun.findUnique).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      select: { agentTasksFiled: true },
+    });
+  });
+
+  it('getAgentTasksFiled defaults to 0 for a missing run', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue(null as any);
+    expect(await getAgentTasksFiled('gone')).toBe(0);
+  });
+
+  it('incrementAgentTasksFiled atomically bumps the run counter', async () => {
+    prismaMock.agentRun.update.mockResolvedValue({} as any);
+    await incrementAgentTasksFiled('r1');
+    expect(prismaMock.agentRun.update).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      data: { agentTasksFiled: { increment: 1 } },
     });
   });
 });

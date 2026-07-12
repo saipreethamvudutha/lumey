@@ -169,6 +169,28 @@ export async function recordUsage(
   });
 }
 
+/**
+ * Durable per-run quota for the agent `create_task` tool. The count lives on
+ * the run row so the cap survives a pause/resume/restart — the in-memory tool
+ * counter reseeds from `getAgentTasksFiled` on every (re)dispatch, and only a
+ * SUCCESSFUL filing calls `incrementAgentTasksFiled` (errors-as-data failures
+ * and refusals never bump it).
+ */
+export async function getAgentTasksFiled(runId: string): Promise<number> {
+  const run = await prisma.agentRun.findUnique({
+    where: { id: runId },
+    select: { agentTasksFiled: true },
+  });
+  return run?.agentTasksFiled ?? 0;
+}
+
+export async function incrementAgentTasksFiled(runId: string): Promise<void> {
+  await prisma.agentRun.update({
+    where: { id: runId },
+    data: { agentTasksFiled: { increment: 1 } },
+  });
+}
+
 /** Read a run with its ordered steps + trace events. */
 export async function getRun(runId: string) {
   const run = await prisma.agentRun.findUnique({
