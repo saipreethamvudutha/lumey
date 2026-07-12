@@ -70,7 +70,9 @@ beforeEach(() => {
     id: 't1',
     title: 'Build login',
     description: null,
-    acceptanceCriteria: [],
+    // Ready by default (≥1 acceptance criterion) — the readiness gate is
+    // exercised explicitly in its own tests; other cases assume a ready task.
+    acceptanceCriteria: [{ text: 'login works' }],
     project: { organizationId: 'org-1' },
   } as never);
   // No model configured in the test env → defaultAdapterForOrg resolves to reference.
@@ -85,7 +87,7 @@ describe('default adapter resolution (native when a model is configured)', () =>
 
   function seedTaskAndAgent() {
     prismaMock.task.findUnique.mockResolvedValue({
-      id: 't1', title: 'x', description: null, acceptanceCriteria: [],
+      id: 't1', title: 'x', description: null, acceptanceCriteria: [{ text: 'done when x' }],
       project: { organizationId: 'org-1' },
     } as never);
     prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT } as never);
@@ -148,6 +150,26 @@ describe('startRun', () => {
   it('throws NotFoundError for a missing task', async () => {
     prismaMock.task.findUnique.mockResolvedValue(null as never);
     await expect(startRun({ taskId: 'nope', agentId: 'a1' })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('refuses to start a run on a task with no acceptance criteria (readiness gate = scheduler contract)', async () => {
+    // Same Definition of Ready the scheduler enforces (evaluateAgentReadiness):
+    // manual dispatch must not be able to run a poison task the picker skips.
+    prismaMock.task.findUnique.mockResolvedValue({
+      id: 't1', title: 'x', description: null, acceptanceCriteria: [],
+      project: { organizationId: 'org-1' },
+    } as never);
+    await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(ValidationError);
+    expect(createRunSpy).not.toHaveBeenCalled();
+  });
+
+  it('refuses when acceptance criteria exist but are all whitespace (fails closed, like the picker)', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({
+      id: 't1', title: 'x', description: null, acceptanceCriteria: [{ text: '   ' }],
+      project: { organizationId: 'org-1' },
+    } as never);
+    await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(ValidationError);
+    expect(createRunSpy).not.toHaveBeenCalled();
   });
 
   it('throws for an unknown adapter before creating a run', async () => {

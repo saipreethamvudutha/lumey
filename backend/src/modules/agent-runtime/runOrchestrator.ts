@@ -15,6 +15,7 @@ import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
 import { getTranscript, appendClarificationAnswer, pendingParkCalls } from '../../services/runTranscript.service';
 import { ASK_HUMAN_TOOL } from './runtime/tools/askHuman';
 import { isTerminal } from '../../lib/runLifecycle';
+import { evaluateAgentReadiness } from '../../lib/taskReadiness';
 import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { listModelProviders } from './runtime/model/modelProviders';
 import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
@@ -89,6 +90,16 @@ export async function startRun(input: {
     },
   });
   if (!task) throw new NotFoundError('Task');
+
+  // Definition of Ready — the SAME server-side rule the scheduler applies when
+  // it picks a task (see agentNextTask.service via evaluateAgentReadiness),
+  // enforced here so manual "Run with agent" dispatch can't bypass it. A task
+  // with no checkable acceptance criterion is a poison task: the agent has
+  // nothing to verify its work against. One contract, both entry points.
+  const readiness = evaluateAgentReadiness(task);
+  if (!readiness.ready) {
+    throw new ValidationError(`This task isn't ready for an agent — ${readiness.reason}. Add at least one acceptance criterion, then run it.`);
+  }
 
   // Runs are agent-driven by definition — refuse to start one "as" a human.
   const agent = await prisma.user.findUnique({
