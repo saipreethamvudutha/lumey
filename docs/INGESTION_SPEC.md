@@ -184,12 +184,13 @@ This means: paste your plan, hit Import, fix things in the UI. If you ever overh
 
 ---
 
-## 8. Two parsing modes
+## 8. Parsing modes
 
-The Ingest screen offers two modes for turning your markdown into the
-tree. They produce the same `ParsedPlan` shape, so the downstream commit
-step (atomic insert, re-import dedup, validation) is identical either
-way — they only differ in **how the markdown is read**.
+The Ingest screen offers three modes for turning your source into the
+tree. They all produce the same `ParsedPlan` shape, so the downstream
+commit step (atomic insert, re-import dedup, validation) is identical —
+they only differ in **how the source is read**. The standard + CSV parsers
+are deterministic; Smart Parse is LLM-backed.
 
 ### Standard parser (default)
 
@@ -200,6 +201,30 @@ Use it when:
 - Your plan follows this spec (or close to it).
 - You want reproducible imports — same plan run twice = same tree.
 - You don't want any external API calls during parse.
+
+### CSV (spreadsheet)
+
+For plans that live in a spreadsheet, upload a `.csv` (or pick the **CSV
+(spreadsheet)** starter template) — one **task per row**, with Epic /
+Sprint / Milestone named in columns and accumulated across rows (a sprint
+named on five rows is one sprint with five tasks). Chosen automatically
+when you upload a `.csv` file; produces the same preview + commit flow.
+
+Recognised columns (case-insensitive, synonyms accepted; only a title
+column is required):
+
+| Column(s) | Maps to |
+|---|---|
+| `Title` / `Task` / `Name` / `Story` | task title **(required column)** |
+| `Epic` | epic grouping |
+| `Sprint` + `Sprint Start` + `Sprint End` (or `Start` / `End`) | a sprint (needs a valid date range, else the task drops to the backlog with a warning) |
+| `Milestone` + `Milestone Date` (or `MS` / `MS Date`) | declares a milestone + links the task (a reference with no date resolves against an existing project milestone at commit) |
+| `Type`, `Priority`, `Points` (T-shirt or int), `Assignee`, `Due` | the matching task fields |
+| `Labels` / `Tags` | split on `;` or `,` |
+| `Acceptance Criteria` / `AC` / `Criteria` | split on `;`, `·`, or newline |
+
+Standard RFC-4180 quoting: wrap a cell in `"…"` to include commas or
+newlines; escape a literal quote as `""`.
 
 ### Smart Parse (LLM, opt-in)
 
@@ -246,6 +271,7 @@ within five minutes are ~10× cheaper on the input side.
 | Scenario | Use |
 |---|---|
 | You wrote the plan to this spec | Standard |
+| Your plan lives in a spreadsheet (one task per row) | CSV |
 | You ran the standard parser and it warned about dropped lines | Smart Parse |
 | Your plan is a Notion export / Claude draft / freeform notes | Smart Parse |
 | You need byte-identical re-imports | Standard |

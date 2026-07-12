@@ -11,7 +11,7 @@ import { Button, Badge } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { getProjectRoute, PRIORITY_COLORS } from '@/lib/constants';
 import { parsePlan, commitPlan, getSmartParseStatus, type ParsedPlan, type ParsedEpic, type ParsedSprint, type ParsedTask, type IngestionReport, type ParseMode, type ParsePlanMeta } from '@/api/projectIngestion';
-import { INGESTION_TEMPLATES, materializeTemplate } from '@/lib/ingestionTemplates';
+import { INGESTION_TEMPLATES, CSV_TEMPLATE, materializeTemplate } from '@/lib/ingestionTemplates';
 
 /**
  * Project plan ingestion — paste / upload / pick a template, preview the
@@ -80,8 +80,9 @@ export function ProjectIngestPage() {
 
   // ─── File upload handler ────────────────────────────────────────────────
   const handleFile = (file: File) => {
-    if (!file.name.match(/\.(md|markdown|txt)$/i)) {
-      setError('Please upload a .md / .markdown / .txt file.');
+    const isCsv = /\.csv$/i.test(file.name);
+    if (!isCsv && !file.name.match(/\.(md|markdown|txt)$/i)) {
+      setError('Please upload a .md / .markdown / .txt / .csv file.');
       return;
     }
     if (file.size > 500_000) {
@@ -91,6 +92,10 @@ export function ProjectIngestPage() {
     const reader = new FileReader();
     reader.onload = () => {
       setMarkdown(String(reader.result || ''));
+      // A .csv file drives the CSV parser; a markdown/text file returns to the
+      // deterministic markdown parser (leave 'llm' alone — that's a user choice).
+      if (isCsv) setParseMode('csv');
+      else if (parseMode === 'csv') setParseMode('regex');
       setError(null);
     };
     reader.readAsText(file);
@@ -228,12 +233,12 @@ function SourcePanel({
           leadingIcon={<Upload size={14} />}
           onClick={() => fileInputRef.current?.click()}
         >
-          Upload .md file
+          Upload .md / .csv file
         </Button>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".md,.markdown,.txt,text/markdown,text/plain"
+          accept=".md,.markdown,.txt,.csv,text/markdown,text/plain,text/csv"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -246,21 +251,41 @@ function SourcePanel({
           <button
             key={t.id}
             type="button"
-            onClick={() => onMarkdownChange(materializeTemplate(t.markdown))}
+            onClick={() => { onMarkdownChange(materializeTemplate(t.markdown)); onParseModeChange('regex'); }}
             className="text-[12px] px-2.5 py-1 rounded-md border border-line bg-surface hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-500/40 dark:hover:text-brand-300 transition-colors"
             title={t.description}
           >
             {t.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => { onMarkdownChange(materializeTemplate(CSV_TEMPLATE.markdown)); onParseModeChange('csv'); }}
+          className="text-[12px] px-2.5 py-1 rounded-md border border-line bg-surface hover:border-brand-300 hover:text-brand-700 dark:hover:border-brand-500/40 dark:hover:text-brand-300 transition-colors"
+          title={CSV_TEMPLATE.description}
+        >
+          {CSV_TEMPLATE.label}
+        </button>
       </div>
+
+      {/* CSV-mode hint — CSV is chosen by uploading a .csv or the CSV template. */}
+      {parseMode === 'csv' && (
+        <div className="flex items-start gap-2 rounded-lg px-3 py-2 text-[11.5px] bg-blue-50 border border-blue-200 text-blue-800 dark:bg-blue-500/[0.08] dark:border-blue-500/30 dark:text-blue-200">
+          <FileText size={13} className="mt-0.5 shrink-0" />
+          <span>
+            <strong>CSV mode.</strong> One task per row. Recognised columns: <code>Title</code> (required),
+            {' '}<code>Epic</code>, <code>Sprint</code> + <code>Sprint Start/End</code>, <code>Milestone</code> + <code>Milestone Date</code>,
+            {' '}<code>Type</code>, <code>Priority</code>, <code>Points</code>, <code>Assignee</code>, <code>Due</code>, <code>Labels</code>, <code>Acceptance Criteria</code>.
+          </span>
+        </div>
+      )}
 
       {/* Editor */}
       <div className="rounded-xl border border-line bg-surface overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 border-b border-line bg-surface-muted">
           <div className="flex items-center gap-2 text-[11px] text-content-secondary">
             <FileText size={12} />
-            <span>Markdown plan</span>
+            <span>{parseMode === 'csv' ? 'CSV rows' : 'Markdown plan'}</span>
             <span className="text-content-muted">·</span>
             {/* Show chars / max so users see they're approaching the cap
                 BEFORE submitting. Server enforces 500 KB; we surface
@@ -314,7 +339,7 @@ function SourcePanel({
         >
           {isParsing
             ? (parseMode === 'llm' ? 'Smart parsing…' : 'Parsing…')
-            : (parseMode === 'llm' ? 'Smart Parse →' : 'Parse plan →')}
+            : (parseMode === 'llm' ? 'Smart Parse →' : parseMode === 'csv' ? 'Parse CSV →' : 'Parse plan →')}
         </Button>
       </div>
     </div>

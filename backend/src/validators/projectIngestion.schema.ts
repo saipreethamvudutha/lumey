@@ -71,10 +71,10 @@ export const parsePlanSchema = z.object({
   body: z.object({
     // 500KB cap matches the parser's own DoS guard.
     markdown: z.string().min(1).max(500_000),
-    // 'regex' is the default deterministic parser; 'llm' invokes Smart
-    // Parse (Claude Haiku 4.5 by default). Validated here so a typo
-    // ('lim') doesn't silently fall through to regex.
-    mode: z.enum(['regex', 'llm']).optional(),
+    // 'regex' is the default deterministic markdown parser; 'llm' invokes
+    // Smart Parse (Claude Haiku 4.5 by default); 'csv' parses a spreadsheet
+    // export. Validated here so a typo doesn't silently fall through to regex.
+    mode: z.enum(['regex', 'llm', 'csv']).optional(),
   }),
 });
 

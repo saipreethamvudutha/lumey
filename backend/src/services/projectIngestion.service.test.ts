@@ -8,7 +8,7 @@ vi.mock('./activity.service', () => ({
   logActivity: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { parsePlan, commitParsedPlan, type ParsedPlan } from './projectIngestion.service';
+import { parsePlan, parseCsvPlan, commitParsedPlan, type ParsedPlan } from './projectIngestion.service';
 import { ValidationError } from '../utils/errors';
 
 /**
@@ -108,6 +108,87 @@ describe('parsePlan — milestones', () => {
   it('plans without milestones still return an empty milestones array', () => {
     const plan = parsePlan('## Epic: Only\n#### Task: A');
     expect(plan.milestones).toEqual([]);
+  });
+});
+
+// ─── CSV parser ──────────────────────────────────────────────────────────────
+describe('parseCsvPlan', () => {
+  it('groups rows into epics/sprints and maps task fields', () => {
+    const csv = [
+      'Epic,Sprint,Sprint Start,Sprint End,Title,Type,Priority,Points,Assignee,Labels,Acceptance Criteria',
+      'Backend,Sprint 1,2026-06-01,2026-06-14,Define data model,CHORE,P1,M,Ravi,"schema; infra","Reviewed; Migration drafted"',
+      'Backend,Sprint 1,2026-06-01,2026-06-14,Service endpoints,FEATURE,P0,5,,,',
+    ].join('\n');
+    const plan = parseCsvPlan(csv);
+
+    expect(plan.epics).toHaveLength(1);
+    const epic = plan.epics[0];
+    expect(epic.title).toBe('Backend');
+    expect(epic.sprints).toHaveLength(1);
+    const sprint = epic.sprints[0];
+    expect(sprint).toMatchObject({ name: 'Sprint 1', startDate: '2026-06-01', endDate: '2026-06-14' });
+    expect(sprint.tasks).toHaveLength(2);
+
+    const t1 = sprint.tasks[0];
+    expect(t1).toMatchObject({ title: 'Define data model', taskType: 'CHORE', priority: 'P1', storyPoints: 5, assigneeName: 'Ravi' });
+    expect(t1.labels).toEqual(['schema', 'infra']);
+    expect(t1.acceptanceCriteria.map((c) => c.text)).toEqual(['Reviewed', 'Migration drafted']);
+    // Defaults on the sparse second row.
+    expect(sprint.tasks[1]).toMatchObject({ taskType: 'FEATURE', priority: 'P0', storyPoints: 5 });
+  });
+
+  it('declares a milestone from a dated column and links the task to it', () => {
+    const csv = [
+      'Title,Milestone,Milestone Date',
+      'Ship beta,Public Beta,2026-06-01',
+    ].join('\n');
+    const plan = parseCsvPlan(csv);
+    expect(plan.milestones).toEqual([
+      expect.objectContaining({ title: 'Public Beta', date: '2026-06-01' }),
+    ]);
+    expect(plan.rootBacklogTasks[0].milestoneName).toBe('Public Beta');
+  });
+
+  it('keeps a milestone reference (no date) but warns it is not declared here', () => {
+    const plan = parseCsvPlan('Title,Milestone\nDo thing,GA');
+    expect(plan.milestones).toEqual([]);
+    expect(plan.rootBacklogTasks[0].milestoneName).toBe('GA');
+    expect(plan.warnings.some((w) => w.includes('GA') && w.includes('referenced by a task'))).toBe(true);
+  });
+
+  it('moves a task to the backlog when its sprint lacks valid dates (+ warns)', () => {
+    const plan = parseCsvPlan('Epic,Sprint,Title\nApp,Sprint X,Do it');
+    expect(plan.epics[0].sprints).toHaveLength(0);
+    expect(plan.epics[0].backlogTasks).toHaveLength(1);
+    expect(plan.warnings.some((w) => w.includes('Sprint X') && w.toLowerCase().includes('valid'))).toBe(true);
+  });
+
+  it('reuses a sprint named across multiple rows (one sprint, many tasks)', () => {
+    const csv = [
+      'Epic,Sprint,Start,End,Title',
+      'E,S1,2026-06-01,2026-06-14,A',
+      'E,S1,2026-06-01,2026-06-14,B',
+    ].join('\n');
+    const plan = parseCsvPlan(csv);
+    expect(plan.epics[0].sprints).toHaveLength(1);
+    expect(plan.epics[0].sprints[0].tasks.map((t) => t.title)).toEqual(['A', 'B']);
+  });
+
+  it('puts task with no epic/sprint into root backlog', () => {
+    const plan = parseCsvPlan('Title\nLoose task');
+    expect(plan.rootBacklogTasks.map((t) => t.title)).toEqual(['Loose task']);
+    expect(plan.epics).toEqual([]);
+  });
+
+  it('throws when there is no title column', () => {
+    expect(() => parseCsvPlan('Epic,Priority\nBackend,P0')).toThrow(ValidationError);
+  });
+
+  it('skips a row with an empty title (+ warns) and dedups within a scope', () => {
+    const plan = parseCsvPlan('Title\n\nSame\nSame');
+    // one blank row skipped, and the duplicate "Same" skipped.
+    expect(plan.rootBacklogTasks.map((t) => t.title)).toEqual(['Same']);
+    expect(plan.warnings.some((w) => w.toLowerCase().includes('duplicate'))).toBe(true);
   });
 });
 

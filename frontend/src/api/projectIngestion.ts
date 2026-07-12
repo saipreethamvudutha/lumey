@@ -55,7 +55,7 @@ export interface IngestionReport {
   warnings: string[];
 }
 
-export type ParseMode = 'regex' | 'llm';
+export type ParseMode = 'regex' | 'llm' | 'csv';
 
 export interface ParsePlanMeta {
   mode: ParseMode;

@@ -20,7 +20,7 @@ import * as service from '../services/projectIngestion.service';
 
 export async function parsePlanHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const mode = req.body.mode === 'llm' ? 'llm' : 'regex';
+    const mode = req.body.mode === 'llm' ? 'llm' : req.body.mode === 'csv' ? 'csv' : 'regex';
     if (mode === 'llm') {
       const result = await service.parsePlanWithLLM(req.body.markdown);
       res.json({
@@ -34,6 +34,11 @@ export async function parsePlanHandler(req: Request, res: Response, next: NextFu
           usage: result.usage,
         },
       });
+      return;
+    }
+    if (mode === 'csv') {
+      const plan = service.parseCsvPlan(req.body.markdown);
+      res.json({ success: true, data: plan, meta: { mode: 'csv' } });
       return;
     }
     const plan = service.parsePlan(req.body.markdown);

@@ -932,7 +932,27 @@ markers work rolls up to — lands in one import.
 - First unit tests for this previously-untested service: milestone parsing +
   commit association/dedup (`projectIngestion.service.test.ts`).
 
+## Ingestion — CSV import
+
+Plans that live in a spreadsheet now import directly — a third parse mode
+alongside the markdown parser and Smart Parse, feeding the **same** preview +
+commit pipeline (dedup, atomic insert, validation unchanged).
+
+- **One task per row**, with Epic / Sprint (+ `Sprint Start`/`End`) / Milestone
+  (+ `Milestone Date`) named in columns and accumulated across rows (a sprint
+  named on five rows is one sprint with five tasks). Title is the only required
+  column; Type/Priority/Points (T-shirt or int)/Assignee/Due/Labels/AC map by
+  header synonym. A dateless sprint drops its task to the backlog with a warning
+  rather than failing. (`backend/src/services/projectIngestion.service.ts`.)
+- **Dependency-free RFC-4180 tokenizer** (`backend/src/utils/csv.ts`) — quoted
+  fields, escaped `""`, newlines-in-quotes, CRLF. `mode: 'csv'` on the parse
+  endpoint; validator + handler updated.
+- **UI**: uploading a `.csv` (or picking the new CSV starter template) switches
+  the importer to CSV mode with a column hint; the rest of the flow is identical.
+- Tests: 7 tokenizer + 8 CSV-plan (grouping, sprint-date fallback, milestone
+  column, dedup, no-title-column error).
+
 ## Health (current)
 
-1614 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1629 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

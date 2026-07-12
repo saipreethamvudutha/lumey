@@ -19,6 +19,26 @@ export interface IngestionTemplate {
 }
 
 /**
+ * A starter CSV plan (one task per row). Uses the same `{{D+N}}` date tokens
+ * as the markdown templates, materialized at pick-time. Demonstrates the
+ * column grammar: Epic / Sprint (+ dates) / Milestone (+ date) / task fields.
+ * Commas inside a cell are quoted per RFC-4180.
+ */
+export const CSV_TEMPLATE: IngestionTemplate = {
+  id: 'csv_starter',
+  label: 'CSV (spreadsheet)',
+  description: 'One task per row — Epic, Sprint (+dates), Milestone (+date), and task fields as columns.',
+  markdown: [
+    'Epic,Sprint,Sprint Start,Sprint End,Milestone,Milestone Date,Title,Type,Priority,Points,Assignee,Due,Labels,Acceptance Criteria',
+    'Backend,Sprint 1,{{D+0}},{{D+13}},,,Define the data model,CHORE,P1,3,,,schema,"Schema reviewed; Migration drafted"',
+    'Backend,Sprint 1,{{D+0}},{{D+13}},,,Service endpoints (CRUD),FEATURE,P0,5,,,api,"All four endpoints behind auth; Tests on each"',
+    'Backend,Sprint 2,{{D+14}},{{D+27}},Public Beta,{{D+28}},List + detail UI,FEATURE,P0,5,,,ui,"Empty state; Pagination handles 1000+"',
+    'QA + rollout,,,,Public Beta,{{D+28}},End-to-end tests,CHORE,P1,3,,,qa,',
+    'QA + rollout,,,,Public Beta,{{D+28}},Beta cohort + feedback loop,CHORE,P1,2,,{{D+27}},rollout,',
+  ].join('\n'),
+};
+
+/**
  * Replace `{{D+N}}` tokens with real YYYY-MM-DD dates. Uses local-date
  * components (not UTC) so users east of UTC don't see yesterday on a
  * fresh template open before 05:30 IST.
