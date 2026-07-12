@@ -2,9 +2,15 @@
 
 **TL;DR.** Write your implementation plan as markdown using the headings + tags below. Paste it into **Project → Settings → Ingest Plan**. The parser turns it into Epics → Sprints → Tasks (with AC + subtasks + assignees) and commits atomically. Re-running the same plan is safe — duplicates are skipped via heading-hash dedup.
 
-Two modes are available on the Ingest screen:
+> **New here?** For a hands-on, screenshot-led tour of both the markdown and CSV
+> flows (declaring milestones, linking tasks, and what the commit lands), see the
+> [**Ingestion Walkthrough**](INGESTION_WALKTHROUGH.md). This document is the
+> grammar reference.
+
+Three modes are available on the Ingest screen:
 - **Standard parser** (default) — deterministic, free, instant. Implements this spec exactly.
-- **Smart Parse** (opt-in, AI) — sends the markdown to Claude Haiku 4.5 (or your configured LLM) which produces the same tree. Use it for plans that don't follow this grammar — Notion exports, ChatGPT drafts, freeform notes. See **§8 Two parsing modes** for cost and trade-offs.
+- **CSV** — one task per row, with Epic / Sprint / Milestone named in columns. Chosen automatically when you upload a `.csv`. See **§8 Parsing modes**.
+- **Smart Parse** (opt-in, AI) — sends the markdown to Claude Haiku 4.5 (or your configured LLM) which produces the same tree. Use it for plans that don't follow this grammar — Notion exports, ChatGPT drafts, freeform notes. See **§8 Parsing modes** for cost and trade-offs.
 
 This grammar is still the source of truth that both humans and the LLM produce — if you hand a Claude / GPT prompt your raw notes, asking it to emit this format and letting the standard parser handle the rest is the cheapest, most reproducible path.
 
