@@ -30,6 +30,16 @@ export interface LLMTask {
   labels: string[];
   acceptanceCriteria: Array<{ text: string; done: boolean }>;
   subtasks: Array<{ text: string; done: boolean }>;
+  /** Title of a milestone this task rolls up to (must match a declared
+   *  milestone). Null when the task isn't tied to a milestone. */
+  milestone: string | null;
+}
+
+export interface LLMMilestone {
+  title: string;
+  description: string | null;
+  /** YYYY-MM-DD */
+  date: string;
 }
 
 export interface LLMSprint {
@@ -51,6 +61,7 @@ export interface LLMPlan {
   projectName: string | null;
   projectDescription: string | null;
   epics: LLMEpic[];
+  milestones: LLMMilestone[];
   rootBacklogTasks: LLMTask[];
   warnings: string[];
 }
@@ -97,10 +108,22 @@ const PLAN_JSON_SCHEMA = {
         required: ['title', 'description', 'sprints', 'backlogTasks'],
       },
     },
+    milestones: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          description: { type: ['string', 'null'] },
+          date: { type: 'string', description: 'YYYY-MM-DD' },
+        },
+        required: ['title', 'description', 'date'],
+      },
+    },
     rootBacklogTasks: { type: 'array', items: { $ref: '#/definitions/task' } },
     warnings: { type: 'array', items: { type: 'string' } },
   },
-  required: ['projectName', 'projectDescription', 'epics', 'rootBacklogTasks', 'warnings'],
+  required: ['projectName', 'projectDescription', 'epics', 'milestones', 'rootBacklogTasks', 'warnings'],
   definitions: {
     sprint: {
       type: 'object',
@@ -146,8 +169,9 @@ const PLAN_JSON_SCHEMA = {
             required: ['text', 'done'],
           },
         },
+        milestone: { type: ['string', 'null'], description: 'Title of a declared milestone this task rolls up to, or null' },
       },
-      required: ['title', 'description', 'priority', 'storyPoints', 'taskType', 'assigneeName', 'dueDate', 'labels', 'acceptanceCriteria', 'subtasks'],
+      required: ['title', 'description', 'priority', 'storyPoints', 'taskType', 'assigneeName', 'dueDate', 'labels', 'acceptanceCriteria', 'subtasks', 'milestone'],
     },
   },
 } as const;
@@ -190,6 +214,7 @@ The downstream service inserts the entire tree in a single transaction — parti
 | \`labels\` | string[] | Tags like \`["backend", "frontend", "ux", "ios", "design"]\`. Lowercase, no spaces (use hyphens). Empty array if none. Cap at 20 entries. |
 | \`acceptanceCriteria\` | {text, done}[] | Items from "AC:", "DoD:", "Definition of Done:", "Acceptance:", "Done when:". Each item is \`{text, done}\`. Set \`done: true\` ONLY if the markdown shows \`[x]\` or \`[X]\` next to it; otherwise \`done: false\`. |
 | \`subtasks\` | {text, done}[] | Items from "Subtasks:", "Steps:", "Tasks:", or sub-bullets directly under the task heading. Same \`{text, done}\` shape as AC. |
+| \`milestone\` | string \\| null | Title of a milestone (see below) this task rolls up to, if the markdown ties it to one ("part of Public Beta", "Milestone: GA"). Must match a milestone \`title\` you emit in \`milestones\`. \`null\` otherwise — do NOT invent. |
 
 # Sprint date parsing
 
@@ -224,6 +249,10 @@ Tables are first-class task containers. A row like \`| Add login | AC text | M |
 - \`Labels\` / \`Tags\` → \`labels\` (split on commas)
 
 Cells with empty content map to the field's default (\`null\` for nullable fields, \`[]\` for arrays).
+
+# Milestones
+
+MILESTONES are project-level dated markers that tasks roll up to (e.g. "Public Beta", "GA", "Compliance sign-off") — distinct from sprints (which are time-boxed task containers). Emit them in the top-level \`milestones\` array as \`{ title, description|null, date }\` where \`date\` is a single \`YYYY-MM-DD\`. Recognize them from headings/lines like \`## Milestone: Public Beta (2026-06-01)\`, "Milestone: X — <date>", or a "Milestones" section listing dated targets. A task tied to one sets its \`milestone\` field to that milestone's exact \`title\`. Only emit a milestone if the markdown names one with a date; never invent milestones or dates. If \`milestones\` is empty, emit \`[]\`.
 
 # Project metadata
 
@@ -260,10 +289,13 @@ Input:
 
 A streaming + batch hybrid ingest layer for the analytics warehouse.
 
+## Milestone: Q2 Launch (2026-06-30)
+> Analytics warehouse live for the pilot team.
+
 ## Data plane
 Sprint 1 — Jun 1 to Jun 14:
 - Set up S3 bucket (P0, S)
-- Ingest CSV → Parquet (P0, M, Sarath)
+- Ingest CSV → Parquet (P0, M, Sarath) — part of Q2 Launch
 - Schema validation (P1, S) — needs Avro schema first
 
 Backlog (no sprint yet):
@@ -280,6 +312,9 @@ Expected output (abbreviated):
 {
   "projectName": "ML pipeline — Q2 launch",
   "projectDescription": "A streaming + batch hybrid ingest layer for the analytics warehouse.",
+  "milestones": [
+    { "title": "Q2 Launch", "description": "Analytics warehouse live for the pilot team.", "date": "2026-06-30" }
+  ],
   "epics": [
     {
       "title": "Data plane",
@@ -291,9 +326,9 @@ Expected output (abbreviated):
           "startDate": "2026-06-01",
           "endDate": "2026-06-14",
           "tasks": [
-            { "title": "Set up S3 bucket", "priority": "P0", "storyPoints": 2, "taskType": "FEATURE", ... },
-            { "title": "Ingest CSV → Parquet", "priority": "P0", "storyPoints": 5, "assigneeName": "Sarath", ... },
-            { "title": "Schema validation", "priority": "P1", "storyPoints": 2, "description": "needs Avro schema first", ... }
+            { "title": "Set up S3 bucket", "priority": "P0", "storyPoints": 2, "taskType": "FEATURE", "milestone": null, ... },
+            { "title": "Ingest CSV → Parquet", "priority": "P0", "storyPoints": 5, "assigneeName": "Sarath", "milestone": "Q2 Launch", ... },
+            { "title": "Schema validation", "priority": "P1", "storyPoints": 2, "description": "needs Avro schema first", "milestone": null, ... }
           ]
         }
       ],
@@ -339,6 +374,7 @@ Expected output (abbreviated, showing the key transformations):
 {
   "projectName": "Mobile onboarding redo",
   "projectDescription": null,
+  "milestones": [],
   "epics": [
     {
       "title": "Auth flow refresh",
@@ -412,6 +448,7 @@ Expected output (abbreviated):
 {
   "projectName": null,
   "projectDescription": "Brain dump — need to do before Friday.",
+  "milestones": [],
   "epics": [],
   "rootBacklogTasks": [
     { "title": "Demo deck for the board", "priority": "P0", "storyPoints": null, ... },
@@ -633,10 +670,22 @@ function validateLLMPlan(raw: unknown): LLMPlan {
   const projectName = strOrNull(obj.projectName);
   const projectDescription = strOrNull(obj.projectDescription);
   const epics = Array.isArray(obj.epics) ? obj.epics.map(validateLLMEpic) : [];
+  const milestones = Array.isArray(obj.milestones) ? obj.milestones.map(validateLLMMilestone) : [];
   const rootBacklogTasks = Array.isArray(obj.rootBacklogTasks) ? obj.rootBacklogTasks.map(validateLLMTask) : [];
   const warnings = Array.isArray(obj.warnings) ? obj.warnings.filter((s: any) => typeof s === 'string') : [];
 
-  return { projectName, projectDescription, epics, rootBacklogTasks, warnings };
+  return { projectName, projectDescription, epics, milestones, rootBacklogTasks, warnings };
+}
+
+function validateLLMMilestone(raw: any): LLMMilestone {
+  if (!raw || typeof raw !== 'object') {
+    throw new ValidationError('Smart Parse produced an invalid milestone node.');
+  }
+  return {
+    title: requireStr(raw.title, 'milestone.title'),
+    description: strOrNull(raw.description),
+    date: requireStr(raw.date, 'milestone.date'),
+  };
 }
 
 function validateLLMEpic(raw: any): LLMEpic {
@@ -684,6 +733,7 @@ function validateLLMTask(raw: any): LLMTask {
     labels: Array.isArray(raw.labels) ? raw.labels.filter((s: any) => typeof s === 'string') : [],
     acceptanceCriteria: Array.isArray(raw.acceptanceCriteria) ? raw.acceptanceCriteria.map(validateChecklist) : [],
     subtasks: Array.isArray(raw.subtasks) ? raw.subtasks.map(validateChecklist) : [],
+    milestone: strOrNull(raw.milestone),
   };
 }
 

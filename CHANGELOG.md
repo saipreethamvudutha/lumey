@@ -910,7 +910,29 @@ list humans stare at. Three coherent, tested, documented slices:
   autonomy-gated (excluded in SUGGEST). (`runtime/tools/createTask.ts` +
   `spawnSubtask` labels · [`docs/modules/AGENT-RUNTIME.md`](docs/modules/AGENT-RUNTIME.md).)
 
+## Ingestion — milestones in the plan importer
+
+The markdown/plan importer already built Epics → Sprints → Tasks; now it also
+populates **Milestones** so an entire launch plan — sprints *and* the dated
+markers work rolls up to — lands in one import.
+
+- **Grammar**: `## Milestone: <title> (YYYY-MM-DD)` declares a project-level
+  milestone (a leaf, with an optional `> description` blockquote); a task links
+  to one with the `**Milestone:** <title>` tag (or a `Milestone` table column).
+  Reference resolves by title against the plan's declared milestones **and** the
+  project's existing ones; an unresolved reference warns and leaves the task
+  unmilestoned. (`backend/src/services/projectIngestion.service.ts`.)
+- **Both parsers**: the deterministic regex parser and the LLM "Smart Parse"
+  (schema + prompt + few-shot) emit the same `milestones` shape; the committer
+  creates them first (hash-deduped, idempotent re-import), then wires each task's
+  `milestoneId`. (`backend/src/providers/planParser.ts`.)
+- **UI**: the ingest preview shows a Milestones stat + list and a milestone chip
+  per task; the import report counts milestones created/skipped. A starter
+  template demonstrates the grammar. (`frontend/src/pages/ProjectIngestPage.tsx`.)
+- First unit tests for this previously-untested service: milestone parsing +
+  commit association/dedup (`projectIngestion.service.test.ts`).
+
 ## Health (current)
 
-1602 backend + 145 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1614 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft, FileText, Upload, Sparkles, AlertCircle, CheckCircle2,
-  Loader2, Layers, FolderTree, ListChecks, Calendar, AlertTriangle, Brain,
+  Loader2, Layers, FolderTree, ListChecks, Calendar, AlertTriangle, Brain, Flag,
 } from 'lucide-react';
 import { useProject } from '@/hooks/useProjects';
 import { useAuthStore } from '@/stores/authStore';
@@ -114,7 +114,7 @@ export function ProjectIngestPage() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-content">Ingest plan</h1>
             <p className="text-xs text-content-secondary mt-0.5">
-              Turn an implementation plan into Epics → Sprints → Tasks. Re-imports are idempotent.
+              Turn an implementation plan into Epics → Sprints → Tasks, with Milestones. Re-imports are idempotent.
             </p>
           </div>
         </div>
@@ -400,6 +400,8 @@ function PreviewPanel({
       + e.sprints.reduce((m, s) => m + s.tasks.reduce((k, t) => k + (t.storyPoints ?? 0), 0), 0),
     0,
   ) + plan.rootBacklogTasks.reduce((n, t) => n + (t.storyPoints ?? 0), 0);
+  const milestones = plan.milestones ?? [];
+  const totalMilestones = milestones.length;
 
   return (
     <div className="space-y-5">
@@ -438,8 +440,9 @@ function PreviewPanel({
       )}
 
       {/* Stat strip */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         <Stat icon={<Layers size={14} />} label="Epics" value={totalEpics} />
+        <Stat icon={<Flag size={14} />} label="Milestones" value={totalMilestones} />
         <Stat icon={<Calendar size={14} />} label="Sprints" value={totalSprints} />
         <Stat icon={<ListChecks size={14} />} label="Tasks" value={totalTasks} />
         <Stat icon={<Sparkles size={14} />} label="Story points" value={totalPoints} />
@@ -471,6 +474,24 @@ function PreviewPanel({
             {plan.warnings.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         </details>
+      )}
+
+      {/* Milestones — project-level dated markers tasks roll up to */}
+      {totalMilestones > 0 && (
+        <div className="rounded-xl border border-line p-4">
+          <div className="text-[11px] uppercase tracking-wider text-content-secondary mb-2 inline-flex items-center gap-1.5">
+            <Flag size={12} /> Milestones
+          </div>
+          <ul className="space-y-1.5">
+            {milestones.map((m) => (
+              <li key={m.hash} className="flex items-center gap-2 text-[12.5px] text-content">
+                <span className="tabular-nums text-[11px] text-content-muted shrink-0">{m.date}</span>
+                <span className="font-medium">{m.title}</span>
+                {m.description && <span className="text-[11px] text-content-muted truncate">— {m.description}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {/* Tree preview */}
@@ -613,6 +634,9 @@ function TaskRow({ task }: { task: ParsedTask }) {
           {task.dueDate && <span>· due {task.dueDate}</span>}
           {task.acceptanceCriteria.length > 0 && <span>· {task.acceptanceCriteria.length} AC</span>}
           {task.subtasks.length > 0 && <span>· {task.subtasks.length} sub</span>}
+          {task.milestoneName && (
+            <span className="inline-flex items-center gap-0.5"><Flag size={9} /> {task.milestoneName}</span>
+          )}
           {task.labels.length > 0 && <span>· {task.labels.join(', ')}</span>}
         </div>
       </div>
@@ -631,7 +655,9 @@ function DonePanel({
   onBackToBoard: () => void;
   onIngestAnother: () => void;
 }) {
-  const skippedTotal = report.skippedExisting.epics + report.skippedExisting.sprints + report.skippedExisting.tasks;
+  const skippedTotal = report.skippedExisting.epics + report.skippedExisting.sprints
+    + report.skippedExisting.tasks + (report.skippedExisting.milestones ?? 0);
+  const createdMilestones = report.created.milestones ?? 0;
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/[0.08] p-5">
@@ -639,8 +665,11 @@ function DonePanel({
           <CheckCircle2 size={22} className="text-emerald-600 dark:text-emerald-400" />
           <h2 className="text-base font-semibold text-emerald-900 dark:text-emerald-200">Plan imported.</h2>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className={cn('grid gap-3', createdMilestones > 0 ? 'grid-cols-4' : 'grid-cols-3')}>
           <Stat icon={<Layers size={14} />} label="Epics created" value={report.created.epics} />
+          {createdMilestones > 0 && (
+            <Stat icon={<Flag size={14} />} label="Milestones created" value={createdMilestones} />
+          )}
           <Stat icon={<Calendar size={14} />} label="Sprints created" value={report.created.sprints} />
           <Stat icon={<ListChecks size={14} />} label="Tasks created" value={report.created.tasks} />
         </div>

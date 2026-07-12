@@ -19,6 +19,16 @@ const taskSchema = z.object({
   labels: z.array(z.string().max(50)).max(20),
   acceptanceCriteria: z.array(checklistItemSchema).max(50),
   subtasks: z.array(checklistItemSchema).max(50),
+  // Milestone reference by title, resolved to a milestoneId at commit.
+  // Optional (default null) so bodies from before this field still validate.
+  milestoneName: z.string().max(200).nullable().optional().default(null),
+});
+
+const milestoneSchema = z.object({
+  hash: z.string(),
+  title: z.string().min(1).max(200),
+  description: z.string().max(5_000).nullable(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
 // QA I-H1: a hand-crafted commit body could bypass the parser's
@@ -50,6 +60,8 @@ export const parsedPlanSchema = z.object({
   projectName: z.string().max(200).nullable(),
   projectDescription: z.string().max(10_000).nullable(),
   epics: z.array(epicSchema).max(100),
+  // Optional (default []) so pre-milestone commit bodies still validate.
+  milestones: z.array(milestoneSchema).max(200).optional().default([]),
   rootBacklogTasks: z.array(taskSchema).max(500),
   warnings: z.array(z.string().max(500)).max(500),
 });

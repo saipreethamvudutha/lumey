@@ -16,6 +16,7 @@ A plan is a single markdown document with **strict heading levels**. Levels matt
 
 ```markdown
 # Project: <name>                  ← optional; sets/updates project description
+## Milestone: <title> (<date>)     ← creates a project-level Milestone (a dated marker)
 ## Epic: <title>                   ← creates an Epic
 ### Sprint: <name> (<from> → <to>) ← creates a Sprint within the surrounding Epic's project
 #### Task: <title>                 ← creates a Task within the surrounding Sprint (or Epic backlog)
@@ -32,6 +33,13 @@ You can have any number of epics, any number of sprints per epic, any number of 
 ### `# Project: <name>`
 - Optional. The ingestion target is already chosen by the URL (`/projects/:id/ingest`); this heading is informational.
 - The body paragraph (everything until the next heading) updates the project's `description`. Use a `> ` blockquote to mark it as the description; non-blockquote prose under the project heading is ignored.
+
+### `## Milestone: <title> (<date>)`
+- A project-level **dated marker** tasks can roll up to (e.g. "Public Beta", "GA") — distinct from a Sprint (a time-boxed task container). Sits at the same `##` level as an Epic; it is a **leaf** (holds no sprints or tasks).
+- Date format: a single `YYYY-MM-DD` in parentheses. Required — a milestone without a valid date is a hard parse error.
+  - `## Milestone: Public Beta (2026-06-01)`
+- Body `> ` blockquote before the next heading becomes the milestone `description`.
+- Tasks link to a milestone with the `**Milestone:** <title>` tag (see §3). Re-import is idempotent (dedup by title).
 
 ### `## Epic: <title>`
 - Title is everything after `Epic:`.
@@ -64,6 +72,9 @@ Inside a task block, before any sections, you can declare key/value tags. **One 
 | `**Assignee:**` | display name OR email | `task.assigneeId` | `**Assignee:** Karthik S` |
 | `**Due:**` | `YYYY-MM-DD` | `task.dueDate` | `**Due:** 2026-05-30` |
 | `**Labels:**` | comma-separated | `task.labels` | `**Labels:** auth, p0` |
+| `**Milestone:**` | milestone title | `task.milestoneId` | `**Milestone:** Public Beta` |
+
+Milestone matching: by title (case-insensitive) against milestones **declared in this plan** (via `## Milestone:`) **or already existing** in the project. No match → the task is left unmilestoned and a warning shows in the preview. Task tables also accept a `Milestone` (or `MS`) column.
 
 Assignee matching: case-insensitive against active project members. If no match, the task lands unassigned and the warning shows up in the preview ("3 assignees not matched: …"). Names that match a non-member return the same warning — admins can add the member then re-import.
 
@@ -97,6 +108,9 @@ Same `- [ ]` bullet syntax as AC. Maps to `task.subtasks`.
 # Project: Furix AI Launch
 > Internal launch plan for the Firecracker-backed agent runtime.
 
+## Milestone: Runtime GA (2026-06-09)
+> Firecracker runtime serving production traffic.
+
 ## Epic: Sandbox Runtime
 > Replace the current container runtime with Firecracker microVMs.
 **Color:** #ef4444
@@ -109,6 +123,7 @@ Same `- [ ]` bullet syntax as AC. Maps to `task.subtasks`.
 **Points:** 5
 **Type:** FEATURE
 **Assignee:** Ravi Kumar
+**Milestone:** Runtime GA
 
 **Description:**
 Replace our current container runtime with Firecracker microVMs to drop
@@ -162,7 +177,7 @@ This means: paste your plan, hit Import, fix things in the UI. If you ever overh
 ## 7. What's deliberately NOT supported (yet)
 
 - **Cross-epic task references** (`#### Task: FURIX-7 (related)`). Out of v1.
-- **Milestones inside markdown.** Use the Milestones page after import.
+- **Milestone status / client-visibility control from markdown.** New milestones are created `UPCOMING` and client-visible (the schema defaults); adjust on the Milestones page. (Declaring milestones + linking tasks IS supported — see §2.)
 - **Custom fields.** Use the inline editor; the schema for the per-project custom-field map is too dynamic to fit cleanly into markdown without a brittle convention.
 - **Per-task client visibility.** Defaults to `false`. Toggle in the detail page.
 - **AI Smart Parse.** Architectural seam is in place — the `/parse` endpoint accepts markdown and returns the JSON tree. v2 swaps the deterministic parser for an LLM call without UI changes. Today, ask Claude or GPT to convert your prose into the spec above; the deterministic parser handles the rest.

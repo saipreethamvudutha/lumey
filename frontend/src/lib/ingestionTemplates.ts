@@ -128,6 +128,12 @@ Pick 5 friendly customers. Ship behind a flag. Set up a 2-week feedback window.
     markdown: `# Project: <app name>
 > Phased rollout from alpha to public GA.
 
+## Milestone: Closed beta open ({{D+14}})
+> 50 invited users on the real backend.
+
+## Milestone: Public GA ({{D+42}})
+> App live in both stores; marketing site up.
+
 ## Epic: Alpha (internal)
 > Self-test only. Backend stub + skeleton screens.
 **Color:** #ef4444
@@ -161,6 +167,7 @@ Pick 5 friendly customers. Ship behind a flag. Set up a 2-week feedback window.
 **Priority:** P0
 **Points:** 5
 **Type:** FEATURE
+**Milestone:** Closed beta open
 
 **Acceptance Criteria:**
 - [ ] Code is one-time-use
@@ -188,6 +195,7 @@ Pick 5 friendly customers. Ship behind a flag. Set up a 2-week feedback window.
 **Priority:** P0
 **Points:** 3
 **Type:** CHORE
+**Milestone:** Public GA
 
 **Acceptance Criteria:**
 - [ ] iOS review notes drafted

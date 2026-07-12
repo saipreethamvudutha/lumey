@@ -12,6 +12,14 @@ export interface ParsedTask {
   labels: string[];
   acceptanceCriteria: { id?: string; text: string; done: boolean }[];
   subtasks: { id?: string; text: string; done: boolean }[];
+  milestoneName: string | null;
+}
+
+export interface ParsedMilestone {
+  hash: string;
+  title: string;
+  description: string | null;
+  date: string;
 }
 
 export interface ParsedSprint {
@@ -36,13 +44,14 @@ export interface ParsedPlan {
   projectName: string | null;
   projectDescription: string | null;
   epics: ParsedEpic[];
+  milestones: ParsedMilestone[];
   rootBacklogTasks: ParsedTask[];
   warnings: string[];
 }
 
 export interface IngestionReport {
-  created: { epics: number; sprints: number; tasks: number };
-  skippedExisting: { epics: number; sprints: number; tasks: number };
+  created: { epics: number; sprints: number; tasks: number; milestones: number };
+  skippedExisting: { epics: number; sprints: number; tasks: number; milestones: number };
   warnings: string[];
 }
 
