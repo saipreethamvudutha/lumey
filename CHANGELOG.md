@@ -987,7 +987,23 @@ once runs can pause/resume.
 - Tests: seeded-cap refusal (resumed run can't re-file), partial-seed
   (`cap-1` → one more then refuse), negative-seed guard, + service get/increment.
 
+## Operator workflow — Agent proposals view + board search (audit P1)
+
+Provenance without a workflow is just a label. `create_task` writes `agent-filed`,
+but an operator had no native way to work from it. Now:
+
+- **"Agent proposals" filter** — a one-click board view of tasks the agent filed
+  itself (the `agent-filed` label), the triage queue for un-promoted agent
+  follow-ups. Client-side predicate + chip (with a live count), gated to
+  agent-capable viewers like the other agent chips
+  (`applyKanbanFilters` / `isAgentFiled`).
+- **Board search** — a search box on the kanban toolbar, **routed to the backend**
+  (`task.queries` `filters.search`) and debounced, so it spans the whole project
+  (all pages) rather than only the tasks already stitched into view. Resets the
+  paginated cursor cleanly (query key includes the param). New reusable
+  `useDebouncedValue` hook.
+
 ## Health (current)
 
-1639 backend + 151 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1639 backend + 156 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

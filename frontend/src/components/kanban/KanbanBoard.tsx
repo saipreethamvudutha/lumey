@@ -7,12 +7,13 @@ import { useTasksInfinite, useTaskCounts, useCreateTask, useMoveTask, useUpdateT
 import { usePermission } from '@/hooks/usePermission';
 import { useAuthStore } from '@/stores/authStore';
 import { useViewport } from '@/hooks/useViewport';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { TASK_STATUS_ORDER, TASK_STATUS_LABELS } from '@/lib/constants';
 import { cn } from '@/lib/cn';
 import { isAgentReady, runNeedsHuman } from '@/lib/agentReadiness';
 import { KanbanColumn } from './KanbanColumn';
 import { MoveErrorToast } from './MoveErrorToast';
-import { KanbanFilterChips, EMPTY_FILTERS, applyKanbanFilters, isAnyFilterActive, type KanbanFilters } from './KanbanFilterChips';
+import { KanbanFilterChips, EMPTY_FILTERS, applyKanbanFilters, isAnyFilterActive, isAgentFiled, type KanbanFilters } from './KanbanFilterChips';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
 import { BulkActionBar } from './BulkActionBar';
 import { useKanbanSelection } from '@/stores/kanbanSelectionStore';
@@ -73,11 +74,22 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   // hooks may never render conditionally.
   const closeRunDrawer = useRunDrawerStore((s) => s.close);
   useEffect(() => closeRunDrawer, [projectId, closeRunDrawer]);
-  // Pre-filter the task list when scoped to a product. Without this we'd
-  // fetch every task in the project and filter client-side, which is
-  // wasteful and pushes the kanban toward the 500-task limit on busy
-  // projects.
-  const taskQueryParams = productId ? { productId } : undefined;
+  // Board search — routed to the BACKEND (task.queries `filters.search`), not a
+  // client-side title filter, so it spans the whole project (all pages), not
+  // just the tasks already stitched into view. Debounced so each keystroke
+  // doesn't refetch; the query key includes the params, so a new search resets
+  // the paginated cursor cleanly.
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  // Pre-filter the task list when scoped to a product (server-side), and fold in
+  // the debounced search. Without the product scope we'd fetch every task in the
+  // project and filter client-side — wasteful on busy projects.
+  const taskQueryParams = useMemo(() => {
+    const p: Record<string, string> = {};
+    if (productId) p.productId = productId;
+    if (debouncedSearch) p.search = debouncedSearch;
+    return Object.keys(p).length > 0 ? p : undefined;
+  }, [productId, debouncedSearch]);
   // Per-PR 2026-06-04: the board paginates. Backend has no hard cap, so for
   // projects with hundreds-to-thousands of tasks we pull 200 at a time and
   // stitch the pages together client-side. Everything downstream — grouping
@@ -181,7 +193,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   const { tasksByStatus, unfilteredCounts, filterCounts } = useMemo(() => {
     const filtered: Record<string, any[]> = {};
     const counts: Record<string, number> = {};
-    let mine = 0, unassigned = 0, p0 = 0, p1 = 0, blocked = 0, needsHuman = 0, agentReady = 0;
+    let mine = 0, unassigned = 0, p0 = 0, p1 = 0, blocked = 0, needsHuman = 0, agentReady = 0, agentFiled = 0;
     TASK_STATUS_ORDER.forEach((s) => { filtered[s] = []; counts[s] = 0; });
     (tasks ?? []).forEach((t: any) => {
       counts[t.status] = (counts[t.status] ?? 0) + 1;
@@ -197,11 +209,12 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
       if (t.isBlocked) blocked++;
       if (runNeedsHuman(t)) needsHuman++;
       if (t.status !== 'DONE' && isAgentReady(t)) agentReady++;
+      if (isAgentFiled(t)) agentFiled++;
     });
     return {
       tasksByStatus: filtered,
       unfilteredCounts: counts,
-      filterCounts: { mine, unassigned, p0, p1, blocked, needsHuman, agentReady },
+      filterCounts: { mine, unassigned, p0, p1, blocked, needsHuman, agentReady, agentFiled },
     };
   }, [tasks, filters, userId]);
 
@@ -345,6 +358,8 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
         filterCounts={filterCounts}
         projectId={projectId}
         clientCreateMode={clientCreateMode}
+        search={search}
+        onSearchChange={setSearch}
         view={view}
         setView={setView}
         expanded={expanded}

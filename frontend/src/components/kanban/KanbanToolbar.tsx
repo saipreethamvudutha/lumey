@@ -1,4 +1,4 @@
-import { LayoutGrid, StickyNote, Rows, Maximize2, Minimize2 } from 'lucide-react';
+import { LayoutGrid, StickyNote, Rows, Maximize2, Minimize2, Search, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { KanbanFilterChips, type KanbanFilters } from './KanbanFilterChips';
 import { ViewToggleButton } from './ViewToggleButton';
@@ -6,9 +6,15 @@ import { ViewToggleButton } from './ViewToggleButton';
 interface KanbanToolbarProps {
   filters: KanbanFilters;
   onFiltersChange: (next: KanbanFilters) => void;
-  filterCounts: { mine: number; unassigned: number; p0: number; p1: number; blocked: number };
+  filterCounts: {
+    mine: number; unassigned: number; p0: number; p1: number; blocked: number;
+    needsHuman?: number; agentReady?: number; agentFiled?: number;
+  };
   projectId: string;
   clientCreateMode: boolean;
+  /** Board search box value (routed to the backend, debounced upstream). */
+  search: string;
+  onSearchChange: (v: string) => void;
   view: 'compact' | 'sticky' | 'dense';
   setView: (v: 'compact' | 'sticky' | 'dense') => void;
   expanded: boolean;
@@ -25,6 +31,8 @@ export function KanbanToolbar({
   filterCounts,
   projectId,
   clientCreateMode,
+  search,
+  onSearchChange,
   view,
   setView,
   expanded,
@@ -36,13 +44,43 @@ export function KanbanToolbar({
       'flex items-center justify-between gap-3 flex-wrap',
       expanded ? 'mb-4 px-1' : 'mb-3',
     )}>
-      <KanbanFilterChips
-        filters={filters}
-        onChange={onFiltersChange}
-        counts={filterCounts}
-        projectId={projectId}
-        clientView={clientCreateMode}
-      />
+      <div className="flex items-center gap-2 flex-wrap">
+        {/* Board search — spans the whole project (backend search), debounced
+            upstream. Available on every board surface, including mobile. */}
+        <div className="relative">
+          <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-content-muted pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search tasks…"
+            aria-label="Search tasks"
+            className={cn(
+              'w-40 sm:w-52 pl-6 pr-6 py-1 text-[11.5px] rounded-full outline-none',
+              'bg-surface-muted border border-line',
+              'focus:border-brand-400 dark:focus:border-brand-500/60',
+              'text-content placeholder:text-content-muted',
+            )}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-4 h-4 rounded-full text-content-muted hover:text-content"
+            >
+              <X size={10} />
+            </button>
+          )}
+        </div>
+        <KanbanFilterChips
+          filters={filters}
+          onChange={onFiltersChange}
+          counts={filterCounts}
+          projectId={projectId}
+          clientView={clientCreateMode}
+        />
+      </div>
       {/* Desktop-only toolbar controls. The view toggle, focus mode, and
           keyboard-shortcuts hint don't apply on mobile (no keyboard, no
           multi-column layout that benefits from focus mode), so we

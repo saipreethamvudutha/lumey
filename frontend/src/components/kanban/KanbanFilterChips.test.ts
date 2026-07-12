@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   applyKanbanFilters,
   isAnyFilterActive,
+  isAgentFiled,
   EMPTY_FILTERS,
+  AGENT_FILED_LABEL,
   type KanbanFilters,
 } from './KanbanFilterChips';
 
@@ -270,5 +272,42 @@ describe('isAnyFilterActive — new axes', () => {
   it('true when needsHuman or agentReady is on', () => {
     expect(isAnyFilterActive({ ...EMPTY_FILTERS, needsHuman: true })).toBe(true);
     expect(isAnyFilterActive({ ...EMPTY_FILTERS, agentReady: true })).toBe(true);
+  });
+  it('true when agentFiled is on', () => {
+    expect(isAnyFilterActive({ ...EMPTY_FILTERS, agentFiled: true })).toBe(true);
+  });
+});
+
+/**
+ * 2026-07-12: "Agent proposals" operator view — filter the board to tasks the
+ * agent filed itself (the create_task `agent-filed` label). One-click triage
+ * queue for un-promoted agent follow-ups.
+ */
+describe('isAgentFiled', () => {
+  it('true only when the agent-filed label is present', () => {
+    expect(isAgentFiled({ labels: [AGENT_FILED_LABEL] })).toBe(true);
+    expect(isAgentFiled({ labels: ['backend', AGENT_FILED_LABEL, 'p0'] })).toBe(true);
+    expect(isAgentFiled({ labels: ['backend'] })).toBe(false);
+    expect(isAgentFiled({ labels: [] })).toBe(false);
+  });
+  it('null-safe on missing / malformed labels', () => {
+    expect(isAgentFiled(null)).toBe(false);
+    expect(isAgentFiled(undefined)).toBe(false);
+    expect(isAgentFiled({})).toBe(false);
+    expect(isAgentFiled({ labels: 'agent-filed' as unknown as string[] })).toBe(false);
+  });
+});
+
+describe('applyKanbanFilters — agentFiled (Agent proposals view)', () => {
+  const f: KanbanFilters = { ...EMPTY_FILTERS, agentFiled: true };
+  it('keeps only tasks carrying the agent-filed label', () => {
+    expect(applyKanbanFilters({ ...makeTask({}), labels: [AGENT_FILED_LABEL] }, f, ME)).toBe(true);
+    expect(applyKanbanFilters({ ...makeTask({}), labels: ['backend'] }, f, ME)).toBe(false);
+    expect(applyKanbanFilters(makeTask({}), f, ME)).toBe(false); // no labels field
+  });
+  it('stacks with priority (AND across categories)', () => {
+    const both: KanbanFilters = { ...EMPTY_FILTERS, agentFiled: true, p0: true };
+    expect(applyKanbanFilters({ ...makeTask({ priority: 'P0' }), labels: [AGENT_FILED_LABEL] }, both, ME)).toBe(true);
+    expect(applyKanbanFilters({ ...makeTask({ priority: 'P1' }), labels: [AGENT_FILED_LABEL] }, both, ME)).toBe(false);
   });
 });

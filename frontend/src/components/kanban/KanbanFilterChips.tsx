@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { User, UserX, AlertOctagon, Filter, X, Users, Check, Search, Bot, Hand, Zap } from 'lucide-react';
+import { User, UserX, AlertOctagon, Filter, X, Users, Check, Search, Bot, Hand, Zap, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useProjectMembers } from '@/hooks/useProjects';
 import { useAuthStore } from '@/stores/authStore';
@@ -42,7 +42,17 @@ export interface KanbanFilters {
    * "what's actually dispatch-able?". Agent-viewers only.
    */
   agentReady?: boolean;
+  /**
+   * Show only tasks an agent FILED itself (the `agent-filed` label the
+   * create_task tool stamps). The "Agent proposals" operator view — the
+   * one-click triage queue for un-promoted agent follow-ups. Agent-viewers
+   * only (agent-filed tasks are internal by default).
+   */
+  agentFiled?: boolean;
 }
+
+/** The provenance label the agent create_task tool stamps on a filed follow-up. */
+export const AGENT_FILED_LABEL = 'agent-filed';
 
 export const EMPTY_FILTERS: KanbanFilters = {
   mine: false,
@@ -54,10 +64,16 @@ export const EMPTY_FILTERS: KanbanFilters = {
   agentsOnly: false,
   needsHuman: false,
   agentReady: false,
+  agentFiled: false,
 };
 
 export function isAnyFilterActive(f: KanbanFilters): boolean {
-  return f.mine || f.unassigned || f.p0 || f.p1 || f.blocked || !!f.assigneeId || !!f.agentsOnly || !!f.needsHuman || !!f.agentReady;
+  return f.mine || f.unassigned || f.p0 || f.p1 || f.blocked || !!f.assigneeId || !!f.agentsOnly || !!f.needsHuman || !!f.agentReady || !!f.agentFiled;
+}
+
+/** True when the task carries the agent-filed provenance label. Null-safe. */
+export function isAgentFiled(task: { labels?: unknown } | null | undefined): boolean {
+  return Array.isArray(task?.labels) && (task!.labels as unknown[]).includes(AGENT_FILED_LABEL);
 }
 
 /**
@@ -130,6 +146,9 @@ export function applyKanbanFilters(task: any, filters: KanbanFilters, currentUse
   // Agent-ready: dispatch-able now (has AC, not Done).
   if (filters.agentReady && (task.status === 'DONE' || !isAgentReady(task))) return false;
 
+  // Agent proposals: tasks the agent filed itself (agent-filed label).
+  if (filters.agentFiled && !isAgentFiled(task)) return false;
+
   return true;
 }
 
@@ -145,6 +164,7 @@ interface KanbanFilterChipsProps {
     blocked?: number;
     needsHuman?: number;
     agentReady?: number;
+    agentFiled?: number;
   };
   /**
    * The project the board is scoped to. Used to fetch the member list
@@ -260,6 +280,18 @@ export function KanbanFilterChips({ filters, onChange, counts, projectId, client
           tone="emerald"
         />
       )}
+      {/* Agent proposals — follow-ups an agent FILED itself (agent-filed label).
+          The operator triage queue for un-promoted agent work; one click. */}
+      {canSeeAgents && (
+        <Chip
+          label="Agent proposals"
+          icon={<Sparkles size={11} />}
+          active={!!filters.agentFiled}
+          count={counts?.agentFiled}
+          onClick={() => set({ agentFiled: !filters.agentFiled })}
+          tone="violet"
+        />
+      )}
       <Chip
         label="P0"
         active={filters.p0}
@@ -297,7 +329,7 @@ export function KanbanFilterChips({ filters, onChange, counts, projectId, client
   );
 }
 
-const TONE_CHIP: Record<'brand' | 'amber' | 'rose' | 'orange' | 'emerald', { active: string; idle: string }> = {
+const TONE_CHIP: Record<'brand' | 'amber' | 'rose' | 'orange' | 'emerald' | 'violet', { active: string; idle: string }> = {
   brand:  { active: 'border-brand-500/60 bg-brand-500/10 text-brand-700 dark:text-brand-200',
             idle:   'text-content-secondary hover:border-brand-300 dark:hover:border-brand-500/40 hover:text-brand-700 dark:hover:text-brand-300' },
   amber:  { active: 'border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-300',
@@ -308,6 +340,8 @@ const TONE_CHIP: Record<'brand' | 'amber' | 'rose' | 'orange' | 'emerald', { act
             idle:   'text-content-secondary hover:border-orange-300 dark:hover:border-orange-500/40 hover:text-orange-700 dark:hover:text-orange-300' },
   emerald:{ active: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
             idle:   'text-content-secondary hover:border-emerald-300 dark:hover:border-emerald-500/40 hover:text-emerald-700 dark:hover:text-emerald-300' },
+  violet: { active: 'border-violet-500/60 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+            idle:   'text-content-secondary hover:border-violet-300 dark:hover:border-violet-500/40 hover:text-violet-700 dark:hover:text-violet-300' },
 };
 
 function Chip({
@@ -318,7 +352,7 @@ function Chip({
   active: boolean;
   count?: number;
   onClick: () => void;
-  tone: 'brand' | 'amber' | 'rose' | 'orange' | 'emerald';
+  tone: 'brand' | 'amber' | 'rose' | 'orange' | 'emerald' | 'violet';
   dotClassName?: string;
 }) {
   return (
