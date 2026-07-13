@@ -126,6 +126,27 @@ export function recordSandboxCommand(outcome: 'ok' | 'error'): void {
   sandboxCommandsTotal.inc({ outcome });
 }
 
+// ─── Dispatch guardrails ────────────────────────────────────────────────────
+
+const dispatchRefusedTotal = new Counter({
+  name: 'lumey_dispatch_refused_total',
+  help: 'Agent run dispatches refused by a server-side guardrail, by reason.',
+  // reason: not_ready (no acceptance criterion) | agent_disabled (kill-switch) |
+  //         not_agent (target user is not an AGENT).
+  labelNames: ['reason'] as const,
+  registers: [metricsRegistry],
+});
+
+/**
+ * A manual "Run with agent" (or scheduled dispatch) that a guardrail refused
+ * before a run was created. `not_ready` is the signal operators care about most
+ * — how often agents are being pointed at under-specified work — so the readiness
+ * gate is observable, not silent.
+ */
+export function recordDispatchRefused(reason: 'not_ready' | 'agent_disabled' | 'not_agent'): void {
+  dispatchRefusedTotal.inc({ reason });
+}
+
 // ─── Human-in-the-loop ──────────────────────────────────────────────────────
 
 const hitlWaitSeconds = new Histogram({

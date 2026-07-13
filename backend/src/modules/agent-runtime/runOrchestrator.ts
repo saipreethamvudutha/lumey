@@ -5,7 +5,7 @@
  * runtime-neutral; the adapter does the real work behind the seam.
  */
 import prisma from '../../config/database';
-import { recordHitlWait } from '../../observability/metrics';
+import { recordHitlWait, recordDispatchRefused } from '../../observability/metrics';
 import { ApprovalStatus, ClarificationStatus, RunStatus, UserType } from '@prisma/client';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
 import { createRun, transitionRun } from '../../services/agentRun.service';
@@ -98,6 +98,7 @@ export async function startRun(input: {
   // nothing to verify its work against. One contract, both entry points.
   const readiness = evaluateAgentReadiness(task);
   if (!readiness.ready) {
+    recordDispatchRefused('not_ready');
     throw new ValidationError(`This task isn't ready for an agent — ${readiness.reason}. Add at least one acceptance criterion, then run it.`);
   }
 
@@ -108,12 +109,14 @@ export async function startRun(input: {
   });
   if (!agent) throw new NotFoundError('Agent');
   if (agent.userType !== UserType.AGENT) {
+    recordDispatchRefused('not_agent');
     throw new ValidationError('Runs can only be started for agent users');
   }
 
   // Governance kill-switch: a disabled agent may not start runs.
   const policy = await resolveEffectivePolicy(input.agentId);
   if (!policy.enabled) {
+    recordDispatchRefused('agent_disabled');
     throw new ValidationError('This agent is disabled by its policy and cannot start runs.');
   }
 

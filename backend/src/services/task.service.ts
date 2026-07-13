@@ -515,6 +515,24 @@ export async function updateTask(
     }
   }
 
+  // Visibility promotion audit. Flipping a task from internal → client-visible
+  // is governance-relevant — especially PROMOTING AN AGENT-FILED follow-up onto
+  // the client board (agent-filed tasks are internal by default; a human
+  // promoting one is the gate that surfaces an agent proposal to the client).
+  // Recorded on the activity log so the "who made this client-visible, and when"
+  // question is answerable. `existing` carries the full row, so labels are known.
+  if (data.clientVisible === true && existing.clientVisible === false) {
+    const agentFiled = Array.isArray(existing.labels) && existing.labels.includes('agent-filed');
+    await logActivity({
+      userId,
+      projectId: existing.projectId,
+      action: 'promoted_task_visibility',
+      targetType: 'task',
+      targetId: taskId,
+      details: { title: task.title, agentFiled },
+    });
+  }
+
   // Notify on assignee change — non-blocking, but log failures.
   if (data.assigneeId && data.assigneeId !== existing.assigneeId) {
     const project = await prisma.project.findUnique({ where: { id: existing.projectId }, select: { name: true } });

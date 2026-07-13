@@ -40,6 +40,14 @@ vi.mock('../../services/runApproval.service', async (orig) => ({
   recordApprovalDecision: recordDecisionSpy,
 }));
 
+// Observability: refused dispatches emit a metric. Spy on it to prove the
+// readiness gate is observable, not silent.
+const { recordDispatchRefusedSpy } = vi.hoisted(() => ({ recordDispatchRefusedSpy: vi.fn() }));
+vi.mock('../../observability/metrics', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  recordDispatchRefused: recordDispatchRefusedSpy,
+}));
+
 // The durable resume path reads the stored transcript to decide whether an
 // orphaned paused run can be rehydrated.
 const { getTranscriptSpy, appendClarificationAnswerSpy } = vi.hoisted(() => ({
@@ -139,12 +147,14 @@ describe('startRun', () => {
     prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.HUMAN } as never);
     await expect(startRun({ taskId: 't1', agentId: 'h1' })).rejects.toBeInstanceOf(ValidationError);
     expect(createRunSpy).not.toHaveBeenCalled();
+    expect(recordDispatchRefusedSpy).toHaveBeenCalledWith('not_agent');
   });
 
   it('refuses to start a run for an agent disabled by policy (kill-switch)', async () => {
     prismaMock.agentPolicy.findUnique.mockResolvedValue({ enabled: false } as never);
     await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(ValidationError);
     expect(createRunSpy).not.toHaveBeenCalled();
+    expect(recordDispatchRefusedSpy).toHaveBeenCalledWith('agent_disabled');
   });
 
   it('throws NotFoundError for a missing task', async () => {
@@ -161,6 +171,7 @@ describe('startRun', () => {
     } as never);
     await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(ValidationError);
     expect(createRunSpy).not.toHaveBeenCalled();
+    expect(recordDispatchRefusedSpy).toHaveBeenCalledWith('not_ready');
   });
 
   it('refuses when acceptance criteria exist but are all whitespace (fails closed, like the picker)', async () => {

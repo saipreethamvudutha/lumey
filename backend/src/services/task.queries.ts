@@ -20,6 +20,32 @@ import {
   maskAgentActor,
 } from '../lib/agentVisibility';
 
+/**
+ * Apply the board search term to a task `where`. Matches the title, the
+ * description prose, OR an exact task-number ref ("42" / "PROJ-42") — so a
+ * phrase that only appears in the body, or a task reference, both find the
+ * task. Prisma treats the top-level `OR` as a single AND-branch, so search is
+ * ANDed with the visibility/status/agent constraints already on `where` — it
+ * never widens what the viewer may see. Shared by every task-list where-builder
+ * so the board list + column-count pills search identically.
+ */
+export function applyTaskSearch(where: Record<string, unknown>, search: string | undefined): void {
+  const q = (search ?? '').trim();
+  if (!q) return;
+  const or: Record<string, unknown>[] = [
+    { title: { contains: q, mode: 'insensitive' } },
+    { description: { contains: q, mode: 'insensitive' } },
+  ];
+  // Anchored number / `<slug>-<number>` → exact task number (so "login v2"
+  // doesn't spuriously match task #2 via a loose partial).
+  const ref = /^(?:[a-z]+-)?(\d+)$/i.exec(q);
+  if (ref) {
+    const n = Number(ref[1]);
+    if (Number.isInteger(n) && n > 0 && n < 2_147_483_647) or.push({ taskNumber: n });
+  }
+  where.OR = or;
+}
+
 export async function listTasks(
   projectId: string,
   viewer: { id?: string; role: UserRole; canViewAgents?: boolean | null },
@@ -52,7 +78,7 @@ export async function listTasks(
   if (filters.assigneeId) where.assigneeId = filters.assigneeId;
   if (filters.isBlocked !== undefined) where.isBlocked = filters.isBlocked === 'true';
   if (filters.clientVisible !== undefined) where.clientVisible = filters.clientVisible === 'true';
-  if (filters.search) where.title = { contains: filters.search, mode: 'insensitive' };
+  applyTaskSearch(where, filters.search);
   // Product scoping (PR C). The string `'none'` is a sentinel for
   // "tasks with no product" — used by the admin "unassigned" bucket.
   if (filters.productId === 'none') {
@@ -232,7 +258,7 @@ async function buildTaskWhere(
   if (filters.assigneeId) where.assigneeId = filters.assigneeId;
   if (filters.isBlocked !== undefined) where.isBlocked = filters.isBlocked === 'true';
   if (filters.clientVisible !== undefined) where.clientVisible = filters.clientVisible === 'true';
-  if (filters.search) where.title = { contains: filters.search, mode: 'insensitive' };
+  applyTaskSearch(where, filters.search);
   if (filters.productId === 'none') where.productId = null;
   else if (filters.productId) where.productId = filters.productId;
   if (filters.taskType) where.taskType = filters.taskType;

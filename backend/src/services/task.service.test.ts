@@ -572,7 +572,12 @@ describe('listTasks', () => {
       isBlocked: true, // coerced from string
       productId: 'prod-x',
       taskType: 'BUG',
-      title: { contains: 'spike', mode: 'insensitive' },
+      // Search now matches title OR description (and a task-number ref for
+      // numeric queries — "spike" isn't numeric, so just the two text clauses).
+      OR: [
+        { title: { contains: 'spike', mode: 'insensitive' } },
+        { description: { contains: 'spike', mode: 'insensitive' } },
+      ],
     });
   });
 
@@ -1172,6 +1177,36 @@ describe('updateTask', () => {
       checkPermissionSpy.mockResolvedValue(true);
       await updateTask('t1', { autonomyMode: 'EXECUTE' }, 'creator-1', UserRole.ENGINEER, 'HUMAN');
       expect(prismaMock.task.update).toHaveBeenCalled();
+    });
+  });
+
+  describe('client-visibility promotion audit', () => {
+    it('logs promoted_task_visibility (agentFiled=true) when an agent-filed task is made client-visible', async () => {
+      prismaMock.task.findUnique.mockResolvedValue({ ...existingTask, clientVisible: false, labels: ['agent-filed'] } as any);
+      checkPermissionSpy.mockResolvedValue(true);
+      await updateTask('t1', { clientVisible: true }, 'creator-1', UserRole.ENGINEER);
+      expect(logActivitySpy).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'promoted_task_visibility',
+        targetId: 't1',
+        details: expect.objectContaining({ agentFiled: true }),
+      }));
+    });
+
+    it('records agentFiled=false when a normal internal task is promoted', async () => {
+      prismaMock.task.findUnique.mockResolvedValue({ ...existingTask, clientVisible: false, labels: [] } as any);
+      checkPermissionSpy.mockResolvedValue(true);
+      await updateTask('t1', { clientVisible: true }, 'creator-1', UserRole.ENGINEER);
+      expect(logActivitySpy).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'promoted_task_visibility',
+        details: expect.objectContaining({ agentFiled: false }),
+      }));
+    });
+
+    it('does NOT log a promotion when visibility is unchanged or demoted', async () => {
+      prismaMock.task.findUnique.mockResolvedValue({ ...existingTask, clientVisible: true, labels: [] } as any);
+      checkPermissionSpy.mockResolvedValue(true);
+      await updateTask('t1', { clientVisible: false }, 'creator-1', UserRole.ENGINEER);
+      expect(logActivitySpy).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'promoted_task_visibility' }));
     });
   });
 

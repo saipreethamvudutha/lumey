@@ -1033,7 +1033,26 @@ With this the reviewer's audit sequence is complete: **P0** manual-dispatch
 readiness gate + internal agent-filed tasks; **P1** durable quota + operator
 view/search + unified run eligibility; **P2** these E2E tests.
 
+## Control-plane observability + search cleanup
+
+Make the new safety controls legible, and close two gaps the operator-workflow
+PR left open.
+
+- **Dispatch-refusal metric** — `lumey_dispatch_refused_total{reason}` counts
+  runs a guardrail refused before creation (`not_ready` / `agent_disabled` /
+  `not_agent`). The readiness gate is now observable — operators can see how
+  often agents are pointed at under-specified work, instead of it being a silent
+  `400`. (`observability/metrics.ts` + `runOrchestrator.startRun`.)
+- **Visibility-promotion audit** — flipping a task internal → client-visible now
+  writes a `promoted_task_visibility` activity, flagged `agentFiled` when it's an
+  agent-filed follow-up being surfaced to the client board. The "who promoted
+  this agent proposal, and when" question is answerable. (`task.service`.)
+- **Richer board search** — `filters.search` now matches the **title, the
+  description prose, AND a task-number ref** ("42" / "PROJ-42", anchored so
+  "login v2" doesn't spuriously match task #2), shared by the list + column-count
+  where-builders. Server-side, so it spans the whole project.
+
 ## Health (current)
 
-1639 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1648 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.
