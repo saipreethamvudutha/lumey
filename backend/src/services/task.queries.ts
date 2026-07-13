@@ -37,7 +37,10 @@ export function applyTaskSearch(where: Record<string, unknown>, search: string |
     { description: { contains: q, mode: 'insensitive' } },
   ];
   // Anchored number / `<slug>-<number>` → exact task number (so "login v2"
-  // doesn't spuriously match task #2 via a loose partial).
+  // doesn't spuriously match task #2 via a loose partial). Bounded + anchored
+  // with disjoint classes ([a-z] vs \d) — no catastrophic backtracking; the
+  // linter's heuristic false-positives on the nested quantifier.
+  // eslint-disable-next-line security/detect-unsafe-regex
   const ref = /^(?:[a-z]+-)?(\d+)$/i.exec(q);
   if (ref) {
     const n = Number(ref[1]);
