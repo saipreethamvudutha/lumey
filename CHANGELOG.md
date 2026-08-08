@@ -1052,7 +1052,47 @@ PR left open.
   "login v2" doesn't spuriously match task #2), shared by the list + column-count
   where-builders. Server-side, so it spans the whole project.
 
+## Provider compatibility + containerised git — three silent failures closed
+
+Found by taking a first real agent run end to end against a **new** provider
+(Google's OpenAI-compatible endpoint) with `LUMEY_SANDBOX_MODE=container` on.
+Each defect failed *silently* — the run looked healthy while doing nothing —
+which is the expensive failure mode. All three are now covered by unit tests plus
+two live-daemon verification scripts.
+
+- **Streamed tool calls were dropped when the provider omits `index`.** The delta
+  parser required a numeric `index` on every streamed tool-call fragment and
+  returned `null` otherwise. Google puts `index` on the *choice* and emits each
+  call whole, with none on the call — so **every** tool call was discarded and
+  the agent produced empty assistant turns forever. Now falls back to the call's
+  array position; unchanged for providers that do send an index.
+  (`httpModelClient.ts`.)
+- **Opaque provider data is now round-tripped, not discarded.** Gemini 3.x
+  thinking models attach a `thought_signature` in `extra_content` and the API
+  *rejects* a subsequent turn whose function call omits it. `ModelToolCall.
+  providerExtra` carries it through the loop, the persisted transcript (so it
+  survives park/resume), and back onto the wire verbatim — never interpreted.
+  (`types.ts`, `httpModelClient.ts`, `streamComplete.ts`.)
+- **Container mode made commits impossible.** A run works in a git *worktree*,
+  where `.git` is a file holding `gitdir: <repo>/.git/worktrees/<name>` — an
+  absolute **host** path. Mounting only the workspace left it missing inside the
+  container, so every git call died with `fatal: not a git repository` (exit
+  128): hardened isolation and the commit → PR → SDLC graph were mutually
+  exclusive. The adapter now resolves `git rev-parse --git-common-dir` on the
+  host and mounts it **at its own absolute path** (same-path is required — the
+  `gitdir:` link is absolute on disk). Scoped to the repository the agent is
+  already in; `$HOME`, other repos, and the network stay unreachable — re-proven
+  after the change. (`containerSandbox.ts`, `adapters/native.ts`.)
+
+Verification, against a live Docker daemon:
+`backend/scripts/isolation-check.ts` (host + network unreachable) and
+`backend/scripts/worktree-check.ts` (containerised `status → branch → add →
+commit`, with the commit visible from the host repo).
+
+Also: `npm audit` fixes for **DOMPurify** (2 XSS advisories — the app renders
+user markdown) and **body-parser** (DoS).
+
 ## Health (current)
 
-1648 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1656 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

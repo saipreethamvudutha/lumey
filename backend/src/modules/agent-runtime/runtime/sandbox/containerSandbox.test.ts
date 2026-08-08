@@ -4,6 +4,7 @@ import {
   containerConfigFromEnv,
   ContainerSandbox,
   assertContainerRuntime,
+  gitMountsForWorkspace,
   type ContainerConfig,
 } from './containerSandbox';
 import type { Sandbox, ExecResult } from './sandbox';
@@ -75,6 +76,64 @@ describe('buildDockerRunArgs', () => {
   it('omits read-only flags when a writable root is configured', () => {
     const argv = buildDockerRunArgs({ ...CFG, readOnly: false }, '/host/work', 'sh', []);
     expect(argv.join(' ')).not.toContain('--read-only');
+  });
+});
+
+describe('buildDockerRunArgs — git same-path mounts', () => {
+  // A worktree's `.git` is a FILE holding `gitdir: <abs host path>`. Without
+  // that path present at the SAME location inside the container, every git
+  // call dies with `not a git repository` and the run can never commit.
+  it('mounts an extra host path at its own absolute path, read-write', () => {
+    const argv = buildDockerRunArgs(CFG, '/host/work', 'git', ['status'], {}, [{ hostPath: '/repo/.git' }]);
+    expect(argv.join(' ')).toContain('-v /repo/.git:/repo/.git');
+    expect(argv.join(' ')).not.toContain('/repo/.git:/repo/.git:ro');
+  });
+
+  it('honours readOnly when asked', () => {
+    const argv = buildDockerRunArgs(CFG, '/host/work', 'git', [], {}, [{ hostPath: '/ro/path', readOnly: true }]);
+    expect(argv.join(' ')).toContain('-v /ro/path:/ro/path:ro');
+  });
+
+  it('never double-mounts the workspace root or a repeated path', () => {
+    const argv = buildDockerRunArgs(CFG, '/host/work', 'git', [], {}, [
+      { hostPath: '/host/work' },
+      { hostPath: '/repo/.git' },
+      { hostPath: '/repo/.git' },
+    ]);
+    const mounts = argv.filter((a, i) => argv[i - 1] === '-v');
+    expect(mounts).toEqual(['/host/work:/workspace', '/repo/.git:/repo/.git']);
+  });
+
+  it('emits no extra mounts when none are supplied (unchanged behaviour)', () => {
+    const argv = buildDockerRunArgs(CFG, '/host/work', 'bash', []);
+    const mounts = argv.filter((a, i) => argv[i - 1] === '-v');
+    expect(mounts).toEqual(['/host/work:/workspace']);
+  });
+
+  it('keeps the command after the image even with extra mounts', () => {
+    const argv = buildDockerRunArgs(CFG, '/host/work', 'git', ['commit'], {}, [{ hostPath: '/repo/.git' }]);
+    expect(argv.slice(argv.indexOf(CFG.image))).toEqual([CFG.image, 'git', 'commit']);
+  });
+});
+
+describe('gitMountsForWorkspace', () => {
+  it('returns the repository git-common-dir for a git workspace', async () => {
+    const base = fakeBase({
+      exec: vi.fn(async () => ({ stdout: '/repo/.git\n', stderr: '', exitCode: 0, timedOut: false, truncated: false })),
+    });
+    await expect(gitMountsForWorkspace(base)).resolves.toEqual([{ hostPath: '/repo/.git' }]);
+  });
+
+  it('returns nothing for a non-git workspace (plain temp dir)', async () => {
+    const base = fakeBase({
+      exec: vi.fn(async () => ({ stdout: '', stderr: 'not a git repository', exitCode: 128, timedOut: false, truncated: false })),
+    });
+    await expect(gitMountsForWorkspace(base)).resolves.toEqual([]);
+  });
+
+  it('never throws when git is unavailable — the run surfaces the real error later', async () => {
+    const base = fakeBase({ exec: vi.fn(async () => { throw new Error('spawn git ENOENT'); }) });
+    await expect(gitMountsForWorkspace(base)).resolves.toEqual([]);
   });
 });
 

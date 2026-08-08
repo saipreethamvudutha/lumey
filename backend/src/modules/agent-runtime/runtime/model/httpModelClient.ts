@@ -128,6 +128,9 @@ function toWireMessages(messages: readonly ChatMessage[]): unknown[] {
           id: tc.id,
           type: 'function',
           function: { name: tc.name, arguments: tc.arguments },
+          // Echo provider data back verbatim — Gemini 3.x rejects the turn
+          // without its thought_signature (see ModelToolCall.providerExtra).
+          ...(tc.providerExtra !== undefined ? { extra_content: tc.providerExtra } : {}),
         })),
       };
     }
@@ -164,10 +167,13 @@ function parseToolCalls(raw: unknown): ModelToolCall[] {
   for (const tc of raw) {
     const fn = (tc as { function?: { name?: unknown; arguments?: unknown } }).function;
     if (!fn || typeof fn.name !== 'string') continue;
+    const extra = (tc as { extra_content?: unknown }).extra_content;
     calls.push({
       id: String((tc as { id?: unknown }).id ?? `call_${calls.length}`),
       name: fn.name,
       arguments: typeof fn.arguments === 'string' ? fn.arguments : JSON.stringify(fn.arguments ?? {}),
+      // Round-trip provider data (e.g. Gemini's thought_signature) untouched.
+      ...(extra !== undefined ? { providerExtra: extra } : {}),
     });
   }
   return calls;
@@ -384,14 +390,28 @@ export class HttpModelClient implements ModelClient {
     // argument slices accumulate on it. Assembly happens in streamComplete.
     const rawCalls = Array.isArray(choice.delta?.tool_calls) ? (choice.delta.tool_calls as unknown[]) : [];
     const toolCallDeltas = rawCalls
-      .map((raw): ModelToolCallDelta | null => {
-        const c = raw as { index?: unknown; id?: unknown; function?: { name?: unknown; arguments?: unknown } };
-        if (typeof c.index !== 'number') return null;
+      .map((raw, position): ModelToolCallDelta | null => {
+        const c = raw as {
+          index?: unknown;
+          id?: unknown;
+          extra_content?: unknown;
+          function?: { name?: unknown; arguments?: unknown };
+        };
+        // `index` is how OpenAI correlates fragments of the same call across
+        // chunks, but it is NOT universal: Gemini's OpenAI-compatible stream
+        // puts `index` on the *choice* and emits each tool call whole, with no
+        // index on the call itself. Requiring it dropped every Gemini tool
+        // call silently — the run saw empty assistant turns and stalled. Fall
+        // back to the array position, which is correct for whole-call chunks
+        // and unchanged for providers that do send an index.
+        const idx = typeof c.index === 'number' ? c.index : position;
+        if (!c.id && !c.function?.name && !c.function?.arguments) return null;
         return {
-          index: c.index,
+          index: idx,
           ...(typeof c.id === 'string' && c.id ? { id: c.id } : {}),
           ...(typeof c.function?.name === 'string' && c.function.name ? { name: c.function.name } : {}),
           ...(typeof c.function?.arguments === 'string' && c.function.arguments ? { argumentsDelta: c.function.arguments } : {}),
+          ...(c.extra_content !== undefined ? { providerExtra: c.extra_content } : {}),
         };
       })
       .filter((c): c is ModelToolCallDelta => c !== null);

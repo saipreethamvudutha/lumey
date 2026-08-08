@@ -69,6 +69,38 @@ the outcome:
 Latency is reported alongside. The local tier is probed **without** an auth
 header (Ollama needs none); key-gated tiers send `Authorization: Bearer …`.
 
+## Provider dialect quirks the client absorbs
+
+The seam is "OpenAI-compatible", but compatible backends disagree at the edges —
+and the disagreements are load-bearing for *tool calling*, which is the entire
+agent loop. Two are handled in `httpModelClient.ts`; both were found by running
+real agents against Google's OpenAI-compatible endpoint, where each on its own
+produced a run that emitted **empty assistant turns and never called a tool**.
+
+**1 · `index` is not universal on streamed tool calls.** OpenAI correlates
+fragments of the same call across chunks with a per-call `index`. Google's
+compatibility layer puts `index` on the *choice* and emits each tool call whole,
+with no index on the call itself. Requiring it silently dropped every tool call.
+The parser now falls back to the call's array position — correct for
+whole-call chunks, unchanged where a provider does send an index.
+
+**2 · Some providers require opaque data echoed back.** Gemini 3.x thinking
+models attach a `thought_signature` inside `extra_content` on each function
+call, and the API **rejects** a later turn whose call omits it:
+
+> `Function call is missing a thought_signature in functionCall parts. This is
+> required for tools to work correctly.`
+
+`ModelToolCall.providerExtra` carries that payload through the loop, the
+transcript (so it survives a park/resume), and back onto the wire verbatim. It is
+never interpreted — absent in, absent out — so providers that send nothing are
+unaffected.
+
+The general rule for this seam: **a field we do not understand is round-tripped,
+not discarded**, and a shape we do not recognise degrades to a best guess rather
+than to silence. Silent dropping is the failure mode that costs hours, because
+the run *looks* healthy while doing nothing.
+
 ## UI
 
 The **Models** admin page: each tier as a card with its kind icon, model,

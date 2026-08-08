@@ -45,6 +45,18 @@ export interface ModelToolCall {
   readonly id: string;
   readonly name: string;
   readonly arguments: string;
+  /**
+   * Opaque, provider-specific data attached to the call that MUST be echoed
+   * back verbatim on the next turn. We never interpret it — it round-trips.
+   *
+   * Gemini 3.x is why this exists: its thinking models return a
+   * `thought_signature` inside `extra_content`, and the API hard-rejects a
+   * follow-up turn whose function call omits it ("Function call is missing a
+   * thought_signature… required for tools to work correctly"). Dropping it
+   * silently degrades a run to empty assistant replies. Harmless for
+   * providers that don't send it — absent in, absent out.
+   */
+  readonly providerExtra?: unknown;
 }
 
 /** Why the model stopped. Mapped from the backend's `finish_reason`. */
@@ -88,6 +100,8 @@ export interface ModelToolCallDelta {
   readonly name?: string;
   /** Incremental slice of the call's JSON arguments. */
   readonly argumentsDelta?: string;
+  /** Opaque provider data to round-trip — see {@link ModelToolCall.providerExtra}. */
+  readonly providerExtra?: unknown;
 }
 
 /** One incremental slice of a streamed completion. */

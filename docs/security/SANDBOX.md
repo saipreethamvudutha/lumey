@@ -79,6 +79,30 @@ Secrets (resolved per-repo setup env) are forwarded by **name** (`-e KEY`, value
 read from the docker client's env) so they never appear on the container's argv
 or in host `ps`.
 
+#### Why the repository git directory is also mounted
+
+A run works in a **git worktree**, and in a worktree `.git` is not a directory —
+it is a file containing `gitdir: <repo>/.git/worktrees/<name>`, an **absolute
+host path**. Bind-mounting only the workspace leaves that path missing inside the
+container, so every git command fails with `fatal: not a git repository`
+(exit 128). That silently disabled `git_commit`, `open_pr`, and the whole SDLC
+graph whenever container mode was on — hardening and delivery were mutually
+exclusive.
+
+So before wrapping the workspace, the adapter asks git on the host for
+`rev-parse --git-common-dir` (the repository git directory shared by every
+worktree) and mounts it **at its own absolute path**, read-write. Same-path is
+required, not cosmetic: the `gitdir:` link is recorded on disk as an absolute
+path, so remapping it would break the very link we are honouring. One mount
+covers both the worktree's own git dir (a child of the common dir) and the
+shared object/ref store a commit writes into.
+
+What this does **not** widen: the mount is scoped to the git directory of the
+repository the agent is already working in. The rest of the host — other repos,
+`$HOME`, `~/.ssh`, other `.env` files — remains absent from the container's
+filesystem, and the network stays severed. A workspace that is not a git repo
+(a plain temp-dir sandbox) mounts nothing extra.
+
 **Fail-closed:** before an untrusted run starts, the adapter probes the runtime
 (`docker version`); if it's missing or the daemon is unreachable, the run
 **fails with a clear error** instead of falling back to Mode 1. Untrusted
@@ -104,9 +128,14 @@ execution never silently loses its isolation.
 - Container mode uses the Docker CLI. A gVisor/Kata/Firecracker runtime (stronger
   kernel isolation) is a drop-in via the same seam but not yet a first-class,
   tested option here.
-- The command-construction, config parsing, delegation, and fail-closed probe are
-  unit-tested (`containerSandbox.test.ts`); an end-to-end run against a live
-  Docker daemon is validated per-deployment, not in this repo's CI.
+- The command-construction, config parsing, delegation, git same-path mounts, and
+  fail-closed probe are unit-tested (`containerSandbox.test.ts`); an end-to-end
+  run against a live Docker daemon is validated per-deployment, not in this
+  repo's CI. Two scripts do that validation against a real daemon:
+  `backend/scripts/isolation-check.ts` (asserts the host — other repos, `$HOME`,
+  `~/.ssh`, the network — is unreachable) and `backend/scripts/worktree-check.ts`
+  (asserts containerised `git status → branch → add → commit` works and the
+  commit is visible from the host repo).
 - Network policy is all-or-nothing per run (`--network none` vs a network); a
   per-destination egress allowlist would be a future refinement.
 

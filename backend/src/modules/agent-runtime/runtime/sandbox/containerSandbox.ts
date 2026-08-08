@@ -54,6 +54,27 @@ export interface ContainerConfig {
 
 const CONTAINER_MOUNT = '/workspace';
 
+/**
+ * An additional host path the container needs, mounted at the SAME absolute
+ * path inside. Same-path is the point: the paths we must satisfy are recorded
+ * on disk by other tools and are absolute, so remapping them would break the
+ * very links we're trying to honour.
+ *
+ * The motivating case is a git worktree. `<worktree>/.git` is not a directory
+ * but a file containing `gitdir: <repo>/.git/worktrees/<name>`, an absolute
+ * HOST path. Bind-mounting only the worktree leaves that path missing inside
+ * the container, so every git command fails with
+ * `fatal: not a git repository` (exit 128) — which silently disabled commits,
+ * PRs, and the whole SDLC graph whenever container isolation was on.
+ * Mounting the repo's git-common-dir at its own path resolves the link.
+ */
+export interface ContainerMount {
+  /** Absolute host path to expose. */
+  readonly hostPath: string;
+  /** Mount read-only. Git needs write access, so it defaults to read-write. */
+  readonly readOnly?: boolean;
+}
+
 /** Resolve the container config from env, or null when container mode is off. */
 export function containerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): ContainerConfig | null {
   if ((env.LUMEY_SANDBOX_MODE ?? 'worktree').toLowerCase() !== 'container') return null;
@@ -93,9 +114,19 @@ export function buildDockerRunArgs(
   command: string,
   args: readonly string[],
   opts: ExecOptions = {},
+  extraMounts: readonly ContainerMount[] = [],
 ): string[] {
   const envFlags: string[] = [];
   for (const key of Object.keys(opts.env ?? {})) envFlags.push('-e', key);
+  // Same-path mounts (see ContainerMount). Deduped and with the workspace
+  // root excluded so we can never emit two -v flags for one target.
+  const extraFlags: string[] = [];
+  const seen = new Set<string>([hostRoot]);
+  for (const m of extraMounts) {
+    if (!m.hostPath || seen.has(m.hostPath)) continue;
+    seen.add(m.hostPath);
+    extraFlags.push('-v', `${m.hostPath}:${m.hostPath}${m.readOnly ? ':ro' : ''}`);
+  }
   return [
     'run',
     '--rm',
@@ -108,6 +139,7 @@ export function buildDockerRunArgs(
     ...(cfg.readOnly ? ['--read-only', '--tmpfs', '/tmp:rw,exec,nosuid'] : []),
     '--user', cfg.user,
     '-v', `${hostRoot}:${CONTAINER_MOUNT}`,
+    ...extraFlags,
     '-w', containerWorkdir(opts.cwd),
     ...envFlags,
     cfg.image,
@@ -122,6 +154,8 @@ export class ContainerSandbox implements Sandbox {
     private readonly cfg: ContainerConfig,
     /** The docker binary (injectable for tests). */
     private readonly dockerBin = 'docker',
+    /** Extra same-path host mounts — see {@link ContainerMount}. */
+    private readonly extraMounts: readonly ContainerMount[] = [],
   ) {}
 
   // ── Workspace stays on the host — delegate every file/lifecycle op ──
@@ -158,7 +192,7 @@ export class ContainerSandbox implements Sandbox {
    * them into the container without exposing them on any argv).
    */
   exec(command: string, args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
-    const dockerArgs = buildDockerRunArgs(this.cfg, this.base.root, command, args, opts);
+    const dockerArgs = buildDockerRunArgs(this.cfg, this.base.root, command, args, opts, this.extraMounts);
     return this.base.exec(this.dockerBin, dockerArgs, {
       timeoutMs: opts.timeoutMs,
       maxOutputBytes: opts.maxOutputBytes,
@@ -168,6 +202,36 @@ export class ContainerSandbox implements Sandbox {
       env: opts.env,
     });
   }
+}
+
+/**
+ * Discover the host paths a containerised run needs mounted for git to work.
+ *
+ * Runs on the HOST (the base sandbox) *before* wrapping, and asks git itself
+ * rather than reconstructing layouts by hand — `--git-common-dir` is the
+ * repository git directory shared by every worktree, and it is where the
+ * absolute `gitdir:` link in a worktree's `.git` file ultimately points. One
+ * mount therefore covers both the worktree's own git dir (a child of it) and
+ * the shared object/ref store commits need.
+ *
+ * Returns `[]` for a workspace that is not a git repo (a plain temp-dir
+ * sandbox), so a non-git run mounts nothing extra. Never throws: git being
+ * unavailable is not a reason to fail a run that may not need it — the run
+ * surfaces the real git error at the point of use instead.
+ */
+export async function gitMountsForWorkspace(base: Sandbox): Promise<ContainerMount[]> {
+  let out: ExecResult;
+  try {
+    out = await base.exec('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+      timeoutMs: 15_000,
+    });
+  } catch {
+    return [];
+  }
+  if (out.exitCode !== 0) return []; // not a git workspace
+  const dir = out.stdout.trim();
+  // Read-write: `git commit` writes objects and refs into the common dir.
+  return dir ? [{ hostPath: dir }] : [];
 }
 
 /**

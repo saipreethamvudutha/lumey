@@ -64,7 +64,12 @@ import { embeddingClientFromEnv, type EmbeddingClient } from '../runtime/model/e
 import type { ModelClient, ChatMessage } from '../runtime/model/types';
 import type { Sandbox } from '../runtime/sandbox/sandbox';
 import { WorktreeSandbox } from '../runtime/sandbox/worktreeSandbox';
-import { ContainerSandbox, containerConfigFromEnv, assertContainerRuntime } from '../runtime/sandbox/containerSandbox';
+import {
+  ContainerSandbox,
+  containerConfigFromEnv,
+  assertContainerRuntime,
+  gitMountsForWorkspace,
+} from '../runtime/sandbox/containerSandbox';
 
 export interface NativeAdapterDeps {
   /** Resolve the model for a run (may consult route policies + health-probe,
@@ -126,8 +131,16 @@ async function hardenSandbox(base: Sandbox): Promise<Sandbox> {
   const cfg = containerConfigFromEnv();
   if (!cfg) return base;
   await assertContainerRuntime(base);
-  logger.info({ image: cfg.image, network: cfg.network }, '[agent-runtime] container isolation enabled for this run');
-  return new ContainerSandbox(base, cfg);
+  // A worktree's `.git` is a file holding an absolute HOST path; without the
+  // repository git dir mounted at that same path, every in-container git call
+  // fails with `not a git repository` and the run can never commit or open a
+  // PR. Resolve it on the host, before wrapping.
+  const gitMounts = await gitMountsForWorkspace(base);
+  logger.info(
+    { image: cfg.image, network: cfg.network, gitMounts: gitMounts.map((m) => m.hostPath) },
+    '[agent-runtime] container isolation enabled for this run',
+  );
+  return new ContainerSandbox(base, cfg, 'docker', gitMounts);
 }
 
 async function repoAwareSandbox(ctx: RunContext): Promise<Sandbox> {

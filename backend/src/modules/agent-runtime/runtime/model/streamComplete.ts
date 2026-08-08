@@ -25,6 +25,8 @@ interface CallAssembly {
   id: string;
   name: string;
   arguments: string;
+  /** Opaque provider data to round-trip — see {@link ModelToolCall.providerExtra}. */
+  providerExtra?: unknown;
 }
 
 export async function streamComplete(
@@ -54,6 +56,8 @@ export async function streamComplete(
         if (d.id) existing.id = d.id;
         if (d.name) existing.name = d.name;
         if (d.argumentsDelta) existing.arguments += d.argumentsDelta;
+        // Opaque provider data (Gemini thought_signature) — last fragment wins.
+        if (d.providerExtra !== undefined) existing.providerExtra = d.providerExtra;
         calls.set(d.index, existing);
       }
       if (chunk.finishReason) finishReason = chunk.finishReason;
@@ -73,7 +77,12 @@ export async function streamComplete(
     .sort(([a], [b]) => a - b)
     .map(([, c]) => c)
     .filter((c) => c.id && c.name)
-    .map((c) => ({ id: c.id, name: c.name, arguments: c.arguments || '{}' }));
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      arguments: c.arguments || '{}',
+      ...(c.providerExtra !== undefined ? { providerExtra: c.providerExtra } : {}),
+    }));
 
   if (!usage) {
     // Conservative estimate so budget ceilings keep working. Prompt side uses
