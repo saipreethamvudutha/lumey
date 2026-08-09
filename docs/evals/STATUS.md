@@ -11,7 +11,7 @@ Last updated: 2026-08-09 · `main`
 
 | Phase | State | Evidence |
 |---|---|---|
-| **0 · Live-model eval** | 🟡 **built, baseline not yet published** | 9 cases, judge wired, fixture self-check green. Free-tier rate limits keep excluding cases. |
+| **0 · Live-model eval** | 🟡 **built, samples accumulating** | 9 cases, judge wired, fixture + store self-checks green. Baseline assembles from `results.jsonl` once every case has a sample. |
 | 1 · Prompt caching | ⚪ not started | `cache_control` exists only in `planParser.ts`, absent from `httpModelClient.ts` |
 | 2 · Adversarial tests | ⚪ not started | 8 techniques scoped in the programme doc |
 | 3 · Silent-failure sweep | ⚪ not started | |
@@ -71,33 +71,31 @@ adversary. "Passes my checks" and "is correct" are different claims, and the
 gap between them is invisible until something argues the other side — which is
 exactly what the judge was for. The disagreement was the product working.
 
-## The one thing blocking Phase 0
+## Phase 0 is no longer blocked by rate limits
 
-**The model under test is on a free tier that rate-limits mid-suite.** Runs have
-excluded 1–3 of 9 cases, and the harness (correctly) refuses to publish a
-baseline when more than a quarter never ran.
+The results store removed the "nine consecutive successes" requirement. Samples
+append to `docs/evals/results.jsonl` immediately after each case, and the
+baseline is assembled from whatever has accumulated. A rate-limited afternoon
+still moves the number forward.
 
-Options, in order of preference:
-
-1. **Put the model under test on a paid endpoint** and set `LUMEY_EVAL_PACE_MS=0`.
-   This is the real fix — the suite is ~9 runs and cheap.
-2. Keep the free tier and raise `LUMEY_EVAL_PACE_MS` (60000+). Slow, still flaky.
-3. Run in slices with `LUMEY_EVAL_ONLY` and merge by hand. Loses the single-run
-   scorecard, and mixes conditions.
-
-Once a full run completes, `docs/evals/BASELINE.md` is written automatically and
-should be committed. **That file is the number every later phase is measured
-against.**
+**Remaining to close Phase 0:** at least one sample per case at its current
+hash, on a model with enough headroom to get there.
 
 ## Exact next action
 
+Needs a **Groq API key** (free, https://console.groq.com/keys) for
+`llama-3.3-70b-versatile` as the model under test — Gemini's preview-model
+free tier is the tightest limit we have hit.
+
 ```bash
 cd backend
-LUMEY_EVAL_VERIFY_FIXTURES=1 npx tsx scripts/eval-live.ts   # must be green first
-npm run eval:live                                            # needs <25% not-run
+npx tsx scripts/eval/store-check.ts                          # free, invariants
+LUMEY_EVAL_VERIFY_FIXTURES=1 npx tsx scripts/eval-live.ts    # free, fixtures
+npm run eval:live                                            # accumulate samples
 ```
 
-Then commit `docs/evals/BASELINE.md` and move to Phase 1.
+Re-run `eval:live` until every case has a sample; `BASELINE.md` writes itself
+when coverage is complete. Then commit it and move to Phase 1.
 
 ---
 

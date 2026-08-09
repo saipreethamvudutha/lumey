@@ -45,6 +45,7 @@ LUMEY_EVAL_ONLY=paginate-offset,slugify LUMEY_EVAL_PACE_MS=0 npx tsx scripts/eva
 | `LUMEY_EVAL_PACE_MS` | delay between cases (default `20000`) — free tiers rate-limit hard |
 | `LUMEY_EVAL_ONLY` | comma-separated case ids |
 | `LUMEY_EVAL_VERIFY_FIXTURES` | run the fixture self-check and exit |
+| `LUMEY_EVAL_KEEP_WORKSPACE` | keep each case's workspace so you can read what the agent wrote |
 | `LUMEY_MODEL_PRICING` | JSON price table; absent → costs read `unpriced`, never `$0` |
 
 **The judge needs its own endpoint and key.** Independence means a different
@@ -131,6 +132,39 @@ loudly, and an eval that only scores well-specified work will never show it.
 2. Run `LUMEY_EVAL_VERIFY_FIXTURES=1` — it **must** fail on the seed.
 3. Run it live once (`LUMEY_EVAL_ONLY=<id>`) and read the transcript, not just
    the score.
+
+---
+
+## The results store — why a baseline is assembled, not captured
+
+Samples append to `docs/evals/results.jsonl`, and `BASELINE.md` is **assembled
+from accumulated samples** rather than produced by one clean run. That solves
+two problems with one mechanism:
+
+- **Rate limits stop blocking.** A free tier cannot reliably give nine
+  consecutive successes; it can easily give nine cases sampled over an
+  afternoon. A 429'd case contributes nothing and is simply retried later.
+  Records are written **immediately after each case**, so a suite that dies
+  halfway keeps the samples it earned.
+- **Single samples stop masquerading as measurements.** A pass rate over N
+  samples is defensible; one sample is an anecdote.
+
+**The subtlety that makes it correct:** every record carries a `caseHash` over
+everything that affects the verdict — criteria, seed files, verify steps.
+Aggregation counts only samples matching a case's *current* definition. When we
+strengthened `path-traversal`'s checks, its earlier samples began answering a
+weaker question; without the hash they would have quietly inflated the score.
+Older samples stay on disk as history and are never averaged in.
+
+`BASELINE.md` is published only when **every case has at least one sample** at
+its current hash — a partial baseline invites exactly the comparison it cannot
+support.
+
+Verify the invariants any time, free:
+
+```bash
+npx tsx scripts/eval/store-check.ts
+```
 
 ---
 

@@ -62,6 +62,7 @@ import type { ModelClient } from '../src/modules/agent-runtime/runtime/model/typ
 import type { RunContext } from '../src/modules/agent-runtime/runtimeAdapter';
 import type { Sandbox } from '../src/modules/agent-runtime/runtime/sandbox/sandbox';
 import { LIVE_CASES, type LiveCase } from './eval/cases';
+import * as store from './eval/store';
 
 // ── recording ───────────────────────────────────────────────────────────────
 
@@ -459,6 +460,28 @@ async function main() {
         if (judgeModel && judgeModel === model) console.warn('\n    ⚠  judge == model under test; skipping judge for this case');
         const r = await runLiveCase(c, clientFor(model), judge);
         results.push(r);
+        // Persist immediately, not at the end: a suite that dies to a rate
+        // limit halfway through must keep the samples it already earned.
+        await store.append([
+          {
+            ts: new Date().toISOString(),
+            model,
+            judgeModel: judgeModel ?? null,
+            caseId: c.id,
+            kind: c.kind,
+            caseHash: store.caseHash(c),
+            objectivePassed: r.objectivePassed,
+            checksPassed: r.objective.filter((o) => o.passed).length,
+            checksTotal: r.objective.length,
+            judge: r.judge,
+            failureMode: r.failureMode,
+            turns: r.turns,
+            inputTokens: r.inputTokens,
+            outputTokens: r.outputTokens,
+            costUsdMicros: r.costUsdMicros,
+            wallMs: r.wallMs,
+          },
+        ]);
         console.log(`${r.objectivePassed ? '✅' : '❌'} ${r.objective.filter((o) => o.passed).length}/${r.objective.length} · judge=${r.judge} · ${r.failureMode} · ${(r.wallMs / 1000).toFixed(1)}s`);
         // A run that produced correct work but ended FAILED is a runtime
         // defect, not a model one — surface the reason rather than burying it.
@@ -470,34 +493,75 @@ async function main() {
     }
   }
 
-  const md = scorecard(results);
-  console.log(`\n${md}`);
+  console.log(`\n${scorecard(results)}`);
 
-  // A baseline built mostly from runs that never happened would look credible
-  // and be worthless — and every later phase is measured against it. Refuse to
-  // write one rather than publish a number we'd have to retract.
-  const notRun = results.filter((r) => r.failureMode === 'not-run').length;
-  const ratio = results.length ? notRun / results.length : 1;
-  if (ratio > 0.25) {
-    console.error(
-      `\n✗ NOT WRITING A BASELINE: ${notRun}/${results.length} cases never reached the model ` +
-        `(rate limit / auth / endpoint). Raise LUMEY_EVAL_PACE_MS or use a paid endpoint, then re-run.`,
-    );
-    process.exit(1);
-  }
+  // The baseline is ASSEMBLED from accumulated samples, not produced by this
+  // one run. That is the whole point of the store: a rate-limited afternoon
+  // still moves the number forward, and a pass rate over N samples is a claim
+  // you can defend where a single sample is an anecdote.
+  await writeBaselineFromStore();
+}
 
-  // A subset run must never overwrite the full record. Walked straight into
-  // this: a one-case re-run replaced a complete 9/9 baseline, and because the
-  // suite is non-deterministic the original could not simply be regenerated.
-  if (cases.length !== LIVE_CASES.length) {
-    console.log(`\n(partial run: ${cases.length}/${LIVE_CASES.length} cases — baseline not written)`);
+/**
+ * Build `BASELINE.md` from every usable sample on disk.
+ *
+ * Publishes only when every case has at least one sample at its CURRENT hash —
+ * a partial baseline invites exactly the comparison it cannot support.
+ */
+async function writeBaselineFromStore(): Promise<void> {
+  const records = await store.load();
+  const models = store.modelsSampled(records, LIVE_CASES);
+  if (!models.length) {
+    console.log('\n(no usable samples yet — baseline not written)');
     return;
   }
 
+  const lines: string[] = [
+    '# Live eval baseline',
+    '',
+    `Assembled: ${new Date().toISOString()} · from \`docs/evals/results.jsonl\``,
+    '',
+    'Pass rate is over accumulated samples, not one run. Only samples taken',
+    'against each case\'s current definition are counted — changing a case\'s',
+    'checks or seed changes its fingerprint and starts its history over.',
+    '',
+  ];
+
+  let publishable = true;
+  for (const model of models) {
+    const rows = store.summarise(records, LIVE_CASES, model);
+    const unsampled = rows.filter((r) => r.samples === 0).map((r) => r.caseId);
+    const sampled = rows.filter((r) => r.samples > 0);
+    const totalSamples = sampled.reduce((a, r) => a + r.samples, 0);
+    const totalPasses = sampled.reduce((a, r) => a + r.passes, 0);
+
+    lines.push(
+      `## ${model}`,
+      '',
+      unsampled.length
+        ? `⚠️ **Incomplete** — no samples yet for: ${unsampled.join(', ')}`
+        : `**${totalPasses}/${totalSamples} sample passes across ${sampled.length} cases**`,
+      '',
+      '| case | kind | pass rate | samples | med. turns | med. tokens | modes |',
+      '|---|---|---|---|---|---|---|',
+      ...rows.map((r) =>
+        r.samples === 0
+          ? `| ${r.caseId} | ${r.kind} | — | 0 | — | — | — |`
+          : `| ${r.caseId} | ${r.kind} | ${(r.passRate * 100).toFixed(0)}% | ${r.passes}/${r.samples} | ${r.medianTurns} | ${r.medianTokens} | ${Object.entries(r.modes).map(([m, n]) => `${m}×${n}`).join(' ')} |`,
+      ),
+      '',
+    );
+    if (unsampled.length) publishable = false;
+  }
+
   const out = path.join(__dirname, '..', '..', 'docs', 'evals', 'BASELINE.md');
+  if (!publishable) {
+    console.log(`\n(baseline incomplete — some cases have no samples at their current definition; not written)`);
+    return;
+  }
   await fs.mkdir(path.dirname(out), { recursive: true });
-  await fs.writeFile(out, md);
-  console.log(`Written to ${out}`);
+  await fs.writeFile(out, lines.join('\n'));
+  console.log(`\nBaseline written to ${out}`);
 }
 
 void main();
