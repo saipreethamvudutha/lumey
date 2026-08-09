@@ -50,9 +50,30 @@ export function createRunTestsTool(opts: RunTestsOptions = {}): ToolDefinition<{
   };
 }
 
+/**
+ * Who a run's commits are authored by. Passed explicitly on every commit
+ * (`git -c user.name=… -c user.email=… commit`) rather than left to ambient
+ * config, for two reasons:
+ *
+ *   - **Correctness.** A sandboxed container has no `~/.gitconfig`, so git
+ *     refuses to commit at all ("*** Please tell me who you are."). Ambient
+ *     identity is not something an isolated run can rely on.
+ *   - **Attribution.** Falling back to whatever `~/.gitconfig` happens to sit
+ *     on the host would attribute an agent's commits to a human — silently, and
+ *     differently per machine. For a platform whose premise is an auditable
+ *     record of what an agent did, commit authorship must be deterministic and
+ *     name the agent.
+ */
+export interface GitAuthor {
+  readonly name: string;
+  readonly email: string;
+}
+
 export interface GitCommitOptions {
   /** The per-run branch to commit onto (created/moved if needed). */
   readonly branch: string;
+  /** Identity recorded as the commit's author + committer. */
+  readonly author: GitAuthor;
   /** Server-side hook to record the commit on the run's SDLC graph (DB write). */
   readonly onCommitted?: (commit: { sha: string; message: string; branch: string }) => Promise<void>;
 }
@@ -70,7 +91,17 @@ export function createGitCommitTool(opts: GitCommitOptions): ToolDefinition<{ me
         return { content: `not a git workspace or branch error:\n${checkout.stderr.trim()}`, data: { ok: false } };
       }
       await sandbox.exec('git', ['add', '-A'], { signal });
-      const commit = await sandbox.exec('git', ['commit', '-m', message], { signal });
+      // `-c` (not `git config`) so the identity applies to THIS commit only and
+      // nothing is written into the repo the agent shares with humans.
+      const commit = await sandbox.exec(
+        'git',
+        [
+          '-c', `user.name=${opts.author.name}`,
+          '-c', `user.email=${opts.author.email}`,
+          'commit', '-m', message,
+        ],
+        { signal },
+      );
       if (commit.exitCode !== 0) {
         return { content: `commit failed:\n${[commit.stdout, commit.stderr].filter(Boolean).join('\n').trim()}`, data: { ok: false } };
       }

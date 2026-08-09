@@ -1092,7 +1092,34 @@ commit`, with the commit visible from the host repo).
 Also: `npm audit` fixes for **DOMPurify** (2 XSS advisories — the app renders
 user markdown) and **body-parser** (DoS).
 
+## Agent commits carry an explicit, auditable identity
+
+Fixing the container git mount above exposed the next failure in the same path:
+`git commit` refused to run at all inside the sandbox — `*** Please tell me who
+you are.` — because a container has no `~/.gitconfig`. The step trace showed
+only `commit failed:` with an empty body, so the cause was invisible.
+
+The deeper issue was the fallback, not the failure. In worktree mode commits had
+been silently inheriting whichever human's `~/.gitconfig` happened to sit on the
+host — so an agent's work was attributed to a **person**, and differently on
+every machine. For a platform whose premise is an auditable record of what an
+agent did, that is the wrong answer even when it "works".
+
+`git_commit` now takes a required `author` and passes it inline
+(`git -c user.name=… -c user.email=… commit`), scoped to the single invocation
+so nothing is written into the repository humans share. The identity is the
+agent's own user record, so `git log` answers "which agent wrote this" the same
+way the audit trail does; `LUMEY_GIT_AUTHOR_NAME` / `LUMEY_GIT_AUTHOR_EMAIL`
+pin it when commits must match a forge's trusted bot account. Making the field
+required (not optional-with-default) means the type checker, not a reviewer,
+guarantees no call site can fall back to ambient config.
+
+Verified by a full run through the container: commit → approval gate → human
+approve → PR opened → Outcomes grader → step-ceiling handoff, with
+`git log` reporting `Lumey Agent <agent@lumey.local>` on a host whose git
+identity is a human's.
+
 ## Health (current)
 
-1656 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1658 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.

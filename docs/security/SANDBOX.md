@@ -97,6 +97,26 @@ path, so remapping it would break the very link we are honouring. One mount
 covers both the worktree's own git dir (a child of the common dir) and the
 shared object/ref store a commit writes into.
 
+#### Commit identity is explicit, never ambient
+
+A container has no `~/.gitconfig`, so `git commit` refuses outright
+(`*** Please tell me who you are.`). Rather than seed config into the image or
+the shared repo, every commit passes the identity inline:
+
+```
+git -c user.name=<agent> -c user.email=<agent> commit -m …
+```
+
+`-c` scopes it to that one invocation, so nothing is written into the repository
+humans also use. The identity is the **agent's own user record**, so `git log`
+answers "which agent wrote this" the same way the audit trail does. Override
+with `LUMEY_GIT_AUTHOR_NAME` / `LUMEY_GIT_AUTHOR_EMAIL` when commits must match
+a bot account a forge already trusts.
+
+This is a correctness *and* an attribution fix: in worktree mode commits
+silently inherited whichever human's `~/.gitconfig` sat on the host, so an
+agent's work was attributed to a person, differently on every machine.
+
 What this does **not** widen: the mount is scoped to the git directory of the
 repository the agent is already working in. The rest of the host — other repos,
 `$HOME`, `~/.ssh`, other `.env` files — remains absent from the container's

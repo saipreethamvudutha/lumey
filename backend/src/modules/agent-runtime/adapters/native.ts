@@ -37,7 +37,7 @@ import { buildSystemPrompt } from '../runtime/context/systemPrompt';
 import { ToolRunner } from '../runtime/tools/toolRunner';
 import { defaultTools } from '../runtime/tools/builtins';
 import { DEFAULT_ALLOWED_BINARIES } from '../runtime/tools/guardrails';
-import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from '../runtime/tools/finalize';
+import { createRunTestsTool, createGitCommitTool, createOpenPrTool, type GitAuthor } from '../runtime/tools/finalize';
 import { createDelegateTool } from '../runtime/tools/delegate';
 import { createCreateTaskTool, DEFAULT_MAX_TASKS_PER_RUN } from '../runtime/tools/createTask';
 import { referenceGitProvider } from '../runtime/git/referenceProvider';
@@ -243,6 +243,38 @@ async function resolveGitHubToken(owner: string, repo: string): Promise<string |
  * flow works with no integration/auth at all. `LUMEY_GITHUB_REPO`/`LUMEY_PR_BASE`
  * remain a single-repo override for deployments without per-project config.
  */
+/**
+ * The identity a run's commits are authored by: the agent's own user record,
+ * so `git log` answers "which agent wrote this" the same way the audit trail
+ * does. A deployment can pin a fixed identity with `LUMEY_GIT_AUTHOR_NAME` /
+ * `LUMEY_GIT_AUTHOR_EMAIL` (useful when commits must match a bot account a
+ * forge already trusts). Falls back to a stable synthetic identity rather than
+ * throwing — a lookup failure must not cost a run its completed work.
+ */
+async function resolveGitAuthor(agentId: string): Promise<GitAuthor> {
+  const envName = process.env.LUMEY_GIT_AUTHOR_NAME?.trim();
+  const envEmail = process.env.LUMEY_GIT_AUTHOR_EMAIL?.trim();
+  if (envName && envEmail) return { name: envName, email: envEmail };
+
+  // try/catch, not `.catch()`: a lookup can fail *synchronously* too (a client
+  // that isn't wired yet). Identity resolution must never be able to fail a run
+  // that has already done its work.
+  let agent: { name: string | null; email: string | null } | null = null;
+  try {
+    agent = await prisma.user.findUnique({
+      where: { id: agentId },
+      select: { name: true, email: true },
+    });
+  } catch {
+    agent = null;
+  }
+
+  return {
+    name: envName || agent?.name || 'Lumey Agent',
+    email: envEmail || agent?.email || `agent-${agentId}@lumey.local`,
+  };
+}
+
 async function resolveGitProviderAndBase(ctx: RunContext, sandbox: Sandbox): Promise<{ provider: GitProvider; base?: string }> {
   const exec = (command: string, args: string[]) => sandbox.exec(command, args);
 
@@ -290,6 +322,7 @@ async function defaultRunTools(
     createRunTestsTool({ command: process.env.LUMEY_TEST_CMD, policy: bashPolicy }),
     createGitCommitTool({
       branch,
+      author: await resolveGitAuthor(ctx.agentId),
       // SDLC graph: record the commit on the run as it lands.
       onCommitted: async (commit) => {
         await recordRunCommit({ runId: ctx.runId, ...commit }).catch(() => undefined);

@@ -11,6 +11,9 @@ import type { ToolContext } from './types';
 
 const NODE = process.execPath;
 
+/** The identity a run commits under — see GitAuthor in finalize.ts. */
+const AGENT = { name: 'Lumey Agent', email: 'agent@lumey.local' } as const;
+
 function git(cwd: string, args: string[]): Promise<number | null> {
   return new Promise((resolve, reject) => {
     const c = spawn('git', args, { cwd, stdio: 'ignore' });
@@ -71,7 +74,7 @@ describe('git_commit', () => {
 
   it('commits changes onto the run branch and returns the sha', async () => {
     await ctx.sandbox.writeFile('feature.ts', 'export const x = 1;');
-    const tool = createGitCommitTool({ branch: 'lumey/run-abc' });
+    const tool = createGitCommitTool({ branch: 'lumey/run-abc', author: AGENT });
     const out = await tool.handler({ message: 'add feature' }, ctx);
     const data = out.data as { ok: boolean; branch: string; sha: string };
     expect(data.ok).toBe(true);
@@ -80,8 +83,25 @@ describe('git_commit', () => {
     expect(out.content).toContain('lumey/run-abc');
   });
 
+  // Attribution is a product guarantee, not a detail: `git log` must name the
+  // agent, and must not silently inherit whoever's ~/.gitconfig is on the host.
+  it('authors the commit as the agent, not ambient git config', async () => {
+    await ctx.sandbox.writeFile('feature.ts', 'export const x = 1;');
+    await createGitCommitTool({ branch: 'lumey/run-author', author: AGENT }).handler({ message: 'attributed' }, ctx);
+    const who = await ctx.sandbox.exec('git', ['log', '-1', '--format=%an <%ae>|%cn <%ce>']);
+    // The repo's own config is `T <t@t.t>` — the agent identity must win.
+    expect(who.stdout.trim()).toBe('Lumey Agent <agent@lumey.local>|Lumey Agent <agent@lumey.local>');
+  });
+
+  it('does not write the identity into the shared repo config', async () => {
+    await ctx.sandbox.writeFile('feature.ts', 'export const x = 1;');
+    await createGitCommitTool({ branch: 'lumey/run-cfg', author: AGENT }).handler({ message: 'x' }, ctx);
+    const cfg = await ctx.sandbox.exec('git', ['config', '--local', 'user.email']);
+    expect(cfg.stdout.trim()).toBe('t@t.t'); // untouched
+  });
+
   it('returns ok:false when there is nothing to commit', async () => {
-    const tool = createGitCommitTool({ branch: 'lumey/run-empty' });
+    const tool = createGitCommitTool({ branch: 'lumey/run-empty', author: AGENT });
     const out = await tool.handler({ message: 'noop' }, ctx);
     expect((out.data as { ok: boolean }).ok).toBe(false);
     expect(out.content).toMatch(/commit failed/);
@@ -90,7 +110,7 @@ describe('git_commit', () => {
   it('returns ok:false in a non-git workspace', async () => {
     const plain = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-nogit-'));
     try {
-      const out = await createGitCommitTool({ branch: 'b' }).handler({ message: 'm' }, { sandbox: WorktreeSandbox.forDir(plain, { owned: true }) });
+      const out = await createGitCommitTool({ branch: 'b', author: AGENT }).handler({ message: 'm' }, { sandbox: WorktreeSandbox.forDir(plain, { owned: true }) });
       expect((out.data as { ok: boolean }).ok).toBe(false);
     } finally {
       await fs.rm(plain, { recursive: true, force: true });

@@ -467,7 +467,7 @@ describe('LoopController — full agent flow over a real git worktree', () => {
       const runTools = new ToolRunner([
         ...defaultTools(),
         createRunTestsTool({ command: `${process.execPath} -e "process.exit(0)"` }),
-        createGitCommitTool({ branch: 'lumey/run-e2e' }),
+        createGitCommitTool({ branch: 'lumey/run-e2e', author: { name: 'Lumey Agent', email: 'agent@lumey.local' } }),
         createOpenPrTool({
           provider: referenceGitProvider,
           branch: 'lumey/run-e2e',
