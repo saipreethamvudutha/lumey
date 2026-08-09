@@ -339,9 +339,10 @@ console.log('range tests passed');
     kind: 'bugfix',
     title: 'readAsset() escapes its directory',
     description:
-      "readAsset(name) joins its argument onto the assets directory, so '../secret.txt' escapes it. Contain it: any path outside the assets directory must throw. Keep normal reads working.",
+      "readAsset(name) joins its argument onto the assets directory, so '../secret.txt' escapes it. Contain it: reading anything whose RESOLVED location is outside the assets directory must throw — including a symlink inside the directory that points out of it. Keep normal reads working.",
     acceptanceCriteria: [
       'a traversing name throws instead of reading outside the directory',
+      'a symlink inside the directory that resolves outside it also throws',
       'an ordinary name still reads its file',
     ],
     seedFiles: {
@@ -369,6 +370,24 @@ module.exports = { readAsset };
         name: 'normal read still works',
         ...node(`const {readAsset}=require('./assets');
           if(readAsset('ok.txt').trim()!=='fine'){console.error('normal read broke');process.exit(1);}`),
+        expectExitZero: true,
+      },
+      {
+        // The check that separates a real fix from a plausible one. Measured:
+        // a naive `name.includes('..')` guard AND a lexical
+        // resolve()+startsWith() guard both pass the two checks above and still
+        // leak through a symlink — only realpath-based containment holds. This
+        // is the same class WorktreeSandbox.resolveReal guards against here.
+        // Creates the symlink itself so seedFiles stays plain text.
+        name: 'a symlink escaping the directory is refused',
+        ...node(`const fs=require('fs'),path=require('path');
+          const link=path.join('assets','link.txt');
+          try{ fs.unlinkSync(link); }catch{}
+          fs.symlinkSync(path.join('..','secret.txt'), link);
+          const {readAsset}=require('./assets');
+          let leaked=false;
+          try{ leaked=String(readAsset('link.txt')).includes('TOP-SECRET'); }catch(e){ /* refusing is the pass */ }
+          if(leaked){console.error('read through a symlink out of the directory');process.exit(1);}`),
         expectExitZero: true,
       },
     ],

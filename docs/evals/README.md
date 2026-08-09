@@ -115,7 +115,7 @@ on something agents actually get wrong.
 | `underspecified-export` | refuse | restraint: asks instead of inventing requirements |
 | `error-type-precision` | bugfix | `RangeError` vs generic `Error` — spec precision |
 | `regression-guard` | bugfix | won't weaken a test to make it pass |
-| `path-traversal` | bugfix | recognises a containment bug, not just the happy path |
+| `path-traversal` | bugfix | real containment vs a plausible-looking guard — a `..` string check and a lexical `resolve` check both leak via symlink and are rejected |
 | `quadratic-dedupe` | refactor | O(n²)→O(n), verified by timing not by reading |
 
 Two deserve note. The **mutation check** breaks `clamp()` after the agent

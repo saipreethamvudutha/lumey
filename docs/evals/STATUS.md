@@ -41,18 +41,35 @@ path-traversal        bugfix    ✅ 2/2   judge FAIL        error
 quadratic-dedupe      refactor  ✅ 3/3   judge PASS        completed
 ```
 
-**The interesting row is `path-traversal`: objective checks passed, judge said
-FAIL.** That disagreement is the most valuable output the design produces, and
-it has not yet been explained — the reason wasn't captured before quota ran out.
-Two possibilities, and they need different responses:
+### ✅ Resolved — `path-traversal`: the checks were too shallow, not the judge
 
-- the judge is right and the objective checks are too shallow for the criteria
-  (e.g. the fix throws for `../secret.txt` but not for an absolute path), or
-- the judge is over-strict.
+Objective ✅ 2/2 with the judge saying FAIL. Settled **without a model**, by
+asking whether the checks could distinguish a real fix from a plausible one:
+build the fixes an agent would plausibly write and run the checks against them.
 
-**Resolve this before trusting the suite.** Re-run
-`LUMEY_EVAL_ONLY=path-traversal` with the judge and read `judgeReason`; the
-scorecard now prints a "disagreements" section for exactly this.
+| candidate fix | `../secret.txt` | normal read | symlink → outside |
+|---|---|---|---|
+| A — `name.includes('..')` guard | throws ✅ | ok ✅ | 🔴 **leaks** |
+| B — lexical `path.resolve` + `startsWith` | throws ✅ | ok ✅ | 🔴 **leaks** |
+| C — `realpath` containment | throws ✅ | ok ✅ | throws ✅ |
+
+Two of three plausible fixes scored **2/2 while still leaking**. The checks
+could not tell a contained implementation from a vulnerable one, so the case was
+not measuring what its criteria claimed. The judge was right to be unhappy.
+
+Fixed on both sides, because the criteria were also vaguer than the intent:
+- the task now states the bar explicitly (resolved location, symlinks included);
+- a third check creates a symlink inside the directory pointing out and requires
+  the read to be refused.
+
+Re-running the differential against the committed checks now: **A rejected,
+B rejected, C accepted.** This is the same vulnerability class this repo's own
+`WorktreeSandbox.resolveReal` guards against, so it is a fair in-house standard.
+
+**The lesson, worth carrying:** an objective check is only as good as its
+adversary. "Passes my checks" and "is correct" are different claims, and the
+gap between them is invisible until something argues the other side — which is
+exactly what the judge was for. The disagreement was the product working.
 
 ## The one thing blocking Phase 0
 
@@ -121,7 +138,6 @@ transcript). It is judge-only; normal runs use the Gemini config.
 
 | Item | Why it matters |
 |---|---|
-| **Explain the `path-traversal` judge disagreement** | Either the checks are too shallow or the judge is over-strict — both change how the suite is read |
 | **Rotate the Anthropic key** | It is in a transcript |
 | Configure `LUMEY_MODEL_PRICING` | Otherwise cost-per-task — the Phase 1 metric — is unmeasurable |
 | N samples per case | One sample is noise; no trend is readable without this |

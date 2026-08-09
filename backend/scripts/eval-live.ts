@@ -257,8 +257,15 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
       wallMs: Date.now() - started,
     };
   } finally {
-    await sandbox.dispose();
-    await fs.rm(dir, { recursive: true, force: true });
+    // Keeping the workspace is how you answer "what did it actually write?".
+    // Without it a disagreement between the checks and the judge is
+    // unresolvable — you can see that they disagree and never why.
+    if (process.env.LUMEY_EVAL_KEEP_WORKSPACE) {
+      console.log(`\n      workspace kept: ${dir}`);
+    } else {
+      await sandbox.dispose();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   }
 }
 
