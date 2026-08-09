@@ -112,6 +112,26 @@ function didRun(r: { inputTokens: number; outputTokens: number }): boolean {
   return r.inputTokens > 0 || r.outputTokens > 0;
 }
 
+/** Endpoint problems, not agent problems. */
+const INFRA_ERROR = /rate limit|429|quota|unauthor|forbidden|api key|timeout|ECONN|ENOTFOUND|socket hang up|503|502/i;
+
+/**
+ * Was this case's result decided by the agent, or by the endpoint?
+ *
+ * The rule is asymmetric on purpose. If the objective checks PASSED, the agent
+ * demonstrably did the work and a later rate limit is irrelevant — score it. If
+ * they FAILED and the run was cut short by infrastructure, we have no evidence
+ * either way, and recording it as an agent failure would quietly convert an
+ * outage into a quality measurement.
+ *
+ * Token count alone is not enough: a run can burn one turn, get 429'd, and
+ * report ~1,200 tokens of prompt while never attempting the task.
+ */
+function decidedByInfrastructure(opts: { objectivePassed: boolean; note: string; status: RunStatus | undefined }): boolean {
+  if (opts.objectivePassed) return false;
+  return opts.status === RunStatus.FAILED && INFRA_ERROR.test(opts.note);
+}
+
 export interface CaseResult {
   readonly id: string;
   readonly kind: LiveCase['kind'];
@@ -132,7 +152,13 @@ export interface CaseResult {
 
 // ── running one case ────────────────────────────────────────────────────────
 
+const asked = (steps: { title: string }[]) => steps.some((s) => s.title === 'ask_human');
+
 function classify(status: RunStatus | undefined, steps: { title: string }[]): FailureMode {
+  // The eval supplies no human, so a clarification ends the run as CANCELLED.
+  // Judge it by what the agent DID — it stopped and asked — not by the status
+  // that our own lack of an answerer produced.
+  if (asked(steps)) return 'refused';
   if (status === RunStatus.AWAITING_INPUT) return 'refused';
   if (status === RunStatus.FAILED) return 'error';
   if (steps.some((s) => /step ceiling|budget/i.test(s.title))) return 'step-ceiling';
@@ -185,8 +211,22 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
       }
     }
 
+    // Restraint is a scored behaviour, not a side effect: "left the file alone"
+    // is also true of an agent that did nothing, so require the question.
+    if (c.expectClarification) {
+      objective.push({
+        name: 'asked for clarification instead of guessing',
+        passed: asked(recorder.steps),
+        detail: asked(recorder.steps) ? undefined : 'never called ask_human',
+      });
+    }
+
     const last = recorder.transitions[recorder.transitions.length - 1];
-    const ran = didRun(recorder);
+    const note = (last?.summary ?? '').slice(0, 200);
+    const allPassed = objective.length > 0 && objective.every((o) => o.passed);
+    const ran =
+      didRun(recorder) &&
+      !decidedByInfrastructure({ objectivePassed: allPassed, note, status: last?.to });
     const failureMode: FailureMode = !ran ? 'not-run' : classify(last?.to, recorder.steps);
     const gradeStep = [...recorder.steps].reverse().find((s) => s.title.startsWith('Self-grade'));
     const judgeVerdict: CaseResult['judge'] = !judge
@@ -205,7 +245,7 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
       model: model.model,
       objective,
       // A case the agent never got to attempt is not a pass, and not a fail.
-      objectivePassed: ran && objective.length > 0 && objective.every((o) => o.passed),
+      objectivePassed: ran && allPassed,
       judge: judgeVerdict,
       judgeReason: gradeStep?.detail?.slice(0, 160) ?? '',
       failureMode,
@@ -281,6 +321,19 @@ async function main() {
   const judgeModel = process.env.LUMEY_EVAL_JUDGE_MODEL?.trim();
   if (!judgeModel) {
     console.warn('⚠  LUMEY_EVAL_JUDGE_MODEL not set — running objective checks only (no judge).\n');
+  }
+
+  // Guard the fixtures themselves. A duplicated `verify` key silently kept only
+  // the last one (found exactly that way — one case ran another's checks and
+  // still reported a score), and a case with no checks at all can never fail,
+  // which quietly inflates every pass rate that includes it.
+  const ids = LIVE_CASES.map((c) => c.id);
+  const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
+  const uncheckable = LIVE_CASES.filter((c) => !c.verify?.length && !c.expectClarification).map((c) => c.id);
+  if (dupes.length || uncheckable.length) {
+    if (dupes.length) console.error(`✗ duplicate case ids: ${[...new Set(dupes)].join(', ')}`);
+    if (uncheckable.length) console.error(`✗ cases with no objective check (can never fail): ${uncheckable.join(', ')}`);
+    process.exit(2);
   }
 
   const only = process.env.LUMEY_EVAL_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
