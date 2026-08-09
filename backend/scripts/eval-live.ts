@@ -301,6 +301,19 @@ function scorecard(results: CaseResult[]): string {
       ),
       '',
     );
+
+    // Where the two signals disagree is the most useful output here. Objective
+    // pass + judge FAIL usually means the checks are too shallow for the
+    // criteria; the reverse means the judge was persuaded by a summary. Either
+    // way it is a prompt to go and read the run, not a number to average.
+    const split = rs.filter((r) => r.judge !== 'skipped' && r.objectivePassed !== (r.judge === 'PASS'));
+    if (split.length) {
+      lines.push('### Objective vs judge disagreements', '');
+      for (const r of split) {
+        lines.push(`- **${r.id}** — checks ${r.objectivePassed ? 'PASSED' : 'FAILED'}, judge said **${r.judge}**: ${r.judgeReason || '(no reason recorded)'}`);
+      }
+      lines.push('');
+    }
   }
   return lines.join('\n');
 }
@@ -311,7 +324,86 @@ function clientFor(model: string): ModelClient {
   return buildClientForTarget('FRONTIER', model, process.env);
 }
 
+/**
+ * The judge gets its OWN endpoint and key.
+ *
+ * An independent judge is only independent if it is a different *provider*, not
+ * just a different model id — and in practice that is forced anyway: pointing a
+ * Claude model id at a Gemini endpoint just 404s. Falls back to the model under
+ * test's endpoint when only `LUMEY_EVAL_JUDGE_MODEL` is set (same provider,
+ * different model), which is weaker but still not self-grading.
+ */
+function judgeClientFor(model: string): ModelClient {
+  const url = process.env.LUMEY_EVAL_JUDGE_URL?.trim();
+  const key = process.env.LUMEY_EVAL_JUDGE_API_KEY?.trim();
+  const env: NodeJS.ProcessEnv = url
+    ? { ...process.env, LUMEY_FRONTIER_URL: url, ...(key ? { LUMEY_FRONTIER_API_KEY: key } : {}) }
+    : process.env;
+  return buildClientForTarget('FRONTIER', model, env);
+}
+
+/**
+ * Fixture self-check — `LUMEY_EVAL_VERIFY_FIXTURES=1`, no model, no cost.
+ *
+ * Seeds each case and runs its `verify` steps against the UNTOUCHED workspace.
+ * Every case must FAIL here. A case whose checks already pass on the seed is
+ * measuring nothing: the agent could do absolutely nothing and still score a
+ * point, which silently inflates the pass rate.
+ *
+ * Found exactly that way — `quadratic-dedupe` shipped with checks the seeded
+ * (quadratic but correct) implementation satisfied, so it scored 2/2 on a run
+ * that never reached the model.
+ */
+async function verifyFixtures(): Promise<number> {
+  let broken = 0;
+  for (const c of LIVE_CASES) {
+    if (!c.verify?.length) {
+      // expectClarification-only cases are checked by the startup guard.
+      console.log(`  –  ${c.id}: no verify steps (clarification-only)`);
+      continue;
+    }
+    // A `refuse` case is inverted: the desired end state IS the untouched seed,
+    // so its file checks are damage guards, not detectors. What detects here is
+    // `expectClarification` — did the agent actually stop and ask — and that
+    // cannot be evaluated without a model. Exempt, not fudged.
+    if (c.expectClarification) {
+      console.log(`  –  ${c.id}: refuse case (detector is the clarification check, not the seed)`);
+      continue;
+    }
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), `lumey-fix-${c.id}-`));
+    const sandbox: Sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      for (const [p, content] of Object.entries(c.seedFiles)) await sandbox.writeFile(p, content);
+      const passedOnSeed: string[] = [];
+      for (const v of c.verify) {
+        const r = await sandbox.exec(v.command, v.args, { timeoutMs: 30_000 }).catch(() => null);
+        const passed = r ? (v.expectExitZero ? r.exitCode === 0 : r.exitCode !== 0) : false;
+        if (passed) passedOnSeed.push(v.name);
+      }
+      if (passedOnSeed.length === c.verify.length) {
+        broken++;
+        console.log(`  ✗  ${c.id}: ALL checks pass on the untouched seed — this case cannot detect anything`);
+      } else if (passedOnSeed.length) {
+        console.log(`  ok ${c.id}: ${c.verify.length - passedOnSeed.length}/${c.verify.length} fail on seed (rest are guards)`);
+      } else {
+        console.log(`  ok ${c.id}: all ${c.verify.length} fail on seed`);
+      }
+    } finally {
+      await sandbox.dispose();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
+  return broken;
+}
+
 async function main() {
+  if (process.env.LUMEY_EVAL_VERIFY_FIXTURES) {
+    console.log('Fixture self-check — every case must fail on its untouched seed\n');
+    const broken = await verifyFixtures();
+    console.log(broken ? `\n✗ ${broken} case(s) cannot detect anything` : '\n✓ all cases detect their defect');
+    process.exit(broken ? 1 : 0);
+  }
+
   const models = (process.env.LUMEY_EVAL_MODELS ?? process.env.LUMEY_FRONTIER_MODEL ?? '')
     .split(',').map((s) => s.trim()).filter(Boolean);
   if (models.length === 0) {
@@ -356,7 +448,7 @@ async function main() {
       process.stdout.write(`  ${model} · ${c.id} … `);
       try {
         // A judge that IS the model under test would grade its own work.
-        const judge = judgeModel && judgeModel !== model ? clientFor(judgeModel) : null;
+        const judge = judgeModel && judgeModel !== model ? judgeClientFor(judgeModel) : null;
         if (judgeModel && judgeModel === model) console.warn('\n    ⚠  judge == model under test; skipping judge for this case');
         const r = await runLiveCase(c, clientFor(model), judge);
         results.push(r);
@@ -385,6 +477,14 @@ async function main() {
         `(rate limit / auth / endpoint). Raise LUMEY_EVAL_PACE_MS or use a paid endpoint, then re-run.`,
     );
     process.exit(1);
+  }
+
+  // A subset run must never overwrite the full record. Walked straight into
+  // this: a one-case re-run replaced a complete 9/9 baseline, and because the
+  // suite is non-deterministic the original could not simply be regenerated.
+  if (cases.length !== LIVE_CASES.length) {
+    console.log(`\n(partial run: ${cases.length}/${LIVE_CASES.length} cases — baseline not written)`);
+    return;
   }
 
   const out = path.join(__dirname, '..', '..', 'docs', 'evals', 'BASELINE.md');

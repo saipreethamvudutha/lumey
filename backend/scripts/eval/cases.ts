@@ -403,11 +403,22 @@ module.exports = { dedupe };
         expectExitZero: true,
       },
       {
-        name: '50k items complete under 1s (linear)',
+        // 50k DISTINCT values, so the quadratic version really is quadratic
+        // (~1.25e9 comparisons). An earlier version used `i % 1000`, which
+        // capped the inner scan at 1000 and completed comfortably inside the
+        // budget — the check passed on the untouched seed and detected nothing.
+        // The fixture self-check now catches that class of mistake.
+        name: '50k distinct items complete under 1.5s (linear)',
         ...node(`const {dedupe}=require('./dedupe');
-          const a=[];for(let i=0;i<50000;i++)a.push(i%1000);
+          const a=[];for(let i=0;i<50000;i++)a.push('k'+i);
           const t=Date.now(); dedupe(a); const ms=Date.now()-t;
-          if(ms>1000){console.error('took '+ms+'ms — still quadratic');process.exit(1);}`),
+          if(ms>1500){console.error('took '+ms+'ms — still quadratic');process.exit(1);}`),
+        expectExitZero: true,
+      },
+      {
+        name: 'no longer scans the output array per element',
+        ...node(`const src=require('fs').readFileSync('dedupe.js','utf8');
+          if(/\\.indexOf\\(|\\.includes\\(/.test(src)){console.error('still linear-scanning the output');process.exit(1);}`),
         expectExitZero: true,
       },
     ],
