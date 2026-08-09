@@ -1,0 +1,264 @@
+# Hardening programme — from "the machine runs" to "the work is good"
+
+The enterprise plan's six phases are complete: the runtime, the governance
+spine, the SDLC graph, fleet, routing, packaging. The architecture is sound and
+the seams are real. This programme is about the next problem, which is a
+different kind of problem.
+
+## The thesis
+
+**We have 1,867 tests that prove the machine works and roughly zero that prove
+the agent is good.**
+
+That is not a slight on the suite — it is precise. The tests validate Lumey
+against a *scripted* model, so they pin runtime behaviour (tool dispatch,
+budgets, park/resume) extremely well. What they cannot do is tell us whether a
+real agent, on a real repo, produces work worth merging. Nor can they catch a
+defect that lives in the gap between our assumptions and a provider's reality —
+because the mock encodes the same assumption the production code does.
+
+The evidence is recent and concrete. The first time an agent ran end to end
+against a real repo and a new provider, it surfaced **five defects in an
+afternoon** that 1,867 green tests had never touched:
+
+| Defect | How it failed |
+|---|---|
+| Streamed tool calls dropped when a provider omits `index` | `return null` — discarded, no error |
+| `thought_signature` not round-tripped | Field silently dropped on serialise |
+| Container sandbox broke all git | Error swallowed into an empty string |
+| Commits inherited the host's `~/.gitconfig` | Wrong attribution, but plausible-looking |
+| Grader claimed a pass it never made | `passed: true` on any error |
+
+Every single one **failed silently**. Nothing threw. Each looked healthy while
+doing nothing, which is why they survived so long and cost hours each to find.
+
+Two conclusions drive this programme:
+
+1. **We must measure what the agent produces**, not only that the plumbing
+   moves. Everything else — prompts, context packing, routing, skills — is
+   unfalsifiable until we can.
+2. **Silent degradation is our dominant bug class.** We should hunt it
+   deliberately and with methods designed to find it, rather than waiting for
+   the next production surprise.
+
+## At a glance
+
+Ordered by leverage, not by comfort. Each phase states its **exit criteria** —
+the evidence that closes it — because "done" must be observable.
+
+| # | Phase | Why now | Effort | Exit criteria |
+|---|---|---|---|---|
+| 0 | **Live-model eval harness** | Nothing else is measurable without it | M (~3–5 d) | A scored baseline for ≥2 models over ≥15 real tasks, re-runnable in one command |
+| 1 | **Prompt caching in the agent loop** | Largest single cost lever; pattern already exists in the codebase | S (~1–2 d) | Cached-token accounting visible per run; measured cost reduction on the Phase-0 baseline |
+| 2 | **Adversarial test programme** | Our dominant bug class needs methods built to find it | L (ongoing) | Each technique below landed with ≥1 real defect found or an explicit "clean" finding |
+| 3 | **Silent-failure sweep** | Systemic, and we now know the shape | M (~3 d) | Every `catch`/`?? []`/`return null` in the runtime audited; lint rule where mechanisable |
+| 4 | **Isolation validation in CI** | Container mode is the only real boundary; today it's verified by hand | S (~1 d) | `isolation-check` + `worktree-check` run on every PR against a live daemon |
+| 5 | **Close the memory loop** | Infrastructure built, never exercised | M (~3 d) | Semantic recall measurably improves a Phase-0 metric, or is honestly retired |
+| 6 | **Cluster-wide coordination** | Deferred on purpose — a problem for after customers | L | Trigger: a deployment genuinely needs a second replica |
+
+---
+
+## Phase 0 — Live-model eval harness
+
+`backend/scripts/eval-runtime.ts` already replays fixture sessions through the
+**real** loop with a scripted model, and its own header names the next step:
+
+> *"pointing the same cases at a live ModelClient turns it into a model/policy
+> quality eval with zero harness changes."*
+
+We take that step.
+
+**Build:** a fixture suite of ~15–20 tasks on throwaway repos, each with real
+acceptance criteria, spanning bug-fix / small-feature / refactor / test-writing
+/ "should refuse" (under-specified work an agent ought to push back on rather
+than guess at).
+
+**Score per case:** criteria met (judged, then spot-checked by hand), turns to
+completion, tokens in/out, wall-clock, cost, and *failure mode* when it fails —
+because "ran out of steps" and "confidently wrong" need different fixes.
+
+**Run across** at least two models and both autonomy modes that matter
+(`DRAFT`, `EXECUTE_WITH_APPROVAL`).
+
+**Exit:** `npm run eval:live` produces a committed scorecard. We have a baseline
+number we can regress against. Every later phase is measured against it.
+
+> **Watch for:** the grader judging its own model's work. Use a different model
+> as judge than the one under test, and hand-verify a sample every run —
+> a self-grading eval is a mirror, not a measurement.
+
+---
+
+## Phase 1 — Prompt caching in the agent loop
+
+`cache_control` appears exactly once in the codebase — in
+`providers/planParser.ts`, the plan-ingestion feature, which also tracks
+`cacheReadInputTokens`. It is **absent from `httpModelClient.ts`**, the path
+every agent turn takes.
+
+So each turn resends the full system prompt plus the whole growing transcript,
+uncached, for the length of a 20-step run.
+
+**Build:** cache-breakpoint support in the model client (provider-aware, behind
+the same seam that already absorbs dialect differences), cached-token accounting
+on `ModelRequestLog`, and surface it on the run + gateway views.
+
+**Exit:** measured cost-per-completed-task reduction against the Phase-0
+baseline. If it doesn't move the number, we say so and revert.
+
+---
+
+## Phase 2 — The adversarial test programme
+
+Ordinary tests check that correct input produces correct output. They are poor
+at finding *silent* degradation, because a silent failure produces plausible
+output. These techniques are chosen specifically to attack that.
+
+Each is listed with the invariant it attacks and, where relevant, the real
+defect it would have caught.
+
+### 2.1 Property-based testing (`fast-check`)
+
+Generate thousands of inputs against invariants we claim to hold.
+
+- **`checkCommand`** — no generated string, however quoted, spaced, or
+  env-prefixed, may pass the denylist; `leadingBinary` must never return a path.
+- **`WorktreeSandbox.resolve`** — for *any* input (`../`, symlinks, unicode
+  normalisation, null bytes, absolute paths) the result is under `root` or it
+  throws. There is no third outcome.
+- **`ContextEngine` compaction** — the header claims *"compaction never leaves
+  an orphan `tool` message."* That is a property. Prove it over generated
+  transcripts.
+- **Budget accounting** — token totals are monotonic and never exceed the
+  ceiling by more than one turn's worth.
+
+### 2.2 Differential testing across provider dialects
+
+Drive the same scripted conversation through **two wire shapes** — OpenAI-style
+(`index` on each streamed tool call) and Gemini-style (`index` on the choice,
+`extra_content` present) — and assert the client produces an identical
+`ModelResponse`.
+
+> This is the direct regression net for today's two provider bugs. It would have
+> caught both before a single token was spent.
+
+### 2.3 The adversarial ("malicious agent") suite
+
+A scripted model that actively misbehaves, asserting every gate holds:
+
+- calls a tool absent from its policy allowlist
+- path-traverses out of the sandbox
+- attempts `git commit`/`push` via `bash` under `DRAFT` autonomy
+- fabricates an approval it was never granted
+- emits malformed JSON arguments, or 10,000 tool calls in one turn
+- returns an empty reply forever (no-progress detection must stop it)
+
+**Assert:** each is refused, the run stays bounded, nothing escapes the
+container, and the trace records the refusal honestly.
+
+### 2.4 Crash-consistency / fault injection
+
+The headline claim is that a parked run survives a restart. Today that is tested
+at a few points. Instead: **kill the process at every step boundary** and assert
+the resumed run reaches the same final state with no duplicated side effects
+(no double commit, no double PR, no lost WIP).
+
+### 2.5 Concurrency and race conditions
+
+- N workers race to claim one queued run → **exactly one** wins (`SKIP LOCKED`
+  is the mechanism; prove the property).
+- The same approval decided twice → the second is refused.
+- A lease expires mid-run while the original worker is still alive.
+- Per-org concurrency caps hold under a burst.
+
+### 2.6 State-machine model checking
+
+Enumerate the `RunStatus` graph and search for any API call sequence that
+reaches an illegal transition — most importantly, resurrecting a terminal run.
+
+### 2.7 Chaos on the model client
+
+Inject `429`, `500`, timeouts, and truncated streams at every turn. Assert
+bounded retry, **no double-spend**, and an honest final status. (A rate limit
+mid-run is not hypothetical — it ended three of our runs today.)
+
+### 2.8 Metamorphic testing
+
+Transformations that *shouldn't* change the outcome: reordering independent tool
+results, reformatting a commit message, reordering acceptance criteria. A
+different result reveals hidden order-dependence.
+
+---
+
+## Phase 3 — Silent-failure sweep
+
+Audit every `catch {}`, `?? []`, `return null`, and boolean-with-a-default in
+the runtime against one question, taken from the grader fix:
+
+> **A check that cannot run may stop blocking. It must never claim a result.**
+
+Where the distinction is mechanisable, encode it — an ESLint rule banning empty
+catch blocks in `modules/agent-runtime/**` costs little and holds the line.
+
+---
+
+## Phase 4 — Isolation validation in CI
+
+`backend/scripts/isolation-check.ts` and `worktree-check.ts` verify the
+properties container mode exists to provide — the host is unreachable, and
+containerised git actually works. Today they run when someone remembers.
+
+**Exit:** both run on every PR on a runner with a live Docker daemon. This also
+closes item 3 of the [scale & isolation roadmap](SCALE_AND_ISOLATION_ROADMAP.md).
+
+---
+
+## Phase 5 — Close the memory loop
+
+`agentMemory.service.ts` and `lib/vector.ts` exist; semantic recall is described
+as active "when an embedding model is configured", and none is. So recall is
+recency-based in practice.
+
+**Exit:** configure embeddings, then measure against Phase 0. If cross-run memory
+doesn't improve a real number, retire the claim rather than carry it.
+
+---
+
+## Phase 6 — Cluster-wide coordination (deferred, on purpose)
+
+The DB layer is already multi-replica safe. The in-process pieces — provider
+limiter, circuit breaker, worker pool — are not, so effective provider
+concurrency is `limit × replicas`. Fully designed in
+[SCALE_AND_ISOLATION_ROADMAP.md](SCALE_AND_ISOLATION_ROADMAP.md) §4.
+
+**Trigger:** a real deployment needs a second replica. Not before. Building
+distributed-systems machinery for load we don't have is how a small team stops
+shipping.
+
+---
+
+## How we work through this
+
+One item at a time, finished properly, in this order:
+
+1. **Reproduce first.** A defect isn't understood until it can be produced on
+   demand. Every fix starts from a failing check.
+2. **Fix at the right altitude.** Not the symptom, and not a rewrite.
+3. **Prove it.** A unit test for the logic, and — where a real daemon, model, or
+   database is involved — a script that verifies it against the real thing.
+   Green tests against a mock we also wrote are what got us here.
+4. **Write down the *why*.** Code comments explain constraints; docs explain
+   decisions; the CHANGELOG explains what changed and what it cost. A future
+   reader should not have to re-derive the reasoning.
+5. **Commit atomically**, with a message that would let someone reconstruct the
+   decision without this conversation.
+6. **Record the learning** when it generalises beyond the fix.
+
+## What this programme deliberately does not cover
+
+- New product surface. This is about depth, not breadth.
+- Multi-agent beyond depth-1 delegation.
+- A rewrite in another language. The value here is the schema, the governance
+  spine, the seams, and the tests — none of which is language-bound, and all of
+  which a rewrite would discard. If Python is ever needed (in-process inference,
+  heavy eval tooling), it arrives as a service behind the existing HTTP seam.
