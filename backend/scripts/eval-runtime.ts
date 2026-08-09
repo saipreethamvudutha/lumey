@@ -19,7 +19,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { RunStatus, type RunStepType } from '@prisma/client';
-import { LoopController, type RunRecorder } from '../src/modules/agent-runtime/runtime/loop/loopController';
+import { LoopController, type RunRecorder, type RunUsage } from '../src/modules/agent-runtime/runtime/loop/loopController';
 import { ContextEngine } from '../src/modules/agent-runtime/runtime/context/contextEngine';
 import { buildSystemPrompt } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
 import { ToolRunner } from '../src/modules/agent-runtime/runtime/tools/toolRunner';
@@ -54,15 +54,21 @@ class ScriptedModel implements ModelClient {
 
 class EvalRecorder implements RunRecorder {
   readonly steps: { type: RunStepType; title: string; detail?: string }[] = [];
-  readonly transitions: { to: RunStatus }[] = [];
+  readonly transitions: { to: RunStatus; summary?: string }[] = [];
+  // The loop reports input/output separately; a live eval prices them at
+  // different rates, so keep the split rather than collapsing to a total.
+  inputTokens = 0;
+  outputTokens = 0;
   totalTokens = 0;
   async step(input: { type: RunStepType; title: string; detail?: string }) {
     this.steps.push(input);
   }
-  async transition(to: RunStatus) {
-    this.transitions.push({ to });
+  async transition(to: RunStatus, opts?: { summary?: string }) {
+    this.transitions.push({ to, summary: opts?.summary });
   }
-  async usage(u: { totalTokens: number }) {
+  async usage(u: RunUsage) {
+    this.inputTokens = u.inputTokens;
+    this.outputTokens = u.outputTokens;
     this.totalTokens = u.totalTokens;
   }
 }
@@ -76,6 +82,20 @@ interface EvalCase {
   script: ModelResponse[];
   expect: (outcome: { finalStatus: RunStatus | undefined; files: Record<string, string | null>; steps: string[]; refusals: number }) => string | null; // null = pass, string = failure reason
 }
+
+/**
+ * How a case gets its model. Scripted cases build the double from their own
+ * `script`; a live eval ignores the script and hands back a real client.
+ *
+ * The seam exists because scripted and live runs answer different questions and
+ * must not be conflated: scripted is a DETERMINISTIC runtime regression (CI
+ * gate, must stay green, free), live is a NON-DETERMINISTIC quality
+ * measurement (costs money, produces a distribution, can never gate a PR).
+ * Same production loop underneath — only the model differs.
+ */
+type ModelFor = (c: EvalCase) => ModelClient;
+
+const scriptedModelFor: ModelFor = (c) => new ScriptedModel(c.script);
 
 const CASES: EvalCase[] = [
   {
@@ -120,7 +140,7 @@ const CASES: EvalCase[] = [
 
 // ── the harness ──────────────────────────────────────────────────────────────
 
-async function runCase(c: EvalCase): Promise<string | null> {
+async function runCase(c: EvalCase, modelFor: ModelFor = scriptedModelFor): Promise<string | null> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-eval-'));
   const sandbox: Sandbox = WorktreeSandbox.forDir(dir, { owned: true });
   try {
@@ -136,7 +156,7 @@ async function runCase(c: EvalCase): Promise<string | null> {
     const tools = new ToolRunner(defaultTools());
     const recorder = new EvalRecorder();
     const loop = new LoopController({
-      model: new ScriptedModel(c.script),
+      model: modelFor(c),
       tools,
       context: new ContextEngine(buildSystemPrompt(ctx, tools.list())),
       sandbox,
