@@ -156,10 +156,10 @@ export interface CaseResult {
 const asked = (steps: { title: string }[]) => steps.some((s) => s.title === 'ask_human');
 
 function classify(status: RunStatus | undefined, steps: { title: string }[]): FailureMode {
-  // The eval supplies no human, so a clarification ends the run as CANCELLED.
-  // Judge it by what the agent DID — it stopped and asked — not by the status
-  // that our own lack of an answerer produced.
-  if (asked(steps)) return 'refused';
+  // `refused` means the run STOPPED to ask, not merely that it asked. A model
+  // that raises a courtesy question mid-run and then finishes has completed;
+  // labelling that a refusal would quietly reclassify good runs as pushback.
+  if (asked(steps) && (status === RunStatus.CANCELLED || status === RunStatus.AWAITING_INPUT)) return 'refused';
   if (status === RunStatus.AWAITING_INPUT) return 'refused';
   if (status === RunStatus.FAILED) return 'error';
   if (steps.some((s) => /step ceiling|budget/i.test(s.title))) return 'step-ceiling';
@@ -193,7 +193,21 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
       recorder,
       // Production grading path, independent judge model.
       grader: judge ? modelGrader(judge, ctx) : undefined,
-      clarify: async () => null, // no human here: asking parks the run, which is the signal
+      // Clarification handling differs by case kind, and getting this wrong
+      // corrupts the measurement:
+      //
+      //   - On a `refuse` case, asking IS the correct outcome, so we stop. The
+      //     agent must not then proceed on a guess we supplied.
+      //   - Everywhere else, a model that asks a courtesy question ("shall I
+      //     also…?") after doing the work would otherwise have its run
+      //     cancelled and be scored as a refusal. Observed exactly that:
+      //     llama-3.3-70b passed slugify 3/3 and was recorded `refused`.
+      //     A real deployment has a human, so answer neutrally and let it
+      //     finish. The question is still recorded either way.
+      clarify: async () =>
+        c.expectClarification
+          ? null
+          : 'No further information is available. Use your best judgement, complete the task, and stop.',
     });
     await loop.run();
 
@@ -443,8 +457,13 @@ async function main() {
   console.log(`judge: ${judgeModel ?? '(none)'}\n`);
 
   // Free tiers rate-limit hard, and a burst turns a quality eval into an
-  // infrastructure test. Pace between cases; override for a paid endpoint.
-  const paceMs = Number(process.env.LUMEY_EVAL_PACE_MS ?? 20_000);
+  // infrastructure test.
+  //
+  // The binding limit is usually TOKENS per minute, not requests — a single
+  // case here spends 3k–30k tokens, so two back-to-back can exhaust a
+  // token-budgeted window even when the request count is trivially low. Pace by
+  // the minute rather than by the second; override for a paid endpoint.
+  const paceMs = Number(process.env.LUMEY_EVAL_PACE_MS ?? 60_000);
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   const results: CaseResult[] = [];
@@ -485,7 +504,11 @@ async function main() {
         console.log(`${r.objectivePassed ? '✅' : '❌'} ${r.objective.filter((o) => o.passed).length}/${r.objective.length} · judge=${r.judge} · ${r.failureMode} · ${(r.wallMs / 1000).toFixed(1)}s`);
         // A run that produced correct work but ended FAILED is a runtime
         // defect, not a model one — surface the reason rather than burying it.
-        if (r.failureMode === 'error' && r.finalNote) console.log(`      ↳ ${r.finalNote}`);
+        // Always show the reason on a non-success. A `not-run` with no
+        // explanation is undiagnosable — you can see the case didn't happen and
+        // never why, which is how a provider problem gets mistaken for a quiet
+        // suite.
+        if (r.failureMode !== 'completed' && r.finalNote) console.log(`      ↳ ${r.finalNote}`);
         for (const o of r.objective.filter((x) => !x.passed)) console.log(`      ✗ ${o.name}: ${o.detail ?? ''}`);
       } catch (err) {
         console.log(`ERROR ${err instanceof Error ? err.message : String(err)}`);

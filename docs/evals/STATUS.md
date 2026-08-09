@@ -71,6 +71,41 @@ adversary. "Passes my checks" and "is correct" are different claims, and the
 gap between them is invisible until something argues the other side — which is
 exactly what the judge was for. The disagreement was the product working.
 
+### 🔴 Finding — the Outcomes grader judges the narrative, not the artifact
+
+Running the suite on Groq produced this, and it is a **production** finding, not
+a harness one:
+
+> `slugify` — objective checks **3/3 PASSED**, judge said **FAIL**:
+> *"The agent only described the implementation but provided no actual code.
+> Without verifiable source code, I cannot confirm the function exists."*
+
+The code was demonstrably correct — three executed checks prove it. The judge was
+wrong, and it was wrong *structurally*: `modelGrader` is called with
+`finalAnswer` only ([`native.ts`](../../backend/src/modules/agent-runtime/adapters/native.ts)),
+so it grades the agent's **account of its work**, never the work. A terse agent
+that did everything right fails; a verbose one that did nothing can pass.
+
+This is the same defect as approving a PR from its body instead of its diff —
+already flagged as theme E in [PRODUCT-NEXT.md](../planning/PRODUCT-NEXT.md).
+The eval just produced hard evidence for it.
+
+**Not fixed here** — changing what the production grader sees is a design change
+that deserves its own work, not a side effect of eval tuning. Logged as the top
+candidate for Phase 2/3.
+
+It also settles a design question in the harness's favour: objective checks
+*must* stay primary. Had we weighted the judge, this run would have recorded a
+false failure.
+
+### Finding — provider strictness differs on malformed tool calls
+
+Groq returns a hard `400 tool_use_failed` when the model emits a malformed
+function call, where other providers pass it through for the runtime to reject.
+Neither is wrong, but it means "the agent failed" and "the provider refused the
+agent's output" look identical unless the reason is surfaced. `not-run` rows now
+print their reason for exactly this.
+
 ## Phase 0 is no longer blocked by rate limits
 
 The results store removed the "nine consecutive successes" requirement. Samples
@@ -103,7 +138,7 @@ when coverage is complete. Then commit it and move to Phase 1.
 
 | | |
 |---|---|
-| Model under test | `gemini-3.1-flash-lite` (Google OpenAI-compatible endpoint, free tier) |
+| Model under test | `llama-3.3-70b-versatile` (Groq, free tier). Gemini config retained, commented, for Phase-2 differential tests |
 | Judge | `claude-sonnet-4-6` via `LUMEY_EVAL_JUDGE_URL` (independent provider) |
 | Sandbox | `LUMEY_SANDBOX_MODE=container`, image `lumey-sandbox:node20` |
 | Agent repo for real runs | `/Users/preetham/LUMEY/lumey-scratch-repo` (throwaway) |
