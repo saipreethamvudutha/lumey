@@ -269,6 +269,33 @@ describe('LoopController Outcomes (grade → revise)', () => {
     expect(outcome.summary).toMatch(/handed to human/);
     expect(grader).toHaveBeenCalledTimes(2); // initial grade + 1 revision
   });
+
+  // An ungradeable result must never read as a graded pass: the trace and the
+  // reviewer's summary both have to say the work was not verified.
+  it('records an inconclusive grade as "not graded", not as a pass', async () => {
+    const model = new ScriptedModel([say('the answer')]);
+    const recorder = new FakeRecorder();
+    const grader = vi.fn().mockResolvedValue({ passed: true, inconclusive: true, feedback: 'grader unavailable' });
+
+    const outcome = await new LoopController({ model, tools, context: engine(), sandbox, recorder, grader }).run();
+
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    const gradeStep = recorder.steps.find((s) => s.type === RunStepType.TEST);
+    expect(gradeStep?.title).toContain('not graded');
+    expect(gradeStep?.title).not.toContain('pass');
+    expect(outcome.summary).toContain('NOT VERIFIED');
+  });
+
+  it('does not spend revisions re-asking a grader that cannot answer', async () => {
+    const model = new ScriptedModel([say('the answer')]);
+    const recorder = new FakeRecorder();
+    const grader = vi.fn().mockResolvedValue({ passed: true, inconclusive: true, feedback: 'grader unavailable' });
+
+    await new LoopController({ model, tools, context: engine(), sandbox, recorder, grader, maxRevisions: 3 }).run();
+
+    expect(grader).toHaveBeenCalledTimes(1);
+    expect(recorder.steps.some((s) => s.title.includes('revise'))).toBe(false);
+  });
 });
 
 // ── durable transcript snapshots ─────────────────────────────────────────────

@@ -51,6 +51,19 @@ export interface LoopBudget {
 export interface OutcomeGrade {
   readonly passed: boolean;
   readonly feedback: string;
+  /**
+   * The grader could not reach a verdict (it errored, or answered something
+   * that is neither PASS nor FAIL). Distinct from `passed: false`, which is a
+   * real negative verdict the agent should revise against.
+   *
+   * A judge that cannot answer must never be recorded as a pass: this platform
+   * sells an auditable account of what an agent did, and "graded, passed" when
+   * no grading happened is a false entry in that account. It must also not
+   * block — a flaky judge shouldn't fail a run that did good work — so an
+   * inconclusive grade lets the run finish, but says so in the trace and in the
+   * summary the reviewer reads.
+   */
+  readonly inconclusive?: boolean;
 }
 
 /** A human's verdict on a gated action (an approval request). */
@@ -408,12 +421,16 @@ export class LoopController {
         }
         if (this.d.grader) {
           const grade = await this.d.grader(response.content, transcript);
+          const verdict = grade.inconclusive ? 'not graded' : grade.passed ? 'pass' : 'revise';
           await this.d.recorder.step({
             type: RunStepType.TEST,
-            title: `Self-grade vs acceptance criteria: ${grade.passed ? 'pass' : 'revise'}`,
+            title: `Self-grade vs acceptance criteria: ${verdict}`,
             detail: firstLine(grade.feedback, 200),
           });
-          if (!grade.passed && revisions < this.maxRevisions) {
+          // An inconclusive grade never drives a revision: there is no verdict to
+          // revise against, and burning the step budget re-asking a judge that
+          // just failed only costs the run turns it needs for real work.
+          if (!grade.passed && !grade.inconclusive && revisions < this.maxRevisions) {
             revisions++;
             transcript.push({
               role: 'user',
@@ -421,9 +438,14 @@ export class LoopController {
             });
             continue; // iterate → grade → revise
           }
-          const summary = grade.passed
-            ? response.content || 'Run complete; awaiting human review.'
-            : `${response.content}\n\n[Outcome grading: handed to human after ${revisions} revision attempt(s) — ${firstLine(grade.feedback, 160)}]`;
+          // The reviewer must be able to tell "a judge checked this and was
+          // satisfied" apart from "nothing checked this" — so an inconclusive
+          // grade is called out rather than silently reading as a pass.
+          const summary = grade.inconclusive
+            ? `${response.content}\n\n[Outcome grading: NOT VERIFIED — ${firstLine(grade.feedback, 160)}. Review against the acceptance criteria yourself.]`
+            : grade.passed
+              ? response.content || 'Run complete; awaiting human review.'
+              : `${response.content}\n\n[Outcome grading: handed to human after ${revisions} revision attempt(s) — ${firstLine(grade.feedback, 160)}]`;
           return this.finishAwaitingReview(turns, usage, summary, transcript);
         }
         return this.finishAwaitingReview(turns, usage, response.content || 'Run complete; awaiting human review.', transcript);

@@ -16,7 +16,7 @@ vi.mock('../../../services/agentRun.service', async (orig) => ({
   transitionRun: transitionRunSpy,
 }));
 
-import { createNativeAdapter } from './native';
+import { createNativeAdapter, modelGrader } from './native';
 import { WorktreeSandbox } from '../runtime/sandbox/worktreeSandbox';
 import type { ModelClient, ModelResponse } from '../runtime/model/types';
 import type { RunContext } from '../runtimeAdapter';
@@ -98,5 +98,55 @@ describe('nativeAdapter.cancel', () => {
     const adapter = createNativeAdapter({ modelFactory: () => modelSaying('x') });
     await adapter.cancel('r1');
     expect(transitionRunSpy).not.toHaveBeenCalled();
+  });
+});
+
+// The Outcomes grader is the run's own claim that the work meets the criteria.
+// A judge that cannot answer must not be able to manufacture that claim, and a
+// real FAIL must not evaporate because the next call broke.
+describe('modelGrader (fail-open is not the same as pass)', () => {
+  const AC: RunContext = { ...CTX, task: { ...CTX.task, acceptanceCriteria: ['does the thing'] } };
+
+  function grader(replies: Array<string | Error>) {
+    let i = 0;
+    const model: ModelClient = {
+      model: 'mock',
+      async complete(): Promise<ModelResponse> {
+        const r = replies[Math.min(i++, replies.length - 1)];
+        if (r instanceof Error) throw r;
+        return { content: r, toolCalls: [], finishReason: 'stop', usage: { promptTokens: 0, completionTokens: 0, totalTokens: 1 }, model: 'mock' };
+      },
+      // eslint-disable-next-line require-yield
+      async *stream() { throw new Error('unused'); },
+    };
+    return modelGrader(model, AC);
+  }
+
+  it('reports a grader error as inconclusive, never as a pass', async () => {
+    const g = await grader([new Error('429 rate limited')])('result', []);
+    expect(g.inconclusive).toBe(true);
+    expect(g.feedback).toMatch(/NOT verified/i);
+  });
+
+  it('keeps a real FAIL when the grader later breaks', async () => {
+    const g = grader(['FAIL missing the validation', new Error('429 rate limited')]);
+    const first = await g('v1', []);
+    expect(first.passed).toBe(false);
+
+    const second = await g('v2', []);
+    expect(second.passed).toBe(false); // the FAIL stands
+    expect(second.inconclusive).toBeFalsy();
+    expect(second.feedback).toContain('missing the validation');
+  });
+
+  it('treats an off-format reply as inconclusive, not as a FAIL to revise against', async () => {
+    const g = await grader(['I am not sure, maybe?'])('result', []);
+    expect(g.inconclusive).toBe(true);
+    expect(g.passed).toBe(true); // does not block the run
+  });
+
+  it('still reports a clean PASS and a clean FAIL', async () => {
+    expect(await grader(['PASS looks right'])('r', [])).toMatchObject({ passed: true, feedback: 'PASS looks right' });
+    expect(await grader(['FAIL nope'])('r', [])).toMatchObject({ passed: false });
   });
 });

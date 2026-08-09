@@ -23,7 +23,7 @@ import prisma from '../../../config/database';
 import { appendStep, transitionRun, recordUsage, getAgentTasksFiled, incrementAgentTasksFiled } from '../../../services/agentRun.service';
 import { isTerminal } from '../../../lib/runLifecycle';
 import type { RuntimeAdapter, RunContext } from '../runtimeAdapter';
-import { LoopController, type LoopBudget, type RunRecorder, type Grader, type ApprovalDecision, type LoopResume } from '../runtime/loop/loopController';
+import { LoopController, type LoopBudget, type RunRecorder, type Grader, type OutcomeGrade, type ApprovalDecision, type LoopResume } from '../runtime/loop/loopController';
 import { PauseController } from '../runtime/loop/pauseController';
 import { ClarificationController } from '../runtime/loop/clarificationController';
 import { Rendezvous } from '../runtime/loop/rendezvous';
@@ -459,12 +459,34 @@ function hasAcceptanceCriteria(raw: RunContext['task']['acceptanceCriteria']): b
 
 /**
  * A model-backed Outcomes grader: judge the agent's final result against the
- * task's acceptance criteria. Replies `PASS`/`FAIL` + reason; the loop revises on
- * FAIL. A grader error degrades to "pass" so a flaky judge never blocks a run.
+ * task's acceptance criteria. Replies `PASS`/`FAIL` + reason; the loop revises
+ * on FAIL.
+ *
+ * Two rules govern what happens when the judge itself misbehaves, and they are
+ * the whole reason this isn't a plain try/catch:
+ *
+ *   1. **A failure to grade is never a pass.** It is reported `inconclusive`,
+ *      which lets the run finish (a flaky judge must not fail work that is
+ *      fine) but is recorded honestly in the trace and flagged in the summary
+ *      the reviewer reads. Writing "graded, passed" when nothing graded it is a
+ *      false entry in the audit record this platform exists to produce.
+ *   2. **A real negative verdict is never discarded.** If the judge already
+ *      said FAIL this run and then breaks, that FAIL stands — the evidence
+ *      doesn't evaporate because the next call 429'd. (Observed exactly this:
+ *      FAIL, FAIL, error → "passed by default", on a run that had produced
+ *      nothing at all.)
+ *
+ * An unparseable reply is treated as inconclusive rather than as FAIL: a judge
+ * that answered off-format has not found a fault, and reading it as one would
+ * spend the run's revision budget chasing a verdict nobody reached.
  */
-function modelGrader(model: ModelClient, ctx: RunContext): Grader {
+export function modelGrader(model: ModelClient, ctx: RunContext): Grader {
   const criteria = renderCriteria(ctx.task.acceptanceCriteria);
+  // Retained across calls within a run — see rule 2.
+  let lastRealVerdict: OutcomeGrade | null = null;
+
   return async (finalAnswer) => {
+    let text: string;
     try {
       const res = await model.complete({
         messages: [
@@ -472,11 +494,29 @@ function modelGrader(model: ModelClient, ctx: RunContext): Grader {
           { role: 'user', content: `Acceptance criteria:\n${criteria}\n\nAgent's final result:\n${finalAnswer}` },
         ],
       });
-      const text = res.content.trim();
-      return { passed: /^\s*pass\b/i.test(text), feedback: text || 'no grader feedback' };
-    } catch {
-      return { passed: true, feedback: 'grader unavailable — passed by default' };
+      text = res.content.trim();
+    } catch (err) {
+      if (lastRealVerdict && !lastRealVerdict.passed) return lastRealVerdict;
+      return {
+        passed: true,
+        inconclusive: true,
+        feedback: `grader unavailable (${err instanceof Error ? err.message : String(err)}) — result was NOT verified against the acceptance criteria`,
+      };
     }
+
+    const passed = /^\s*pass\b/i.test(text);
+    const failed = /^\s*fail\b/i.test(text);
+    if (!passed && !failed) {
+      if (lastRealVerdict && !lastRealVerdict.passed) return lastRealVerdict;
+      return {
+        passed: true,
+        inconclusive: true,
+        feedback: `grader gave no PASS/FAIL verdict — result was NOT verified${text ? `: ${text}` : ''}`,
+      };
+    }
+
+    lastRealVerdict = { passed, feedback: text };
+    return lastRealVerdict;
   };
 }
 

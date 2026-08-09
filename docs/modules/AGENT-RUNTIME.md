@@ -665,8 +665,23 @@ revision budget is spent. Code: `runtime/loop/loopController.ts` +
   `maxRevisions` default 2; the step ceiling still bounds the total.
 - **Native grader** — a model judge prompted to reply `PASS`/`FAIL` + reason
   against the rendered acceptance criteria; only enabled when the task *has*
-  criteria, and degrades to "pass" on a grader error so a flaky judge never
-  blocks a run. `capabilities().outcomes = true`.
+  criteria. `capabilities().outcomes = true`.
+- **When the judge itself misbehaves** (revised — see below) — the grade is
+  three-valued, not boolean: `PASS`, `FAIL`, or **inconclusive**. A grader that
+  errors or answers off-format is inconclusive: it does **not** block the run (a
+  flaky judge must not fail work that is fine), does **not** consume a revision
+  (there is no verdict to revise against), and is recorded as `not graded` in
+  the trace with a `NOT VERIFIED` note in the reviewer's summary. And a real
+  `FAIL` already returned in that run **survives** a later grader error rather
+  than being replaced by a default pass.
+
+> **Why this changed.** The grader used to `return { passed: true }` on any
+> error. A live run graded `FAIL`, `FAIL`, then hit a rate limit and recorded
+> *"grader unavailable — passed by default"* — reaching `AWAITING_REVIEW` as a
+> pass having produced nothing. Fail-open on *blocking* is right; fail-open on
+> *the record* is not. A platform that sells an auditable account of what an
+> agent did cannot write "graded, passed" when nothing graded it. Verified by
+> `backend/scripts/grader-check.ts`, which replays that exact sequence.
 
 **Scope (MoSCoW):** Must ✅ (grader seam; grade→revise loop with a bounded
 budget; native model-grader gated on criteria; capability flag; tests) · Should

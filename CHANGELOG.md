@@ -1119,7 +1119,35 @@ approve → PR opened → Outcomes grader → step-ceiling handoff, with
 `git log` reporting `Lumey Agent <agent@lumey.local>` on a host whose git
 identity is a human's.
 
+## Outcomes grading: fail-open on blocking, never on the record
+
+The grader returned `{ passed: true }` on any error. A live run graded `FAIL`,
+`FAIL`, then hit a rate limit and recorded *"grader unavailable — passed by
+default"* — reaching `AWAITING_REVIEW` as a pass, on a run that had produced
+nothing at all. Two distinct things had been conflated: not letting a flaky
+judge **block** a run (right), and letting it **assert** something that never
+happened (wrong). This platform's product is an auditable account of what an
+agent did; "graded, passed" when nothing graded it is a false entry in it.
+
+`OutcomeGrade` is now three-valued — `PASS` / `FAIL` / **inconclusive**:
+
+- an inconclusive grade **does not block**: the run still finishes, exactly as
+  before, so a broken judge never costs good work;
+- it **does not consume a revision** — there is no verdict to revise against,
+  and re-asking a judge that just failed only burns turns the run needs;
+- it is recorded as `not graded` in the trace (not `pass`) and annotated
+  `NOT VERIFIED — review against the acceptance criteria yourself` in the
+  summary the reviewer reads;
+- a real `FAIL` already returned in that run **survives** a later grader error
+  instead of being overwritten by a default pass;
+- an off-format reply is inconclusive rather than a silent `FAIL`, so a judge
+  that answered badly can't spend the revision budget on a fault nobody found.
+
+`backend/scripts/grader-check.ts` replays the exact live sequence
+(FAIL → FAIL → rate limit) and asserts both rules hold. Six unit tests cover the
+loop's handling and the grader's own behaviour.
+
 ## Health (current)
 
-1658 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
+1664 backend + 164 frontend + 39 SDK tests green · typecheck clean (backend + frontend +
 sdk) · zero dead exports · green at every commit.
