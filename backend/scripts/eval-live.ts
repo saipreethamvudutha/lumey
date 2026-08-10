@@ -113,8 +113,23 @@ function didRun(r: { inputTokens: number; outputTokens: number }): boolean {
   return r.inputTokens > 0 || r.outputTokens > 0;
 }
 
-/** Endpoint problems, not agent problems. */
-const INFRA_ERROR = /rate limit|429|quota|unauthor|forbidden|api key|timeout|ECONN|ENOTFOUND|socket hang up|503|502/i;
+/**
+ * Endpoint problems, not agent problems.
+ *
+ * Includes provider-side REJECTION of a request (`400 tool_use_failed`, tool
+ * schema validation, unparseable generation). That looks like an agent failure
+ * and is not one for a specific reason: this runtime is designed so a bad tool
+ * call becomes *data* and the loop continues — `eval-runtime.ts` pins exactly
+ * that ("unknown tool call becomes data, not a crash"). A provider that refuses
+ * the whole request instead denies the runtime the recovery it was built to
+ * perform, and the run dies at turn one having produced no workspace to check.
+ *
+ * Measured on Groq: identical model behaviour yields "recover and continue" on
+ * a permissive endpoint and "run dies immediately" here. Scoring the second as
+ * agent quality would make the baseline a measurement of provider strictness.
+ */
+const INFRA_ERROR =
+  /rate limit|429|quota|unauthor|forbidden|api key|timeout|ECONN|ENOTFOUND|socket hang up|503|502|tool_use_failed|tool call validation|did not match schema|Parsing failed|rejected request \(400\)/i;
 
 /**
  * Was this case's result decided by the agent, or by the endpoint?
@@ -451,7 +466,22 @@ async function main() {
   }
 
   const only = process.env.LUMEY_EVAL_ONLY?.split(',').map((s) => s.trim()).filter(Boolean);
-  const cases = only?.length ? LIVE_CASES.filter((c) => only.includes(c.id)) : LIVE_CASES;
+  let cases = only?.length ? LIVE_CASES.filter((c) => only.includes(c.id)) : LIVE_CASES;
+
+  // Resume: run only what has no sample yet at its current definition. The
+  // constraint here is tokens per minute, so re-running cases that are already
+  // covered spends the exact budget the uncovered ones need.
+  if (process.env.LUMEY_EVAL_RESUME) {
+    const have = store.summarise(await store.load(), LIVE_CASES, models[0]);
+    const missing = new Set(have.filter((r) => r.samples === 0).map((r) => r.caseId));
+    cases = cases.filter((c) => missing.has(c.id));
+    if (!cases.length) {
+      console.log('All cases already have a sample at their current definition.');
+      await writeBaselineFromStore();
+      return;
+    }
+    console.log(`resuming ${cases.length} uncovered case(s): ${cases.map((c) => c.id).join(', ')}\n`);
+  }
 
   console.log(`Lumey live eval — ${cases.length} case(s) × ${models.length} model(s)`);
   console.log(`judge: ${judgeModel ?? '(none)'}\n`);
@@ -494,6 +524,7 @@ async function main() {
             checksTotal: r.objective.length,
             judge: r.judge,
             failureMode: r.failureMode,
+            note: r.finalNote || undefined,
             turns: r.turns,
             inputTokens: r.inputTokens,
             outputTokens: r.outputTokens,

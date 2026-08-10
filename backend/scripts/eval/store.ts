@@ -48,6 +48,8 @@ export interface ResultRecord {
   readonly checksTotal: number;
   readonly judge: string;
   readonly failureMode: string;
+  /** Why the run ended — without it a stored sample cannot be re-diagnosed later. */
+  readonly note?: string;
   readonly turns: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
