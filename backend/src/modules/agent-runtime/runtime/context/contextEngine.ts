@@ -16,6 +16,12 @@
  *
  * Wire-safety: compaction never leaves an orphan `tool` message (one whose
  * `assistant` tool-call got summarized away) at the head of the kept window.
+ * Under extreme budget pressure the kept window may therefore shrink to
+ * nothing, leaving the summary alone — that is deliberate. A prompt the
+ * provider rejects carries less than one carrying only the summary, so
+ * wire-validity outranks the "keep at least one message" floor.
+ * Proven by `contextEngine.property.test.ts`, which is what found the case
+ * where it did not hold.
  */
 import type { ChatMessage } from '../model/types';
 import { estimateMessagesTokens } from './tokens';
@@ -97,7 +103,14 @@ export class ContextEngine {
     // or 400s.
     while (recent.length > 1 && this.estimate([...head, summaryMsg, ...recent]) > this.maxTokens) {
       recent = recent.slice(1);
-      while (recent.length > 1 && recent[0].role === 'tool') recent = recent.slice(1); // no orphaned tool result at the head
+      // Strip to EMPTY if need be, not to one. Guarding this at `> 1` stranded a
+      // lone `tool` message: the outer loop then exited on the same bound and
+      // shipped a tool result whose calling `assistant` turn had been
+      // summarized away. Providers reject that outright, so the "keep at least
+      // one message" floor cannot outrank wire-validity — a request that 400s
+      // carries less than one that carries only the summary. Found by
+      // contextEngine.property.test.ts, which shrank it to four messages.
+      while (recent.length > 0 && recent[0].role === 'tool') recent = recent.slice(1);
     }
     return [...head, summaryMsg, ...recent];
   }

@@ -106,6 +106,49 @@ decoration. Reintroduce the defect, watch the suite fail, restore, watch it
 pass — and record which tests fired in the commit message. See
 `git show` for the differential suite's commit for a worked example.
 
+### Layer 1c — Property tests (`*.property.test.ts`, `fast-check`)
+
+For claims that are **universal** — "no input ever…", "for any transcript…".
+An example-based test proves the cases you thought of; a property test attacks
+the ones you didn't, then shrinks any failure to a minimal reproducer.
+
+Reach for it when a doc comment contains *never*, *always*, or *any*. Those
+words are properties, and if they are true they are cheap to prove.
+
+```ts
+// worktreeSandbox.property.test.ts — pattern to copy
+it('never returns a path outside root, for any input', () => {
+  fc.assert(
+    fc.property(hostile, (input) => {
+      let out: string;
+      try { out = sandbox.resolve(input); } catch { return; }  // throwing is allowed
+      expect(isContained(out)).toBe(true);                     // returning outside is not
+    }),
+    { numRuns: 5000 },
+  );
+});
+```
+
+Three things that make the difference between a real property test and
+decoration:
+
+1. **State the permitted outcomes, not the expected value.** "Under root or it
+   throws — no third outcome" is testable against any input. "Returns `/x/y`
+   for `../y`" is just an example with extra ceremony.
+2. **Pin every counterexample as a deterministic test.** A property run is
+   stochastic; the case it found must not depend on a seed to stay fixed. See
+   the `regression — the stranded lone tool message` block.
+3. **Prove the generator reaches the interesting region.** This is the failure
+   mode unique to property tests, and this repo has already hit it: the budget
+   suite's model said "done" on turn one, so the ceiling never bound and five
+   properties passed while exercising nothing. Property tests fail loudly when
+   the code is wrong and *silently* when the generator is wrong — so assert the
+   region is reached (`the harness genuinely drives multi-turn runs`).
+
+Cost note: 5000 runs of pure path arithmetic is milliseconds; 60 runs of a full
+`LoopController` with a real sandbox is not. Scale `numRuns` to what each
+property actually exercises.
+
 ### Layer 2 — Integration tests (Phase 3, deferred)
 
 **Status: not yet implemented.** `supertest` is installed, but the Express app in `backend/src/index.ts` calls `bootstrap()` at module load time — connecting to Prisma, syncing permissions, and calling `app.listen()`. Importing it into a test would trigger all of that.

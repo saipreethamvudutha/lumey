@@ -190,6 +190,44 @@ Generate thousands of inputs against invariants we claim to hold.
 - **Budget accounting** — token totals are monotonic and never exceed the
   ceiling by more than one turn's worth.
 
+**✅ Built 2026-08-11** — `fast-check@4`, four suites, 34 properties.
+
+| Target | File | Properties |
+|---|---|---|
+| `checkCommand` / `leadingBinary` | `tools/guardrails.property.test.ts` | 12 |
+| `WorktreeSandbox.resolve` + `resolveReal` | `sandbox/worktreeSandbox.property.test.ts` | 8 |
+| `ContextEngine` | `context/contextEngine.property.test.ts` | 9 |
+| Budget accounting | `loop/loopBudget.property.test.ts` | 6 |
+
+**It found a real defect on the first run**, which is the entire argument for
+the technique. `ContextEngine`'s header promised compaction never leaves an
+orphan `tool` message; the shrink loop guarded its cleanup at `recent.length > 1`,
+so a window shrinking to exactly one `tool` message stranded it — the outer
+loop then exited on the same bound and shipped a tool result whose calling
+`assistant` turn had been summarized away. Providers reject that outright.
+
+fast-check shrank it to **four messages** at `maxTokens: 50, keepRecent: 2`.
+Eleven example-based tests had covered this file and none had found it, because
+it only appears when the budget binds hard enough to shrink the window to
+exactly one message *and* that message is a tool result.
+
+Fixed by letting the window shrink to empty: a prompt the provider rejects
+carries less than one carrying only the summary, so wire-validity outranks the
+"keep at least one message" floor. The header now documents that. The shrunk
+counterexample is pinned as a deterministic regression, and verified to fail
+against the old code.
+
+**A second, quieter find: the budget suite was vacuous.** Its scripted model
+returned a content-only reply, which is how an agent says "done" — so every run
+ended after one turn, the ceiling never bound, and five properties passed while
+exercising nothing. Caught by instrumenting the turn count rather than trusting
+the green. The model now always emits a tool call, and a
+`the harness genuinely drives multi-turn runs` test fails if that ever regresses.
+
+That is the general hazard with property tests: they fail loudly when the code
+is wrong, and silently when the *generator* is wrong. Assert that the
+interesting region is actually reached.
+
 ### 2.2 Differential testing across provider dialects
 
 Drive the same scripted conversation through **two wire shapes** — OpenAI-style
