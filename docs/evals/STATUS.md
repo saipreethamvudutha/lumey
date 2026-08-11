@@ -3,7 +3,7 @@
 **Read this first when picking the work up cold.** It records where we are, what
 is verified, what is still assumed, and the exact next action.
 
-Last updated: 2026-08-09 · `main`
+Last updated: 2026-08-10 · `main`
 
 ---
 
@@ -11,7 +11,7 @@ Last updated: 2026-08-09 · `main`
 
 | Phase | State | Evidence |
 |---|---|---|
-| **0 · Live-model eval** | 🟡 **built, samples accumulating** | 9 cases, judge wired, fixture + store self-checks green. Baseline assembles from `results.jsonl` once every case has a sample. |
+| **0 · Live-model eval** | 🟡 **7/9 covered** | 9 cases, judge wired, fixture + store self-checks green (re-verified 2026-08-10). Needs `paginate-offset` + `underspecified-export` on `openai/gpt-oss-120b`. |
 | 1 · Prompt caching | ⚪ not started | `cache_control` exists only in `planParser.ts`, absent from `httpModelClient.ts` |
 | 2 · Adversarial tests | ⚪ not started | 8 techniques scoped in the programme doc |
 | 3 · Silent-failure sweep | ⚪ not started | |
@@ -116,21 +116,75 @@ still moves the number forward.
 **Remaining to close Phase 0:** at least one sample per case at its current
 hash, on a model with enough headroom to get there.
 
+**Coverage as of 2026-08-10** — `openai/gpt-oss-120b` (Groq): **7/9**.
+Uncovered: `paginate-offset`, `underspecified-export`.
+
+The two are **not blocked by the same thing**, and the `not-run` label hides
+that. Reading the stored `note` field across all 43 samples:
+
+| case | 429 rate-limit | 400 malformed tool call | closes with more quota? |
+|---|---|---|---|
+| `underspecified-export` | 9 | 1 | **yes** |
+| `paginate-offset` | 3 | **8** | **no** |
+
+`paginate-offset` fails mostly because the model calls `read_file` with
+`line_start` / `line_end`, which are not in the tool's schema, and Groq rejects
+the whole request with `400 tool_use_failed`. That is a **schema mismatch, not
+bad luck** — a fresh key buys retries of the same rejection. Plausible reason it
+concentrates on this case: its seed is the longest in the suite, so the model
+reaches for a ranged read.
+
+Classifying provider rejections as `not-run` (`182c89c`) was right — they are
+infrastructure, not agent quality — but it has a consequence worth naming: a
+case that *always* trips the provider can never accumulate a sample, and the
+dashboard shows it as merely uncovered rather than as structurally stuck.
+
+**Options for `paginate-offset`, unresolved — pick deliberately:**
+
+| | approach | cost |
+|---|---|---|
+| A | Give `read_file` real `line_start`/`line_end` support | The model's request is reasonable; but it changes the runtime under test, so the 7 existing samples stop being strictly comparable |
+| B | Repair or reject the malformed call locally before it reaches the provider | Groq validates server-side, so the runtime never sees it — would need the call intercepted at emit time |
+| C | Run this one case on a permissive endpoint | Coverage is per-model; the sample would not join the Groq column |
+
+A is the honest fix and the only one that improves the product rather than the
+measurement. It should be its own change, with the baseline re-taken after.
+
+> ⚠️ **Coverage is per `(case, caseHash, model)`.** Changing the model under
+> test does not add to the 7 — it starts a new column at 0/9. Finish on
+> `openai/gpt-oss-120b` before considering any switch.
+
 ## Exact next action
 
-Needs a **Groq API key** (free, https://console.groq.com/keys) for
-`llama-3.3-70b-versatile` as the model under test — Gemini's preview-model
-free tier is the tightest limit we have hit.
+Two cases remain, and `.env` is currently pointed at **Gemini**, not Groq.
+Restore the Groq block (commented, `.env` lines 67–73) and put a Groq key in
+`LUMEY_FRONTIER_API_KEY` — the slot now holds a Google key, so the Groq one
+must be re-added (free, https://console.groq.com/keys):
+
+```
+LUMEY_FRONTIER_URL=https://api.groq.com/openai/v1
+LUMEY_FRONTIER_MODEL=openai/gpt-oss-120b
+```
+
+Use `openai/gpt-oss-120b`, **not** `llama-3.3-70b-versatile` — the latter emits
+malformed tool calls (args inside the tool *name*) that Groq rejects with
+`400 tool_use_failed`. It is retained in `.env` only as a known-bad reference.
 
 ```bash
 cd backend
 npx tsx scripts/eval/store-check.ts                          # free, invariants
 LUMEY_EVAL_VERIFY_FIXTURES=1 npx tsx scripts/eval-live.ts    # free, fixtures
-npm run eval:live                                            # accumulate samples
+LUMEY_EVAL_RESUME=1 npm run eval:live                        # only uncovered cases
 ```
 
-Re-run `eval:live` until every case has a sample; `BASELINE.md` writes itself
-when coverage is complete. Then commit it and move to Phase 1.
+`LUMEY_EVAL_RESUME=1` filters to cases with zero samples, so the run spends its
+whole budget on the two that need it instead of re-rolling the seven already
+covered.
+
+Expect this to reach **8/9, not 9/9**: quota closes `underspecified-export`,
+but `paginate-offset` is stuck behind the tool-schema mismatch above and will
+keep returning `400`. Decide A/B/C for it before treating Phase 0 as blocked on
+anything else. `BASELINE.md` writes itself only when coverage is complete.
 
 ---
 
@@ -138,7 +192,8 @@ when coverage is complete. Then commit it and move to Phase 1.
 
 | | |
 |---|---|
-| Model under test | `llama-3.3-70b-versatile` (Groq, free tier). Gemini config retained, commented, for Phase-2 differential tests |
+| Model under test | `openai/gpt-oss-120b` (Groq, free tier) — the model the 7 accumulated samples belong to. `llama-3.3-70b-versatile` is retained as a **known-bad** reference (malformed tool calls → `400 tool_use_failed`) |
+| ⚠️ `.env` right now | Points at **Gemini** (`gemini-3.1-flash-lite`), not Groq. Must be switched back before resuming, or coverage restarts at 0/9 |
 | Judge | `claude-sonnet-4-6` via `LUMEY_EVAL_JUDGE_URL` (independent provider) |
 | Sandbox | `LUMEY_SANDBOX_MODE=container`, image `lumey-sandbox:node20` |
 | Agent repo for real runs | `/Users/preetham/LUMEY/lumey-scratch-repo` (throwaway) |
