@@ -12,7 +12,7 @@ Last updated: 2026-08-10 · `main`
 | Phase | State | Evidence |
 |---|---|---|
 | **0 · Live-model eval** | 🟡 **7/9 covered** | 9 cases, judge wired, fixture + store self-checks green (re-verified 2026-08-10). Needs `paginate-offset` + `underspecified-export` on `openai/gpt-oss-120b`. |
-| 1 · Prompt caching | ⚪ not started | `cache_control` exists only in `planParser.ts`, absent from `httpModelClient.ts` |
+| 1 · Prompt caching | 🟡 **accounting built, caching not** | Cached tokens are parsed, priced, and persisted (2026-08-10). The caching itself is still absent from `httpModelClient.ts` — `cache_control` exists only in `planParser.ts` |
 | 2 · Adversarial tests | ⚪ not started | 8 techniques scoped in the programme doc |
 | 3 · Silent-failure sweep | ⚪ not started | |
 | 4 · Isolation in CI | ⚪ not started | scripts exist, run by hand |
@@ -252,7 +252,8 @@ transcript). It is judge-only; normal runs use the Gemini config.
 | Item | Why it matters |
 |---|---|
 | **Rotate the Anthropic key** | It is in a transcript |
-| Configure `LUMEY_MODEL_PRICING` | Otherwise cost-per-task — the Phase 1 metric — is unmeasurable |
+| Configure `LUMEY_MODEL_PRICING` | Otherwise cost-per-task — the Phase 1 metric — is unmeasurable. The table now takes an optional `cachedInputPer1k` per model; omit it and cached tokens bill at the full input rate, which can only overstate cost |
+| **Prisma schema drift** | `users.onboardingRequired` exists in the database with 9 non-null rows but is absent from `schema.prisma`. Any `prisma migrate dev` generates a migration that DROPS it. The Phase-1 migration was hand-written to avoid this |
 | N samples per case | One sample is noise; no trend is readable without this |
 | Expand to ~15 cases | Programme target; 9 today |
 | `docs/evals/BASELINE.md` is gitignored? | No — it is intended to be committed as the record |

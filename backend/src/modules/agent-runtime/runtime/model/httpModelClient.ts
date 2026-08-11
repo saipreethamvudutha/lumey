@@ -191,10 +191,16 @@ function abortRejection(signal: AbortSignal): Promise<never> {
 function parseUsage(raw: unknown): TokenUsage {
   const u = (raw ?? {}) as Record<string, unknown>;
   const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+  // Cache detail is optional on this wire format. Distinguish "not reported"
+  // from "reported zero": absent means we cannot say whether caching is
+  // working, and reporting it as 0 would be a claim we have not earned.
+  const details = u.prompt_tokens_details as Record<string, unknown> | undefined;
+  const cached = details && typeof details.cached_tokens === 'number' ? details.cached_tokens : undefined;
   return {
     promptTokens: num(u.prompt_tokens),
     completionTokens: num(u.completion_tokens),
     totalTokens: num(u.total_tokens),
+    ...(cached !== undefined ? { cachedInputTokens: cached } : {}),
   };
 }
 
@@ -242,7 +248,7 @@ export class HttpModelClient implements ModelClient {
           inputTokens: out.usage.promptTokens,
           outputTokens: out.usage.completionTokens,
         });
-        this.audit('ok', Date.now() - startedAt, out.usage.promptTokens, out.usage.completionTokens);
+        this.audit('ok', Date.now() - startedAt, out.usage.promptTokens, out.usage.completionTokens, out.usage.cachedInputTokens);
         return out;
       } catch (err) {
         recordModelRequest({ providerKind: kind, outcome: 'error', durationSeconds: (Date.now() - startedAt) / 1000 });
@@ -254,7 +260,13 @@ export class HttpModelClient implements ModelClient {
 
   /** Gateway flight recorder (PR6): fire-and-forget, only when a run context
    *  was attached — probes/embeddings/tests never touch the database. */
-  private audit(outcome: 'ok' | 'error', latencyMs: number, inputTokens?: number, outputTokens?: number): void {
+  private audit(
+    outcome: 'ok' | 'error',
+    latencyMs: number,
+    inputTokens?: number,
+    outputTokens?: number,
+    cachedInputTokens?: number,
+  ): void {
     const ctx = this.cfg.routeContext;
     if (!ctx) return;
     logModelRequest({
@@ -267,9 +279,10 @@ export class HttpModelClient implements ModelClient {
       latencyMs,
       inputTokens: inputTokens ?? null,
       outputTokens: outputTokens ?? null,
+      cachedInputTokens: cachedInputTokens ?? null,
       estimatedCostUsdMicros:
         inputTokens != null && outputTokens != null
-          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens)
+          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens, cachedInputTokens ?? 0)
           : null,
     });
   }

@@ -72,6 +72,34 @@ describe('HttpModelClient.complete', () => {
     });
   });
 
+  // Phase 1 accounting: without this the cost metric cannot see caching work.
+  it('reads cached prompt tokens from prompt_tokens_details', async () => {
+    const f = queueFetch([
+      fakeJson({
+        choices: [{ message: { content: 'hello' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 100, completion_tokens: 3, total_tokens: 103, prompt_tokens_details: { cached_tokens: 80 } },
+      }),
+    ]);
+    const res = await client(f).complete(REQ);
+    expect(res.usage.cachedInputTokens).toBe(80);
+    // A subset, not an addition — promptTokens still counts all 100.
+    expect(res.usage.promptTokens).toBe(100);
+  });
+
+  // "Not reported" and "reported zero" are different claims: the first says
+  // nothing about whether caching works, the second says it missed.
+  it('leaves cached tokens undefined when the provider omits the detail', async () => {
+    const f = queueFetch([
+      fakeJson({
+        choices: [{ message: { content: 'hello' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 100, completion_tokens: 3, total_tokens: 103 },
+      }),
+    ]);
+    const res = await client(f).complete(REQ);
+    expect(res.usage.cachedInputTokens).toBeUndefined();
+    expect('cachedInputTokens' in res.usage).toBe(false);
+  });
+
   it('parses tool calls and reports tool_calls finish reason', async () => {
     const f = queueFetch([
       fakeJson({

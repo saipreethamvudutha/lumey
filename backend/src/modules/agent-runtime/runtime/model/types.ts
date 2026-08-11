@@ -66,6 +66,16 @@ export interface TokenUsage {
   readonly promptTokens: number;
   readonly completionTokens: number;
   readonly totalTokens: number;
+  /**
+   * Prompt tokens served from the provider's cache — a **subset of**
+   * `promptTokens`, never additional to it (the OpenAI-compatible convention,
+   * `prompt_tokens_details.cached_tokens`).
+   *
+   * Absent means the provider reported no cache detail at all; `0` means it
+   * reported none cached. Both cost the same, but only the second is evidence
+   * that caching is wired and simply didn't hit.
+   */
+  readonly cachedInputTokens?: number;
 }
 
 export interface CompletionRequest {

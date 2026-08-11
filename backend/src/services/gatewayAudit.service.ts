@@ -40,6 +40,9 @@ export interface ModelRequestRecord {
   latencyMs?: number | null;
   inputTokens?: number | null;
   outputTokens?: number | null;
+  /** Subset of `inputTokens` served from the provider's cache. Null = the
+   *  provider reported no cache detail, which is not the same as zero. */
+  cachedInputTokens?: number | null;
   estimatedCostUsdMicros?: number | null;
 }
 
@@ -157,6 +160,7 @@ export function logModelRequest(record: ModelRequestRecord): void {
         latencyMs: record.latencyMs ?? null,
         inputTokens: record.inputTokens ?? null,
         outputTokens: record.outputTokens ?? null,
+        cachedInputTokens: record.cachedInputTokens ?? null,
         estimatedCostUsdMicros: record.estimatedCostUsdMicros ?? null,
       },
     })

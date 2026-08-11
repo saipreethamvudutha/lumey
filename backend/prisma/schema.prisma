@@ -2008,6 +2008,11 @@ model ModelRequestLog {
   latencyMs              Int?
   inputTokens            Int?
   outputTokens           Int?
+  // Subset of inputTokens served from the provider's cache. NULL means the
+  // provider reported no cache detail — distinct from 0, which means it
+  // reported a miss. Phase 1 (prompt caching) reads this to prove the
+  // cost-per-task movement it claims.
+  cachedInputTokens      Int?
   estimatedCostUsdMicros Int?
   createdAt              DateTime @default(now())
 
