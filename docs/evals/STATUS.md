@@ -253,7 +253,7 @@ transcript). It is judge-only; normal runs use the Gemini config.
 |---|---|
 | **Rotate the Anthropic key** | It is in a transcript |
 | Configure `LUMEY_MODEL_PRICING` | Otherwise cost-per-task — the Phase 1 metric — is unmeasurable. The table now takes an optional `cachedInputPer1k` per model; omit it and cached tokens bill at the full input rate, which can only overstate cost |
-| **Prisma schema drift** | `users.onboardingRequired` exists in the database with 9 non-null rows but is absent from `schema.prisma`. Any `prisma migrate dev` generates a migration that DROPS it. The Phase-1 migration was hand-written to avoid this |
+| ~~Prisma schema drift~~ | **Resolved 2026-08-10** by `20260811090000_complete_lean_down_drop_exargen_schema`. It was not one column: the database still carried the whole pre-lean-down Exargen schema (41 tables), because `82c9e21` removed the models from `schema.prisma` without writing the migration. `migrate diff` is now empty and adding a field generates one `ADD COLUMN` |
 | N samples per case | One sample is noise; no trend is readable without this |
 | Expand to ~15 cases | Programme target; 9 today |
 | `docs/evals/BASELINE.md` is gitignored? | No — it is intended to be committed as the record |
