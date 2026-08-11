@@ -187,6 +187,36 @@ And when a fix lands, **reintroduce the defect and watch the test fail.** Every
 fix in the hardening programme records which tests fired when it was reverted;
 a regression test that has never been red is an assumption, not evidence.
 
+### Layer 1e — Metamorphic tests (`metamorphic.test.ts`)
+
+For properties nobody writes an expected value for. Instead of "is this output
+correct?" — which needs a known-correct answer — apply a transformation that
+**should not matter** and check the outcome did not change:
+
+- reordering things that are independent
+- reformatting something whose format carries no meaning
+- registering the same components in a different order
+
+```ts
+const forward = await applyInOrder([a, b]);
+await reset();
+const backward = await applyInOrder([b, a]);
+expect(backward).toEqual(forward);
+```
+
+**Always pair a relation with a negative control.** A transformation that does
+not actually transform anything passes forever while testing nothing — and two
+empty sets compare equal, so a broken extractor looks like a proof. Each
+relation here has a partner asserting the difference IS detected: dependent
+calls that do not commute, changed staged content, a removed criterion, a
+removed tool.
+
+The highest-value shape is **cross-path**: two independent implementations of
+the same thing, fed the same input, asserted to agree. `renderAcceptanceCriteria`
+and `renderCriteria` render the criteria the agent is *told* and the criteria it
+is *graded on*. If those drift the run is judged unfairly and nothing fails
+loudly — which is precisely why it deserves a test rather than a reading.
+
 ### Layer 2 — Integration tests (Phase 3, deferred)
 
 **Status: not yet implemented.** `supertest` is installed, but the Express app in `backend/src/index.ts` calls `bootstrap()` at module load time — connecting to Prisma, syncing permissions, and calling `app.listen()`. Importing it into a test would trigger all of that.

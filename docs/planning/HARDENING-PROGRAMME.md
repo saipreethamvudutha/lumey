@@ -535,6 +535,37 @@ Transformations that *shouldn't* change the outcome: reordering independent tool
 results, reformatting a commit message, reordering acceptance criteria. A
 different result reveals hidden order-dependence.
 
+**✅ Built 2026-08-11** — `runtime/metamorphic.test.ts`, 17 tests. **No
+order-dependence found.**
+
+Metamorphic testing needs no oracle: rather than asking "is this output
+correct?", it applies a transformation that should not matter and checks the
+outcome did not change. That makes it the right tool for exactly the properties
+nobody writes an expected value for.
+
+| Relation | Result |
+|---|---|
+| Independent writes to different paths / directories commute | holds |
+| Read-only calls disturb neither each other nor the workspace | holds |
+| Commit-message whitespace, trailing newlines, and an added body leave the committed **tree hash** unchanged | holds |
+| Reordering acceptance criteria conveys the same set, none dropped or duplicated, with every other prompt section byte-identical | holds |
+| Tool registration order changes neither a tool's advertised schema nor dispatch | holds |
+
+**Every relation is paired with a negative control** — a transformation that
+SHOULD change the outcome (dependent calls that do not commute; changing the
+staged content; removing a criterion; removing a tool). This is not ceremony:
+the failure mode metamorphic tests are most prone to is a transformation that
+does not actually transform anything, which passes forever while testing
+nothing. Two empty sets are equal.
+
+**The relation worth keeping.** `renderAcceptanceCriteria` (system prompt) and
+`renderCriteria` (grader prompt) are two independent implementations of the same
+rendering. Same input, two code paths, so they can drift — and if they do, the
+agent is instructed on one set of criteria and judged against another, with
+nothing failing loudly. They agree today, including on `{text}` objects and
+blank entries, and a cross-path test now says so. Mutating one renderer to drop
+a criterion fails four tests, three of them the cross-path ones.
+
 ---
 
 ## Phase 3 — Silent-failure sweep
