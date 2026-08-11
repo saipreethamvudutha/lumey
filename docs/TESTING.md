@@ -217,6 +217,30 @@ and `renderCriteria` render the criteria the agent is *told* and the criteria it
 is *graded on*. If those drift the run is judged unfairly and nothing fails
 loudly — which is precisely why it deserves a test rather than a reading.
 
+### Running the real-DB suite safely
+
+The suite `TRUNCATE`s every table, so the harness refuses to touch a database it
+cannot positively identify. On first use against a fresh database it claims it
+with a marker table; thereafter it recognises it automatically.
+
+```bash
+docker compose -f docker-compose.test.yml up -d
+npm run test:real-db --workspace=backend
+```
+
+If you see **"carries no Lumey test marker"**, the harness has never claimed
+that database and it is not empty. Confirm it really is a throwaway, then adopt
+it once:
+
+```bash
+LUMEY_TEST_DB_ADOPT=1 npm run test:real-db --workspace=backend
+```
+
+Do not reach for that flag to make an error go away. The guard exists because
+`DATABASE_URL` pointing at **port 5433** used to be treated as proof of a test
+database, and a port proves nothing — on one machine 5433 served an unrelated
+project's Postgres.
+
 ### Layer 2 — Integration tests (Phase 3, deferred)
 
 **Status: not yet implemented.** `supertest` is installed, but the Express app in `backend/src/index.ts` calls `bootstrap()` at module load time — connecting to Prisma, syncing permissions, and calling `app.listen()`. Importing it into a test would trigger all of that.

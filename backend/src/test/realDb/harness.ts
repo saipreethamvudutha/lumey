@@ -58,9 +58,17 @@ let _schemaReady = false;
 /**
  * Resolve the test DB URL. Order:
  *   1. `DATABASE_URL_TEST` — explicit override (CI sets this).
- *   2. `DATABASE_URL` — fallback ONLY if it points at port 5433 (a guard
- *      against accidentally truncating the dev DB).
+ *   2. `DATABASE_URL` — fallback only if it points at port 5433.
  *   3. The hardcoded default.
+ *
+ * The port is a HINT, not a guarantee. It used to be described as "a guard
+ * against accidentally truncating the dev DB", and it is not one: a port says
+ * nothing about which server answers on it. On one developer machine 5433 was
+ * an unrelated project's Postgres, so the guard designed to protect the dev
+ * database was pointing at a different product's data entirely.
+ *
+ * {@link assertTestDatabase} is the actual guard. It runs before anything
+ * writes or truncates, and it proves identity rather than inferring it.
  */
 function resolveUrl(): string {
   const fromExplicit = process.env.DATABASE_URL_TEST;
@@ -70,6 +78,151 @@ function resolveUrl(): string {
   if (fromMain && /:5433\//.test(fromMain)) return fromMain;
 
   return DEFAULT_URL;
+}
+
+/**
+ * Marker table proving a database was claimed by this harness.
+ *
+ * It lives outside `schema.prisma` on purpose — it is harness state, not
+ * product schema, and it must survive `resetDb`'s TRUNCATE (hence
+ * {@link PROTECTED_TABLES}). `prisma migrate deploy` ignores it; only
+ * `migrate dev` diffs the whole schema and would report it as drift, and
+ * `migrate dev` is never pointed at the test database. If someone does, the
+ * only cost is re-adopting with `LUMEY_TEST_DB_ADOPT=1`.
+ */
+const MARKER_TABLE = '_lumey_test_marker';
+/** Never truncated: dropping these would cost a migrate deploy / the claim. */
+const PROTECTED_TABLES = ['_prisma_migrations', MARKER_TABLE];
+
+let _identityVerified = false;
+
+/**
+ * Prove this database is a throwaway test database before touching it.
+ *
+ * `prepareSchema()` applies migrations and `resetDb()` TRUNCATEs every user
+ * table. Both are unrecoverable against the wrong target, so neither may run on
+ * a database we have not positively identified.
+ *
+ * Three gates, cheapest first:
+ *
+ *   1. **The name must look like a test database.** A production or dev name
+ *      is refused outright, before a single query.
+ *   2. **Our marker claims it.** A database carrying the marker table was
+ *      claimed by this harness previously — proven ours, proceed.
+ *   3. **Otherwise it must be EMPTY.** A fresh database has no user tables and
+ *      is safe to claim. A populated one without our marker is somebody else's
+ *      data, and that is exactly the case that must fail.
+ *
+ * `LUMEY_TEST_DB_ADOPT=1` claims a populated database deliberately — the escape
+ * hatch for an existing test DB created before this guard. It is loud and
+ * opt-in on purpose: the failure mode being prevented is someone running the
+ * suite against real data by accident, and an accident does not set an
+ * environment variable.
+ */
+/** What the harness observed about the database it is connected to. */
+export interface DatabaseFacts {
+  /** Database name from the URL. */
+  readonly urlName: string;
+  /** What the server says it actually served (`current_database()`). */
+  readonly actualName: string;
+  readonly hasMarker: boolean;
+  readonly userTableCount: number;
+  readonly adoptRequested: boolean;
+}
+
+export type SafetyDecision =
+  | { readonly action: 'proceed' }
+  | { readonly action: 'claim' }
+  | { readonly action: 'refuse'; readonly reason: string };
+
+/**
+ * The rule, separated from the IO so it can be tested exhaustively without a
+ * database in six different states. Every branch below is a case where running
+ * the suite would TRUNCATE something.
+ */
+export function decideDatabaseSafety(f: DatabaseFacts): SafetyDecision {
+  if (!/test/i.test(f.urlName)) {
+    return {
+      action: 'refuse',
+      reason:
+        `refusing to run the real-DB suite against "${f.urlName || '(unparseable URL)'}": ` +
+        'the database name does not look like a test database. This suite TRUNCATES every table. ' +
+        'Point DATABASE_URL_TEST at a throwaway database whose name contains "test".',
+    };
+  }
+  // A URL can say anything; the CONNECTION is what gets truncated.
+  if (f.actualName !== f.urlName) {
+    return {
+      action: 'refuse',
+      reason: `connected to "${f.actualName}" but the URL names "${f.urlName}" — refusing to continue`,
+    };
+  }
+  if (f.hasMarker) return { action: 'proceed' };
+  if (f.userTableCount > 0 && !f.adoptRequested) {
+    return {
+      action: 'refuse',
+      reason:
+        `refusing to run the real-DB suite against "${f.actualName}": it holds ${f.userTableCount} table(s) ` +
+        'and carries no Lumey test marker, so this harness has never claimed it. ' +
+        'If it really is a throwaway, re-run with LUMEY_TEST_DB_ADOPT=1.',
+    };
+  }
+  return { action: 'claim' };
+}
+
+export async function assertTestDatabase(): Promise<void> {
+  if (_identityVerified) return;
+  const prisma = getTestPrisma();
+  const url = resolveUrl();
+
+  const urlName = (() => {
+    try {
+      return new URL(url).pathname.replace(/^\//, '');
+    } catch {
+      return '';
+    }
+  })();
+
+  // The name gate runs before any query: a refusal should not need a
+  // connection to a database we have already decided not to touch.
+  const preflight = decideDatabaseSafety({
+    urlName,
+    actualName: urlName,
+    hasMarker: false,
+    userTableCount: 0,
+    adoptRequested: false,
+  });
+  if (preflight.action === 'refuse' && !/connected to/.test(preflight.reason)) throw new Error(preflight.reason);
+
+  const [{ current_database: actualName }] = await prisma.$queryRawUnsafe<{ current_database: string }[]>(
+    'SELECT current_database()',
+  );
+  const marker = await prisma.$queryRawUnsafe<{ count: bigint }[]>(
+    `SELECT count(*)::bigint AS count FROM pg_tables WHERE schemaname = 'public' AND tablename = '${MARKER_TABLE}'`,
+  );
+  const userTables = await prisma.$queryRawUnsafe<{ tablename: string }[]>(
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN (${PROTECTED_TABLES.map((t) => `'${t}'`).join(', ')})`,
+  );
+
+  const decision = decideDatabaseSafety({
+    urlName,
+    actualName,
+    hasMarker: Number(marker[0]?.count ?? 0) > 0,
+    userTableCount: userTables.length,
+    adoptRequested: process.env.LUMEY_TEST_DB_ADOPT === '1',
+  });
+
+  if (decision.action === 'refuse') throw new Error(decision.reason);
+  if (decision.action === 'claim') {
+    await prisma.$executeRawUnsafe(
+      `CREATE TABLE IF NOT EXISTS "${MARKER_TABLE}" (claimed_at timestamptz NOT NULL DEFAULT now(), note text)`,
+    );
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "${MARKER_TABLE}" (note) SELECT 'claimed by the Lumey real-DB harness' ` +
+        `WHERE NOT EXISTS (SELECT 1 FROM "${MARKER_TABLE}")`,
+    );
+  }
+  _identityVerified = true;
 }
 
 export function getTestPrisma(): PrismaClient {
@@ -86,6 +239,10 @@ export function getTestPrisma(): PrismaClient {
  */
 export async function prepareSchema(): Promise<void> {
   if (_schemaReady) return;
+  // Identity BEFORE migration: applying migrations is itself a write, and a
+  // stray `_prisma_migrations` table in someone else's database is a mess even
+  // when nothing is truncated afterwards.
+  await assertTestDatabase();
   const url = resolveUrl();
   const backendDir = path.resolve(__dirname, '../../..');
   // Inherit stdout so a migration failure shows up in the test log
@@ -109,11 +266,15 @@ export async function prepareSchema(): Promise<void> {
  * order.
  */
 export async function resetDb(): Promise<void> {
+  // Not optional, and not cached away: a test file that calls resetDb without
+  // prepareSchema must still be stopped. The verification itself is memoised,
+  // so the cost after the first call is a boolean check.
+  await assertTestDatabase();
   const prisma = getTestPrisma();
   const rows: { tablename: string }[] = await prisma.$queryRawUnsafe(`
     SELECT tablename FROM pg_tables
     WHERE schemaname = 'public'
-      AND tablename NOT IN ('_prisma_migrations')
+      AND tablename NOT IN (${PROTECTED_TABLES.map((t) => `'${t}'`).join(', ')})
   `);
   if (rows.length === 0) return;
   const list = rows.map((r) => `"${r.tablename}"`).join(', ');
@@ -149,4 +310,7 @@ export async function disconnectTestPrisma(): Promise<void> {
     await _client.$disconnect();
     _client = null;
   }
+  // Drop the memo with the connection: a new client may resolve a different
+  // URL, and a verification that outlived its connection proves nothing.
+  _identityVerified = false;
 }

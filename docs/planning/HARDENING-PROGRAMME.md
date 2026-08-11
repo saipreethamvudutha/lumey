@@ -430,8 +430,32 @@ which is no longer sufficient to identify the database.
 `prisma migrate deploy` would fail rather than destroy anything (the
 `exargen_cc_test` database does not exist there), but the suite `TRUNCATE`s
 every user table, so the guard should assert the *identity* of the database it
-is about to reset, not its port. Recorded rather than fixed — it is a harness
-concern, not a runtime one.
+is about to reset, not its port.
+
+**✅ Fixed 2026-08-11.** `assertTestDatabase()` now runs before anything writes
+or truncates — before `migrate deploy` too, since applying migrations to
+someone else's database is its own mess even when nothing is truncated
+afterwards. Three gates, cheapest first:
+
+1. **The name must look like a test database.** A production or dev name is
+   refused before a single query is issued.
+2. **A marker table claims it.** A database this harness has claimed before is
+   proven ours; the marker is excluded from `resetDb`'s TRUNCATE so it survives.
+3. **Otherwise it must be empty.** A fresh database is safe to claim. A
+   *populated* database carrying no marker is somebody else's data — refused,
+   which is the case that matters.
+
+`LUMEY_TEST_DB_ADOPT=1` claims a populated database deliberately, for test
+databases predating the guard. Opt-in and loud on purpose: the failure being
+prevented is running the suite against real data by accident, and an accident
+does not set an environment variable. It cannot override the name check or a
+mismatched connection — otherwise the escape hatch becomes a way to truncate
+production.
+
+The rule is separated from the IO (`decideDatabaseSafety`) and unit-tested
+across all six states without putting a database into each. Verified end to
+end: the existing test database was **refused** until adopted once, then
+recognised without the flag, with the marker surviving truncation.
 
 ### 2.6 State-machine model checking
 
