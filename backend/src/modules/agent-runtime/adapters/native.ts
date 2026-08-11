@@ -480,18 +480,31 @@ function hasAcceptanceCriteria(raw: RunContext['task']['acceptanceCriteria']): b
  * that answered off-format has not found a fault, and reading it as one would
  * spend the run's revision budget chasing a verdict nobody reached.
  */
-export function modelGrader(model: ModelClient, ctx: RunContext): Grader {
+export function modelGrader(model: ModelClient, ctx: RunContext, sandbox?: Sandbox): Grader {
   const criteria = renderCriteria(ctx.task.acceptanceCriteria);
   // Retained across calls within a run — see rule 2.
   let lastRealVerdict: OutcomeGrade | null = null;
 
   return async (finalAnswer) => {
+    // Fetched per call, not per run: the agent revises between grades, and a
+    // stale diff would grade the previous attempt.
+    const evidence = sandbox ? await workEvidence(sandbox) : null;
+
     let text: string;
     try {
       const res = await model.complete({
         messages: [
-          { role: 'system', content: 'You are a strict reviewer. Decide whether the agent\'s result satisfies EVERY acceptance criterion. Reply with a single line starting with PASS or FAIL, then a brief reason.' },
-          { role: 'user', content: `Acceptance criteria:\n${criteria}\n\nAgent's final result:\n${finalAnswer}` },
+          { role: 'system', content: 'You are a strict reviewer. Decide whether the acceptance criteria are met by the CODE CHANGES shown. The changes are the evidence; the agent\'s written account is context only and proves nothing on its own — do not fail a correct change for being described tersely, and do not pass a confident description that the changes do not support. Reply with a single line starting with PASS or FAIL, then a brief reason.' },
+          {
+            role: 'user',
+            content: [
+              `Acceptance criteria:\n${criteria}`,
+              evidence
+                ? `Changes the agent made:\n${evidence}`
+                : 'Changes the agent made: none were produced (or could not be read). Judge whether the criteria required any — some tasks are satisfied by refusing or asking for clarification.',
+              `Agent's own account (context only):\n${finalAnswer}`,
+            ].join('\n\n'),
+          },
         ],
       });
       text = res.content.trim();
@@ -682,6 +695,106 @@ async function impactPreview(sandbox: Sandbox): Promise<string | null> {
   const committed = await run(['diff', '--stat', 'origin/HEAD...HEAD']);
   if (committed) sections.push(`Committed on this branch vs base:\n${clip(committed)}`);
   return sections.length ? `--- Impact preview ---\n${sections.join('\n\n')}` : null;
+}
+
+/** Token budget for the evidence attached to a grade. Diffs are unbounded; grades are not. */
+const MAX_GRADE_DIFF_CHARS = 12_000;
+
+/**
+ * The artifact the Outcomes grader judges: what the agent actually produced.
+ *
+ * Git first, when the workspace has it — a diff is the sharpest evidence,
+ * showing what changed rather than what merely exists. Three sources, because
+ * any one alone lies:
+ *   - `diff HEAD` — staged and unstaged edits to tracked files.
+ *   - untracked files — a NEW file is invisible to `git diff`, and "create a
+ *     function" is exactly the shape that produces one. Grading without this
+ *     reproduces the bug this function exists to fix.
+ *   - `diff origin/HEAD...HEAD` — work already committed, which plain
+ *     `git diff` reports as nothing at all.
+ *
+ * Filesystem second, and this fallback is load-bearing rather than defensive:
+ * the eval harness seeds a bare `mkdtemp` directory with no git at all
+ * (`scripts/eval-live.ts`), so a git-only implementation would report "no
+ * changes" for every case in the suite that exposed this defect — trading a
+ * false FAIL for a systematic one.
+ *
+ * Read-only by construction: no `add`, no `-N`, nothing that alters what a
+ * later `git_commit` would commit.
+ */
+async function workEvidence(sandbox: Sandbox): Promise<string | null> {
+  return (await gitEvidence(sandbox)) ?? (await filesEvidence(sandbox));
+}
+
+async function gitEvidence(sandbox: Sandbox): Promise<string | null> {
+  const run = async (args: string[]): Promise<string | null> => {
+    try {
+      const r = await sandbox.exec('git', args, { timeoutMs: 10_000, maxOutputBytes: 200_000 });
+      return r.exitCode === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const sections: string[] = [];
+  const tracked = await run(['diff', 'HEAD']);
+  if (tracked) sections.push(`Changes to tracked files:\n${tracked}`);
+
+  const untracked = await run(['ls-files', '--others', '--exclude-standard']);
+  if (untracked) {
+    const bodies: string[] = [];
+    for (const f of untracked.split('\n').filter(Boolean).slice(0, 20)) {
+      try {
+        bodies.push(`--- new file: ${f} ---\n${await sandbox.readFile(f)}`);
+      } catch {
+        bodies.push(`--- new file: ${f} (unreadable) ---`);
+      }
+    }
+    if (bodies.length) sections.push(`New files:\n${bodies.join('\n\n')}`);
+  }
+
+  const committed = await run(['diff', 'origin/HEAD...HEAD']);
+  if (committed) sections.push(`Committed on this branch vs base:\n${committed}`);
+
+  return sections.length ? clipEvidence(sections.join('\n\n')) : null;
+}
+
+async function filesEvidence(sandbox: Sandbox): Promise<string | null> {
+  let files: string[] = [];
+  try {
+    const r = await sandbox.exec('find', ['.', '-type', 'f', '-not', '-path', './node_modules/*', '-not', '-path', './.git/*'], {
+      timeoutMs: 10_000,
+      maxOutputBytes: 200_000,
+    });
+    if (r.exitCode === 0) files = r.stdout.split('\n').map((s) => s.trim().replace(/^\.\//, '')).filter(Boolean);
+  } catch {
+    // fall through to the non-recursive listing
+  }
+  if (!files.length) {
+    try {
+      files = (await sandbox.list('.')).filter(Boolean);
+    } catch {
+      return null;
+    }
+  }
+
+  const bodies: string[] = [];
+  let budget = MAX_GRADE_DIFF_CHARS;
+  for (const f of files.slice(0, 40)) {
+    if (budget <= 0) break;
+    try {
+      const chunk = `--- ${f} ---\n${await sandbox.readFile(f)}`;
+      bodies.push(chunk.length > budget ? `${chunk.slice(0, budget)}\n… (truncated)` : chunk);
+      budget -= chunk.length;
+    } catch {
+      // a directory, or not UTF-8 — nothing to show the judge
+    }
+  }
+  return bodies.length ? `Workspace contents (this workspace is not a git repo):\n\n${bodies.join('\n\n')}` : null;
+}
+
+function clipEvidence(s: string): string {
+  return s.length > MAX_GRADE_DIFF_CHARS ? `${s.slice(0, MAX_GRADE_DIFF_CHARS)}\n… (evidence truncated at ${MAX_GRADE_DIFF_CHARS} chars)` : s;
 }
 
 /**
@@ -876,7 +989,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           },
 
           // Outcomes: grade the result vs acceptance criteria and revise on fail.
-          grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx) : undefined,
+          grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined) : undefined,
           // Handoff packet: on reaching review, synthesise + persist the reviewer's
           // structured brief (what changed / unsure / needs / next action).
           handoff: async (finalAnswer, transcript) => {

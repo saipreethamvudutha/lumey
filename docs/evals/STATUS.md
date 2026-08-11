@@ -71,7 +71,7 @@ adversary. "Passes my checks" and "is correct" are different claims, and the
 gap between them is invisible until something argues the other side — which is
 exactly what the judge was for. The disagreement was the product working.
 
-### 🔴 Finding — the Outcomes grader judges the narrative, not the artifact
+### ✅ Resolved — the Outcomes grader judged the narrative, not the artifact
 
 Running the suite on Groq produced this, and it is a **production** finding, not
 a harness one:
@@ -90,9 +90,25 @@ This is the same defect as approving a PR from its body instead of its diff —
 already flagged as theme E in [PRODUCT-NEXT.md](../planning/PRODUCT-NEXT.md).
 The eval just produced hard evidence for it.
 
-**Not fixed here** — changing what the production grader sees is a design change
-that deserves its own work, not a side effect of eval tuning. Logged as the top
-candidate for Phase 2/3.
+**Fixed 2026-08-10.** `modelGrader` now assembles the evidence itself and grades
+that; the final answer is passed as labelled context, and the prompt says in
+terms that terseness is not failure and confidence is not proof.
+
+Evidence is git-first — `diff HEAD`, untracked file bodies, and
+`diff origin/HEAD...HEAD` — because any one of the three alone lies. Untracked
+files matter most: `slugify`'s entire implementation was a **new file**, which
+`git diff` does not show, so a naive diff-grader would have reproduced the same
+false FAIL.
+
+There is a filesystem fallback, and it is load-bearing rather than defensive:
+`eval-live.ts` seeds a bare `mkdtemp` with **no git at all**. A git-only grader
+would have reported "no changes produced" for all 9 cases — turning one false
+FAIL into a systematic one. This is the second time in this programme that the
+eval's own environment differed from the environment being reasoned about.
+
+Cost: up to 12k chars of evidence per grade (`MAX_GRADE_DIFF_CHARS`), roughly
+3k tokens. That lands on the Phase 1 cost-per-task metric and is the reason to
+configure `LUMEY_MODEL_PRICING` before taking the baseline, not after.
 
 It also settles a design question in the harness's favour: objective checks
 *must* stay primary. Had we weighted the judge, this run would have recorded a

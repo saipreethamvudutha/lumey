@@ -101,6 +101,92 @@ describe('nativeAdapter.cancel', () => {
   });
 });
 
+// Grade the artifact, not the account of it. The defect these cover, observed
+// live: slugify passed 3/3 executed checks and the judge said FAIL — "provided
+// no actual code" — because the grader was handed only the agent's prose.
+describe('modelGrader grades the work, not the write-up', () => {
+  const AC: RunContext = { ...CTX, task: { ...CTX.task, acceptanceCriteria: ['does the thing'] } };
+
+  function capturing() {
+    const prompts: string[] = [];
+    const model: ModelClient = {
+      model: 'mock',
+      async complete(req): Promise<ModelResponse> {
+        prompts.push(req.messages.map((m) => m.content).join('\n---\n'));
+        return { content: 'PASS looks right', toolCalls: [], finishReason: 'stop', usage: { promptTokens: 0, completionTokens: 0, totalTokens: 1 }, model: 'mock' };
+      },
+      // eslint-disable-next-line require-yield
+      async *stream() { throw new Error('unused'); },
+    };
+    return { model, prompts };
+  }
+
+  async function tempSandbox() {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-grade-'));
+    return { dir, sandbox: WorktreeSandbox.forDir(dir, { owned: true }) };
+  }
+
+  it('shows the judge a modified tracked file, as a diff', async () => {
+    const { sandbox } = await tempSandbox();
+    await sandbox.exec('git', ['init', '-q']);
+    await sandbox.exec('git', ['config', 'user.email', 't@example.com']);
+    await sandbox.exec('git', ['config', 'user.name', 'T']);
+    await sandbox.writeFile('seed.ts', 'export const answer = 1;\n');
+    await sandbox.exec('git', ['add', '-A']);
+    await sandbox.exec('git', ['commit', '-q', '-m', 'seed']);
+    await sandbox.writeFile('seed.ts', 'export const answer = 42;\n');
+
+    const { model, prompts } = capturing();
+    await modelGrader(model, AC, sandbox)('I changed it.', []);
+    expect(prompts[0]).toContain('Changes to tracked files');
+    expect(prompts[0]).toContain('answer = 42');
+    await sandbox.dispose();
+  });
+
+  // The exact shape that produced the original false FAIL: the whole
+  // implementation is a NEW file, which `git diff` alone does not show.
+  it('shows a newly created file, which a plain diff would miss', async () => {
+    const { sandbox } = await tempSandbox();
+    await sandbox.exec('git', ['init', '-q']);
+    await sandbox.writeFile('slugify.ts', 'export const slugify = (s: string) => s.toLowerCase();\n');
+
+    const { model, prompts } = capturing();
+    await modelGrader(model, AC, sandbox)('Done.', []);
+    expect(prompts[0]).toContain('new file: slugify.ts');
+    expect(prompts[0]).toContain('toLowerCase');
+    await sandbox.dispose();
+  });
+
+  // eval-live.ts seeds a bare mkdtemp with no git. A git-only implementation
+  // would report "no changes" for every case in the suite.
+  it('falls back to workspace contents when the workspace is not a git repo', async () => {
+    const { sandbox } = await tempSandbox();
+    await sandbox.writeFile('slugify.ts', 'export const slugify = (s: string) => s.trim();\n');
+
+    const { model, prompts } = capturing();
+    await modelGrader(model, AC, sandbox)('Done.', []);
+    expect(prompts[0]).toContain('not a git repo');
+    expect(prompts[0]).toContain('s.trim()');
+    await sandbox.dispose();
+  });
+
+  it('states the absence of changes without turning it into a verdict', async () => {
+    const { model, prompts } = capturing();
+    await modelGrader(model, AC)('I asked for clarification instead.', []);
+    expect(prompts[0]).toMatch(/none were produced/);
+    // A refusal case is satisfied by producing nothing, so the prompt must not
+    // pre-judge it.
+    expect(prompts[0]).toMatch(/refusing or asking for clarification/);
+  });
+
+  it('labels the narrative as context, so terseness is not failure', async () => {
+    const { model, prompts } = capturing();
+    await modelGrader(model, AC)('Done.', []);
+    expect(prompts[0]).toContain('context only');
+    expect(prompts[0]).toMatch(/do not fail a correct change for being described tersely/);
+  });
+});
+
 // The Outcomes grader is the run's own claim that the work meets the criteria.
 // A judge that cannot answer must not be able to manufacture that claim, and a
 // real FAIL must not evaporate because the next call broke.
