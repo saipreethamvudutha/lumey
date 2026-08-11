@@ -67,6 +67,45 @@ it('renders fallback when permission is missing', () => {
 });
 ```
 
+### Layer 1b — Differential tests (`*.differential.test.ts`)
+
+For code that normalises **more than one external contract into one internal
+shape**. An ordinary unit test asks "does this input give the right output?"; a
+differential test asks "do two providers that claim the same format end up
+indistinguishable to everything above this layer?"
+
+Reach for this whenever a seam absorbs vendor differences. Today that is the
+model client; the same shape would fit a second git forge or a second object
+store.
+
+```ts
+// providerDialects.differential.test.ts — pattern to copy
+const DIALECTS = [OPENAI, GEMINI];               // one turn, two wire shapes
+
+describe.each(DIALECTS.map((d) => [d.name, d] as const))('dialect: %s', (_n, d) => {
+  it('normalises to the canonical ModelResponse', async () => {
+    expect(normalise(await clientFor(fakeJson(d.nonStreaming)).client.complete(REQ)))
+      .toEqual(EXPECTED);
+  });
+});
+```
+
+Three rules that make it worth writing:
+
+1. **Differences live in fixtures, never in assertions.** If a test needs an
+   `if (provider === 'gemini')`, the abstraction leaked — that difference was
+   supposed to be the client's job to erase.
+2. **Adding a provider adds a data entry, not a test body.** `describe.each`
+   then runs every existing property against it for free.
+3. **Assert mode-invariance too.** Streaming and non-streaming must agree with
+   each other. A single-turn non-streaming `curl` once passed while the streamed
+   agent loop was completely broken — that gap is where the bug lived.
+
+**Prove the test can fail.** A regression test that never goes red is
+decoration. Reintroduce the defect, watch the suite fail, restore, watch it
+pass — and record which tests fired in the commit message. See
+`git show` for the differential suite's commit for a worked example.
+
 ### Layer 2 — Integration tests (Phase 3, deferred)
 
 **Status: not yet implemented.** `supertest` is installed, but the Express app in `backend/src/index.ts` calls `bootstrap()` at module load time — connecting to Prisma, syncing permissions, and calling `app.listen()`. Importing it into a test would trigger all of that.

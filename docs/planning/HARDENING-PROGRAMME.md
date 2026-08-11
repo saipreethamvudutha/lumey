@@ -200,6 +200,35 @@ Drive the same scripted conversation through **two wire shapes** — OpenAI-styl
 > This is the direct regression net for today's two provider bugs. It would have
 > caught both before a single token was spent.
 
+**✅ Built 2026-08-11** — `providerDialects.differential.test.ts`, 19 tests.
+
+One scripted turn expressed in two wire shapes, asserted to normalise to the
+same `ModelResponse`. Dialect differences live entirely in fixtures; a third
+provider is a data entry, and `describe.each` runs every existing property
+against it automatically.
+
+Properties held per dialect: non-streaming normalisation, streamed
+normalisation, **mode-invariance** (a dialect must agree with itself across
+streaming and non-streaming — the gap bug 1 hid in, since the single-turn curl
+passed while the streamed loop was broken), and opaque round-tripping of
+`providerExtra`.
+
+**The suite was verified by reintroducing both defects**, because a regression
+test that cannot go red is decoration:
+
+| Defect reintroduced | Result |
+|---|---|
+| `if (typeof c.index !== 'number') return null` | **6 tests fail**, incl. both named index regressions and cross-dialect equivalence |
+| drop the `extra_content` echo in `toWireMessages` | **1 test fails** — the round-trip |
+
+Source restored byte-identical to HEAD after each, confirmed by `git diff`.
+
+Note the asymmetry: bug 1 breaks six properties, bug 2 exactly one. That is
+honest rather than a gap — bug 2 is a single wire field on the *request* path,
+and only a full round trip can observe it. Parsing it correctly while failing
+to echo it still kills the next turn, which is why the round-trip assertion
+goes through a second request rather than inspecting the parsed response.
+
 ### 2.3 The adversarial ("malicious agent") suite
 
 A scripted model that actively misbehaves, asserting every gate holds:
