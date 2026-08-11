@@ -12,6 +12,7 @@ import {
   createBashTool,
   defaultTools,
 } from './builtins';
+import { toModelTool } from './schema';
 import { ToolRunner } from './toolRunner';
 import type { ToolContext } from './types';
 
@@ -32,6 +33,59 @@ describe('read_file / write_file', () => {
     await writeFileTool.handler({ path: 'a.ts', content: 'export const x = 1;' }, ctx);
     const out = await readFileTool.handler({ path: 'a.ts' }, ctx);
     expect(out.content).toBe('export const x = 1;');
+  });
+});
+
+describe('read_file line ranges', () => {
+  const FIVE = 'l1\nl2\nl3\nl4\nl5';
+  beforeEach(async () => {
+    await ctx.sandbox.writeFile('r.txt', FIVE);
+  });
+
+  // The guarantee that keeps samples taken before ranged reads comparable.
+  it('is byte-identical to an unranged read when neither bound is given', async () => {
+    const out = await readFileTool.handler({ path: 'r.txt' }, ctx);
+    expect(out.content).toBe(FIVE);
+    expect(out.data).toBeUndefined();
+  });
+
+  it('returns an inclusive, 1-indexed range', async () => {
+    const out = await readFileTool.handler({ path: 'r.txt', line_start: 2, line_end: 4 }, ctx);
+    expect(out.content).toBe('l2\nl3\nl4\n…[lines 2-4 of 5]');
+    expect(out.data).toMatchObject({ lineStart: 2, lineEnd: 4, totalLines: 5 });
+  });
+
+  it('defaults the open end of a half-open range', async () => {
+    expect((await readFileTool.handler({ path: 'r.txt', line_start: 4 }, ctx)).content).toBe('l4\nl5\n…[lines 4-5 of 5]');
+    expect((await readFileTool.handler({ path: 'r.txt', line_end: 2 }, ctx)).content).toBe('l1\nl2\n…[lines 1-2 of 5]');
+  });
+
+  it('clamps an end past EOF rather than failing the call', async () => {
+    const out = await readFileTool.handler({ path: 'r.txt', line_start: 4, line_end: 999 }, ctx);
+    expect(out.content).toBe('l4\nl5\n…[lines 4-5 of 5]');
+  });
+
+  it('reports the total when the whole range is past EOF', async () => {
+    const out = await readFileTool.handler({ path: 'r.txt', line_start: 99 }, ctx);
+    expect(out.content).toBe('…[no lines: r.txt has 5]');
+    expect(out.data).toMatchObject({ totalLines: 5 });
+  });
+
+  it('rejects incoherent bounds so the model can correct itself', async () => {
+    await expect(readFileTool.handler({ path: 'r.txt', line_start: 0 }, ctx)).rejects.toThrow(/1-indexed/);
+    await expect(readFileTool.handler({ path: 'r.txt', line_start: 4, line_end: 2 }, ctx)).rejects.toThrow(/before line_start/);
+  });
+
+  // The actual defect: Groq validates tool calls against the schema we send and
+  // rejects the whole request on an unknown property, so the runtime never gets
+  // to treat it as data. The parameters must reach the provider.
+  it('advertises both bounds in the JSON Schema sent to the provider', () => {
+    const params = toModelTool(readFileTool).parameters as {
+      properties: Record<string, unknown>;
+      additionalProperties: boolean;
+    };
+    expect(Object.keys(params.properties).sort()).toEqual(['line_end', 'line_start', 'path']);
+    expect(params.additionalProperties).toBe(false);
   });
 });
 

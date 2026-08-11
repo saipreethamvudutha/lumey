@@ -26,19 +26,62 @@ const GREP_MAX_FILE_BYTES = 1_000_000;
 const GREP_MAX_MS = 5_000;
 const GREP_MAX_LINE_CHARS = 10_000;
 
-export const readFileTool: ToolDefinition<{ path: string }> = {
+/**
+ * Ranged reads exist because models ask for them unprompted. Without the
+ * parameters in the schema, a provider that validates tool calls server-side
+ * (Groq) rejects the whole request with 400 `tool_use_failed` — which the
+ * runtime cannot turn into data, because it never sees the call. The agent
+ * loses the turn to a capability gap, not to a mistake.
+ *
+ * Absent both parameters the behaviour is byte-identical to before, so an
+ * unranged read stays comparable across this change.
+ */
+export const readFileTool: ToolDefinition<{ path: string; line_start?: number; line_end?: number }> = {
   name: 'read_file',
-  description: 'Read a UTF-8 text file from the workspace.',
+  description:
+    'Read a UTF-8 text file from the workspace. Pass line_start/line_end to read a 1-indexed, inclusive line range instead of the whole file.',
   mutates: false,
-  schema: z.object({ path: z.string().describe('Workspace-relative file path.') }),
-  async handler({ path: p }, { sandbox }: ToolContext): Promise<ToolOutput> {
+  schema: z.object({
+    path: z.string().describe('Workspace-relative file path.'),
+    line_start: z.number().int().describe('First line to return, 1-indexed and inclusive. Defaults to the first line.').optional(),
+    line_end: z.number().int().describe('Last line to return, 1-indexed and inclusive. Defaults to the last line.').optional(),
+  }),
+  async handler({ path: p, line_start, line_end }, { sandbox }: ToolContext): Promise<ToolOutput> {
     const text = await sandbox.readFile(p);
-    if (text.length > MAX_READ_CHARS) {
-      return { content: `${text.slice(0, MAX_READ_CHARS)}\n…[truncated at ${MAX_READ_CHARS} chars]`, data: { truncated: true } };
+    if (line_start === undefined && line_end === undefined) {
+      const whole = capped(text);
+      return whole.truncated ? { content: whole.content, data: { truncated: true } } : { content: whole.content };
     }
-    return { content: text };
+
+    // Reject what cannot be honoured; clamp what merely overshoots. A model
+    // paginating past the end has finished, not erred — telling it the total
+    // is more useful than refusing the call.
+    if (line_start !== undefined && line_start < 1) throw new Error(`line_start must be >= 1 (lines are 1-indexed), got ${line_start}`);
+    if (line_end !== undefined && line_end < 1) throw new Error(`line_end must be >= 1 (lines are 1-indexed), got ${line_end}`);
+    if (line_start !== undefined && line_end !== undefined && line_end < line_start) {
+      throw new Error(`line_end (${line_end}) is before line_start (${line_start})`);
+    }
+
+    const lines = text.split('\n');
+    const start = line_start ?? 1;
+    const end = Math.min(line_end ?? lines.length, lines.length);
+    if (start > lines.length) {
+      return { content: `…[no lines: ${p} has ${lines.length}]`, data: { lineStart: start, lineEnd: end, totalLines: lines.length } };
+    }
+    const out = capped(lines.slice(start - 1, end).join('\n'));
+    return {
+      content: `${out.content}\n…[lines ${start}-${end} of ${lines.length}]`,
+      data: { lineStart: start, lineEnd: end, totalLines: lines.length, truncated: out.truncated },
+    };
   },
 };
+
+function capped(text: string): { content: string; truncated: boolean } {
+  if (text.length > MAX_READ_CHARS) {
+    return { content: `${text.slice(0, MAX_READ_CHARS)}\n…[truncated at ${MAX_READ_CHARS} chars]`, truncated: true };
+  }
+  return { content: text, truncated: false };
+}
 
 export const writeFileTool: ToolDefinition<{ path: string; content: string }> = {
   name: 'write_file',

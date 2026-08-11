@@ -139,16 +139,21 @@ infrastructure, not agent quality — but it has a consequence worth naming: a
 case that *always* trips the provider can never accumulate a sample, and the
 dashboard shows it as merely uncovered rather than as structurally stuck.
 
-**Options for `paginate-offset`, unresolved — pick deliberately:**
+**Resolved 2026-08-10 — option A, ranged reads are now a real capability.**
 
-| | approach | cost |
+| | approach | outcome |
 |---|---|---|
-| A | Give `read_file` real `line_start`/`line_end` support | The model's request is reasonable; but it changes the runtime under test, so the 7 existing samples stop being strictly comparable |
-| B | Repair or reject the malformed call locally before it reaches the provider | Groq validates server-side, so the runtime never sees it — would need the call intercepted at emit time |
-| C | Run this one case on a permissive endpoint | Coverage is per-model; the sample would not join the Groq column |
+| **A** | Give `read_file` real `line_start`/`line_end` support | **Taken.** The model's request was reasonable and the tool simply lacked the capability |
+| B | Repair the malformed call locally before it reaches the provider | Rejected — Groq validates server-side, so the runtime never sees the call |
+| C | Run this one case on a permissive endpoint | Rejected — coverage is per-model; the sample would not join the Groq column |
 
-A is the honest fix and the only one that improves the product rather than the
-measurement. It should be its own change, with the baseline re-taken after.
+`additionalProperties: false` is deliberately retained, so a genuinely invented
+parameter is still caught. Only the gap was closed, not the guard.
+
+**Comparability is narrower than first feared.** With neither bound passed, the
+handler is byte-identical to before — asserted by a test, not assumed. So the 7
+existing samples remain comparable for every run that did not use a ranged
+read; only runs that actually exercise the new parameters differ.
 
 > ⚠️ **Coverage is per `(case, caseHash, model)`.** Changing the model under
 > test does not add to the 7 — it starts a new column at 0/9. Finish on
@@ -181,10 +186,14 @@ LUMEY_EVAL_RESUME=1 npm run eval:live                        # only uncovered ca
 whole budget on the two that need it instead of re-rolling the seven already
 covered.
 
-Expect this to reach **8/9, not 9/9**: quota closes `underspecified-export`,
-but `paginate-offset` is stuck behind the tool-schema mismatch above and will
-keep returning `400`. Decide A/B/C for it before treating Phase 0 as blocked on
-anything else. `BASELINE.md` writes itself only when coverage is complete.
+**9/9 is now plausible in one sitting.** The schema gap that cost
+`paginate-offset` 8 of its 11 attempts is closed, and `underspecified-export`
+only ever needed quota. Both remaining cases should land given headroom.
+
+That is a prediction, not a result — it has not been run against a live model.
+If `paginate-offset` still fails, read the stored `note` before assuming the
+fix missed: a `400` naming a *different* property is a new gap, a `429` is
+quota, and a completed-but-failing run is finally a real quality signal.
 
 ---
 
