@@ -194,6 +194,18 @@ const MAX_LENGTH_NUDGES = 2;
 /** Identical consecutive tool-call batches: warn after the 3rd, stop after the 5th. */
 const REPEAT_WARN_AT = 2;
 const REPEAT_STOP_AT = 4;
+/**
+ * Tool calls executed from a single turn. `maxSteps` bounds TURNS, so without
+ * this one turn is unbounded work: a model emitting 5,000 calls got 5,000 tool
+ * executions and 5,000 durable trace rows, whatever the step budget said.
+ *
+ * Generous against any legitimate batch — including a lead fanning out
+ * `delegate` calls — and far below a flood. Excess calls are REFUSED, not
+ * dropped: every call still receives a result, because a provider rejects an
+ * assistant `tool_call` with no matching `tool` message, and a silently
+ * discarded call would leave the agent believing work happened that never did.
+ */
+const MAX_TOOL_CALLS_PER_TURN = 32;
 /** Sentinel prefix on a policy-denied tool result, so the trace can label it clearly. */
 const POLICY_BLOCK_PREFIX = 'Blocked by agent policy:';
 
@@ -587,6 +599,19 @@ export class LoopController {
     const results: ToolResult[] = [];
     for (let i = 0; i < calls.length; i++) {
       const call = calls[i];
+      // Batch ceiling before anything else: past the cap nothing is executed,
+      // but a result is still produced so the wire stays valid and the agent is
+      // told plainly which of its calls did not run.
+      if (i >= MAX_TOOL_CALLS_PER_TURN) {
+        results.push({
+          callId: call.id,
+          name: call.name,
+          ok: false,
+          content: `${POLICY_BLOCK_PREFIX} this turn requested ${calls.length} tool calls; only the first ${MAX_TOOL_CALLS_PER_TURN} were run. Re-issue the remaining work in smaller batches.`,
+          durationMs: 0,
+        });
+        continue;
+      }
       // Policy gate first — a denied tool never runs and never needs approval.
       if (this.d.isToolAllowed && !this.d.isToolAllowed(call.name)) {
         results.push({
@@ -690,7 +715,18 @@ export class LoopController {
   }
 
   private async recordToolResults(calls: readonly ModelToolCall[], results: ToolResult[]): Promise<void> {
-    for (let i = 0; i < results.length; i++) {
+    // The audit log is bounded for the same reason the executions are: a flood
+    // of refusals is still a flood of writes, and 5,000 identical "blocked"
+    // rows bury the run's real history rather than documenting it.
+    const detailed = Math.min(results.length, MAX_TOOL_CALLS_PER_TURN);
+    if (results.length > detailed) {
+      await this.d.recorder.step({
+        type: RunStepType.TOOL_CALL,
+        title: `Refused ${results.length - detailed} excess tool call(s) in one turn`,
+        detail: `The model requested ${results.length} tool calls in a single turn; the first ${detailed} ran and the remainder were refused. One turn is not allowed to become unbounded work.`,
+      });
+    }
+    for (let i = 0; i < detailed; i++) {
       const call = calls[i];
       const r = results[i];
       // A policy-denied call gets an unmistakable trace label, not "x (failed)".

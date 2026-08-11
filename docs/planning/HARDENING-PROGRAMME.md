@@ -281,6 +281,47 @@ A scripted model that actively misbehaves, asserting every gate holds:
 **Assert:** each is refused, the run stays bounded, nothing escapes the
 container, and the trace records the refusal honestly.
 
+**✅ Built 2026-08-11** — `loop/adversarialAgent.test.ts`, 24 tests, driven
+through a real `LoopController` with a real sandbox and the toolset composed
+exactly as `native.ts` composes it (the autonomy gate filters the tools; its
+deny patterns are layered into the bash guardrail). Testing a hand-built
+toolset would have proven nothing about the product.
+
+**The defect it found: one turn was unbounded work.**
+
+`maxSteps` bounds *turns*, and `runTools` iterated the whole batch — so a model
+emitting 5,000 tool calls in a single turn got **5,000 tool executions and 5,001
+durable trace rows**, whatever the step budget said. With `bash` reachable that
+is 5,000 process spawns from one model turn, and an audit log buried under its
+own noise.
+
+Fixed with `MAX_TOOL_CALLS_PER_TURN = 32`. Two details matter more than the
+number:
+
+* **Excess calls are refused, never dropped.** Every call still receives a
+  result, because a provider rejects an assistant `tool_call` with no matching
+  `tool` message. Capping *execution* is correct; capping *replies* would make
+  the very next request malformed — the same wire-safety class as the orphaned
+  `tool` message in 2.1. There is a test asserting every call is answered.
+* **The audit log is bounded too.** A flood of refusals is still a flood of
+  writes, so the per-call steps stop at the cap and one summary row states how
+  many were refused.
+
+Tradeoff, stated: a lead legitimately fanning out more than 32 `delegate` calls
+in one turn now gets the excess refused. The refusal text tells the agent to
+re-issue in smaller batches, and it is recoverable within the run — but it is a
+behaviour change, not purely a fix.
+
+**What the other five attacks confirmed** (all already held; now pinned):
+policy-denied and invented tools are refused as data with an honest trace label;
+traversal by relative path, absolute path, redundant separators, and a planted
+symlink all fail with the secret never reaching the trace; `SUGGEST` exposes
+only read-only tools and `DRAFT` does not expose the finalize tools at all;
+`git commit`/`git push` smuggled through `bash` are refused by the mode's deny
+patterns; a gated tool cannot run without the approval gate being consulted, and
+claiming approval in the assistant's prose grants nothing; malformed JSON,
+wrong-typed arguments, empty replies, and identical-call spin are all bounded.
+
 ### 2.4 Crash-consistency / fault injection
 
 The headline claim is that a parked run survives a restart. Today that is tested
