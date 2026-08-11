@@ -44,6 +44,11 @@ const RequestLogRowSchema = z
     latencyMs: z.number().int().nullable(),
     inputTokens: z.number().int().nullable(),
     outputTokens: z.number().int().nullable(),
+    cachedInputTokens: z
+      .number()
+      .int()
+      .nullable()
+      .openapi({ description: 'Subset of inputTokens served from the provider cache. null = the provider reported no cache detail, which is not the same as 0 (a reported miss).' }),
     estimatedCostUsdMicros: z.number().int().nullable().openapi({ description: 'USD micros; null = pricing unknown (never guessed). Sovereign tiers are 0.' }),
     createdAt: z.string(),
   })
@@ -57,6 +62,15 @@ const BucketSchema = z.object({
   latencyP95Ms: z.number().nullable(),
   inputTokens: z.number().int(),
   outputTokens: z.number().int(),
+  cachedInputTokens: z.number().int().openapi({ description: 'Sum of input tokens served from cache, over requests where the provider reported cache detail.' }),
+  cacheEligibleInputTokens: z
+    .number()
+    .int()
+    .openapi({ description: 'Input tokens on those same requests — the correct denominator for a hit rate. Dividing by total inputTokens instead understates it whenever some providers report cache detail and others do not.' }),
+  cacheReportedRequests: z
+    .number()
+    .int()
+    .openapi({ description: 'Requests whose provider reported cache detail. Read the hit rate against THIS, not against requests — 0 cached over 0 reported means "not visible", not "not cached".' }),
   costUsdMicros: z.number().int(),
   unpricedRequests: z.number().int(),
 });

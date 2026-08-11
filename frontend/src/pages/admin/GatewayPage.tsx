@@ -140,7 +140,7 @@ function GatewayOps() {
         <div className="h-40 animate-pulse rounded-lg bg-surface-muted" />
       ) : (
         <>
-          <div className="mb-3 grid gap-2 sm:grid-cols-4">
+          <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <OpsStat label="Requests" value={s.total.requests.toLocaleString()} sub={`${s.total.errors} errors`} />
             <OpsStat
               label="Estimated spend"
@@ -148,6 +148,22 @@ function GatewayOps() {
               sub={s.total.unpricedRequests > 0 ? `${s.total.unpricedRequests} unpriced` : 'sovereign = $0'}
             />
             <OpsStat label="Latency p50 / p95" value={`${s.total.latencyP50Ms ?? '—'} / ${s.total.latencyP95Ms ?? '—'} ms`} sub={`${s.total.fallbacks} fallbacks`} />
+            {/* "Not reported" is shown as its own state, never as 0%: a provider
+                that sends no cache detail is invisible, not uncached, and a
+                confident 0% would send someone debugging a cache that is fine. */}
+            <OpsStat
+              label="Prompt cache"
+              value={
+                s.total.cacheReportedRequests === 0 || s.total.cacheEligibleInputTokens === 0
+                  ? '—'
+                  : `${Math.round((s.total.cachedInputTokens / s.total.cacheEligibleInputTokens) * 100)}% hit`
+              }
+              sub={
+                s.total.cacheReportedRequests === 0
+                  ? 'provider reports no cache detail'
+                  : `${s.total.cachedInputTokens.toLocaleString()} tok cached over ${s.total.cacheReportedRequests.toLocaleString()} req`
+              }
+            />
             <OpsStat
               label="Frontier budget"
               value={budget?.orgLimitUsdMicros != null ? `${budgetPct}% used` : 'No ceiling'}

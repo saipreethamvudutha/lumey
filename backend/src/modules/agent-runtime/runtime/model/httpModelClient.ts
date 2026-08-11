@@ -65,6 +65,22 @@ export interface HttpModelClientConfig {
    */
   providerKind?: string;
   /**
+   * Prompt-cache dialect (Phase 1). Default `'off'` — and "off" does NOT mean
+   * "uncached".
+   *
+   * Caching on this wire has two mechanisms, and only one needs a field:
+   *   - **Automatic** (OpenAI, Groq, Gemini implicit): the provider caches a
+   *     repeated prefix on its own. Nothing is sent; the win comes entirely
+   *     from `ContextEngine`'s byte-identical prefix. This is the default path
+   *     and it is already active.
+   *   - **Explicit** (`'anthropic'`): the provider caches only what a
+   *     `cache_control` block marks. Opt-in per deployment because it is a
+   *     dialect field on an OpenAI-shaped body — a provider that validates
+   *     unknown properties strictly rejects the whole request, turning a cost
+   *     optimisation into a total outage.
+   */
+  promptCache?: 'off' | 'anthropic';
+  /**
    * Gateway flight-recorder context (PR6). When present, every completion is
    * logged to ModelRequestLog with the route decision that built this client.
    * Absent for probes/embeddings/tests — those never touch the database.
@@ -118,8 +134,23 @@ function mapFinishReason(raw: unknown): FinishReason {
 }
 
 /** Our neutral messages → OpenAI-compatible wire messages. */
-function toWireMessages(messages: readonly ChatMessage[]): unknown[] {
-  return messages.map((m) => {
+function toWireMessages(messages: readonly ChatMessage[], cacheSystemPrefix = false): unknown[] {
+  return messages.map((m, i) => {
+    // One explicit cache breakpoint, on the system prompt — the only slice
+    // guaranteed byte-identical across every turn of a run (ContextEngine
+    // lever 1, proven by its prefix-stability test). Anthropic caches
+    // everything up to and including a marked block, so marking message[0]
+    // caches the persona, task, criteria, tool list, and operating rules.
+    //
+    // Only emitted when the deployment opts in, because this is a dialect
+    // field on an OpenAI-shaped wire: providers that validate strictly reject
+    // unknown properties outright (Groq already 400s on unknown *tool*
+    // parameters), and a directive that kills every request is worse than no
+    // caching. Providers with automatic prefix caching need no field at all —
+    // stable leading bytes are the whole mechanism there.
+    if (cacheSystemPrefix && i === 0 && m.role === 'system' && typeof m.content === 'string' && m.content.length > 0) {
+      return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };
+    }
     if (m.role === 'assistant' && m.toolCalls?.length) {
       return {
         role: 'assistant',
@@ -144,7 +175,7 @@ function toWireMessages(messages: readonly ChatMessage[]): unknown[] {
 function buildBody(cfg: HttpModelClientConfig, req: CompletionRequest, stream: boolean): string {
   const body: Record<string, unknown> = {
     model: cfg.model,
-    messages: toWireMessages(req.messages),
+    messages: toWireMessages(req.messages, cfg.promptCache === 'anthropic'),
     stream,
   };
   if (req.tools?.length) {

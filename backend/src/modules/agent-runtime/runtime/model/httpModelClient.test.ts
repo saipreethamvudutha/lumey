@@ -72,6 +72,39 @@ describe('HttpModelClient.complete', () => {
     });
   });
 
+  // Phase 1 caching. The default must stay byte-for-byte what it was: a
+  // dialect field broadcast to a strict provider is a 400 on every request,
+  // which is a worse outcome than never caching at all.
+  it('sends no cache field by default', async () => {
+    const f = queueFetch([fakeJson({ choices: [{ message: { content: 'x' }, finish_reason: 'stop' }], usage: {} })]);
+    await client(f).complete({ messages: [{ role: 'system', content: 'stable prefix' }, { role: 'user', content: 'hi' }] });
+    const body = JSON.parse(f.calls[0].init.body as string);
+    expect(JSON.stringify(body)).not.toContain('cache_control');
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'stable prefix' });
+  });
+
+  it('marks the system prefix when the anthropic dialect is opted into', async () => {
+    const f = queueFetch([fakeJson({ choices: [{ message: { content: 'x' }, finish_reason: 'stop' }], usage: {} })]);
+    await client(f, { promptCache: 'anthropic' }).complete({
+      messages: [{ role: 'system', content: 'stable prefix' }, { role: 'user', content: 'hi' }],
+    });
+    const body = JSON.parse(f.calls[0].init.body as string);
+    expect(body.messages[0]).toEqual({
+      role: 'system',
+      content: [{ type: 'text', text: 'stable prefix', cache_control: { type: 'ephemeral' } }],
+    });
+    // Exactly one breakpoint, and never on the volatile tail.
+    expect(JSON.stringify(body.messages.slice(1))).not.toContain('cache_control');
+  });
+
+  it('marks nothing when there is no system message to cache', async () => {
+    const f = queueFetch([fakeJson({ choices: [{ message: { content: 'x' }, finish_reason: 'stop' }], usage: {} })]);
+    await client(f, { promptCache: 'anthropic' }).complete({ messages: [{ role: 'user', content: 'hi' }] });
+    const body = JSON.parse(f.calls[0].init.body as string);
+    expect(JSON.stringify(body)).not.toContain('cache_control');
+    expect(body.messages[0]).toEqual({ role: 'user', content: 'hi' });
+  });
+
   // Phase 1 accounting: without this the cost metric cannot see caching work.
   it('reads cached prompt tokens from prompt_tokens_details', async () => {
     const f = queueFetch([

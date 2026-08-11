@@ -106,6 +106,59 @@ on `ModelRequestLog`, and surface it on the run + gateway views.
 **Exit:** measured cost-per-completed-task reduction against the Phase-0
 baseline. If it doesn't move the number, we say so and revert.
 
+### Built 2026-08-10 — ✅ all three, ⛔ exit criterion still open
+
+The framing above was half wrong, and finding out how is the useful part.
+
+**Caching was never one mechanism.** Providers split in two, and only one of
+them wants a field:
+
+| | mechanism | what the code must do |
+|---|---|---|
+| OpenAI, Groq, Gemini (implicit) | automatic prefix caching | **nothing on the wire** — keep the leading bytes identical |
+| Anthropic | explicit `cache_control` breakpoints | mark the stable slice |
+
+So for every provider Lumey actually talks to today, the lever is prefix
+stability, not a directive — and `ContextEngine` had already been built that
+way. Lever 1 of its header says the system prompt is "byte-identical every turn
+and always message[0]", and `contextEngine.test.ts` has proven it since before
+this phase started. **The caching path was already live and nobody had claimed
+it**, because nothing measured it.
+
+That reframes the whole phase: the deliverable was never "add caching", it was
+"make caching visible, and add the one dialect that needs asking".
+
+- **Breakpoints** — `LUMEY_PROMPT_CACHE=anthropic` marks the system prompt.
+  Opt-in, default off, fails closed on an unrecognised value. Not a default,
+  because `cache_control` on an OpenAI-shaped body is an unknown property, and
+  providers that validate strictly reject the whole request — the same failure
+  class that cost this programme 22 samples in Phase 0. A cost optimisation
+  that 400s every request is worse than no optimisation.
+- **Accounting** — `TokenUsage.cachedInputTokens` from
+  `prompt_tokens_details.cached_tokens`, priced via `ModelPrice.cachedInputPer1k`,
+  persisted to `model_request_logs.cachedInputTokens`.
+- **Surfaced** — a Prompt-cache tile on the Gateway page, plus per-tier and
+  per-model rollups.
+
+**The exit criterion is still not met, and cannot be yet.** It requires a
+Phase-0 baseline that does not exist (coverage 7/9) and real prices in
+`LUMEY_MODEL_PRICING`, which is unset. Measurement was deliberately built
+*before* the mechanism: without a cached-token term in the cost function, a
+perfect cache hit rate priced identically to none, and the phase could have
+been declared a success or a failure on a number incapable of moving either
+way.
+
+**Three honesty rules ended up encoded in types, not prose:**
+
+1. Absent ≠ zero. `cachedInputTokens` is optional at every layer: missing means
+   the provider reported nothing, `0` means it reported a miss. Only the second
+   is evidence about caching.
+2. An unconfigured discount bills at full rate — it can overstate cost, never
+   understate it.
+3. The hit rate divides by `cacheEligibleInputTokens`, not total input. Mixing
+   providers that report with providers that do not would otherwise understate
+   the rate and send someone debugging a cache that works.
+
 ---
 
 ## Phase 2 — The adversarial test programme

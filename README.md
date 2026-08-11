@@ -105,7 +105,8 @@ docs/       module guides (with screenshots), architecture, planning, learning
 Deep dives: [the in-house SDK + runtime decision record](docs/architecture/in-house-sdk-and-runtime.md)
 · [runtime guide](docs/architecture/lumey-runtime-sdk-guide.md) ·
 [SDK guide](docs/architecture/lumey-sdk-guide.md) ·
-[the colorful learning guide](docs/learning/THE-LUMEY-LEARNING-GUIDE.md).
+[the colorful learning guide](docs/learning/THE-LUMEY-LEARNING-GUIDE.md) ·
+[prompt caching](docs/learning/PROMPT-CACHING.md).
 
 ---
 

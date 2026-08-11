@@ -52,6 +52,9 @@ export interface GatewayRequestRow {
   latencyMs: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Subset of inputTokens served from cache. null = the provider reported no
+   *  cache detail, which is not the same as 0 (a reported miss). */
+  cachedInputTokens: number | null;
   /** USD micros; null = pricing unknown (never guessed). Sovereign tiers are 0. */
   estimatedCostUsdMicros: number | null;
   createdAt: string;
@@ -65,6 +68,14 @@ interface Bucket {
   latencyP95Ms: number | null;
   inputTokens: number;
   outputTokens: number;
+  cachedInputTokens: number;
+  /** Input tokens on the requests that reported cache detail — the correct
+   *  denominator for a hit rate. Dividing by total `inputTokens` understates it
+   *  whenever some providers report and others do not. */
+  cacheEligibleInputTokens: number;
+  /** Requests whose provider reported cache detail. 0 of 0 reported means
+   *  "not visible", not "not cached". */
+  cacheReportedRequests: number;
   costUsdMicros: number;
   unpricedRequests: number;
 }

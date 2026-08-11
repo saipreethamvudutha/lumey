@@ -81,7 +81,7 @@ export async function getGatewaySummary(organizationId: string, days = 30) {
     where: { organizationId, createdAt: { gte: since } },
     select: {
       providerKind: true, model: true, outcome: true, latencyMs: true,
-      inputTokens: true, outputTokens: true, estimatedCostUsdMicros: true,
+      inputTokens: true, outputTokens: true, cachedInputTokens: true, estimatedCostUsdMicros: true,
       routeDecision: true, createdAt: true,
     },
   });
@@ -89,10 +89,11 @@ export async function getGatewaySummary(organizationId: string, days = 30) {
   type Bucket = {
     requests: number; errors: number; latencies: number[];
     inputTokens: number; outputTokens: number;
+    cachedInputTokens: number; cacheEligibleInputTokens: number; cacheReportedRequests: number;
     costUsdMicros: number; unpricedRequests: number;
     fallbacks: number;
   };
-  const mkBucket = (): Bucket => ({ requests: 0, errors: 0, latencies: [], inputTokens: 0, outputTokens: 0, costUsdMicros: 0, unpricedRequests: 0, fallbacks: 0 });
+  const mkBucket = (): Bucket => ({ requests: 0, errors: 0, latencies: [], inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheEligibleInputTokens: 0, cacheReportedRequests: 0, costUsdMicros: 0, unpricedRequests: 0, fallbacks: 0 });
   const total = mkBucket();
   const byKind = new Map<string, Bucket>();
   const byModel = new Map<string, Bucket>();
@@ -111,6 +112,15 @@ export async function getGatewaySummary(organizationId: string, days = 30) {
       if (r.latencyMs != null) b.latencies.push(r.latencyMs);
       b.inputTokens += r.inputTokens ?? 0;
       b.outputTokens += r.outputTokens ?? 0;
+      // Counted separately from the sum: a 0% hit rate over rows where the
+      // provider never reported cache detail means "we cannot see", not "the
+      // cache is missing". Collapsing them would let a provider that reports
+      // nothing look identical to one that caches nothing.
+      if (r.cachedInputTokens != null) {
+        b.cachedInputTokens += r.cachedInputTokens;
+        b.cacheEligibleInputTokens += r.inputTokens ?? 0;
+        b.cacheReportedRequests += 1;
+      }
       if (r.estimatedCostUsdMicros != null) b.costUsdMicros += r.estimatedCostUsdMicros;
       else b.unpricedRequests += 1;
       if (decision?.fallback) b.fallbacks += 1;
@@ -127,6 +137,9 @@ export async function getGatewaySummary(organizationId: string, days = 30) {
     latencyP95Ms: percentile(b.latencies, 95),
     inputTokens: b.inputTokens,
     outputTokens: b.outputTokens,
+    cachedInputTokens: b.cachedInputTokens,
+    cacheEligibleInputTokens: b.cacheEligibleInputTokens,
+    cacheReportedRequests: b.cacheReportedRequests,
     costUsdMicros: b.costUsdMicros,
     unpricedRequests: b.unpricedRequests,
   });

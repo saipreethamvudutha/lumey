@@ -12,7 +12,7 @@ Last updated: 2026-08-10 · `main`
 | Phase | State | Evidence |
 |---|---|---|
 | **0 · Live-model eval** | 🟡 **7/9 covered** | 9 cases, judge wired, fixture + store self-checks green (re-verified 2026-08-10). Needs `paginate-offset` + `underspecified-export` on `openai/gpt-oss-120b`. |
-| 1 · Prompt caching | 🟡 **accounting built, caching not** | Cached tokens are parsed, priced, and persisted (2026-08-10). The caching itself is still absent from `httpModelClient.ts` — `cache_control` exists only in `planParser.ts` |
+| 1 · Prompt caching | 🟡 **built; exit criterion blocked** | Breakpoints, accounting, and the Gateway tile all landed 2026-08-10. Automatic prefix caching turned out to be already live via `ContextEngine` lever 1. Exit needs the Phase-0 baseline + real `LUMEY_MODEL_PRICING` |
 | 2 · Adversarial tests | ⚪ not started | 8 techniques scoped in the programme doc |
 | 3 · Silent-failure sweep | ⚪ not started | |
 | 4 · Isolation in CI | ⚪ not started | scripts exist, run by hand |

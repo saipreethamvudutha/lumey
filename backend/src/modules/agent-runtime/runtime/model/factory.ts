@@ -62,6 +62,20 @@ function timeoutFromEnv(env: NodeJS.ProcessEnv, fallbackMs: number): number {
 }
 
 /**
+ * `LUMEY_PROMPT_CACHE` = `anthropic` to emit an explicit `cache_control`
+ * breakpoint; anything else (including unset) leaves the body untouched.
+ *
+ * Fails closed on an unrecognised value rather than guessing a dialect: sending
+ * the wrong provider's cache field is how a cost optimisation becomes a 400 on
+ * every request. Unset is the correct default for providers that cache a
+ * repeated prefix automatically — there, caching is already working and needs
+ * no field.
+ */
+function promptCacheFromEnv(env: NodeJS.ProcessEnv): 'off' | 'anthropic' {
+  return env.LUMEY_PROMPT_CACHE?.trim().toLowerCase() === 'anthropic' ? 'anthropic' : 'off';
+}
+
+/**
  * Build the concrete client for a tier + model (reads the tier's secrets from
  * env). `routeContext`, when present, turns on the gateway flight recorder for
  * every completion the client makes (PR6).
@@ -83,7 +97,17 @@ export function buildClientForTarget(
       const apiKey = env.LUMEY_FRONTIER_API_KEY;
       if (!baseUrl || !apiKey) throw new Error('native runtime: frontier model not fully configured (LUMEY_FRONTIER_URL, LUMEY_FRONTIER_API_KEY)');
       // Frontier APIs are fast but a cold/long generation still warrants headroom.
-      return govern(new HttpModelClient({ providerKind: 'FRONTIER', baseUrl, model, apiKey, timeoutMs: timeoutFromEnv(env, 120_000), routeContext }));
+      return govern(
+        new HttpModelClient({
+          providerKind: 'FRONTIER',
+          baseUrl,
+          model,
+          apiKey,
+          timeoutMs: timeoutFromEnv(env, 120_000),
+          promptCache: promptCacheFromEnv(env),
+          routeContext,
+        }),
+      );
     }
     case 'SELF_HOSTED': {
       const baseUrl = env.LUMEY_SELFHOSTED_URL;
