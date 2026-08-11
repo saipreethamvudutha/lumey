@@ -438,6 +438,51 @@ concern, not a runtime one.
 Enumerate the `RunStatus` graph and search for any API call sequence that
 reaches an illegal transition — most importantly, resurrecting a terminal run.
 
+**✅ Built 2026-08-11** — 25 tests across two files. **No defect found**, and
+that is the result: the lifecycle is now proven exhaustively rather than
+believed from reading.
+
+| File | Scope |
+|---|---|
+| `lib/runLifecycle.model.test.ts` | 11 structural properties of the graph itself |
+| `test/realDb/runLifecycleModel.real.test.ts` | 14 enforcement tests — all 81 state pairs against real Postgres |
+
+**The model** (pure): terminal states are absorbing against every one of the
+nine states; no self-loops; every non-terminal can be cancelled and failed in
+one step; every state is reachable from QUEUED (no orphans); every non-terminal
+can still reach a terminal one (no dead end that would strand a run and hold a
+concurrency slot forever); and the only edges back into QUEUED are the three
+durable re-enqueue paths, so no route re-runs work that already happened.
+
+**The enforcement** (real DB): a run is driven into each of the nine states by
+real `transitionRun` calls — never by writing the column — and all nine
+transitions attempted from each. Every legal pair succeeds, every illegal pair
+throws, **and a refusal writes nothing**: throwing after writing would be worse
+than not throwing at all.
+
+Terminal resurrection is searched three ways: no transition escapes a terminal
+state, the control plane refuses (`cancel` returns without acting so a
+double-click is safe, `pause`/`resume` reject), and no two-operation sequence
+over {cancel, pause, resume} moves a finished run.
+
+**Why the table alone was not enough to check.** A perfect table proves nothing
+if a service writes `status` around it. Every direct writer was audited:
+`runOrchestrator.clearLease`, `runQueue.renewLease`/`releaseRun`, and
+`githubFeedback` all touch lease and counter fields only, and the recovery
+reaper routes all four of its outcomes through `transitionRun`. The discipline
+holds — it is now asserted rather than assumed.
+
+**Verified by mutation**, since a green suite that has never been red is an
+assumption:
+
+| Defect reintroduced | Result |
+|---|---|
+| Remove `assertTransition` | **10 tests fail** — every from-state sweep |
+| Revert the compare-and-swap to a plain update | **exactly the 2 concurrency tests fail** |
+
+That second one matters: the CAS in `transitionRun` was already there, with a
+comment explaining the race it prevents. It now has a test proving it does.
+
 ### 2.7 Chaos on the model client
 
 Inject `429`, `500`, timeouts, and truncated streams at every turn. Assert
