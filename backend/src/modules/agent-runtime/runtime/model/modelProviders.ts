@@ -41,14 +41,29 @@ const DEFAULT_LOCAL_BASE_URL = 'http://localhost:11434/v1';
 /** Sovereign first, frontier last — the controlled-fallback priority order. */
 const PRIORITY: ModelProviderKind[] = ['LOCAL', 'SELF_HOSTED', 'FRONTIER'];
 
-/** Strip any credentials from a URL before it leaves the server. */
+/**
+ * Strip any credentials from a URL before it leaves the server.
+ *
+ * The success path rebuilds the URL from parsed parts, which drops userinfo AND
+ * the query string — the two places a credential hides (`user:pass@`, and
+ * `?key=…`, which some provider endpoints genuinely use).
+ *
+ * On an unparseable URL it returns **null**, not a best-effort scrub. The old
+ * fallback stripped `user:pass@` with a regex and kept everything else,
+ * including the query — so a malformed URL carrying `?key=…` was published with
+ * the key intact, by a function whose name promised it was safe.
+ *
+ * This is the Phase 3 rule applied to a redactor: unable to guarantee the value
+ * is clean, it must not claim the value is clean. Withholding the endpoint
+ * costs a line of diagnostic detail; the alternative costs a credential.
+ */
 function safeEndpoint(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const u = new URL(url);
     return `${u.protocol}//${u.host}${u.pathname === '/' ? '' : u.pathname}`;
   } catch {
-    return url.replace(/\/\/[^@/]+@/, '//'); // best-effort strip user:pass@
+    return null;
   }
 }
 

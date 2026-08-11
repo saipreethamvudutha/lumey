@@ -14,7 +14,7 @@ Last updated: 2026-08-10 · `main`
 | **0 · Live-model eval** | 🟡 **7/9 covered** | 9 cases, judge wired, fixture + store self-checks green (re-verified 2026-08-10). Needs `paginate-offset` + `underspecified-export` on `openai/gpt-oss-120b`. |
 | 1 · Prompt caching | 🟡 **built; exit criterion blocked** | Breakpoints, accounting, and the Gateway tile all landed 2026-08-10. Automatic prefix caching turned out to be already live via `ContextEngine` lever 1. Exit needs the Phase-0 baseline + real `LUMEY_MODEL_PRICING` |
 | 2 · Adversarial tests | ✅ **complete** | All 8 techniques built 2026-08-11. Six found real defects: compaction orphan, two untested provider fixes, unbounded work in one turn, a double PR on restart, the org cap under burst + double-decided approvals. 2.6 and 2.8 found none and proved the properties instead |
-| 3 · Silent-failure sweep | ⚪ not started | |
+| 3 · Silent-failure sweep | ✅ **complete** | ~98 swallow sites audited 2026-08-11. Two claimed an unearned result: `safeEndpoint` leaked a credential on an unparseable URL, and a failed PR-existence lookup read as "none exists". Rule mechanised via `no-empty` on `agent-runtime/**` |
 | 4 · Isolation in CI | ⚪ not started | scripts exist, run by hand |
 | 5 · Memory loop | ⚪ not started | no embedding model configured |
 | 6 · Cluster coordination | ⛔ deferred | trigger: a deployment needs a second replica |

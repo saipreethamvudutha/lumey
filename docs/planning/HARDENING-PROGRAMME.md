@@ -612,6 +612,70 @@ the runtime against one question, taken from the grader fix:
 Where the distinction is mechanisable, encode it — an ESLint rule banning empty
 catch blocks in `modules/agent-runtime/**` costs little and holds the line.
 
+**✅ Swept 2026-08-11.** ~98 sites audited across the runtime: 27 `catch` blocks,
+37 `.catch(() => …)` handlers, and 34 nullish/boolean defaults. **Two claimed a
+result they had not earned.**
+
+### 🔴 `safeEndpoint` published a credential when the URL would not parse
+
+The function's contract is in its name: *"strip any credentials from a URL
+before it leaves the server."* The success path rebuilds the URL from parsed
+parts, dropping userinfo **and the query string** — the two places a credential
+hides, and some provider endpoints really do carry `?key=…`.
+
+The fallback did not. It stripped `user:pass@` with a regex and returned
+everything else, query intact, from a function whose name promises the value is
+safe to publish. A malformed URL carrying a key leaked it.
+
+Now returns `null`. `ModelProvider.endpoint` was already `string | null`, so
+nothing downstream changed. Withholding an endpoint costs a line of diagnostic
+detail; the alternative costs a credential.
+
+### 🔴 A failed idempotency lookup read as "no PR exists"
+
+`findExisting` — added in Phase 2.4 to stop a restart opening a second pull
+request — swallowed its database error to `null`, which the tool reads as *no
+PR exists*. A database blip would have silently re-enabled the exact bug the
+check was added to prevent.
+
+The error now propagates, and `open_pr` refuses the call with a message naming
+the reason. Failing is the cheaper error: a refusal reaches the agent as data
+and it can retry, whereas a second pull request is outward and cannot be
+un-sent.
+
+This one is worth noting for where it came from — it was written **earlier the
+same day**, by someone who had just spent a phase on exactly this failure mode,
+and who wrote in the commit message that "being unable to check is not a reason
+to refuse." That reasoning is wrong under the programme's own rule, and no test
+would have caught it. The sweep is not busywork.
+
+### ✅ What the sweep cleared
+
+* `dispose()`'s `.catch(() => false)` claims the worktree was **not** removed
+  and cleans up anyway — conservative, and it warns.
+* The GitHub 422 create-or-get path throws when the existing-PR lookup fails
+  rather than assuming none exists.
+* `parsePricingTable`'s `return {}` yields `unpriced` (null), never `$0`.
+* Every `?? false` / `?? 0` is a config default or a genuinely-absent optional;
+  the two boolean ones (`signal?.aborted`, the clarify/approval gates) claim
+  *failure*, which is the honest direction.
+* The remaining `.catch(() => undefined)` handlers are fire-and-forget cleanup
+  and record-writing. They can lose an audit entry — a missing row, not a false
+  one — which the rule permits.
+
+### The mechanised half
+
+`eslint.config.js` now sets `no-empty` with `allowEmptyCatch: false` for
+`backend/src/modules/agent-runtime/**` (tests excluded). Zero errors today;
+verified to fire on a bare `catch {}` with a throwaway probe file.
+
+A catch carrying a **comment** still passes, deliberately. The sweep found that
+nearly every legitimate swallow here is one a human justified in a sentence, and
+that both defects were wrong in their *reasoning*, not their syntax — a rule
+that only bans the empty block cannot find them. Its job is narrower and still
+worth having: stopping a silent swallow from being added without anyone saying
+why.
+
 ---
 
 ## Phase 4 — Isolation validation in CI

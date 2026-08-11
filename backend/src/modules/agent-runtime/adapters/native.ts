@@ -333,11 +333,19 @@ async function defaultRunTools(
       branch,
       base,
       // Survives a restart: if this run already opened a PR, return it instead
-      // of creating a second one. A failed lookup must not block the tool — it
-      // degrades to the previous at-least-once behaviour rather than refusing
-      // to open a PR at all.
+      // of creating a second one.
+      //
+      // A failed lookup PROPAGATES. The earlier version swallowed it to null,
+      // which the tool reads as "no PR exists" — a claim the lookup never
+      // earned, and the exact shape Phase 3 exists to remove. A database blip
+      // would have silently re-enabled the duplicate-PR bug this check was
+      // added to prevent.
+      //
+      // Failing the call is the cheaper error: the refusal reaches the agent as
+      // data and it can retry, whereas a second pull request is outward,
+      // confusing, and cannot be un-sent.
       findExisting: async () => {
-        const found = await findRunPullRequest(ctx.runId).catch(() => null);
+        const found = await findRunPullRequest(ctx.runId);
         return found ? { externalId: found.externalId, url: found.url, number: found.number, branch: found.branch } : null;
       },
       onOpened: async (ref, input) => {

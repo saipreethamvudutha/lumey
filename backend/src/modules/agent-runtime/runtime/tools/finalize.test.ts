@@ -141,4 +141,44 @@ describe('open_pr', () => {
     const out = await tool.handler({ title: 'T' }, noSandbox);
     expect(out.content).toContain('→ main');
   });
+
+  // ── Phase 3: an idempotency check that CANNOT RUN is not a "no" ──
+  it('returns the existing PR instead of opening a second one', async () => {
+    const provider = { id: 'spy', openPullRequest: vi.fn() };
+    const tool = createOpenPrTool({
+      provider: provider as never,
+      branch: 'b',
+      findExisting: async () => ({ externalId: 'x#1', url: 'https://x/1', number: 1, branch: 'b' }),
+    });
+
+    const out = await tool.handler({ title: 'T' }, noSandbox);
+
+    expect(out.content).toMatch(/already open/i);
+    expect(provider.openPullRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses to open a PR when it cannot confirm whether one already exists', async () => {
+    const provider = { id: 'spy', openPullRequest: vi.fn() };
+    const tool = createOpenPrTool({
+      provider: provider as never,
+      branch: 'b',
+      findExisting: async () => {
+        throw new Error('database unavailable');
+      },
+    });
+
+    // Swallowing this to `null` would read as "no PR exists" — a claim the
+    // lookup never earned — and silently re-enable the duplicate-PR bug the
+    // check exists to prevent. Failing is the cheaper error: the refusal
+    // reaches the agent as data and it can retry, whereas a second pull
+    // request is outward and cannot be un-sent.
+    await expect(tool.handler({ title: 'T' }, noSandbox)).rejects.toThrow(/cannot confirm/i);
+    expect(provider.openPullRequest).not.toHaveBeenCalled();
+  });
+
+  it('still opens a PR when the check runs and finds nothing', async () => {
+    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'b', findExisting: async () => null });
+    const out = await tool.handler({ title: 'T' }, noSandbox);
+    expect(out.content).toContain('Opened PR');
+  });
 });

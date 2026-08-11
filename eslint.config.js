@@ -198,6 +198,29 @@ export default tseslint.config(
     },
   },
 
+  // ─── Agent runtime: silent failures are a defect class here (Phase 3) ─────
+  //
+  // The runtime's whole product is an auditable account of what an agent did,
+  // so a swallowed error is not untidiness — it is a false entry waiting to
+  // happen. The governing rule, from the Outcomes-grader fix:
+  //
+  //     A check that cannot run may stop blocking.
+  //     It must never claim a result.
+  //
+  // `no-empty` with `allowEmptyCatch: false` bans the bare `catch {}`. A catch
+  // that carries a COMMENT still passes, which is deliberate: the sweep found
+  // that nearly every legitimate swallow in this directory is one a human
+  // justified in a sentence, and the ones that were wrong were wrong in their
+  // reasoning, not their syntax. The rule's job is to stop a silent swallow
+  // being added without anyone saying why.
+  {
+    files: ['backend/src/modules/agent-runtime/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: false }],
+    },
+  },
+
   // ─── Standalone Node scripts (.mjs/.cjs/.js) — node globals, no TS parser ──
   {
     files: ['**/*.{mjs,cjs}', 'scripts/**/*.js', 'docs/scripts/**/*.{mjs,js}'],

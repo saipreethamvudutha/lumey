@@ -153,7 +153,20 @@ export function createOpenPrTool(opts: OpenPrOptions): ToolDefinition<{ title: s
       // Reported as a success, because from the agent's point of view the
       // outcome it asked for is true — and telling it the call failed would
       // invite a retry of the very thing being prevented.
-      const existing = await opts.findExisting?.();
+      //
+      // A check that CANNOT RUN is a different case and must not be read as
+      // "no PR exists". Refuse the call instead: the error becomes data the
+      // agent can react to and retry, and a duplicate pull request — outward
+      // and un-sendable — never happens on the strength of a lookup that
+      // failed.
+      let existing: PullRequestRef | null | undefined;
+      try {
+        existing = await opts.findExisting?.();
+      } catch (e) {
+        throw new Error(
+          `cannot confirm whether this run already opened a pull request (${e instanceof Error ? e.message : String(e)}) — not opening one. Retry, or check the task's linked PRs.`,
+        );
+      }
       if (existing) {
         return {
           content: `A pull request is already open for this run: ${existing.externalId} (${existing.url}). Not opening another.`,

@@ -57,3 +57,41 @@ describe('selectProvider', () => {
     expect(selectProvider(listModelProviders({}))).toBeNull();
   });
 });
+
+// ─── Phase 3 (silent-failure sweep): the redactor must not claim safety ──────
+
+describe('endpoint redaction never publishes a credential', () => {
+  const endpointOf = (url: string) =>
+    listModelProviders({ LUMEY_FRONTIER_MODEL: 'm', LUMEY_FRONTIER_API_KEY: 'k', LUMEY_FRONTIER_URL: url }).find((p) => p.kind === 'FRONTIER')!.endpoint;
+
+  it('drops userinfo and the query string from a well-formed URL', () => {
+    // Both are places a credential hides, and some provider endpoints really do
+    // put the key in the query.
+    expect(endpointOf('https://user:pass@api.example.com/v1')).toBe('https://api.example.com/v1');
+    expect(endpointOf('https://api.example.com/v1?key=SECRET123')).toBe('https://api.example.com/v1');
+    expect(endpointOf('https://api.example.com/v1/chat?key=SECRET123&x=1')).toBe('https://api.example.com/v1/chat');
+  });
+
+  it('returns null rather than a best-effort scrub when the URL will not parse', () => {
+    // The old fallback stripped `user:pass@` with a regex and kept the rest —
+    // including the query — from a function whose name promises the value is
+    // safe to publish. Unable to guarantee it is clean, it must not claim it is.
+    const mangled = 'ht!tp://api.example.com/v1?key=SECRET123';
+    expect(endpointOf(mangled)).toBeNull();
+  });
+
+  it('never returns a string containing a known secret, for any shape', () => {
+    const SECRET = 'SECRET123';
+    const shapes = [
+      `https://user:${SECRET}@api.example.com/v1`,
+      `https://api.example.com/v1?key=${SECRET}`,
+      `ht!tp://api.example.com/v1?key=${SECRET}`,
+      `://${SECRET}@nope`,
+      `https://api.example.com/v1#${SECRET}`,
+    ];
+    for (const url of shapes) {
+      const endpoint = endpointOf(url);
+      expect(endpoint ?? '', url).not.toContain(SECRET);
+    }
+  });
+});
