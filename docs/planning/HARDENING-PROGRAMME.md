@@ -525,9 +525,43 @@ usage, so it cannot be used to evade the token ceiling; and a mid-stream death
 surfaces without a buffered retry, while a pre-yield failure falls back exactly
 once.
 
-**Still open in 2.7:** injecting these faults *at every turn* of a multi-turn
-run, rather than at a single call. The per-call contracts are pinned; the
-per-run composition is not.
+**✅ Per-turn injection completed 2026-08-11** — `loop/faultInjection.chaos.test.ts`,
+25 tests. **No defect found.**
+
+The per-call contracts said what one failed request does. This says what happens
+when that failure lands at turn 1, or turn 4, or the turn right after an outward
+action — which is where double-spend hides. A single failed call is easy to
+reason about; a failed call *after* a PR already exists is where a retry turns
+one into two.
+
+A matrix of five real fault types (429, 503, timeout, transport reset, protocol
+garbage) × four turn boundaries, over a scripted run that writes to the
+workspace, performs an outward action with a ledger, then finishes. Each cell
+asserts:
+
+* **honest** — `FAILED` carrying the fault's own message. A transport fault is
+  not finished work, and `AWAITING_REVIEW` would put half-done work in a human's
+  queue labelled complete.
+* **bounded** — the model is called exactly as many times as turns elapsed. No
+  hidden retry above the client, no spin.
+* **no double-spend** — the outward action happened exactly once when the fault
+  lands after it, and never when it lands before.
+* **cost is not lost** — usage for the completed turns is still recorded on the
+  way out. A failed run still costs money; reporting zero is a false record, not
+  a kind one.
+
+**The boundary this pins.** The loop does *not* retry a failed turn — retry
+belongs to the client, where it is bounded. A transient blip therefore ends the
+run rather than being silently absorbed, so nothing above the client can
+re-issue a turn whose side effects may already have landed. That is a deliberate
+design choice and it now has a test saying so, rather than being an accident of
+where the try/catch sits.
+
+**Verified by mutation:** reporting the failure as `AWAITING_REVIEW` fails 23
+tests; dropping usage on the failure path fails 20.
+
+**Phase 2 is complete.** Six of eight items found real defects; 2.6 and 2.8
+found none and proved the properties instead.
 
 ### 2.8 Metamorphic testing
 
