@@ -50,17 +50,20 @@ export async function recordApprovalDecision(input: {
   reason?: string;
   userId: string;
 }) {
-  const existing = await prisma.runApprovalRequest.findUnique({
-    where: { id: input.approvalId },
-    select: { id: true, status: true, runId: true, run: { select: { taskId: true } } },
-  });
-  if (!existing) throw new NotFoundError('Approval');
-  if (existing.status !== ApprovalStatus.PENDING) {
-    throw new ValidationError(`This approval is already ${existing.status.toLowerCase()}.`);
-  }
-
-  const updated = await prisma.runApprovalRequest.update({
-    where: { id: input.approvalId },
+  // Decide with a CONDITIONAL update, not read-then-write.
+  //
+  // The previous shape — findUnique, check PENDING, update — is a TOCTOU race.
+  // Two approvers pressing at the same instant both read PENDING, both pass the
+  // check, and both write: the loser silently overwrites the winner, so a reject
+  // can be turned into an approve after the loop has already acted on the
+  // reject. Proven in `concurrencyRaces.real.test.ts`, where 8 simultaneous
+  // deciders all succeeded.
+  //
+  // `updateMany ... where status = PENDING` is one statement. Postgres locks the
+  // row, so the second decider re-evaluates its predicate against the committed
+  // first decision, matches nothing, and is refused.
+  const { count } = await prisma.runApprovalRequest.updateMany({
+    where: { id: input.approvalId, status: ApprovalStatus.PENDING },
     data: {
       status: input.approved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED,
       reason: input.reason ?? null,
@@ -68,6 +71,19 @@ export async function recordApprovalDecision(input: {
       decidedAt: new Date(),
     },
   });
+
+  const existing = await prisma.runApprovalRequest.findUnique({
+    where: { id: input.approvalId },
+    select: { id: true, status: true, runId: true, run: { select: { taskId: true } } },
+  });
+  if (!existing) throw new NotFoundError('Approval');
+  if (count === 0) {
+    // Lost the race, or it was already settled before we arrived. Same answer
+    // either way — and the status now reflects whoever did win.
+    throw new ValidationError(`This approval is already ${existing.status.toLowerCase()}.`);
+  }
+
+  const updated = await prisma.runApprovalRequest.findUniqueOrThrow({ where: { id: input.approvalId } });
   void bus.publish<RunApprovalDecidedEvent>({
     type: 'run.approval.decided',
     runId: existing.runId,

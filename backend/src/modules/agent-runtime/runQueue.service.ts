@@ -85,7 +85,7 @@ export async function claimNextRun(
     //      alternate toward balance. Priority DESC then FIFO break ties within
     //      the same load level. `live_by_project` is computed once per claim, so
     //      the decision is a pure function of the current table state.
-    const rows = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const rows = await tx.$queryRaw<{ id: string; organizationId: string; projectId: string | null }[]>(Prisma.sql`
       WITH live_by_project AS (
         SELECT "projectId", COUNT(*)::int AS live
         FROM "agent_runs"
@@ -96,7 +96,7 @@ export async function claimNextRun(
           )
         GROUP BY "projectId"
       )
-      SELECT r."id" FROM "agent_runs" r
+      SELECT r."id", r."organizationId", r."projectId" FROM "agent_runs" r
       JOIN "organizations" o ON o."id" = r."organizationId"
       LEFT JOIN "projects" p ON p."id" = r."projectId"
       LEFT JOIN live_by_project lp ON lp."projectId" = r."projectId"
@@ -123,6 +123,54 @@ export async function claimNextRun(
     `);
     const picked = rows[0];
     if (!picked) return null;
+
+    /*
+     * Caps are NOT enforced by the filter above under concurrency.
+     *
+     * `SKIP LOCKED` makes workers pick DIFFERENT rows, which is exactly what we
+     * want for throughput — but it means they never contend, so nothing
+     * serialises the live-count. Under READ COMMITTED every transaction in a
+     * burst reads the same pre-burst count, all pass the cap filter, and all
+     * commit. Measured: an org capped at 2 claimed 8 runs from 8 simultaneous
+     * workers (`concurrencyRaces.real.test.ts`).
+     *
+     * The lock is taken on the ORG rather than globally, so claims for
+     * different orgs still proceed in parallel — the cap is per-org, so that is
+     * exactly the scope that needs serialising. It is transaction-scoped and
+     * released on commit or rollback.
+     *
+     * Re-counting AFTER acquiring the lock is the part that matters: the second
+     * worker blocks until the first commits, then sees the first's claim.
+     */
+    await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${picked.organizationId}))`);
+
+    const [caps] = await tx.$queryRaw<{ overCap: boolean }[]>(Prisma.sql`
+      SELECT (
+        (o."maxConcurrentRuns" IS NOT NULL AND (
+          SELECT COUNT(*) FROM "agent_runs" live
+          WHERE live."organizationId" = ${picked.organizationId}
+            AND (
+              live."status" = 'RUNNING'::"RunStatus"
+              OR (live."status" = ${RunStatus.QUEUED}::"RunStatus" AND live."leaseExpiresAt" >= ${now})
+            )
+        ) >= o."maxConcurrentRuns")
+        OR
+        (p."maxConcurrentRuns" IS NOT NULL AND (
+          SELECT COUNT(*) FROM "agent_runs" live
+          WHERE live."projectId" = ${picked.projectId}
+            AND (
+              live."status" = 'RUNNING'::"RunStatus"
+              OR (live."status" = ${RunStatus.QUEUED}::"RunStatus" AND live."leaseExpiresAt" >= ${now})
+            )
+        ) >= p."maxConcurrentRuns")
+      ) AS "overCap"
+      FROM "organizations" o
+      LEFT JOIN "projects" p ON p."id" = ${picked.projectId}
+      WHERE o."id" = ${picked.organizationId}
+    `);
+    // Yield this pass rather than hunting for another row: the worker polls
+    // again shortly, and a capped org should not spin the scan.
+    if (caps?.overCap) return null;
 
     const run = await tx.agentRun.update({
       where: { id: picked.id },

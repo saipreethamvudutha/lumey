@@ -38,18 +38,25 @@ describe('createApproval', () => {
   });
 });
 
+// The decision is a CONDITIONAL update (`updateMany ... where status=PENDING`)
+// rather than read-check-write, so that two simultaneous deciders cannot both
+// win. See `concurrencyRaces.real.test.ts` for the race these shapes prevent —
+// a mock cannot demonstrate an interleaving, only the call shape.
 describe('recordApprovalDecision', () => {
+  const pending = (status: ApprovalStatus = ApprovalStatus.PENDING) =>
+    ({ id: 'a1', status, runId: 'r1', run: { taskId: 't1' } }) as never;
+
   it('marks APPROVED on approve', async () => {
-    prismaMock.runApprovalRequest.findUnique.mockResolvedValue({
-      id: 'a1', status: ApprovalStatus.PENDING, runId: 'r1', run: { taskId: 't1' },
-    } as never);
-    prismaMock.runApprovalRequest.update.mockResolvedValue({ id: 'a1' } as never);
+    prismaMock.runApprovalRequest.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.runApprovalRequest.findUnique.mockResolvedValue(pending(ApprovalStatus.APPROVED));
+    prismaMock.runApprovalRequest.findUniqueOrThrow.mockResolvedValue({ id: 'a1' } as never);
 
     const res = await recordApprovalDecision({ approvalId: 'a1', approved: true, userId: 'u1' });
 
-    expect(prismaMock.runApprovalRequest.update).toHaveBeenCalledWith(
+    // The PENDING predicate must be part of the WHERE, not a prior read.
+    expect(prismaMock.runApprovalRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'a1' },
+        where: { id: 'a1', status: ApprovalStatus.PENDING },
         data: expect.objectContaining({ status: ApprovalStatus.APPROVED, decidedById: 'u1' }),
       }),
     );
@@ -57,14 +64,13 @@ describe('recordApprovalDecision', () => {
   });
 
   it('marks REJECTED (with reason) on reject', async () => {
-    prismaMock.runApprovalRequest.findUnique.mockResolvedValue({
-      id: 'a1', status: ApprovalStatus.PENDING, runId: 'r1', run: { taskId: 't1' },
-    } as never);
-    prismaMock.runApprovalRequest.update.mockResolvedValue({ id: 'a1' } as never);
+    prismaMock.runApprovalRequest.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.runApprovalRequest.findUnique.mockResolvedValue(pending(ApprovalStatus.REJECTED));
+    prismaMock.runApprovalRequest.findUniqueOrThrow.mockResolvedValue({ id: 'a1' } as never);
 
     await recordApprovalDecision({ approvalId: 'a1', approved: false, reason: 'wrong base', userId: 'u1' });
 
-    expect(prismaMock.runApprovalRequest.update).toHaveBeenCalledWith(
+    expect(prismaMock.runApprovalRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: ApprovalStatus.REJECTED, reason: 'wrong base' }),
       }),
@@ -72,15 +78,16 @@ describe('recordApprovalDecision', () => {
   });
 
   it('rejects deciding an approval that is not PENDING', async () => {
-    prismaMock.runApprovalRequest.findUnique.mockResolvedValue({
-      id: 'a1', status: ApprovalStatus.APPROVED, runId: 'r1', run: { taskId: 't1' },
-    } as never);
+    // count 0 = the conditional update matched nothing: already decided, or
+    // another decider won the race.
+    prismaMock.runApprovalRequest.updateMany.mockResolvedValue({ count: 0 } as never);
+    prismaMock.runApprovalRequest.findUnique.mockResolvedValue(pending(ApprovalStatus.APPROVED));
     await expect(recordApprovalDecision({ approvalId: 'a1', approved: true, userId: 'u1' }))
       .rejects.toBeInstanceOf(ValidationError);
-    expect(prismaMock.runApprovalRequest.update).not.toHaveBeenCalled();
   });
 
   it('throws NotFoundError for a missing approval', async () => {
+    prismaMock.runApprovalRequest.updateMany.mockResolvedValue({ count: 0 } as never);
     prismaMock.runApprovalRequest.findUnique.mockResolvedValue(null as never);
     await expect(recordApprovalDecision({ approvalId: 'nope', approved: true, userId: 'u1' }))
       .rejects.toBeInstanceOf(NotFoundError);

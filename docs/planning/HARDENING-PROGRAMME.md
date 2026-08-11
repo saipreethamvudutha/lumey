@@ -379,6 +379,60 @@ is wrong and silently when the *injection* is wrong. Each was found by asking
 - A lease expires mid-run while the original worker is still alive.
 - Per-org concurrency caps hold under a burst.
 
+**✅ Built 2026-08-11** — `test/realDb/concurrencyRaces.real.test.ts`, 11 tests
+against real Postgres. **Two of the four claims were false.**
+
+### 🔴 The org concurrency cap did not survive a burst
+
+An org capped at 2 claimed **8 runs from 8 simultaneous workers**.
+
+`SKIP LOCKED` makes workers pick *different* rows — which is the point, and is
+why they never contend. But nothing then serialises the live-count: under READ
+COMMITTED every transaction in the burst reads the same pre-burst count, all
+pass the cap filter, and all commit. The cap held perfectly in every serial
+test (`runQueue.fairness.real.test.ts` proves the serial case), which is exactly
+why it survived this long.
+
+Fixed by taking a transaction-scoped advisory lock **on the org** after picking
+a candidate row, then re-counting under that lock. Per-org rather than global,
+so claims for different orgs still run in parallel — the cap is per-org, so
+that is precisely the scope needing serialisation. A worker that finds itself
+over cap yields the pass rather than hunting for another row; it polls again
+shortly, and a capped org should not spin the scan.
+
+### 🔴 An approval could be decided twice
+
+`recordApprovalDecision` was read-check-write: `findUnique`, assert `PENDING`,
+`update`. Eight simultaneous deciders **all succeeded**. The loser silently
+overwrote the winner, so a reject could be turned into an approve *after* the
+loop had already acted on the reject — on the gate that guards outward actions.
+
+Fixed with a conditional `updateMany ... where status = PENDING`: one
+statement, so Postgres locks the row and the second decider re-evaluates its
+predicate against the committed first decision, matches nothing, and is refused.
+
+### ✅ The two that already held
+
+Lease fencing was correct as designed. `renewLease` and `releaseRun` are both
+scoped by `claimedBy`, so a worker whose lease lapsed and was reclaimed cannot
+renew it (its heartbeat returns `false`, the signal to stop) and cannot strip
+the new holder's lease on its way out. Now pinned by test rather than by
+inspection.
+
+### ⚠️ Environment hazard found while running this
+
+`harness.ts` defaults to `localhost:5433/exargen_cc_test`, and its safety guard
+accepts `DATABASE_URL` **only if it points at port 5433** — a guard against
+truncating the dev database. On the current machine port 5433 is held by
+`furix-registry`, an unrelated project's Postgres. The guard checks the *port*,
+which is no longer sufficient to identify the database.
+
+`prisma migrate deploy` would fail rather than destroy anything (the
+`exargen_cc_test` database does not exist there), but the suite `TRUNCATE`s
+every user table, so the guard should assert the *identity* of the database it
+is about to reset, not its port. Recorded rather than fixed — it is a harness
+concern, not a runtime one.
+
 ### 2.6 State-machine model checking
 
 Enumerate the `RunStatus` graph and search for any API call sequence that
