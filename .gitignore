@@ -35,3 +35,7 @@ playwright/.cache/
 # Scratch/demo folders (personal convention: _-prefixed = never committed)
 _demo/
 _docs/
+
+# Isolation-check bait dirs (removed on success; this catches a crashed run)
+.lumey-host-only-*/
+backend/.lumey-host-only-*/

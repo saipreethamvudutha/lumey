@@ -53,9 +53,14 @@ async function main() {
   ok = (await step(sandbox, 'git log', 'git', ['log', '--oneline', '-1'])) && ok;
 
   // The commit must be visible from the HOST repo too — proving it landed in
-  // the shared object store rather than a container-local copy.
+  // the shared object store rather than a container-local copy. This was
+  // printed but never asserted, so a container-local commit would have shown a
+  // stale line and still reported PASS.
   const hostSee = await wt.exec('git', ['log', '--oneline', '-1']);
-  console.log(`\nhost sees: ${hostSee.stdout.trim()}`);
+  const hostLine = hostSee.stdout.trim();
+  const visibleOnHost = hostSee.exitCode === 0 && hostLine.includes('verify container git');
+  console.log(`${visibleOnHost ? '✅' : '❌'} host sees the commit  ${hostLine.slice(0, 60)}`);
+  ok = visibleOnHost && ok;
 
   await wt.exec('git', ['checkout', '-q', '--detach']);
   await wt.dispose();

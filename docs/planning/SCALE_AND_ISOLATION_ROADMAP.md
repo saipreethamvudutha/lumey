@@ -133,7 +133,16 @@ read-only rootfs), **fail-closed** if the runtime is absent
 ([SANDBOX.md](../security/SANDBOX.md)). Its command construction, config parsing,
 and fail-closed probe are unit-tested; the gaps below harden the *untrusted* path.
 
-### 3. Live Docker-daemon validation in CI
+### 3. Live Docker-daemon validation in CI — ✅ DONE (2026-08-11)
+
+> Closed by the `sandbox-isolation` job in `ci.yml` (Hardening Programme
+> Phase 4). All four contract points below are asserted against a live daemon
+> on every PR: egress blocked, no backend env in the container (planted canary),
+> writes outside the workspace refused, normal commands correct. The scripts
+> were rewritten first — `isolation-check.ts` exited 0 regardless of outcome and
+> probed a hardcoded developer path that does not exist on a runner, so wiring
+> it in unchanged would have produced a green check that tested nothing.
+
 
 - **Why it matters.** Container mode's *arguments* are unit-tested, but "the
   isolation actually holds against a real daemon" is validated per-deployment,

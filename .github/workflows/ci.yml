@@ -296,3 +296,74 @@ jobs:
       - name: Run real-DB suite
         working-directory: backend
         run: npm run test:real-db
+
+  # ─── Sandbox isolation validation (Phase 4) ────────────────────────────
+  # `LUMEY_SANDBOX_MODE=container` is the ONLY real boundary between an agent
+  # run and the host — the command guardrail is protection against a confused
+  # agent, never a malicious one. Both scripts existed but ran when someone
+  # remembered, which for a security boundary means "not verified".
+  #
+  # Needs a live Docker daemon, which ubuntu-latest provides.
+  #
+  # Two properties of these scripts matter as much as running them:
+  #   - they EXIT NON-ZERO on a failed check. isolation-check.ts previously
+  #     printed its verdict and exited 0 either way, which as a CI gate is a
+  #     green light that proves nothing.
+  #   - the escape target is CREATED at runtime and asserted host-readable
+  #     first. It used to be a hardcoded developer path that simply does not
+  #     exist on a runner, so every attempt "failed" and the check passed
+  #     vacuously.
+  sandbox-isolation:
+    name: Sandbox isolation (container boundary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build:shared
+      - name: Generate Prisma client
+        working-directory: backend
+        run: npx prisma generate
+
+      - name: Build the sandbox image
+        run: docker build -t lumey-sandbox:node20 docker/sandbox
+
+      # Escapes the worktree sandbox permits must be refused by the container:
+      # host filesystem, host home, SSH keys, RCE via node, and network egress.
+      - name: Verify the container blocks host access and egress
+        working-directory: backend
+        env:
+          LUMEY_SANDBOX_MODE: container
+          LUMEY_SANDBOX_IMAGE: lumey-sandbox:node20
+        run: npx tsx scripts/isolation-check.ts
+
+      # Isolation that breaks git would be "secure" and useless: the runtime
+      # could not commit or open a PR. b1edf13 shipped exactly that until the
+      # git same-path mount landed.
+      - name: Prepare a throwaway repo for the git check
+        run: |
+          REPO="${RUNNER_TEMP}/lumey-ci-repo"
+          mkdir -p "$REPO" && cd "$REPO"
+          git init -q
+          git config user.email ci@lumey.local
+          git config user.name  "Lumey CI"
+          echo "# base" > README.md
+          git add -A && git commit -qm base
+          echo "LUMEY_RUN_REPO_PATH=$REPO" >> "$GITHUB_ENV"
+
+      - name: Verify containerised git works end to end
+        working-directory: backend
+        env:
+          LUMEY_SANDBOX_MODE: container
+          LUMEY_SANDBOX_IMAGE: lumey-sandbox:node20
+        run: npx tsx scripts/worktree-check.ts
+
+      # The self-checks that need no Docker but guard the same doctrine: a
+      # check that cannot run must never claim a result.
+      - name: Verify the grader cannot fail open
+        working-directory: backend
+        run: npx tsx scripts/grader-check.ts

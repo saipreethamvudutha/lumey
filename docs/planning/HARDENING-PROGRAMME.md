@@ -687,6 +687,54 @@ containerised git actually works. Today they run when someone remembers.
 **Exit:** both run on every PR on a runner with a live Docker daemon. This also
 closes item 3 of the [scale & isolation roadmap](SCALE_AND_ISOLATION_ROADMAP.md).
 
+**✅ Built 2026-08-11** — a `sandbox-isolation` job in `ci.yml` builds the
+sandbox image and runs `isolation-check.ts`, `worktree-check.ts` and
+`grader-check.ts` on every PR.
+
+**The scripts could not have been wired in as they were.** Two defects had to be
+fixed first, and both are the failure mode this programme is about:
+
+* **`isolation-check.ts` could not fail.** It printed `⚠️ ALLOWED` or
+  `✅ BLOCKED` and exited 0 either way. As a CI gate that is a green light that
+  proves nothing. Every attempt now decides the exit code.
+* **It would have passed vacuously.** It tried to read a hardcoded developer
+  path (`/Users/preetham/Furix-compliance`). On a Linux runner that path does
+  not exist, so every escape "failed" and the job would have gone green while
+  testing nothing.
+
+The bait is now created at runtime and **asserted host-readable first**, so
+"the container cannot read it" is a statement about the container rather than
+about a missing file. It is deliberately not placed under `os.tmpdir()`: the
+sandbox mounts a tmpfs at `/tmp`, and on Linux `os.tmpdir()` *is* `/tmp` — a
+bait there is shadowed by the container's own empty tmpfs, which passes on a
+developer's macOS box and goes vacuously green on exactly the runner that
+matters. A guard now refuses to run if the bait lands there.
+
+`worktree-check.ts` printed whether the host could see the container's commit
+but never asserted it, so a container-local commit would have shown a stale
+line and still reported PASS. It is now part of the verdict.
+
+**Roadmap item 3's four contract points are all covered:** `--network none`
+blocks egress; the backend's environment does not reach the container
+(verified with a planted canary, and the canary is provably detectable —
+injecting it really does make the check fail); writes outside the workspace are
+refused; and normal commands return correct stdout and exit codes.
+
+**One honest limitation.** The write checks are labelled by the *property*
+("write to /etc is refused"), not the mechanism. Setting
+`LUMEY_SANDBOX_WRITABLE_ROOT=true` does **not** make them succeed, because
+`--user 1000:1000` already prevents a non-root user writing to root-owned
+system directories. So the read-only rootfs could not be demonstrated
+independently of the user restriction. The checks prove containment; they do
+not attribute it, and labelling them a read-only-rootfs test would claim more
+than they show.
+
+**Verified end to end locally**, since GitHub Actions cannot be run from here:
+the job's steps were executed in sequence against a live daemon — image build,
+isolation check, throwaway-repo creation, containerised git, grader check — all
+exit 0. And the isolation check exits **1** when the boundary is genuinely
+weakened (`LUMEY_SANDBOX_NETWORK=bridge` → egress succeeds → `RESULT: FAIL`).
+
 ---
 
 ## Phase 5 — Close the memory loop
