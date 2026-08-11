@@ -49,7 +49,7 @@ import { bus } from '../../../kernel';
 import type { RunAssistantDeltaEvent } from '../events';
 import { linkPullRequestToTask } from '../../../services/taskPullRequestLink.service';
 import { spawnSubtask } from '../../../services/taskLink.service';
-import { recordRunCommit, recordRunPullRequest } from '../../../services/runSdlc.service';
+import { recordRunCommit, recordRunPullRequest, findRunPullRequest } from '../../../services/runSdlc.service';
 import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
 import { saveHandoff, type HandoffPacket } from '../../../services/runHandoff.service';
 import { resolveSkillForTask } from '../../../services/agentSkill.service';
@@ -332,6 +332,14 @@ async function defaultRunTools(
       provider,
       branch,
       base,
+      // Survives a restart: if this run already opened a PR, return it instead
+      // of creating a second one. A failed lookup must not block the tool — it
+      // degrades to the previous at-least-once behaviour rather than refusing
+      // to open a PR at all.
+      findExisting: async () => {
+        const found = await findRunPullRequest(ctx.runId).catch(() => null);
+        return found ? { externalId: found.externalId, url: found.url, number: found.number, branch: found.branch } : null;
+      },
       onOpened: async (ref, input) => {
         // Link the PR to the task (existing) AND record it on the run's SDLC graph.
         await linkPullRequestToTask(ctx.taskId, { externalId: ref.externalId, url: ref.url, title: input.title });

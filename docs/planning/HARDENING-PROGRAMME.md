@@ -329,6 +329,48 @@ at a few points. Instead: **kill the process at every step boundary** and assert
 the resumed run reaches the same final state with no duplicated side effects
 (no double commit, no double PR, no lost WIP).
 
+**✅ Built 2026-08-11** — `loop/crashConsistency.test.ts`, 8 tests over a real
+git worktree, real `git_commit` and `open_pr` tools, and a reused sandbox
+(a restart finds the worktree exactly as the dead process left it).
+
+**The defect: a restart opened a second pull request.**
+
+The loop checkpoints a tool's result *after* running it. A process killed in
+that window leaves the PR open on the forge with nothing durable recording it,
+so the resumed run reads a transcript containing no PR and opens another. One
+task, two pull requests.
+
+`git_commit` turned out to be safe by accident — replaying it finds nothing
+staged and fails harmlessly — which is worth knowing but is not a design.
+`open_pr` called `provider.openPullRequest` unconditionally, and the forge
+cannot deduplicate for us: a second create is a legitimate new PR.
+
+Fixed with a durable `findExisting` check on the run, consulted before the
+provider (`findRunPullRequest(runId)` → `createOpenPrTool`). It reports success
+rather than failure, because from the agent's view the outcome it asked for is
+true — and reporting a failure would invite a retry of the very thing being
+prevented. The lookup degrades to the old behaviour if it throws: unable to
+check is not a reason to refuse to open a PR at all.
+
+`recordRunPullRequest` upserts by `externalId` and cannot help here, since a
+second create returns a new one. The **run** is the right idempotency key.
+
+**Three harness bugs, all of the same species, all caught before they could
+lie:**
+
+| What was wrong | Why it passed anyway |
+|---|---|
+| Resumed model replayed a fixed script index | On resume it continued from the index instead of re-deriving intent, so it never re-issued the lost call. Replaced with a model that decides from the transcript, as a real one does |
+| Checkpoint selected by array index, then by turn number | `persist` fires several times per turn, so both landed on a checkpoint that already contained the effect — resuming from *after* the thing it claimed to resume from *before*. Now selected by content, with an assertion that the chosen checkpoint does not mention the effect |
+| Snapshots captured by reference | The sink receives the loop's live transcript array; every "checkpoint" kept growing and ended up identical to the final state. Now deep-copied on capture |
+
+Production is unaffected by the third — `saveTranscript` serialises immediately
+— but it does pin the snapshot contract as **consume now, do not retain**.
+
+The pattern across all three: a fault-injection test fails loudly when the code
+is wrong and silently when the *injection* is wrong. Each was found by asking
+"did the hazard actually occur?" rather than reading the green.
+
 ### 2.5 Concurrency and race conditions
 
 - N workers race to claim one queued run → **exactly one** wins (`SKIP LOCKED`

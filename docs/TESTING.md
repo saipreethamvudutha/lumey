@@ -149,6 +149,44 @@ Cost note: 5000 runs of pure path arithmetic is milliseconds; 60 runs of a full
 `LoopController` with a real sandbox is not. Scale `numRuns` to what each
 property actually exercises.
 
+### Layer 1d — Fault-injection tests (`*.chaos.test.ts`, `crashConsistency`, adversarial)
+
+For failures that arrive as **plausible output** rather than as errors: a
+truncated stream, a process killed mid-write, a model that misbehaves on
+purpose. Ordinary tests are poor at these because the system does not throw —
+it returns something that looks fine.
+
+The rule that governs all of them, learned the hard way in this repo:
+
+> A fault-injection test fails loudly when the code is wrong, and **silently
+> when the injection is wrong.**
+
+Four real examples from this codebase, each of which passed while proving
+nothing:
+
+| Bug in the harness | Symptom |
+|---|---|
+| Generator returned cleanly once its script ended | The mid-stream failure never threw; the "surfaces an error" test passed because there was no error |
+| Model said "done" on turn one | Every budget property ran a single turn; the ceiling never bound |
+| Checkpoint chosen by array index | `persist` fires several times per turn, so the "resume from before the effect" test resumed from after it |
+| Snapshot captured by reference | The live transcript kept growing, so every checkpoint equalled the final state |
+
+So: **assert the hazard occurred.** Not the absence of a symptom — the presence
+of the fault.
+
+```ts
+// Self-verifying: if this checkpoint knows about the PR, the test is not
+// exercising the window it claims to.
+expect(mentions(beforePr!, PR_MARKER)).toBe(false);
+
+// The harness must genuinely drive multi-turn runs, or the ceiling never binds.
+expect(model.charged.length).toBeGreaterThan(1);
+```
+
+And when a fix lands, **reintroduce the defect and watch the test fail.** Every
+fix in the hardening programme records which tests fired when it was reverted;
+a regression test that has never been red is an assumption, not evidence.
+
 ### Layer 2 — Integration tests (Phase 3, deferred)
 
 **Status: not yet implemented.** `supertest` is installed, but the Express app in `backend/src/index.ts` calls `bootstrap()` at module load time — connecting to Prisma, syncing permissions, and calling `app.listen()`. Importing it into a test would trigger all of that.

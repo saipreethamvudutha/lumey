@@ -55,6 +55,25 @@ export async function recordRunPullRequest(input: {
  * the PR isn't one we recorded for a run — the webhook also drives the
  * task-level link, which is handled separately.
  */
+/**
+ * The PR this run already opened, if any — the durable answer to "have I done
+ * this already?" across a process restart.
+ *
+ * Needed because opening a PR is at-least-once by nature: the loop checkpoints
+ * a tool's result AFTER running it, so a crash in between loses the record
+ * while the PR stays open on the forge. The resumed run then sees a transcript
+ * with no PR in it and opens a second one. `recordRunPullRequest` upserts by
+ * `externalId`, which cannot help — a second create returns a NEW externalId.
+ * The run is the right key, so this asks by run.
+ */
+export async function findRunPullRequest(runId: string) {
+  return prisma.runPullRequest.findFirst({
+    where: { runId },
+    orderBy: { openedAt: 'asc' },
+    select: { externalId: true, number: true, url: true, branch: true },
+  });
+}
+
 export async function updateRunPullRequestState(input: {
   externalId: string;
   state: PrState;

@@ -122,6 +122,19 @@ export interface OpenPrOptions {
   readonly base?: string;
   /** Server-side hook to link the opened PR to its task (DB write). */
   readonly onOpened?: (ref: PullRequestRef, input: PullRequestInput) => Promise<void>;
+  /**
+   * Durable "have I already done this?" check, consulted BEFORE the provider.
+   *
+   * Opening a PR is at-least-once: the loop checkpoints a tool's result after
+   * running it, so a crash in that window leaves the PR open on the forge with
+   * nothing durable recording it. The resumed run reads a transcript containing
+   * no PR and opens a second one — one task, two pull requests.
+   *
+   * The forge cannot deduplicate this for us (a second create is a legitimate
+   * new PR), so the run has to. Omitted ⇒ no protection, which is correct for
+   * callers with no durable store, but is genuinely at-least-once.
+   */
+  readonly findExisting?: () => Promise<PullRequestRef | null>;
 }
 
 /** Open a pull request for the run branch and request human review. */
@@ -136,6 +149,17 @@ export function createOpenPrTool(opts: OpenPrOptions): ToolDefinition<{ title: s
       body: z.string().describe('Pull request description.').optional(),
     }),
     async handler({ title, body }): Promise<ToolOutput> {
+      // Idempotence first: a restart must not turn one task into two PRs.
+      // Reported as a success, because from the agent's point of view the
+      // outcome it asked for is true — and telling it the call failed would
+      // invite a retry of the very thing being prevented.
+      const existing = await opts.findExisting?.();
+      if (existing) {
+        return {
+          content: `A pull request is already open for this run: ${existing.externalId} (${existing.url}). Not opening another.`,
+          data: existing,
+        };
+      }
       const input: PullRequestInput = { branch: opts.branch, base, title, body: body ?? '' };
       const ref = await opts.provider.openPullRequest(input);
       if (opts.onOpened) await opts.onOpened(ref, input);
