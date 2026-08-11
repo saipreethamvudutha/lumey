@@ -307,6 +307,46 @@ Inject `429`, `500`, timeouts, and truncated streams at every turn. Assert
 bounded retry, **no double-spend**, and an honest final status. (A rate limit
 mid-run is not hypothetical — it ended three of our runs today.)
 
+**🟡 Truncated streams built 2026-08-11** — `streamTruncation.chaos.test.ts`,
+20 tests. `429`/`500`/timeout coverage already existed in
+`httpModelClient.test.ts` (11 tests); truncation was at zero.
+
+**The defect it found.** A truncated stream was reported as a clean stop.
+`streamComplete` initialised `finishReason` to `'stop'` and only overwrote it
+if a terminal chunk arrived — so a stream that simply ran out of bytes produced
+a response asserting the model had *chosen* to finish.
+
+That compounds with how the loop terminates. The loop ends a run on
+`response.toolCalls.length === 0`, which a truncated stream satisfies **by
+accident**: the bytes stopped before the model could ask for anything. So a
+generation cut off mid-sentence became `AWAITING_REVIEW`, and a human reviewed
+half-finished work with nothing in the record suggesting it was partial.
+
+Both ends fixed, and the shape of the fix is the doctrine already established
+by the Outcomes grader (`622ade3`):
+
+* `finishReason` now defaults to `'unknown'` — a value the type already had and
+  `mapFinishReason` already produced for unrecognised inputs. Nothing blocks:
+  the content and any complete tool calls are still returned and dispatched.
+* The loop records a `NOT VERIFIED` step when it concludes on a response with
+  no terminal reason, so the reviewer is told the answer may be partial.
+
+*Not blocking* and *not claiming* are separate decisions. Truncation is not
+grounds to fail a run; it is grounds to refuse to call it finished.
+
+**Also pinned:** truncated tool-call arguments pass through verbatim rather
+than being repaired (`{"path":"a.ts","content":"hel` stays broken so the tool
+runner's `JSON.parse` fails and the error becomes data — repairing it into
+plausible JSON would execute a write the model never asked for); fragments that
+never received an id and name are dropped; truncation still charges estimated
+usage, so it cannot be used to evade the token ceiling; and a mid-stream death
+surfaces without a buffered retry, while a pre-yield failure falls back exactly
+once.
+
+**Still open in 2.7:** injecting these faults *at every turn* of a multi-turn
+run, rather than at a single call. The per-call contracts are pinned; the
+per-run composition is not.
+
 ### 2.8 Metamorphic testing
 
 Transformations that *shouldn't* change the outcome: reordering independent tool

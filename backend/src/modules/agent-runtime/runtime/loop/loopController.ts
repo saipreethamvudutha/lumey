@@ -408,6 +408,20 @@ export class LoopController {
 
       // No tool calls ⇒ the model has produced its final answer / review request.
       if (response.toolCalls.length === 0) {
+        // …or the stream was cut off before it could ask for anything. Those
+        // are indistinguishable by tool-call count alone, so say which one the
+        // evidence supports rather than letting a truncation be filed as a
+        // finished answer. This does not block: the run still concludes and a
+        // human still reviews. It only refuses to describe an unobserved stop
+        // as a deliberate one.
+        if (response.finishReason === 'unknown' && response.content.trim()) {
+          await this.d.recorder.step({
+            type: RunStepType.REVIEW_REQUEST,
+            title: 'NOT VERIFIED: the model stream ended without a terminal reason',
+            detail:
+              'The response below may be truncated — no finish_reason arrived, so this is not known to be the agent\'s complete answer. Treat it as partial until reviewed.',
+          });
+        }
         // An empty reply (no content, no calls) is a stutter, not an answer —
         // common on template-mismatched local models. Nudge once.
         if (!response.content.trim() && emptyNudges < 1) {

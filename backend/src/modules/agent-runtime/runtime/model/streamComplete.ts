@@ -37,7 +37,13 @@ export async function streamComplete(
   let yieldedAnything = false;
   let content = '';
   const calls = new Map<number, CallAssembly>();
-  let finishReason: FinishReason = 'stop';
+  // Deliberately undefined until a terminal chunk actually says otherwise.
+  // Defaulting to 'stop' asserted that the model chose to finish — a claim we
+  // had not observed, and the exact claim a truncated stream makes falsely. The
+  // loop ends a run on `toolCalls.length === 0`, which truncation satisfies by
+  // accident, so a cut-off answer was recorded as a clean completion and a
+  // reviewer saw half-finished work labelled done.
+  let finishReason: FinishReason | undefined;
   let usage: TokenUsage | undefined;
 
   try {
@@ -93,5 +99,8 @@ export async function streamComplete(
     usage = { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens };
   }
 
-  return { content, toolCalls, finishReason, usage, model: model.model };
+  // `unknown` is not a failure and does not block: the content and any complete
+  // tool calls are still returned and still dispatched. It only stops the record
+  // claiming a terminal reason nobody sent.
+  return { content, toolCalls, finishReason: finishReason ?? 'unknown', usage, model: model.model };
 }
