@@ -1,5 +1,5 @@
 /**
- * Phase-3 harness — real Postgres on port 5433.
+ * Phase-3 harness — real Postgres on port 55432.
  *
  * The integration tests in this folder run against a THROWAWAY Postgres
  * instance, not the `prismaMock` deep mock. They exist to catch the class
@@ -25,7 +25,7 @@
  * How it works:
  *
  *   - `getTestPrisma()` returns a singleton PrismaClient pointed at
- *     `DATABASE_URL_TEST` (default `postgresql://postgres:postgres@localhost:5433/exargen_cc_test`).
+ *     `DATABASE_URL_TEST` (default `postgresql://postgres:postgres@localhost:55432/exargen_cc_test`).
  *   - `prepareSchema()` runs `prisma migrate deploy` once per test-process
  *     so every test file sees the latest schema. Idempotent; no-op when
  *     migrations are already applied.
@@ -50,7 +50,7 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 
 const DEFAULT_URL =
-  'postgresql://postgres:postgres@localhost:5433/exargen_cc_test';
+  'postgresql://postgres:postgres@localhost:55432/exargen_cc_test';
 
 let _client: PrismaClient | null = null;
 let _schemaReady = false;
@@ -58,7 +58,7 @@ let _schemaReady = false;
 /**
  * Resolve the test DB URL. Order:
  *   1. `DATABASE_URL_TEST` — explicit override (CI sets this).
- *   2. `DATABASE_URL` — fallback only if it points at port 5433.
+ *   2. `DATABASE_URL` — fallback only if it points at port 55432.
  *   3. The hardcoded default.
  *
  * The port is a HINT, not a guarantee. It used to be described as "a guard
@@ -70,55 +70,39 @@ let _schemaReady = false;
  * {@link assertTestDatabase} is the actual guard. It runs before anything
  * writes or truncates, and it proves identity rather than inferring it.
  */
+export function testDatabaseUrl(): string {
+  return resolveUrl();
+}
+
 function resolveUrl(): string {
   const fromExplicit = process.env.DATABASE_URL_TEST;
   if (fromExplicit) return fromExplicit;
 
   const fromMain = process.env.DATABASE_URL;
-  if (fromMain && /:5433\//.test(fromMain)) return fromMain;
+  if (fromMain && /:55432\//.test(fromMain)) return fromMain;
 
   return DEFAULT_URL;
 }
 
 /**
- * Marker table proving a database was claimed by this harness.
+ * Marker proving a database was claimed by this harness.
  *
- * It lives outside `schema.prisma` on purpose — it is harness state, not
- * product schema, and it must survive `resetDb`'s TRUNCATE (hence
- * {@link PROTECTED_TABLES}). `prisma migrate deploy` ignores it; only
- * `migrate dev` diffs the whole schema and would report it as drift, and
- * `migrate dev` is never pointed at the test database. If someone does, the
- * only cost is re-adopting with `LUMEY_TEST_DB_ADOPT=1`.
+ * It lives in its OWN SCHEMA, not in `public`, and that is load-bearing rather
+ * than tidy. `prisma migrate deploy` refuses with P3005 ("the database schema
+ * is not empty") when it finds an unmanaged table in the schema it manages — so
+ * a marker in `public` written before migrations breaks every fresh database,
+ * including CI's, which gets a new container each run.
+ *
+ * A separate schema also means `resetDb` cannot reach it: the TRUNCATE only
+ * enumerates `public`, so the claim survives without needing to be special-cased.
  */
-const MARKER_TABLE = '_lumey_test_marker';
-/** Never truncated: dropping these would cost a migrate deploy / the claim. */
-const PROTECTED_TABLES = ['_prisma_migrations', MARKER_TABLE];
+const MARKER_SCHEMA = 'lumey_harness';
+const MARKER_TABLE = 'claim';
+/** Never truncated: re-running migrations to recreate this would be absurd. */
+const PROTECTED_TABLES = ['_prisma_migrations'];
 
 let _identityVerified = false;
 
-/**
- * Prove this database is a throwaway test database before touching it.
- *
- * `prepareSchema()` applies migrations and `resetDb()` TRUNCATEs every user
- * table. Both are unrecoverable against the wrong target, so neither may run on
- * a database we have not positively identified.
- *
- * Three gates, cheapest first:
- *
- *   1. **The name must look like a test database.** A production or dev name
- *      is refused outright, before a single query.
- *   2. **Our marker claims it.** A database carrying the marker table was
- *      claimed by this harness previously — proven ours, proceed.
- *   3. **Otherwise it must be EMPTY.** A fresh database has no user tables and
- *      is safe to claim. A populated one without our marker is somebody else's
- *      data, and that is exactly the case that must fail.
- *
- * `LUMEY_TEST_DB_ADOPT=1` claims a populated database deliberately — the escape
- * hatch for an existing test DB created before this guard. It is loud and
- * opt-in on purpose: the failure mode being prevented is someone running the
- * suite against real data by accident, and an accident does not set an
- * environment variable.
- */
 /** What the harness observed about the database it is connected to. */
 export interface DatabaseFacts {
   /** Database name from the URL. */
@@ -170,6 +154,29 @@ export function decideDatabaseSafety(f: DatabaseFacts): SafetyDecision {
   return { action: 'claim' };
 }
 
+/**
+ * Prove this database is a throwaway test database before touching it.
+ *
+ * `prepareSchema()` applies migrations and `resetDb()` TRUNCATEs every user
+ * table. Both are unrecoverable against the wrong target, so neither may run on
+ * a database we have not positively identified.
+ *
+ * Three gates, cheapest first:
+ *
+ *   1. **The name must look like a test database.** A production or dev name
+ *      is refused outright, before a single query.
+ *   2. **Our marker claims it.** A database carrying the marker table was
+ *      claimed by this harness previously — proven ours, proceed.
+ *   3. **Otherwise it must be EMPTY.** A fresh database has no user tables and
+ *      is safe to claim. A populated one without our marker is somebody else's
+ *      data, and that is exactly the case that must fail.
+ *
+ * `LUMEY_TEST_DB_ADOPT=1` claims a populated database deliberately — the escape
+ * hatch for an existing test DB created before this guard. It is loud and
+ * opt-in on purpose: the failure mode being prevented is someone running the
+ * suite against real data by accident, and an accident does not set an
+ * environment variable.
+ */
 export async function assertTestDatabase(): Promise<void> {
   if (_identityVerified) return;
   const prisma = getTestPrisma();
@@ -198,7 +205,7 @@ export async function assertTestDatabase(): Promise<void> {
     'SELECT current_database()',
   );
   const marker = await prisma.$queryRawUnsafe<{ count: bigint }[]>(
-    `SELECT count(*)::bigint AS count FROM pg_tables WHERE schemaname = 'public' AND tablename = '${MARKER_TABLE}'`,
+    `SELECT count(*)::bigint AS count FROM pg_tables WHERE schemaname = '${MARKER_SCHEMA}' AND tablename = '${MARKER_TABLE}'`,
   );
   const userTables = await prisma.$queryRawUnsafe<{ tablename: string }[]>(
     `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN (${PROTECTED_TABLES.map((t) => `'${t}'`).join(', ')})`,
@@ -214,12 +221,13 @@ export async function assertTestDatabase(): Promise<void> {
 
   if (decision.action === 'refuse') throw new Error(decision.reason);
   if (decision.action === 'claim') {
+    await prisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${MARKER_SCHEMA}"`);
     await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS "${MARKER_TABLE}" (claimed_at timestamptz NOT NULL DEFAULT now(), note text)`,
+      `CREATE TABLE IF NOT EXISTS "${MARKER_SCHEMA}"."${MARKER_TABLE}" (claimed_at timestamptz NOT NULL DEFAULT now(), note text)`,
     );
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "${MARKER_TABLE}" (note) SELECT 'claimed by the Lumey real-DB harness' ` +
-        `WHERE NOT EXISTS (SELECT 1 FROM "${MARKER_TABLE}")`,
+      `INSERT INTO "${MARKER_SCHEMA}"."${MARKER_TABLE}" (note) SELECT 'claimed by the Lumey real-DB harness' ` +
+        `WHERE NOT EXISTS (SELECT 1 FROM "${MARKER_SCHEMA}"."${MARKER_TABLE}")`,
     );
   }
   _identityVerified = true;

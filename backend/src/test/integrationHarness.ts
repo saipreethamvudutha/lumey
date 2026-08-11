@@ -18,7 +18,7 @@
  *   - Real auth (token signing, tokenVersion, etc.)
  *
  * Those gaps are documented and addressed by Phase-3 (supertest +
- * throwaway Postgres on port 5433) in the original hardening plan.
+ * throwaway Postgres on port 55432) in the original hardening plan.
  *
  * Auth shortcut: real `authenticate` middleware reads a JWT from
  * the Authorization header and looks up the user in Postgres. For

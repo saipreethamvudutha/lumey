@@ -1,5 +1,5 @@
 # Local dev Postgres. The real-DB integration suite uses its own
-# throwaway instance on 5433 — see docker-compose.test.yml.
+# throwaway instance on 55432 — see docker-compose.test.yml.
 #
 #   docker compose up -d          # boot
 #   docker compose down           # stop (data survives)

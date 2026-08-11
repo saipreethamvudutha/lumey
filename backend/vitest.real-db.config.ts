@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
  * Lives in a SEPARATE config from `vitest.config.ts` so:
  *
  *   1. The default `npm run test` (unit + supertest with mocks) doesn't
- *      try to hit Postgres on 5433 and crash on every dev box that
+ *      try to hit Postgres on 55432 and crash on every dev box that
  *      hasn't booted `docker-compose.test.yml`.
  *   2. CI runs the real-DB job as a distinct workflow step, can fail
  *      independently, and surfaces a separate row in the PR check list.

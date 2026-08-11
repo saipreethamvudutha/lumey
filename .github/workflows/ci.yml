@@ -259,7 +259,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: exargen_cc_test
         ports:
-          - 5433:5432
+          - 55432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 10s
@@ -274,8 +274,8 @@ jobs:
       # The DATABASE_URL value is identical to the TEST one so a stray
       # `prisma`-driven write in a service goes to the test DB, not a
       # phantom dev DB.
-      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5433/exargen_cc_test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5433/exargen_cc_test
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:55432/exargen_cc_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:55432/exargen_cc_test
       JWT_ACCESS_SECRET: ci-access-secret-32-chars-min-not-used-in-prod-xxxxxxxxxxxxx
       JWT_REFRESH_SECRET: ci-refresh-secret-32-chars-min-not-used-in-prod-xxxxxxxxxxxxxx
       JWT_ACCESS_EXPIRY: 15m

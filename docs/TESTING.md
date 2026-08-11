@@ -241,13 +241,22 @@ Do not reach for that flag to make an error go away. The guard exists because
 database, and a port proves nothing — on one machine 5433 served an unrelated
 project's Postgres.
 
+The test DB now listens on **55432**, chosen to sit outside the contended 543x
+range rather than taking the obvious next number after the dev DB. That is
+collision avoidance, not a safety mechanism: `assertTestDatabase()` is what
+makes it safe, and it would refuse the wrong database on any port.
+
+Both commands above work with no environment override — `setupFiles` points the
+app's Prisma singleton at whatever the harness resolved. If you set
+`DATABASE_URL_TEST` yourself, everything follows that instead.
+
 ### Layer 2 — Integration tests (Phase 3, deferred)
 
 **Status: not yet implemented.** `supertest` is installed, but the Express app in `backend/src/index.ts` calls `bootstrap()` at module load time — connecting to Prisma, syncing permissions, and calling `app.listen()`. Importing it into a test would trigger all of that.
 
 **Phase 3 will:**
 1. Refactor `backend/src/index.ts` into two halves: a pure `createApp()` factory that returns the Express app, and a `bootstrap()` entry that's only called by the real server.
-2. Add `backend/src/test/setup.ts` that boots a throwaway Postgres on port 5433, runs migrations, seeds, and resets between test files.
+2. Add `backend/src/test/setup.ts` that boots a throwaway Postgres on port 55432, runs migrations, seeds, and resets between test files.
 3. Write contract tests for all 224 endpoints + the role × endpoint permission matrix.
 
 Until then, treat integration coverage as the responsibility of the Playwright E2E layer.
@@ -293,7 +302,7 @@ Each job is independent; failures in one don't cancel the others.
 - **Test files live next to the file they test.** Not a separate `__tests__/` dir. Easier to find, easier to delete with the file.
 - **Names**: `{filename}.test.ts` or `.spec.ts` — both work.
 - **No real network calls in unit/component tests.** Mock axios at the module level, or pass props.
-- **Real DB calls only in Phase-3 integration tests.** Throwaway Postgres on `:5433`, isolated from the dev DB on `:5434`.
+- **Real DB calls only in Phase-3 integration tests.** Throwaway Postgres on `:55432`, isolated from the dev DB on `:5432`.
 - **Don't disable lint rules in test files** without a comment explaining why. Test files are code.
 - **One assertion per behavior.** A test that asserts five things explodes its blame radius when one fails.
 

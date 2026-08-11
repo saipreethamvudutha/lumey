@@ -10,7 +10,7 @@ CI; anything **above** can move the baseline up. The bar can only go up.
 |------|------:|--------:|--------------|
 | **Unit (mocked DB)** | 579 tests across 24 files | ~3.7s | Service logic, validators, middleware, helpers. Every change to `src/services/`, `src/utils/`, `src/validators/`, `src/middleware/` must add or update tests here. |
 | **Integration (supertest + mocked DB)** | 19 tests in `ccFeatures.integration.test.ts` | ~50ms | Full Express stack (router → validator → handler → service → notify) for the 4 CC features. Catches route-wiring + middleware-order bugs. |
-| **Integration (real Postgres, port 5433)** | 7 tests across 3 files | ~25s in CI | SQL constraint behavior, cascade deletes, unique-index case-sensitivity, migration correctness, real timestamp arithmetic. The class of bugs `prismaMock` cannot detect. |
+| **Integration (real Postgres, port 55432)** | 7 tests across 3 files | ~25s in CI | SQL constraint behavior, cascade deletes, unique-index case-sensitivity, migration correctness, real timestamp arithmetic. The class of bugs `prismaMock` cannot detect. |
 | **E2E (Playwright + real backend + real DB)** | 6 smoke specs + 3 CC-feature specs | ~3m in CI | Critical happy paths through the browser + API-level coverage of the 4 CC features over the full stack. |
 
 Total automated assertions on every PR: **~620**.

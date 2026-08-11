@@ -104,8 +104,8 @@ describe('isProductionEnvironment — defense-in-depth DATABASE_URL sniff', () =
     expect(isProductionEnvironment().isProd).toBe(false);
   });
 
-  it('does NOT flag the test DB on port 5433 (integration tests)', () => {
-    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5433/exargen_test';
+  it('does NOT flag the test DB on port 55432 (integration tests)', () => {
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:55432/exargen_test';
 
     expect(isProductionEnvironment().isProd).toBe(false);
   });

@@ -13,7 +13,7 @@ import path from 'node:path';
  *   1. **Unit** — pure functions in `services/`, `utils/`, `validators/`,
  *      `middleware/`. Run against mocked or no DB. Fast.
  *   2. **Integration** — supertest hits the real Express app against a
- *      throwaway Postgres on port 5433 (boot via `npm run test:db` from
+ *      throwaway Postgres on port 55432 (boot via `npm run test:db` from
  *      the repo root). Slower; still cheaper than full Playwright E2E.
  *
  * Coverage thresholds intentionally start at 0% — Phase 2 ratchets them
@@ -27,7 +27,7 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.ts'],
     // Don't try to run tsx-watched dev artifacts or Prisma migrations.
     // `*.real.test.ts` are owned by vitest.real-db.config.ts — they
-    // need a real Postgres on 5433 and would crash the unit job.
+    // need a real Postgres on 55432 and would crash the unit job.
     exclude: ['node_modules', 'dist', 'prisma/migrations', 'src/**/*.real.test.ts'],
     // Seed the minimum env (test JWT secrets + a fake DATABASE_URL) before
     // any test module loads, so `config/env`'s load-time validation doesn't
