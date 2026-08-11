@@ -100,11 +100,90 @@ describe('git_commit', () => {
     expect(cfg.stdout.trim()).toBe('t@t.t'); // untouched
   });
 
-  it('returns ok:false when there is nothing to commit', async () => {
+  it('reports an unchanged workspace as nothing to commit, not as a failure', async () => {
     const tool = createGitCommitTool({ branch: 'lumey/run-empty', author: AGENT });
     const out = await tool.handler({ message: 'noop' }, ctx);
     expect((out.data as { ok: boolean }).ok).toBe(false);
-    expect(out.content).toMatch(/commit failed/);
+    // Previously reported as `commit failed`, which conflated "you have made no
+    // changes" with "the commit broke" — see the idempotence block below.
+    expect(out.content).toMatch(/nothing to commit/);
+    expect((out.data as { reason: string }).reason).toBe('nothing-to-commit');
+  });
+
+  // ── Replay safety: the crash window between committing and checkpointing ──
+  //
+  // The loop records a tool's result AFTER running it. A process killed in
+  // between loses the record while the commit stays in the repo, so the resumed
+  // run re-issues this exact call. Before this, git refused with "nothing to
+  // commit" and the tool reported `commit failed` — telling the agent its
+  // completed work had failed, and inviting it to try again.
+  describe('git_commit is idempotent on replay', () => {
+    async function commitOnce(message: string, onCommitted?: (c: { sha: string }) => Promise<void>) {
+      const tool = createGitCommitTool({ branch: 'lumey/run-replay', author: AGENT, onCommitted: onCommitted as never });
+      return tool.handler({ message }, ctx);
+    }
+
+    it('recognises its own commit and reports success without creating a second', async () => {
+      await ctx.sandbox.writeFile('feature.ts', 'export const x = 1;');
+      const first = await commitOnce('feat: add the feature');
+      expect((first.data as { ok: boolean }).ok).toBe(true);
+
+      const before = await ctx.sandbox.exec('git', ['rev-list', '--count', 'HEAD']);
+      const replay = await commitOnce('feat: add the feature');
+      const after = await ctx.sandbox.exec('git', ['rev-list', '--count', 'HEAD']);
+
+      expect((replay.data as { ok: boolean; idempotent: boolean }).ok).toBe(true);
+      expect((replay.data as { idempotent: boolean }).idempotent).toBe(true);
+      expect(replay.content).toMatch(/Already committed/);
+      // Same commit, and no new one.
+      expect((replay.data as { sha: string }).sha).toBe((first.data as { sha: string }).sha);
+      expect(after.stdout.trim()).toBe(before.stdout.trim());
+    });
+
+    it('matches the commit regardless of message whitespace', async () => {
+      await ctx.sandbox.writeFile('ws.ts', 'export const w = 1;');
+      const first = await commitOnce('feat: whitespace');
+      // Git strips surrounding whitespace on the way in, so an unstripped
+      // re-request must still be recognised as the same commit.
+      const replay = await commitOnce('  feat: whitespace\n\n');
+      expect((replay.data as { idempotent: boolean }).idempotent).toBe(true);
+      expect((replay.data as { sha: string }).sha).toBe((first.data as { sha: string }).sha);
+    });
+
+    it('re-records the commit on replay, repairing a record lost in the crash', async () => {
+      await ctx.sandbox.writeFile('rec.ts', 'export const r = 1;');
+      const seen: string[] = [];
+      const record = async (c: { sha: string }) => {
+        seen.push(c.sha);
+      };
+      await commitOnce('feat: recorded', record);
+      await commitOnce('feat: recorded', record);
+      // `recordRunCommit` upserts on (runId, sha), so re-recording is a repair
+      // rather than a duplicate — which is the point of calling it again.
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).toBe(seen[1]);
+    });
+
+    it('still commits normally when the workspace has moved on', async () => {
+      await ctx.sandbox.writeFile('a.ts', 'export const a = 1;');
+      const first = await commitOnce('feat: first');
+      await ctx.sandbox.writeFile('b.ts', 'export const b = 2;');
+      const second = await commitOnce('feat: second');
+
+      expect((second.data as { ok: boolean }).ok).toBe(true);
+      expect((second.data as { idempotent?: boolean }).idempotent).toBeUndefined();
+      expect((second.data as { sha: string }).sha).not.toBe((first.data as { sha: string }).sha);
+    });
+
+    it('does not mistake a DIFFERENT message for the same commit', async () => {
+      await ctx.sandbox.writeFile('d.ts', 'export const d = 1;');
+      await commitOnce('feat: original');
+      // Nothing staged, and HEAD carries a different message — a genuine
+      // no-op, not a replay.
+      const out = await commitOnce('feat: something else entirely');
+      expect((out.data as { ok: boolean }).ok).toBe(false);
+      expect(out.content).toMatch(/nothing to commit/);
+    });
   });
 
   it('returns ok:false in a non-git workspace', async () => {

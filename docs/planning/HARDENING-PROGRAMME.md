@@ -342,6 +342,26 @@ task, two pull requests.
 
 `git_commit` turned out to be safe by accident — replaying it finds nothing
 staged and fails harmlessly — which is worth knowing but is not a design.
+
+**✅ Made deliberate 2026-08-11.** "Nothing staged" has two meanings and the
+tool conflated them: the work is *already committed* (a crash between the commit
+and its checkpoint), or the agent asked to commit an *unchanged workspace*. Git
+refuses both identically, and the tool reported `commit failed` — telling an
+agent its completed work had failed, and inviting it to try again.
+
+It now distinguishes them. With nothing staged it reads HEAD: if the message
+matches, this is a replay of work that landed, so it reports **success** with
+the existing SHA and `idempotent: true`. Otherwise it says *nothing to commit*
+with a `nothing-to-commit` reason — an honest no-op rather than a failure.
+
+Messages are compared trimmed, matching the metamorphic property that a commit's
+meaning does not depend on surrounding whitespace (git strips it on the way in,
+so an unstripped re-request must still match).
+
+`onCommitted` is re-invoked on a replay **on purpose**: `recordRunCommit` upserts
+on `(runId, sha)`, so re-recording repairs a record lost in the same crash rather
+than duplicating one — the mirror of the `open_pr` fix, where the durable record
+is what the check consults.
 `open_pr` called `provider.openPullRequest` unconditionally, and the forge
 cannot deduplicate for us: a second create is a legitimate new PR.
 

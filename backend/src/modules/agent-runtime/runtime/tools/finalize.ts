@@ -91,6 +91,39 @@ export function createGitCommitTool(opts: GitCommitOptions): ToolDefinition<{ me
         return { content: `not a git workspace or branch error:\n${checkout.stderr.trim()}`, data: { ok: false } };
       }
       await sandbox.exec('git', ['add', '-A'], { signal });
+
+      // Nothing staged has TWO meanings, and conflating them is why this tool
+      // was only accidentally safe on replay: either the work is already
+      // committed (a crash between the commit and its checkpoint, so the run
+      // resumes and re-issues this call), or the agent asked to commit an
+      // unchanged workspace. Git refuses both identically with "nothing to
+      // commit", which the tool reported as `commit failed` — telling an agent
+      // its completed work had failed, and inviting it to try again.
+      const staged = await sandbox.exec('git', ['diff', '--cached', '--quiet'], { signal });
+      if (staged.exitCode === 0) {
+        const last = await sandbox.exec('git', ['log', '-1', '--format=%H%x00%B'], { signal });
+        const [headSha = '', headBody = ''] = last.stdout.split('\0');
+        // Compared trimmed, matching the metamorphic property that a commit's
+        // meaning does not depend on surrounding whitespace — git strips it on
+        // the way in, so an unstripped re-request must still match.
+        if (last.exitCode === 0 && headBody.trim() === message.trim() && headSha.trim()) {
+          const sha = headSha.trim();
+          // Re-record deliberately: `recordRunCommit` upserts on (runId, sha),
+          // so a replay REPAIRS a record lost in the same crash rather than
+          // duplicating one.
+          if (opts.onCommitted) await opts.onCommitted({ sha, message, branch: opts.branch });
+          return {
+            content: `Already committed on ${opts.branch} (${sha.slice(0, 9)}) — this exact commit is the current HEAD, so there is nothing further to commit.`,
+            data: { ok: true, branch: opts.branch, sha, idempotent: true },
+          };
+        }
+        return {
+          content:
+            'nothing to commit — the workspace has no changes since the last commit. Make an edit first, or move on to review.',
+          data: { ok: false, reason: 'nothing-to-commit' },
+        };
+      }
+
       // `-c` (not `git config`) so the identity applies to THIS commit only and
       // nothing is written into the repo the agent shares with humans.
       const commit = await sandbox.exec(
