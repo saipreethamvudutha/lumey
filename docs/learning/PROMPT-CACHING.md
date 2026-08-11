@@ -69,9 +69,14 @@ lever 1:
 And `contextEngine.test.ts` proves it: *"keeps message[0] byte-identical as the
 transcript grows (prefix stability)"*.
 
-So on Groq and Gemini, **caching was already working**. Nobody had claimed it,
-because nothing measured it. The gap Phase 1 actually closed was visibility, not
-capability.
+So the **precondition** for automatic caching was already satisfied, and proven
+by test. Whether Groq and Gemini were in fact caching is a different claim, and
+one this repo cannot yet make: no request has ever reported
+`prompt_tokens_details.cached_tokens`, because until now nothing read the field.
+The honest statement is *"we were eligible and blind"*, not *"it was working"* —
+and telling those apart is exactly what the new tile is for.
+
+The gap Phase 1 closed was visibility, not capability.
 
 The lesson generalises past caching: a system can already have a property, have
 it tested, and still get no credit for it, because the property was never

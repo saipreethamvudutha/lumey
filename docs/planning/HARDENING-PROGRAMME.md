@@ -122,8 +122,13 @@ So for every provider Lumey actually talks to today, the lever is prefix
 stability, not a directive — and `ContextEngine` had already been built that
 way. Lever 1 of its header says the system prompt is "byte-identical every turn
 and always message[0]", and `contextEngine.test.ts` has proven it since before
-this phase started. **The caching path was already live and nobody had claimed
-it**, because nothing measured it.
+this phase started.
+
+**The precondition was already satisfied. Whether the providers acted on it is
+still unmeasured** — no request has ever reported
+`prompt_tokens_details.cached_tokens`, because nothing read the field until now.
+"Eligible and blind" is the accurate description, not "already working", and the
+distinction is the reason the tile exists.
 
 That reframes the whole phase: the deliverable was never "add caching", it was
 "make caching visible, and add the one dialect that needs asking".
