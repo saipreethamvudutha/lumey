@@ -746,6 +746,58 @@ recency-based in practice.
 **Exit:** configure embeddings, then measure against Phase 0. If cross-run memory
 doesn't improve a real number, retire the claim rather than carry it.
 
+**🟡 Partially closed 2026-08-11 — the loop was broken in a way that would have
+corrupted the measurement.**
+
+### 🔴 Recall silently returned an arbitrary order and called it semantic
+
+`cosineSimilarity` returns `0` for three different situations: genuinely
+unrelated vectors, an **empty/malformed** embedding, and a **dimension
+mismatch**. Only the first is a score; the other two are "no answer" wearing a
+score's clothing.
+
+The mismatch is not hypothetical — it is what every stored memory looks like the
+moment a deployment changes `LUMEY_EMBED_MODEL`. Every prior memory then scored
+0, `rankBySimilarity` sorted a flat field back into **input order**, and recall
+returned neither similarity nor recency while reporting itself as semantic.
+
+`recallMemories` had the same shape from the other side: `Array.isArray([])` is
+true, so a malformed empty embedding counted as "embedded" and suppressed the
+recency fallback the docstring promises.
+
+Fixed by distinguishing *cannot compare* from *unrelated*:
+
+* `isComparable()` — non-empty and same dimension.
+* `rankBySimilarity` **drops** incomparable vectors rather than ranking them at
+  zero, where they padded the result set and displaced genuinely-scored
+  memories (with `limit: 2`, two useless entries could crowd out both real ones).
+* `recallMemories` falls back to recency when nothing is comparable, and logs
+  why. Recency is a real ordering; input order is not.
+
+### 📋 `LUMEY_EMBED_MODEL` was undocumented
+
+Part of why "none is configured" is that nothing told an operator the knob
+exists. `.env.example` now documents it, including that embeddings are
+**local-only by design** (memory content is project history; a frontier
+embedding option would cross the data boundary the sovereign tiers exist to
+hold) and that **changing the model invalidates existing memories** — which is
+now an honest degradation rather than a silent one.
+
+### ⛔ What remains blocked, and why
+
+The exit criterion — *configure embeddings, then measure against Phase 0* —
+needs two things this machine cannot supply:
+
+1. **A local embedding endpoint.** Embeddings are local-only on purpose and
+   there is no Ollama on this host (8 GB M1).
+2. **The Phase-0 baseline**, which needs the Groq key, exactly as Phases 0 and 1
+   do.
+
+So the claim "cross-run memory improves outcomes" is still **unmeasured**. What
+changed is that measuring it is now worth doing: before this fix, a run against
+a re-embedded project would have compared recency against arbitrary order and
+attributed the difference to semantics.
+
 ---
 
 ## Phase 6 — Cluster-wide coordination (deferred, on purpose)

@@ -16,7 +16,7 @@ Last updated: 2026-08-10 · `main`
 | 2 · Adversarial tests | ✅ **complete** | All 8 techniques built 2026-08-11. Six found real defects: compaction orphan, two untested provider fixes, unbounded work in one turn, a double PR on restart, the org cap under burst + double-decided approvals. 2.6 and 2.8 found none and proved the properties instead |
 | 3 · Silent-failure sweep | ✅ **complete** | ~98 swallow sites audited 2026-08-11. Two claimed an unearned result: `safeEndpoint` leaked a credential on an unparseable URL, and a failed PR-existence lookup read as "none exists". Rule mechanised via `no-empty` on `agent-runtime/**` |
 | 4 · Isolation in CI | ✅ **complete** | `sandbox-isolation` job runs both checks on every PR (2026-08-11). The scripts were rewritten first: `isolation-check.ts` exited 0 regardless of outcome and probed a hardcoded dev path absent on any runner |
-| 5 · Memory loop | ⚪ not started | no embedding model configured |
+| 5 · Memory loop | 🟡 **loop fixed; measurement blocked** | Recall returned an arbitrary order and called it semantic when embeddings were incomparable (dimension change / malformed vector); now drops incomparable vectors and falls back to recency honestly (2026-08-11). Exit still needs a local embedding endpoint + the Phase-0 baseline |
 | 6 · Cluster coordination | ⛔ deferred | trigger: a deployment needs a second replica |
 
 ## The best full run so far (observed, not committed)

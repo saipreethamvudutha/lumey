@@ -8,7 +8,8 @@
  */
 import type { Prisma } from '@prisma/client';
 import prisma from '../config/database';
-import { rankBySimilarity } from '../lib/vector';
+import { rankBySimilarity, isComparable } from '../lib/vector';
+import { logger } from '../lib/logger';
 
 /** How many recent memories to consider as candidates for semantic ranking. */
 const SEMANTIC_CANDIDATES = 100;
@@ -51,11 +52,26 @@ export async function recallMemories(
       orderBy: { createdAt: 'desc' },
       take: SEMANTIC_CANDIDATES,
     });
+    // COMPARABLE, not merely present. `Array.isArray([])` is true, so an empty
+    // embedding — what `embedMany` stores when a provider returns a malformed
+    // response — used to count as "embedded" and suppress the recency fallback.
+    // A dimension mismatch did the same: after an embedding-model change every
+    // prior memory scored 0, the ranking collapsed to input order, and recall
+    // was neither semantic nor recent while still being reported as semantic.
     const embedded = candidates
-      .filter((m) => Array.isArray(m.embedding))
+      .filter((m) => Array.isArray(m.embedding) && isComparable(opts.queryEmbedding!, m.embedding as number[]))
       .map((m) => ({ item: m, vector: m.embedding as number[] }));
-    // Rank the embedded ones; if none are embedded yet, fall back to recency.
-    return embedded.length ? rankBySimilarity(opts.queryEmbedding, embedded, limit) : candidates.slice(0, limit);
+
+    if (!embedded.length) {
+      // Honest degradation: say so rather than return an arbitrary order that
+      // looks semantic. Recency is a real ordering; input order is not.
+      logger.debug(
+        { projectId, candidates: candidates.length, queryDims: opts.queryEmbedding.length },
+        '[memory] no comparable embeddings — falling back to recency',
+      );
+      return candidates.slice(0, limit);
+    }
+    return rankBySimilarity(opts.queryEmbedding, embedded, limit);
   }
   return prisma.agentMemory.findMany({
     where: { projectId },

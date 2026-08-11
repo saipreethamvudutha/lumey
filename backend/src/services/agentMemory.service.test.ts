@@ -78,3 +78,52 @@ describe('projectIdForTask', () => {
     expect(await projectIdForTask('nope')).toBeNull();
   });
 });
+
+// ─── Phase 5: recall must not report semantic when it is neither ────────────
+
+describe('recallMemories degrades honestly', () => {
+  // The scenario a deployment actually hits: LUMEY_EMBED_MODEL changes, so every
+  // stored memory carries a vector of the previous model's dimension.
+  it('falls back to RECENCY when no stored embedding matches the query dimension', async () => {
+    prismaMock.agentMemory.findMany.mockResolvedValue([
+      { id: 'newest', content: 'c', embedding: [1, 0, 0, 0] },
+      { id: 'middle', content: 'b', embedding: [0, 1, 0, 0] },
+      { id: 'oldest', content: 'a', embedding: [0, 0, 1, 0] },
+    ] as never);
+
+    const out = await recallMemories('p1', { queryEmbedding: [1, 0], limit: 2 });
+
+    // The candidate query is already ordered createdAt DESC, so recency is the
+    // first two. Previously all three scored 0 and came back in input order —
+    // which LOOKS the same here by luck, so the assertion that matters is the
+    // one below: a genuinely comparable memory must outrank recency.
+    expect(out.map((m: { id: string }) => m.id)).toEqual(['newest', 'middle']);
+  });
+
+  it('prefers a comparable memory over a more recent incomparable one', async () => {
+    prismaMock.agentMemory.findMany.mockResolvedValue([
+      { id: 'recent-but-wrong-dims', content: 'c', embedding: [1, 0, 0, 0] },
+      { id: 'older-but-comparable', content: 'b', embedding: [1, 0] },
+    ] as never);
+
+    const out = await recallMemories('p1', { queryEmbedding: [1, 0], limit: 1 });
+
+    // This is the case the old code got wrong: the incomparable vector scored 0
+    // and sorted FIRST by input order, displacing the one memory that could
+    // actually be compared.
+    expect(out.map((m: { id: string }) => m.id)).toEqual(['older-but-comparable']);
+  });
+
+  it('treats an empty embedding as not embedded, not as unrelated', async () => {
+    prismaMock.agentMemory.findMany.mockResolvedValue([
+      { id: 'broken', content: 'c', embedding: [] },
+      { id: 'good', content: 'b', embedding: [0.9, 0.1] },
+    ] as never);
+
+    const out = await recallMemories('p1', { queryEmbedding: [1, 0], limit: 2 });
+
+    // `Array.isArray([])` is true, so a malformed embedding used to count as
+    // "embedded" and suppress the recency fallback entirely.
+    expect(out.map((m: { id: string }) => m.id)).toEqual(['good']);
+  });
+});
