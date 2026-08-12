@@ -15,7 +15,7 @@ const ready = (over: Record<string, unknown> = {}) => ({
 
 describe('evaluateRunEligibility', () => {
   it('dispatchable: ready task, not done, no live run', () => {
-    expect(evaluateRunEligibility(ready())).toEqual({ canDispatch: true, reason: null });
+    expect(evaluateRunEligibility(ready())).toEqual({ canDispatch: true, reason: null, code: null });
   });
 
   it('blocks a live run (derived from latestRun) with a consistent reason', () => {
