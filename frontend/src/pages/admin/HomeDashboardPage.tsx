@@ -10,6 +10,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell,
 } from 'recharts';
 import { useAuthStore } from '@/stores/authStore';
+import { SetupChecklist } from '@/components/setup/SetupChecklist';
 import { useObservabilitySummary } from '@/hooks/useObservability';
 import { useGatewaySummary } from '@/hooks/useGateway';
 import { useFleetOverview, useFleetActivity, useFleetRuns } from '@/hooks/useFleet';
@@ -90,6 +91,12 @@ export function HomeDashboardPage() {
           ))}
         </div>
       </header>
+
+      {/* ── Setup checklist (theme D) — placed ABOVE the briefing because a
+          deployment that cannot run an agent yet has nothing to be briefed
+          about. It removes itself once every check is ready, so an established
+          deployment never sees it. ── */}
+      <SetupChecklist className="mb-5" />
 
       {/* ── Chief of staff — the board-level briefing. Model-written when a
           model is configured; deterministic otherwise, so it never sits empty. ── */}

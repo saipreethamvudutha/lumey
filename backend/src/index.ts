@@ -36,6 +36,7 @@ import dailyUpdateRoutes from './routes/dailyUpdate.routes';
 import sprintRoutes from './routes/sprint.routes';
 import customFieldRoutes from './routes/customField.routes';
 import agentRoutes from './routes/agent.routes';
+import setupRoutes from './routes/setup.routes';
 import githubIntegrationRoutes from './routes/githubIntegration.routes';
 import projectIngestionRoutes from './routes/projectIngestion.routes';
 import projectForecastRoutes from './routes/projectForecast.routes';
@@ -242,6 +243,7 @@ app.use('/api/v1', dailyUpdateRoutes);
 app.use('/api/v1', sprintRoutes);
 app.use('/api/v1', customFieldRoutes);
 app.use('/api/v1', agentRoutes);
+app.use('/api/v1', setupRoutes);
 // 2026-05-23 — OpenAPI spec serving. Mounted alongside the other API
 // routes at /api/v1/openapi.json + /api/v1/docs. Documents the agent
 // control plane endpoints (Layer 2) + extends to additional surfaces
