@@ -13,6 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isMalformedToolCallRejection,
+  parseRetryAfterMs,
   ModelRequestError,
   ModelRateLimitError,
   ModelAuthError,
@@ -93,5 +94,62 @@ describe('does NOT mistake our own bugs for the model’s', () => {
     expect(isMalformedToolCallRejection('tool call validation failed')).toBe(false);
     expect(isMalformedToolCallRejection(null)).toBe(false);
     expect(isMalformedToolCallRejection(undefined)).toBe(false);
+  });
+});
+
+// ─── A rate limiter knows when its bucket refills; ask it ───────────────────
+
+describe('parseRetryAfterMs', () => {
+  const h = (o: Record<string, string>) => new Headers(o);
+
+  it('reads RFC 7231 retry-after seconds', () => {
+    expect(parseRetryAfterMs(h({ 'retry-after': '30' }))).toBe(30_000);
+    expect(parseRetryAfterMs(h({ 'retry-after': '0' }))).toBe(0);
+  });
+
+  it("reads Groq's duration strings", () => {
+    expect(parseRetryAfterMs(h({ 'x-ratelimit-reset-tokens': '547ms' }))).toBe(547);
+    expect(parseRetryAfterMs(h({ 'x-ratelimit-reset-tokens': '12.5s' }))).toBe(12_500);
+    expect(parseRetryAfterMs(h({ 'x-ratelimit-reset-requests': '1m30s' }))).toBe(90_000);
+    expect(parseRetryAfterMs(h({ 'x-ratelimit-reset-requests': '46m4.8s' }))).toBe(2_764_800);
+  });
+
+  it('waits for the LONGER bucket when both are stated', () => {
+    // Waiting for the token bucket while the request bucket is still empty
+    // would just fail again on the other limit.
+    expect(parseRetryAfterMs(h({ 'x-ratelimit-reset-tokens': '5s', 'x-ratelimit-reset-requests': '2m' }))).toBe(120_000);
+  });
+
+  it('prefers an explicit retry-after over the reset hints', () => {
+    expect(parseRetryAfterMs(h({ 'retry-after': '10', 'x-ratelimit-reset-tokens': '99s' }))).toBe(10_000);
+  });
+
+  it('returns undefined when nothing usable is present, so the caller keeps its own back-off', () => {
+    expect(parseRetryAfterMs(h({}))).toBeUndefined();
+    expect(parseRetryAfterMs(h({ 'retry-after': 'Wed, 21 Oct 2026 07:28:00 GMT' }))).toBeUndefined();
+    expect(parseRetryAfterMs(h({ 'x-ratelimit-reset-tokens': 'soon' }))).toBeUndefined();
+  });
+
+  it('never throws — it runs inside error classification', () => {
+    // Throwing here would replace the provider's real error with a TypeError,
+    // which is the worst possible place to lose the diagnosis.
+    expect(() => parseRetryAfterMs(undefined)).not.toThrow();
+    expect(() => parseRetryAfterMs(null)).not.toThrow();
+    expect(() => parseRetryAfterMs({} as never)).not.toThrow();
+  });
+});
+
+describe('ModelRateLimitError carries the provider’s wait', () => {
+  it('exposes it and names it in the message', () => {
+    const e = new ModelRateLimitError(429, 60_000);
+    expect(e.retryAfterMs).toBe(60_000);
+    expect(e.message).toMatch(/retry after 60000ms/);
+    expect(e.retryable).toBe(true);
+  });
+
+  it('stays as it was when the provider said nothing', () => {
+    const e = new ModelRateLimitError(429);
+    expect(e.retryAfterMs).toBeUndefined();
+    expect(e.message).toBe('model rate limited');
   });
 });

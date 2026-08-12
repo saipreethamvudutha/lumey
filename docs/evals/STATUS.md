@@ -11,7 +11,7 @@ Last updated: 2026-08-10 · `main`
 
 | Phase | State | Evidence |
 |---|---|---|
-| **0 · Live-model eval** | 🟡 **8/9 covered** | 9 cases, judge wired, both free gates green (re-verified 2026-08-12). `paginate-offset` **now passes 3/3** — the ranged-read fix worked. Only `underspecified-export` remains. Its `400 tool call validation failed` failures are **fixed** — the loop now repairs a provider-rejected tool call instead of dying on it, and the case went from dying at turn 0–1 to running 6–8 turns. What remains is purely Groq free-tier quota. |
+| **0 · Live-model eval** | ✅ **complete — baseline committed** | `BASELINE.md` written 2026-08-12: 9/9 cases, 8/9 sample passes on `openai/gpt-oss-120b`. The last case was unblocked by honouring the provider's stated rate-limit wait. |
 | 1 · Prompt caching | 🟡 **built; exit criterion blocked** | Breakpoints, accounting, and the Gateway tile all landed 2026-08-10. Automatic prefix caching turned out to be already live via `ContextEngine` lever 1. Exit needs the Phase-0 baseline + real `LUMEY_MODEL_PRICING` |
 | 2 · Adversarial tests | ✅ **complete** | All 8 techniques built 2026-08-11. Six found real defects: compaction orphan, two untested provider fixes, unbounded work in one turn, a double PR on restart, the org cap under burst + double-decided approvals. 2.6 and 2.8 found none and proved the properties instead |
 | 3 · Silent-failure sweep | ✅ **complete** | ~98 swallow sites audited 2026-08-11. Two claimed an unearned result: `safeEndpoint` leaked a credential on an unparseable URL, and a failed PR-existence lookup read as "none exists". Rule mechanised via `no-empty` on `agent-runtime/**` |

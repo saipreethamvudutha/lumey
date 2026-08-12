@@ -22,6 +22,7 @@ import {
   ModelAuthError,
   ModelProtocolError,
   ModelRateLimitError,
+  parseRetryAfterMs,
   ModelRequestError,
   ModelTimeoutError,
   ModelTransportError,
@@ -98,6 +99,13 @@ export interface ModelRouteContext {
 }
 
 const DEFAULTS = { timeoutMs: 60_000, maxRetries: 2, retryBaseMs: 250 } as const;
+/**
+ * Ceiling on a provider-stated retry wait. Long enough for a per-minute token
+ * bucket to refill (the case that motivated honouring the header at all),
+ * short enough that a provider asking for an hour fails the turn instead of
+ * silently parking a run.
+ */
+const MAX_RETRY_AFTER_MS = 90_000;
 
 // Budget checks cost two queries — cache per (org, agent) for a minute so a
 // chatty run pays one check per window, not per completion. Overshoot is
@@ -484,7 +492,15 @@ export class HttpModelClient implements ModelClient {
         lastErr = e;
         const retryable = e instanceof Object && 'retryable' in e && (e as { retryable: boolean }).retryable;
         if (!retryable || attempt === this.cfg.maxRetries) throw e;
-        await this.sleep(this.cfg.retryBaseMs * 2 ** attempt);
+        // Honour the provider's own answer when it gave one. Exponential
+        // back-off is a guess for a transient blip; a rate limiter knows
+        // exactly when its bucket refills, and against a per-MINUTE token
+        // budget our 250ms guess is three orders of magnitude short.
+        // Capped so a provider asking for an hour cannot hang a run — beyond
+        // the cap we fail and let the caller decide.
+        const stated = e instanceof ModelRateLimitError ? e.retryAfterMs : undefined;
+        const backoff = this.cfg.retryBaseMs * 2 ** attempt;
+        await this.sleep(Math.min(Math.max(stated ?? backoff, backoff), MAX_RETRY_AFTER_MS));
       }
     }
     throw lastErr; // unreachable, but keeps the type checker honest
@@ -552,7 +568,7 @@ export class HttpModelClient implements ModelClient {
   /** Map a non-2xx response to a typed error. Always throws. */
   private async classifyError(res: Response): Promise<never> {
     if (res.status === 401 || res.status === 403) throw new ModelAuthError(res.status);
-    if (res.status === 429) throw new ModelRateLimitError(res.status);
+    if (res.status === 429) throw new ModelRateLimitError(res.status, parseRetryAfterMs(res.headers));
     if (res.status >= 500) throw new ModelUnavailableError(res.status);
     const text = await res.text().catch(() => '');
     throw new ModelRequestError(res.status, text);

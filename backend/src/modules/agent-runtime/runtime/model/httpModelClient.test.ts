@@ -12,10 +12,11 @@ import {
 import type { CompletionRequest } from './types';
 
 /** A minimal fake Response good enough for the client's needs. */
-function fakeJson(payload: unknown, status = 200): Response {
+function fakeJson(payload: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers(headers),
     json: async () => payload,
     text: async () => (typeof payload === 'string' ? payload : JSON.stringify(payload)),
   } as unknown as Response;
@@ -424,5 +425,55 @@ describe('stream tail flush', () => {
     const got: string[] = [];
     for await (const chunk of c.stream(REQ)) got.push(chunk.delta);
     expect(got.join('')).toBe('ab');
+  });
+});
+
+// ─── Back-off must match the limiter, not a guess ───────────────────────────
+
+describe('a rate limit is waited out for as long as the provider says', () => {
+  const ok = () => fakeJson({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }], usage: {} });
+  const limited = (headers: Record<string, string>) => fakeJson({ error: 'slow down' }, 429, headers);
+
+  it('honours the stated wait instead of the 250ms guess', async () => {
+    // Groq's free tier is 8,000 tokens per MINUTE. An agentic run resends its
+    // transcript every turn, so it drains the bucket mid-flight and needs ~a
+    // minute of refill — the exponential guess is three orders of magnitude
+    // short, and all three tries burn in under a second.
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const f = queueFetch([limited({ 'x-ratelimit-reset-tokens': '45s' }), ok()]);
+    await client(f, { sleepImpl: sleep }).complete(REQ);
+    expect(sleep).toHaveBeenCalledWith(45_000);
+  });
+
+  it('keeps its own back-off when the provider says nothing', async () => {
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const f = queueFetch([limited({}), ok()]);
+    await client(f, { sleepImpl: sleep }).complete(REQ);
+    expect(sleep).toHaveBeenCalledWith(250);
+  });
+
+  it('never waits LESS than its own back-off', async () => {
+    // A provider reporting a bucket that is nearly refilled must not turn the
+    // retry into a hot loop.
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const f = queueFetch([limited({ 'x-ratelimit-reset-tokens': '5ms' }), ok()]);
+    await client(f, { sleepImpl: sleep }).complete(REQ);
+    expect(sleep).toHaveBeenCalledWith(250);
+  });
+
+  it('caps an absurd wait rather than parking the run', async () => {
+    // 46m is a real value this provider returns for its request bucket.
+    // Honouring it literally would hang a run for the better part of an hour.
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const f = queueFetch([limited({ 'x-ratelimit-reset-requests': '46m4.8s' }), ok()]);
+    await client(f, { sleepImpl: sleep }).complete(REQ);
+    expect(sleep).toHaveBeenCalledWith(90_000);
+  });
+
+  it('still gives up after the bounded number of tries', async () => {
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const f = queueFetch([limited({ 'retry-after': '1' })]);
+    await expect(client(f, { sleepImpl: sleep }).complete(REQ)).rejects.toBeInstanceOf(ModelRateLimitError);
+    expect(f.calls).toHaveLength(3); // 1 + maxRetries
   });
 });
