@@ -31,6 +31,7 @@ import { buildSystemPrompt } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import {
+  ModelRequestError,
   ModelRateLimitError,
   ModelUnavailableError,
   ModelTimeoutError,
@@ -286,5 +287,96 @@ describe('the harness genuinely injects and genuinely progresses', () => {
       expect(outcome.status, name).toBe(RunStatus.FAILED);
       expect(recorder.transitions.at(-1)?.error, name).toBeTruthy();
     }
+  });
+});
+
+// ─── A malformed tool call is the model's error, not the run's end ───────────
+
+describe('a provider-rejected tool call is repaired, not fatal', () => {
+  const REJECTION = () =>
+    new ModelRequestError(
+      400,
+      '{"error":{"message":"Tool call validation failed: parameters for tool bash did not match schema: errors: [missing properties: \'command\']"}}',
+    );
+
+  /** Rejects the first `n` turns the way Groq does, then behaves. */
+  class RejectingModel implements ModelClient {
+    readonly model = 'm';
+    calls = 0;
+    private script = 0;
+    constructor(private readonly rejectFirst: number) {}
+    async complete(req: CompletionRequest): Promise<ModelResponse> {
+      this.calls++;
+      if (this.calls <= this.rejectFirst) throw REJECTION();
+      // After the correction lands the model behaves — and the corrective turn
+      // must be visible to it, which the assertion below checks.
+      this.sawCorrection = req.messages.some(
+        (m) => m.role === 'user' && /rejected by the model provider/i.test(String(m.content)),
+      );
+      return SCRIPT[this.script++] ?? say('Nothing further.');
+    }
+    sawCorrection = false;
+    // eslint-disable-next-line require-yield
+    async *stream(): AsyncIterable<never> {
+      throw new Error('not used');
+    }
+  }
+
+  async function runRejecting(rejectFirst: number) {
+    const tools = new ToolRunner([...defaultTools(), publishTool()]);
+    const model = new RejectingModel(rejectFirst);
+    const recorder = new Recorder();
+    const outcome = await new LoopController({
+      model,
+      tools,
+      context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 60_000 }),
+      sandbox,
+      recorder,
+      budget: { maxSteps: 12, maxTokens: 1_000_000 },
+    }).run();
+    return { outcome, model, recorder };
+  }
+
+  it('recovers the run when the model fixes its call', async () => {
+    // Before this, the whole run died here — the provider rejected the request
+    // so the call never reached the runtime to become an `ok:false` result.
+    const { outcome, model } = await runRejecting(1);
+
+    expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
+    expect(model.sawCorrection, 'the model must be told what was wrong').toBe(true);
+    expect(published).toEqual(['ship it']); // the run finished its real work
+  });
+
+  it('records the repair rather than hiding it', async () => {
+    const { recorder } = await runRejecting(1);
+    const step = recorder.steps.find((s) => /rejected a malformed tool call/i.test(s.title));
+    expect(step, 'a silent repair would hide model quality from the trace').toBeTruthy();
+    expect(step!.title).toMatch(/1\/2/);
+  });
+
+  it('gives up after the bound, instead of looping on the same mistake', async () => {
+    const { outcome, model } = await runRejecting(99);
+
+    expect(outcome.status).toBe(RunStatus.FAILED);
+    // Two repairs attempted, then the third rejection is fatal.
+    expect(model.calls).toBe(3);
+    expect(outcome.summary).toMatch(/tool call validation failed/i);
+  });
+
+  it('adds no tokens for a request that returned none', async () => {
+    // The provider may have billed the rejected attempt, but counting tokens we
+    // never observed would be inventing a number.
+    const { recorder } = await runRejecting(1);
+    // 3 successful turns of the SCRIPT ran after the repair (write, publish,
+    // list_dir) plus the final say — all at USAGE.totalTokens each.
+    expect(recorder.usageRecorded!.totalTokens % USAGE.totalTokens).toBe(0);
+  });
+
+  it('does not repair an error that is not a malformed tool call', async () => {
+    // A plain 400 is our bug; retrying burns the budget on something the model
+    // cannot fix.
+    const { outcome, model } = await runWithFault(1, () => new ModelRequestError(400, '{"error":{"message":"max_tokens must be positive"}}'));
+    expect(outcome.status).toBe(RunStatus.FAILED);
+    expect(model.calls).toBe(1);
   });
 });

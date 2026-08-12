@@ -25,6 +25,7 @@ import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
 import { estimateMessagesTokens } from '../context/tokens';
 import { streamComplete } from '../model/streamComplete';
+import { isMalformedToolCallRejection } from '../model/errors';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
@@ -191,6 +192,14 @@ const DEFAULT_BUDGET = { maxSteps: 20, maxTokens: 200_000 } as const;
 const DEFAULT_MAX_REVISIONS = 2;
 /** How many length-truncated replies to nudge past before handing off. */
 const MAX_LENGTH_NUDGES = 2;
+/**
+ * How many provider-rejected malformed tool calls to ask the model to repair.
+ *
+ * Bounded for the same reason every nudge is: a model that cannot produce a
+ * valid call must fail the run rather than loop on the same mistake. Two is
+ * enough for a transient slip and short of a pattern.
+ */
+const MAX_TOOL_CALL_REPAIRS = 2;
 /** Identical consecutive tool-call batches: warn after the 3rd, stop after the 5th. */
 const REPEAT_WARN_AT = 2;
 const REPEAT_STOP_AT = 4;
@@ -313,6 +322,7 @@ export class LoopController {
     // part of the resumable snapshot — they are per-process heuristics.
     let lengthNudges = 0;
     let emptyNudges = 0;
+    let toolRepairs = 0;
     let lastCallSignature = '';
     let repeatCount = 0;
 
@@ -355,6 +365,44 @@ export class LoopController {
         });
       } catch (e) {
         if (this.aborted()) return this.finishCancelled(turns, usage);
+
+        /*
+         * A provider that validates tool calls server-side rejects the WHOLE
+         * request when the model emits a malformed one, so the call never
+         * reaches this runtime and cannot become the `ok:false` result the
+         * agent would normally read and correct. The turn dies, and with it
+         * work that was often nearly finished.
+         *
+         * Treat it as what it is — ordinary model error — and hand the model
+         * the correction the provider refused to let us deliver. Bounded like
+         * every other nudge, so a model that cannot produce a valid call fails
+         * the run instead of looping on the same mistake.
+         *
+         * No usage is added: the rejected request returned none. The provider
+         * may well have billed it, but counting tokens we never observed would
+         * be inventing a number, and an under-count we can explain beats a
+         * fabricated one.
+         */
+        if (isMalformedToolCallRejection(e) && toolRepairs < MAX_TOOL_CALL_REPAIRS) {
+          toolRepairs++;
+          const detail = e instanceof Error ? firstLine(e.message, 300) : String(e);
+          await this.d.recorder.step({
+            type: RunStepType.TOOL_CALL,
+            title: `Provider rejected a malformed tool call — asking the model to retry (${toolRepairs}/${MAX_TOOL_CALL_REPAIRS})`,
+            detail,
+          });
+          transcript.push({
+            role: 'user',
+            content:
+              'Your last tool call was rejected by the model provider before it reached the tools, because its arguments did not match the tool\'s schema. ' +
+              `The provider said: ${detail}\n\n` +
+              'Re-issue the call using only the tools and parameters listed in your instructions, including every required parameter and no others. ' +
+              'If you cannot, continue without that tool.',
+          });
+          await this.persist(transcript, turns, revisions, usage);
+          continue;
+        }
+
         return this.finishFailed(turns, usage, e);
       }
       if (response.usage.totalTokens > 0) {

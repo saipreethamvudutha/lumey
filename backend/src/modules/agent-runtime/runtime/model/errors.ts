@@ -89,3 +89,37 @@ export class ModelProtocolError extends ModelError {
     super(`model protocol error: ${message}`, { retryable: false });
   }
 }
+
+/**
+ * Did the provider reject the request because the MODEL's tool call was
+ * malformed — rather than because our request was wrong?
+ *
+ * The distinction matters because the two need opposite responses. A bad
+ * request from us is a bug and must fail loudly. A bad tool call from the model
+ * is ordinary model error, and this runtime's whole design is that such errors
+ * become DATA the agent reads and corrects — except it cannot here, because
+ * providers that validate tool calls server-side (Groq) reject the entire
+ * request, so the runtime never receives the call to turn into data.
+ *
+ * That single difference has been the dominant cause of lost work in this
+ * codebase: 22+ eval samples died as `not-run`, in three separate shapes —
+ * unknown parameters (`read_file` with `line_start`), missing required ones
+ * (`bash` with no `command`), and invented tools (`repo_browser.*`).
+ *
+ * Detection is deliberately narrow: a 4xx whose body names tool-call
+ * validation. It matches the phrasing Groq uses and the OpenAI-style
+ * `tool_use_failed` code. A provider that phrases it differently simply falls
+ * through to the existing behaviour (the run fails honestly), which is the safe
+ * direction — a false positive here would retry a request that is genuinely
+ * our fault, forever.
+ */
+export function isMalformedToolCallRejection(err: unknown): boolean {
+  if (!(err instanceof ModelError)) return false;
+  if (err.status === undefined || err.status < 400 || err.status >= 500) return false;
+  const m = err.message.toLowerCase();
+  return (
+    m.includes('tool call validation failed') ||
+    m.includes('tool_use_failed') ||
+    (m.includes('tool') && m.includes('did not match schema'))
+  );
+}
