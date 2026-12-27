@@ -185,7 +185,7 @@ describe('a mission', () => {
     answer = (q) => {
       if (who(q) !== 'Byte' || isPlan(q) || isReview(q)) return goodTeam(q);
       tries++;
-      if (tries === 1) return write('sum.js', "import a from 'node:fs';\nimport a from 'node:fs';\n");
+      if (tries === 1) return write('sum.js', "import a from 'node:fs';\nimport a from 'node:os';\n");
       return tries === 3 ? write('sum.js', SUM) : 'Done.';
     };
     const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });

@@ -101,6 +101,8 @@ export interface OutcomeGrade {
    * summary the reviewer reads.
    */
   readonly inconclusive?: boolean;
+  /** The work is a file that was never written. */
+  readonly needsFile?: boolean;
 }
 
 /** A human's verdict on a gated action (an approval request). */
@@ -726,10 +728,10 @@ export class LoopController {
             });
             const shown = response.content.includes('```') && !wroteSinceAsked(transcript);
             // After two tries, small edits are not getting there: a whole new file often does.
-            if (this.d.takeShownFile && this.canWrite() && (shown || revisions > 2)) {
+            if (this.d.takeShownFile && this.canWrite() && (shown || grade.needsFile || revisions > 2)) {
               wantFile = true;
               transcript.push({ role: 'user', content: shown ? SHOWN_SO_GIVE + GIVE_THE_FILE : GIVE_THE_FILE });
-              await this.d.recorder.step({ type: RunStepType.PLAN, title: shown ? 'The agent showed code but changed no file — asking for the file itself' : 'Small changes did not fix it — asking for the whole file' });
+              await this.d.recorder.step({ type: RunStepType.PLAN, title: shown ? 'The agent showed code but changed no file — asking for the file itself' : grade.needsFile ? 'The planned file is missing — asking for it' : 'Small changes did not fix it — asking for the whole file' });
             }
             continue; // iterate → grade → revise
           }

@@ -27,14 +27,25 @@ describe('what a step has to deliver', () => {
     expect(missingFiles(['a.js', 'src', 'src/*.js', 'b.js'], ['b.js'])).toEqual(['a.js']);
   });
 
+  it('drops an import that repeats another word for word, and nothing else', async () => {
+    await sandbox.writeFile('m.js', "import test from 'node:test';\nexport const x = 1;\nimport test from 'node:test';\n");
+    expect(await testsAgree(sandbox, undefined, true, ['m.js'])).toMatchObject({ passed: true, feedback: expect.stringContaining('removed a repeated import from m.js') });
+    expect(await sandbox.readFile('m.js')).toBe("import test from 'node:test';\nexport const x = 1;\n");
+    const other = "import a from 'x';\nimport a from 'y';\nimport b from 'z';\nimport b from 'z';\n"; // still broken without the repeat
+    await sandbox.writeFile('m.js', other);
+    expect(await testsAgree(sandbox, undefined, true, ['m.js'])).toMatchObject({ passed: false });
+    expect(await sandbox.readFile('m.js')).toBe(other);
+    await sandbox.writeFile('m.js', 'export {};\n');
+  });
+
   it('is not done while a file cannot be read, and says where', async () => {
     const files = {
       'good.js': "import fs from 'node:fs';\nexport const x = fs;\n", 'top.mjs': 'export const y = await 1;\n', 'old.js': "const a = require('fs');\nmodule.exports = { a };\n", 'ok.json': '{"a":1}',
-      'twice.js': "import a from 'node:fs';\n\nimport a from 'node:fs';\n", 'open.cjs': 'function f() {\n', 'bad.json': '{a:1}',
+      'twice.js': "import a from 'node:fs';\n\nimport a from 'node:os';\n", 'open.cjs': 'function f() {\n', 'self.js': "import Cart from './self.js';\n\nexport { Cart };\n", 'bad.json': '{a:1}',
     };
     for (const [f, c] of Object.entries(files)) await sandbox.writeFile(f, c);
     const bad = await unreadableFiles(sandbox, [...Object.keys(files), 'readme.md']);
-    expect(bad.map((b) => b.split(' ')[0])).toEqual(['twice.js', 'open.cjs', 'bad.json']);
+    expect(bad.map((b) => b.split(' ')[0])).toEqual(['twice.js', 'open.cjs', 'self.js', 'bad.json']);
     expect(bad[0]).toContain("twice.js cannot be read: SyntaxError: Identifier 'a' has already been declared");
     expect(await testsAgree(sandbox, undefined, true, ['good.js'])).toMatchObject({ passed: false, feedback: expect.stringContaining('twice.js cannot be read') });
   });

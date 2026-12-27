@@ -221,6 +221,8 @@ import vm from 'node:vm'; import { readFileSync } from 'node:fs'; const bad = []
 for (const f of JSON.parse(process.argv[1])) {
   try {
     const text = readFileSync(f, 'utf8');
+    const own = './' + f.split('/').pop();
+    if ([...text.matchAll(/^\\s*(?:import|export)\\s[^;]*?from\\s*['"]([^'"]+)['"]/gm)].some((m) => m[1] === own)) { bad.push(f + ' cannot be read: it imports from itself, so the code it should hold is missing. Write that code here, in full.'); continue; }
     if (f.endsWith('.json')) JSON.parse(text);
     else if (f.endsWith('.mjs') || (!f.endsWith('.cjs') && /^\\s*(import\\s*[\\w{*'"]|export\\s)/m.test(text))) new vm.SourceTextModule(text, { identifier: f });
     else vm.compileFunction(text, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: f });
@@ -241,6 +243,40 @@ export async function unreadableFiles(sandbox: Sandbox, files: readonly string[]
   }
 }
 
+/** The same text without import lines that repeat an earlier one word for word. */
+export function withoutRepeatedImports(text: string): string {
+  const seen = new Set<string>();
+  return text.split('\n').filter((l) => {
+    const line = l.trimEnd();
+    if (!/^import\s.*['"];?$/.test(line)) return true;
+    if (seen.has(line)) return false;
+    seen.add(line);
+    return true;
+  }).join('\n');
+}
+
+/**
+ * Small models import the same thing twice and then cannot find it. The file cannot run like
+ * that, so dropping the repeat loses nothing. Kept only when the file can be read afterwards.
+ */
+async function dropRepeatedImports(sandbox: Sandbox, broken: string[], signal?: AbortSignal): Promise<{ broken: string[]; fixed: string[] }> {
+  const left: string[] = [];
+  const fixed: string[] = [];
+  for (const problem of broken) {
+    const file = problem.slice(0, problem.indexOf(' cannot be read: '));
+    if (!problem.includes('has already been declared')) { left.push(problem); continue; }
+    const before = await sandbox.readFile(file);
+    const after = withoutRepeatedImports(before);
+    if (after === before) { left.push(problem); continue; }
+    await sandbox.writeFile(file, after);
+    const still = await unreadableFiles(sandbox, [file], signal);
+    if (!still.length) { fixed.push(file); continue; }
+    await sandbox.writeFile(file, before);
+    left.push(problem);
+  }
+  return { broken: left, fixed };
+}
+
 /** Planned files that are not there. Someone who changed nothing and left these missing has not done their part. */
 export const missingFiles = (planned: readonly string[], present: readonly string[]): string[] => {
   const there = new Set(present);
@@ -252,29 +288,30 @@ export const missingFiles = (planned: readonly string[], present: readonly strin
  * Whether work that was asked to make the tests pass really does. The agent's word is not
  * enough: the tests run in its own workspace, and what they say goes back to it.
  */
-export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwnTests = false, planned: readonly string[] = []): Promise<{ passed: boolean; inconclusive?: boolean; feedback: string }> {
+export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwnTests = false, planned: readonly string[] = []): Promise<{ passed: boolean; inconclusive?: boolean; feedback: string; needsFile?: boolean }> {
   const changed = await sandbox.exec('git', ['status', '--porcelain', '-uall']);
-  const broken = await unreadableFiles(sandbox, changed.stdout.split('\n').filter((l) => l && !/^.?D/.test(l)).map((l) => l.slice(3).trim()), signal);
-  if (broken.length) return { passed: false, feedback: `This cannot run yet:\n${broken.join('\n\n')}\n\nFix that first.` };
+  const { broken, fixed } = await dropRepeatedImports(sandbox, await unreadableFiles(sandbox, changed.stdout.split('\n').filter((l) => l && !/^.?D/.test(l)).map((l) => l.slice(3).trim()), signal), signal);
+  const tidied = fixed.length ? ` Lumey removed a repeated import from ${fixed.join(', ')}.` : '';
+  if (broken.length) return { passed: false, needsFile: broken.some((b) => b.includes('it imports from itself')), feedback: `This cannot run yet:\n${broken.join('\n\n')}\n\nFix that first.` };
   if (onlyOwnTests) {
     // Someone building one part answers for the tests they wrote, not for parts that are still to come.
     if (planned.length && !changed.stdout.trim()) {
       const present = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);
       const missing = missingFiles(planned, present.stdout.split('\n'));
-      if (missing.length) return { passed: false, feedback: `Nothing has been written yet, and ${missing.join(', ')} does not exist. Creating it is your part. Write it now with write_file.` };
+      if (missing.length) return { passed: false, feedback: `Nothing has been written yet, and ${missing.join(', ')} does not exist. Creating it is your part.`, needsFile: true };
     }
-    if (!changed.stdout.split('\n').some((l) => isTestFile(l.slice(3)))) return { passed: true, feedback: 'No tests were changed in this step.' };
+    if (!changed.stdout.split('\n').some((l) => isTestFile(l.slice(3)))) return { passed: true, feedback: `No tests were changed in this step.${tidied}` };
   }
   const listed = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);
   const files = listed.stdout.split('\n').filter(Boolean);
   const t = await runTests(sandbox, files, signal);
-  if (!t) return { passed: true, feedback: 'The project has no tests.' };
-  if (t.passed) return { passed: true, feedback: `${t.command} passed.` };
+  if (!t) return { passed: true, feedback: `The project has no tests.${tidied}` };
+  if (t.passed) return { passed: true, feedback: `${t.command} passed.${tidied}` };
   const reasons = failureReasons(t.output);
   const fixes = certainFixes(t.output, files);
   return {
     passed: false,
-    feedback: [`I ran \`${t.command}\` and it still fails.`, ...(fixes.length ? ['Do this:', ...fixes.map((r) => `- ${r}`)] : []), ...(reasons.length ? ['What it says:', ...reasons.map((r) => `- ${r}`)] : []), '', 'End of the output:', t.output.slice(-1_500), '', 'Read the file it names, change it with your tools, and do not stop before the cause is gone.'].join('\n'),
+    feedback: [`I ran \`${t.command}\` and it still fails.${tidied}`, ...(fixes.length ? ['Do this:', ...fixes.map((r) => `- ${r}`)] : []), ...(reasons.length ? ['What it says:', ...reasons.map((r) => `- ${r}`)] : []), '', 'End of the output:', t.output.slice(-1_500), '', 'Read the file it names, change it with your tools, and do not stop before the cause is gone.'].join('\n'),
   };
 }
 
