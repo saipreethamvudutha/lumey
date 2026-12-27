@@ -6,6 +6,7 @@
 import crypto from 'crypto';
 import { UserRole } from '@prisma/client';
 import prisma from '../src/config/database';
+import { getDefaultOrganizationId } from '../src/services/organization.service';
 import { hashPassword } from '../src/utils/password';
 
 /**
@@ -33,6 +34,11 @@ import { hashPassword } from '../src/utils/password';
  *
  *   When no password is supplied, a 20-char crypto-random one is
  *   generated and printed ONCE. Capture immediately.
+ *
+ *   npx tsx scripts/bootstrap-super-admin.ts <email> <name> --if-none
+ *
+ *   Does nothing when a super admin already exists. Used by `npm run setup`,
+ *   which people run again after an update.
  *
  * Run from inside the backend workspace, OR from a Railway shell:
  *   railway shell --service <backend-service>
@@ -69,7 +75,8 @@ function generatePassword(): string {
 }
 
 async function main() {
-  const [, , email, name, suppliedPassword] = process.argv;
+  const onlyIfNone = process.argv.includes('--if-none');
+  const [, , email, name, suppliedPassword] = process.argv.filter((a) => a !== '--if-none');
 
   if (!email || !name) {
     console.error('Usage: npx tsx scripts/bootstrap-super-admin.ts <email> <name> [password]');
@@ -93,10 +100,18 @@ async function main() {
     process.exit(2);
   }
 
+  if (onlyIfNone && (await prisma.user.count({ where: { role: UserRole.SUPER_ADMIN, isActive: true } })) > 0) {
+    console.log('A super admin already exists. Nothing changed.');
+    await prisma.$disconnect();
+    return;
+  }
+
   const passwordHash = await hashPassword(password);
 
   const existing = await prisma.user.findUnique({ where: { email } });
 
+  // Everyone belongs to an organization; without one the workspace is empty.
+  const organizationId = await getDefaultOrganizationId();
   let action: 'created' | 'upserted';
   if (existing) {
     action = 'upserted';
@@ -129,6 +144,7 @@ async function main() {
         role: UserRole.SUPER_ADMIN,
         passwordHash,
         isActive: true,
+        organizationId,
       },
     });
   }

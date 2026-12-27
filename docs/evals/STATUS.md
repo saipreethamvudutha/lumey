@@ -87,7 +87,7 @@ so it grades the agent's **account of its work**, never the work. A terse agent
 that did everything right fails; a verbose one that did nothing can pass.
 
 This is the same defect as approving a PR from its body instead of its diff —
-already flagged as theme E in [PRODUCT-NEXT.md](../planning/PRODUCT-NEXT.md).
+already flagged as theme E in PRODUCT-NEXT.md.
 The eval just produced hard evidence for it.
 
 **Fixed 2026-08-10.** `modelGrader` now assembles the evidence itself and grades

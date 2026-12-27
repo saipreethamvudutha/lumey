@@ -286,9 +286,16 @@ export async function resetDb(): Promise<void> {
   `);
   if (rows.length === 0) return;
   const list = rows.map((r) => `"${r.tablename}"`).join(', ');
-  await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`,
-  );
+  // A service may still be writing in the background (activity log, notifications) when its test
+  // ends. Postgres then breaks the deadlock by refusing one side, so try again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+      return;
+    } catch (err) {
+      if (attempt === 5 || !String(err).includes('40P01')) throw err;
+    }
+  }
 }
 
 /**

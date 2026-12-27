@@ -14,17 +14,17 @@ test.describe('Smoke — Login', () => {
     const errors = setupConsoleErrorTracking(page);
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
-    await expect(page.getByPlaceholder('you@lumey.in')).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test('login submit drives user into the right dashboard', async ({ page }) => {
     await page.goto('/login');
-    await page.getByPlaceholder('you@lumey.in').fill('admin@example.com');
-    await page.getByPlaceholder('Enter your password').fill('Admin@1234');
+    await page.getByLabel('Email', { exact: true }).fill('admin@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('Admin@1234');
     await page.getByRole('button', { name: /sign in/i }).click();
-    // SUPER_ADMIN lands on the admin /dashboard
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 8_000 });
+    // SUPER_ADMIN lands on the agent team
+    await expect(page).toHaveURL(/\/crew/, { timeout: 8_000 });
   });
 });
 

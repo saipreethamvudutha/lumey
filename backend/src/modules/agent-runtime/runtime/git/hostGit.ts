@@ -29,6 +29,8 @@ export const GIT_NETWORK_TIMEOUT_MS = 600_000;
 const HOST_GIT_CONFIG: readonly string[] = [
   '-c', `core.hooksPath=${os.devNull}`,
   '-c', 'core.fsmonitor=false',
+  // Git for Windows rewrites line endings by default; agents must see and save the real bytes.
+  '-c', 'core.autocrlf=false',
   '-c', 'protocol.ext.allow=never',
   // An agent can create a nested repo with its own config; don't descend into it.
   '-c', 'submodule.recurse=false',
@@ -86,7 +88,22 @@ export function gitAuthEnv(remoteUrl: string, header: string | undefined): Recor
 }
 
 /** Run git on the host with the controls above. Resolves on a non-zero exit. */
-export function runHostGit(args: readonly string[], opts: HostGitOptions = {}): Promise<ExecResult> {
+export async function runHostGit(args: readonly string[], opts: HostGitOptions = {}): Promise<ExecResult> {
+  const first = await spawnGit(args, opts);
+  // Short of memory, Windows ends a program before its first line runs. It did nothing, so trying again is safe.
+  if (first.exitCode === null || first.exitCode < WINDOWS_COULD_NOT_START || first.stdout || first.stderr) return first;
+  await new Promise((r) => setTimeout(r, 500));
+  const again = await spawnGit(args, opts);
+  if (again.exitCode !== null && again.exitCode >= WINDOWS_COULD_NOT_START && !again.stderr) {
+    return { ...again, stderr: 'Windows could not start git. The computer may be out of memory: close some programs and try again.' };
+  }
+  return again;
+}
+
+/** STATUS_DLL_INIT_FAILED and its neighbours: the program never got to run. */
+const WINDOWS_COULD_NOT_START = 0xc0000000;
+
+function spawnGit(args: readonly string[], opts: HostGitOptions): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
     const argv = [...(opts.cwd ? ['-C', opts.cwd] : []), ...HOST_GIT_CONFIG, ...args];
     const child = spawn('git', argv, { shell: false, env: hostGitEnv(opts.env) });

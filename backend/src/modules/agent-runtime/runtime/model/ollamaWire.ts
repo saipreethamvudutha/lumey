@@ -33,6 +33,7 @@ function toMessage(m: ChatMessage, model: string): Record<string, unknown> {
 
 export function ollamaBody(model: string, req: CompletionRequest, limits: ModelLimits | null | undefined, stream: boolean): string {
   const reply = req.maxTokens ?? limits?.replyTokens;
+  const temperature = req.temperature ?? limits?.temperature;
   return JSON.stringify({
     model,
     stream,
@@ -42,10 +43,11 @@ export function ollamaBody(model: string, req: CompletionRequest, limits: ModelL
     ...(req.tools?.length && req.toolChoice !== 'none'
       ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) }
       : {}),
+    ...(req.responseSchema ? { format: req.responseSchema } : {}),
     options: {
       ...(limits ? { num_ctx: limits.contextWindow } : {}),
       ...(reply ? { num_predict: reply } : {}),
-      ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
+      ...(temperature !== undefined ? { temperature } : {}),
       ...(req.stop?.length ? { stop: req.stop } : {}),
     },
   });

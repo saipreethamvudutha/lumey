@@ -81,7 +81,18 @@ anything. The command check catches mistakes. The real wall is ASI05.
 `npm audit`, and publishes a parts list (SBOM). Releases are signed; see
 [RELEASE_HARDENING.md](../RELEASE_HARDENING.md).
 
-**Still open.** Base images are pinned by tag, not by digest.
+**MCP servers.** A connected server is treated as hostile. An agent gets its tools
+only after you allow the server for that agent, and each call asks you until you say
+otherwise. A tool whose description or inputs change is switched off, and so is a new
+one whose description tries to instruct an AI. Results are fenced as untrusted, a call
+that contains a known secret is refused, and a program gets only the secrets typed in
+for it (`modules/mcp/`).
+
+**Tests.** `test/realDb/mcp.real.test.ts` runs a real, badly behaved MCP server.
+
+**Still open.** Base images are pinned by tag, not by digest. An MCP server that is a
+program on your computer runs with your rights. An address is checked just before the
+connection is made, so a hostile DNS server could answer differently in between.
 
 ### ASI05 Unexpected Code Execution
 
@@ -116,8 +127,18 @@ message to forge. They cannot spawn more agents or open pull requests, they
 follow the same trust rules, and their tools use the same checks
 (`RT/tools/delegate.ts`).
 
-**Still open.** Sub-agents share the workspace, so one can leave a misleading
-file for another.
+In a mission, agents never talk to each other directly. Code hands each one a brief with
+the others' reports and files, marked as data. Every step works in its own worktree, and
+only code merges them. Lumey runs the tests itself, the reviewer is someone who wrote
+none of the work, and a missing verdict is never an approval (`modules/team/`). Because
+tests can agree with a bug, a reviewer also works out examples from the goal without seeing
+the code, and Lumey runs them (`modules/team/goalExamples.ts`).
+
+**Tests.** `test/realDb/missions.real.test.ts`, on a real database and real git.
+
+**Still open.** Sub-agents started with `delegate` share the workspace, so one can leave
+a misleading file for another. A misleading file from a teammate can still mislead a
+weak model; your review is the last check.
 
 ### ASI08 Cascading Failures
 
@@ -140,7 +161,8 @@ agent is told to check before repeating it.
 
 **What Lumey does.** The reviewer sees the actual steps and changes, not just the
 agent's summary. The automatic grader is also shown the changed files, because an
-agent's account of its own work is not evidence.
+agent's account of its own work is not evidence. A mission's summary says which tests and
+examples ran, and says NOT TESTED or NOT REVIEWED when that is the case.
 
 **Still open.** Approval fatigue is a human problem. Keep approvals few.
 

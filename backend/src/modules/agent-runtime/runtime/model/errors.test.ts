@@ -63,6 +63,8 @@ describe('does NOT mistake our own bugs for the model’s', () => {
   });
 
   it('ignores an unknown-model 404', () => {
+    expect(isMalformedToolCallRejection(new ModelRequestError(500, `{"error":"error parsing tool call: raw='{"path":' err=unexpected end of JSON input"}`))).toBe(true);
+    expect(isMalformedToolCallRejection(new ModelUnavailableError(500, '{"error":"out of memory"}'))).toBe(false);
     expect(isMalformedToolCallRejection(new ModelRequestError(404, '{"error":{"message":"model not found"}}'))).toBe(false);
   });
 

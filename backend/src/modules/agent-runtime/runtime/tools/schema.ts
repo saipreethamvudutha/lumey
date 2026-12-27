@@ -46,5 +46,5 @@ export function zodToJsonSchema(schema: z.ZodType): Record<string, unknown> {
 
 /** Advertise a tool to the model: name + description + generated JSON-Schema. */
 export function toModelTool(tool: ToolDefinition): ModelTool {
-  return { name: tool.name, description: tool.description, parameters: zodToJsonSchema(tool.schema) };
+  return { name: tool.name, description: tool.description, parameters: tool.parameters ?? zodToJsonSchema(tool.schema) };
 }

@@ -5,8 +5,8 @@ import { seedProjects } from './projects.seed';
 import { seedTasks } from './tasks.seed';
 import { seedMilestones } from './milestones.seed';
 import { seedDecisions } from './decisions.seed';
-import { seedAgentUsers } from './agentUsers.seed';
-import { seedReferenceAgent } from './referenceAgent.seed';
+import { ensureLumeys } from '../modules/team/roster';
+import { getDefaultOrganizationId } from '../services/organization.service';
 import { isProductionEnvironment } from './safety';
 
 /**
@@ -30,8 +30,7 @@ import { isProductionEnvironment } from './safety';
  *       to function. Idempotent upsert; safe everywhere.
  *     - Onboarding course: course taxonomy used by `enrollUserInCourse`
  *       on every new-hire create. Idempotent.
- *     - Agent users: gated by its OWN env-var (`MANJARI_PASSWORD`) so
- *       it skips silently when the secret isn't set.
+ *     - The built-in agent team (the Lumeys). Idempotent.
  *
  *   These run regardless of NODE_ENV.
  *
@@ -57,18 +56,15 @@ async function seedReferenceData() {
   // 1. Seed permissions and role mappings
   await seedPermissions();
 
-  // 2. Seed agent users (Manjari). Idempotent + skips silently if
-  // MANJARI_PASSWORD env var is not set, so this is safe to run in
-  // production too — without the secret, nothing happens.
-  await seedAgentUsers();
+  // 2. The built-in agent team. Idempotent: never overwrites a change someone made.
+  await ensureLumeys(await getDefaultOrganizationId());
 }
 
 async function seedDemoData() {
   console.log('  ─ Demo data phase (DEV ONLY)');
 
-  // 1. Seed users (+ a reference agent so runs can be dispatched locally)
+  // 1. Seed users
   const userMap = await seedUsers();
-  await seedReferenceAgent();
 
   // 2. Seed projects with members
   const projectMap = await seedProjects(userMap);
@@ -117,7 +113,7 @@ async function main() {
   await seedReferenceData();
 
   // Demo data only runs when we're NOT in production (or override is set).
-  if (!isProd || override) {
+  if (process.env.LOAD_SEED_DATA !== 'false' && (!isProd || override)) {
     await seedDemoData();
   }
 

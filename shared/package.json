@@ -2,6 +2,7 @@
   "name": "@lumey/shared",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "license": "Apache-2.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -11,9 +12,6 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch"
-  },
-  "dependencies": {
-    "zod": "^4.6.7"
   },
   "devDependencies": {
     "typescript": "^5.5.0"

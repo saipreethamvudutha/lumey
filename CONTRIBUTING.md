@@ -3,7 +3,7 @@
 Thank you for helping. Small, focused pull requests are easiest to review.
 
 1. For anything larger than a small fix, open an issue first.
-2. Set up the project with the [quick start](README.md#quick-start-local-dev). You need Node 22 or newer and Postgres. On Windows, run the backend tests in WSL: some need symlinks and Unix paths.
+2. Set up the project with the [quick start](README.md#develop). You need Node 22 or newer, git and Postgres. On Windows a few tests that need symbolic links are skipped unless Developer Mode is on.
 3. Before you push:
    ```bash
    npm run typecheck

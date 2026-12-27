@@ -895,7 +895,6 @@ flowchart TB
 | File | Role |
 |---|---|
 | `native.ts` | **Lumey's real runtime.** Composes model + tools + sandbox + context + loop into a run; handles durable resume (rehydrate transcript), memory preamble, per-repo setup, and wiring the HITL gates. This is *the* file where a run is assembled. |
-| `reference.ts` | **The simulator.** A deterministic fake runtime (no model needed) so demos and tests work with zero model configured. Default adapter. |
 
 ### 🤖 The loop — `agent-runtime/runtime/loop/`
 | File | Role |
@@ -982,7 +981,6 @@ flowchart TB
 |---|---|
 | `observability/metrics.ts` | Prometheus `lumey_*` counters/histograms + `/metrics`. |
 | `observability/tracing.ts` | OpenTelemetry spans over OTLP. |
-| `observability/context.ts` | Trace-context propagation helpers. |
 | `integrations/oidc.ts` | OIDC discovery + ID-token validation via JWKS. |
 | `integrations/s3.ts` | Object storage (uploads, exports). |
 | `lib/secretBox.ts` | **AES-256-GCM envelope encryption** for credentials at rest. |
@@ -1094,7 +1092,6 @@ Frontier **spend ceilings** (monthly, per org / per agent) live in the gateway's
 - **Agent scheduler (autonomous dispatch).** `agentScheduler.service.ts` + `agentScheduler.ts` — an opt-in periodic sweep (`LUMEY_SCHEDULER_ENABLED`) that finds due tasks and enqueues runs without a human clicking "Run." This is the seed of **autonomous operation**. Keyword: **cron sweep, autonomous agents**.
 - **Model warmup.** `runtime/model/warmup.ts` — pre-warms a cold local model (a first Ollama call can take ~30s to load weights) so the first real turn isn't penalized. Keyword: **cold start**.
 - **Agent knowledge packs.** `services/agentKnowledgePack.service.ts` — curated context bundles an agent can be given for a domain (beyond per-run memory). Keyword: **knowledge base, grounding**.
-- **Reference adapter / simulator.** `adapters/reference.ts` — a deterministic no-model runtime so the entire product (board, dashboards, HITL, receipts) works in demos and tests with **zero model configured**. This is why ~1,600 tests run without a GPU. Keyword: **test double, deterministic simulator**.
 - **`/metrics` auth + OpenAPI.** The Prometheus endpoint can be bearer-protected (`LUMEY_METRICS_TOKEN`); the whole API is documented via **OpenAPI generated from the Zod schemas** so the contract can't drift from validation. Keyword: **OpenAPI, contract-first**.
 
 ---

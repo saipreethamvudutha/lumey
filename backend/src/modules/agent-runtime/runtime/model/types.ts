@@ -48,6 +48,8 @@ export interface ModelLimits {
   readonly replyTokens: number;
   /** The largest window the model supports, when that is more than is in use. */
   readonly modelMax?: number;
+  /** Used when a request names none and the model's own settings name none either. */
+  readonly temperature?: number;
 }
 
 /**
@@ -110,6 +112,8 @@ export interface CompletionRequest {
   /** Force / forbid / free-choice tool use. Default backend behaviour when omitted. */
   readonly toolChoice?: 'auto' | 'none' | 'required';
   readonly temperature?: number;
+  /** Ask for a reply that is JSON of this shape. A server may ignore it, so callers still check. */
+  readonly responseSchema?: Record<string, unknown>;
   readonly maxTokens?: number;
   readonly stop?: readonly string[];
   /** Cooperative cancellation — wired to the run's cancel path by the LoopController (M2.7). */

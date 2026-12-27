@@ -1,6 +1,6 @@
 /**
  * The GitProvider seam — the firewall between the runtime and whatever hosts the
- * repo (GitHub, GitLab, a local simulator). Opening a PR is "push the run branch
+ * repo (GitHub, GitLab). Opening a PR is "push the run branch
  * and create a review request"; *how* that happens is provider-specific, but the
  * runtime only ever sees a neutral `PullRequestRef`. Same philosophy as the
  * RuntimeAdapter seam: swap hosts by writing a provider, never by touching the

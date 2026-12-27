@@ -94,7 +94,7 @@ if applicable.
 
 ## The plan
 
-`.gstack/qa-reports/BASELINE_HARDENING_PLAN.md` — Phase X of 10.
+The full checks: `docs/TESTING.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```

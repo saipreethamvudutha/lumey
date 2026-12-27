@@ -141,8 +141,8 @@ function parseDuration(raw: string | null): number | undefined {
 
 /** 5xx — backend down/overloaded. Retried with back-off. */
 export class ModelUnavailableError extends ModelError {
-  constructor(status: number) {
-    super(`model backend unavailable (${status})`, { retryable: true, status });
+  constructor(status: number, body?: string) {
+    super(`model backend unavailable (${status})${body?.trim() ? `: ${truncate(body)}` : ''}`, { retryable: true, status });
   }
 }
 
@@ -155,6 +155,18 @@ export class ModelRequestError extends ModelError {
     });
   }
 }
+
+/**
+ * The model kept writing the same thing until its server stopped it. The server is fine, and
+ * the same prompt would most likely end the same way, so the loop changes something first.
+ */
+export class ModelRepeatingError extends ModelError {
+  constructor(status: number, body?: string) {
+    super(`the model got stuck repeating itself${body ? `: ${truncate(body)}` : ''}`, { retryable: false, status });
+  }
+}
+
+export const saysRepeating = (body: string): boolean => /repeat limit reached/i.test(body);
 
 /**
  * The prompt is longer than the model's window. Sending it again cannot help, but a
@@ -224,10 +236,17 @@ export class ModelProtocolError extends ModelError {
  * direction — a false positive here would retry a request that is genuinely
  * our fault, forever.
  */
+/** A model server that could not read the tool call its own model wrote. Some report this as a 500, as if they were down. */
+export function saysBadToolCall(body: string): boolean {
+  return /(error|failed|unable|invalid)[^\n]{0,40}pars[^\n]{0,40}tool[ _-]?call|invalid tool[ _-]?call/i.test(body);
+}
+
 export function isMalformedToolCallRejection(err: unknown): boolean {
   if (!(err instanceof ModelError)) return false;
-  if (err.status === undefined || err.status < 400 || err.status >= 500) return false;
+  if (err.status === undefined || err.status < 400) return false;
   const m = err.message.toLowerCase();
+  if (saysBadToolCall(m)) return true;
+  if (err.status >= 500) return false;
   return (
     m.includes('tool call validation failed') ||
     m.includes('tool_use_failed') ||

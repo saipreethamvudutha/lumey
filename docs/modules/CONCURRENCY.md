@@ -268,5 +268,5 @@ the API snapshot instead):
 
 Each of these is designed, scoped, and effort-estimated (with the condition that
 should *trigger* its build) in the
-[Scale & isolation roadmap](../planning/SCALE_AND_ISOLATION_ROADMAP.md) — planned
+Scale & isolation roadmap — planned
 work, not an open-ended wish list.

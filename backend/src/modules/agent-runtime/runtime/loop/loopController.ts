@@ -19,13 +19,13 @@
  */
 import { RunStatus, RunStepType } from '@prisma/client';
 import { withSpan } from '../../../../observability/tracing';
-import type { ModelClient, ChatMessage, ModelLimits, ModelToolCall } from '../model/types';
+import type { ModelClient, ChatMessage, ModelResponse, ModelLimits, ModelToolCall } from '../model/types';
 import type { ToolRunner } from '../tools/toolRunner';
 import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
 import { estimateMessagesTokens } from '../context/tokens';
 import { streamComplete } from '../model/streamComplete';
-import { isMalformedToolCallRejection, ModelAuthError, ModelBudgetError, ModelContextOverflowError } from '../model/errors';
+import { isMalformedToolCallRejection, ModelAuthError, ModelBudgetError, ModelContextOverflowError, ModelRepeatingError } from '../model/errors';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
@@ -101,6 +101,8 @@ export interface OutcomeGrade {
    * summary the reviewer reads.
    */
   readonly inconclusive?: boolean;
+  /** The work is a file that was never written. */
+  readonly needsFile?: boolean;
 }
 
 /** A human's verdict on a gated action (an approval request). */
@@ -117,12 +119,50 @@ export interface ApprovalDecision {
  */
 export type Grader = (finalAnswer: string, transcript: readonly ChatMessage[]) => Promise<OutcomeGrade>;
 
+export const DELEGATE_TOOL = 'delegate';
+
+const ASKED_TOO_SOON =
+  'Not sent. You have not started the work yet, and you already have permission to do this work. Follow the instructions, decide small things yourself, and use your tools now. If you are still blocked after trying, ask again.';
+
+/**
+ * The agent has not done anything towards its task yet (for one that may write, reading
+ * alone does not count), and it has been told so fewer than twice.
+ */
+function askedTooSoon(transcript: readonly ChatMessage[], canWrite: boolean): boolean {
+  const results = transcript.filter((m) => m.role === 'tool');
+  const tried = results.some((m) => m.content !== ASKED_TOO_SOON && (!canWrite || WRITE_TOOLS.has(m.name ?? '') || m.name === 'bash'));
+  return !tried && results.filter((m) => m.content === ASKED_TOO_SOON).length < 2;
+}
+
+/** What a person already answered to this very question in this run. */
+function earlierAnswer(transcript: readonly ChatMessage[], ask: ModelToolCall): string | undefined {
+  const words = (args: string) => parseAskQuestion(args).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const now = words(ask.arguments);
+  const ids = new Set(transcript.flatMap((m) => m.toolCalls ?? []).filter((c) => c.id !== ask.id && c.name === ASK_HUMAN_TOOL && words(c.arguments) === now).map((c) => c.id));
+  return transcript.find((m) => m.role === 'tool' && !!m.toolCallId && ids.has(m.toolCallId) && m.content !== ASKED_TOO_SOON && m.content !== CLARIFICATION_DEFERRAL && !m.content.startsWith('You already asked this.'))?.content;
+}
+
 export interface LoopDeps {
   readonly model: ModelClient;
   readonly tools: ToolRunner;
   readonly context: ContextEngine;
   readonly sandbox: Sandbox;
   readonly recorder: RunRecorder;
+  /** Told what the agent is doing as it happens: `thinking` or `tool:<name>`. */
+  readonly onActivity?: (activity: string) => Promise<void>;
+  /** Runs once the work is over and before the run says so. A failure here fails the run. */
+  readonly beforeReview?: (summary: string, stoppedEarly: boolean) => Promise<void>;
+  /**
+   * Send back a question asked before anything was tried. Small models like to open with
+   * "should I start?", and in a team that parks everyone behind it on a person.
+   */
+  readonly tryBeforeAsking?: boolean;
+  /**
+   * When work was sent back and the agent answered with code instead of writing it,
+   * or its small edits keep failing, ask for that one file as JSON of a fixed shape and pass it to `write_file` like
+   * any other call, limits and approvals included.
+   */
+  readonly takeShownFile?: boolean;
   readonly budget?: LoopBudget;
   readonly signal?: AbortSignal;
   /**
@@ -167,6 +207,8 @@ export interface LoopDeps {
   readonly isToolAllowed?: (toolName: string) => boolean;
   /** When set, grade the final result and revise on failure (Outcomes). */
   readonly grader?: Grader;
+  /** What the grader is, for the record. */
+  readonly graderName?: string;
   /**
    * When set, synthesise + persist a structured handoff packet (what changed /
    * unsure / needs / next action) as the run reaches AWAITING_REVIEW — the brief
@@ -190,7 +232,7 @@ export interface LoopDeps {
    * assistant turn. This is the durable state a future resume rehydrates from,
    * and an auditable record of the raw model conversation. Best-effort: a failed
    * write is swallowed, never failing the run (durability is a bonus here, not a
-   * correctness precondition). Optional — the reference adapter + units omit it.
+   * correctness precondition). Optional — unit tests omit it.
    */
   readonly snapshot?: (state: LoopSnapshot) => Promise<void>;
   /**
@@ -250,6 +292,9 @@ const MAX_LENGTH_NUDGES = 2;
  * enough for a transient slip and short of a pattern.
  */
 const MAX_TOOL_CALL_REPAIRS = 2;
+const MAX_UNSTICKS = 2;
+/** More variety for the one reply after a model got stuck repeating itself. */
+const UNSTICK_TEMPERATURE = 0.7;
 /** Identical consecutive tool-call batches: warn after the 3rd, stop after the 5th. */
 const REPEAT_WARN_AT = 2;
 const REPEAT_STOP_AT = 4;
@@ -270,6 +315,12 @@ const MAX_OVERFLOW_RETRIES = 3;
 const WRITE_TOOLS: ReadonlySet<string> = new Set(['write_file', 'edit_file']);
 const SHOWN_NOT_WRITTEN =
   'Your answer contains code, but no file in the workspace was changed. If the task needs that change, make it now with write_file or edit_file and check the result. If it needs no change, say so.';
+const FILE_SCHEMA = { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } as const;
+const SHOWN_SO_GIVE = 'You showed code in your answer, but you did not write it to a file, so nothing changed. ';
+const GIVE_THE_FILE =
+  'Give the one file that needs to change now, as JSON: "path" is its path in the workspace and "content" is the complete new text of the file, not only the changed lines.';
+/** A reply that hit the output limit is often the same lines over and over. Keep this much of it. */
+const CUT_REPLY_CHARS = 2_000;
 /** Moving with fewer steps left than this would only spend money. */
 const MIN_STEPS_TO_MOVE = 3;
 /** Sentinel prefix on a policy-denied tool result, so the trace can label it clearly. */
@@ -304,7 +355,6 @@ function failingNote(testsFailing: boolean): string {
 }
 
 /** The multi-agent tool name — batched for parallel execution in runTools. */
-const DELEGATE_TOOL = 'delegate';
 
 /** Pull the `objective` out of a `delegate` call's raw JSON args, defensively. */
 function parseDelegateObjective(rawArgs: string): string {
@@ -388,6 +438,8 @@ export class LoopController {
     let lengthNudges = 0;
     let emptyNudges = 0;
     let toolRepairs = 0;
+    let unsticks = 0;
+    let stuck = false;
     let lastCallSignature = '';
     let repeatCount = 0;
     let overflows = 0;
@@ -420,6 +472,8 @@ export class LoopController {
       await this.persist(transcript, turns, revisions, spend());
     }
 
+    /** Ask for a file, as JSON, on the next turn. */
+    let wantFile = false;
     while (turns < this.maxSteps) {
       if (this.aborted()) return this.finishCancelled(turns, spend());
       // Turn boundary: if a human has paused this run, park here (transcript and
@@ -435,12 +489,18 @@ export class LoopController {
       // Observability (PR3): each turn's thinking phase (context assembly +
       // model completion) is a run.loop.turn span; the model.request span the
       // client creates nests inside it.
+      await this.d.onActivity?.('thinking');
+      const askingForFile = wantFile;
+      wantFile = false;
+      const unstick = stuck;
+      stuck = false;
       let response;
       let assembled: readonly ChatMessage[] = [];
       try {
         response = await withSpan('run.loop.turn', { 'lumey.turn': turns }, async () => {
           assembled = await this.d.context.assemble(transcript);
-          const turnReq = { messages: assembled, tools: this.d.tools.list(), signal: this.d.signal };
+          if (askingForFile) return asFileWrite(await this.d.model.complete({ messages: assembled, responseSchema: FILE_SCHEMA, temperature: 0, signal: this.d.signal }), turns);
+          const turnReq = { messages: assembled, tools: this.d.tools.list(), signal: this.d.signal, ...(unstick ? { temperature: UNSTICK_TEMPERATURE } : {}) };
           // Streaming is an experience upgrade with a buffered-fallback inside
           // streamComplete — the loop's semantics don't change either way.
           return this.d.onAssistantDelta
@@ -480,6 +540,15 @@ export class LoopController {
          * be inventing a number, and an under-count we can explain beats a
          * fabricated one.
          */
+        if (e instanceof ModelRepeatingError && unsticks < MAX_UNSTICKS) {
+          unsticks++;
+          stuck = true;
+          await this.d.recorder.step({ type: RunStepType.PLAN, title: `The model got stuck repeating itself — asking it to go on differently (${unsticks}/${MAX_UNSTICKS})` });
+          transcript.push({ role: 'user', content: 'Your last reply was stopped because it repeated the same text over and over. Do not write it again. Make one tool call that moves the work on, and keep it short.' });
+          await this.persist(transcript, turns, revisions, spend());
+          continue;
+        }
+
         if (isMalformedToolCallRejection(e) && toolRepairs < MAX_TOOL_CALL_REPAIRS) {
           toolRepairs++;
           const detail = e instanceof Error ? firstLine(e.message, 300) : String(e);
@@ -527,9 +596,10 @@ export class LoopController {
         usage.totalTokens += inTok + outTok;
       }
 
+      const cutShort = response.finishReason === 'length' && response.content.length > CUT_REPLY_CHARS;
       transcript.push({
         role: 'assistant',
-        content: response.content,
+        content: cutShort ? `${response.content.slice(0, CUT_REPLY_CHARS)}\n[the rest was cut]` : response.content,
         ...(response.toolCalls.length ? { toolCalls: response.toolCalls } : {}),
         ...(response.toolCalls.length && response.reasoning ? { reasoning: response.reasoning } : {}),
       });
@@ -644,7 +714,7 @@ export class LoopController {
           const verdict = grade.inconclusive ? 'not graded' : grade.passed ? 'pass' : 'revise';
           await this.d.recorder.step({
             type: RunStepType.TEST,
-            title: `Self-grade vs acceptance criteria: ${verdict}`,
+            title: `${this.d.graderName ?? 'Self-grade vs acceptance criteria'}: ${verdict}`,
             detail: firstLine(grade.feedback, 200),
           });
           // An inconclusive grade never drives a revision: there is no verdict to
@@ -656,6 +726,13 @@ export class LoopController {
               role: 'user',
               content: `Your result does not yet satisfy the acceptance criteria. ${grade.feedback}\nRevise the work and continue.`,
             });
+            const shown = response.content.includes('```') && !wroteSinceAsked(transcript);
+            // After two tries, small edits are not getting there: a whole new file often does.
+            if (this.d.takeShownFile && this.canWrite() && (shown || grade.needsFile || revisions > 2)) {
+              wantFile = true;
+              transcript.push({ role: 'user', content: shown ? SHOWN_SO_GIVE + GIVE_THE_FILE : GIVE_THE_FILE });
+              await this.d.recorder.step({ type: RunStepType.PLAN, title: shown ? 'The agent showed code but changed no file — asking for the file itself' : grade.needsFile ? 'The planned file is missing — asking for it' : 'Small changes did not fix it — asking for the whole file' });
+            }
             continue; // iterate → grade → revise
           }
           if (!grade.passed && !grade.inconclusive) {
@@ -671,10 +748,10 @@ export class LoopController {
             : grade.passed
               ? response.content || 'Run complete; awaiting human review.'
               : `${response.content}\n\n[Outcome grading: handed to human after ${revisions} revision attempt(s) — ${firstLine(grade.feedback, 160)}]`;
-          return this.finishAwaitingReview(turns, spend(), summary + failingNote(testsFailing), transcript);
+          return this.finishAwaitingReview(turns, spend(), summary + failingNote(testsFailing), transcript, true);
         }
         const answer = response.content.trim() ? response.content : 'The agent stopped without a final answer. Check what it changed.';
-        return this.finishAwaitingReview(turns, spend(), answer + failingNote(testsFailing), transcript);
+        return this.finishAwaitingReview(turns, spend(), answer + failingNote(testsFailing), transcript, !!response.content.trim());
       }
 
       if (response.content.trim()) {
@@ -688,6 +765,17 @@ export class LoopController {
       // hallucinated call (it falls through to runTools, which refuses it).
       const askAllowed = this.d.isToolAllowed ? this.d.isToolAllowed(ASK_HUMAN_TOOL) : true;
       const askCall = this.d.clarify && askAllowed ? response.toolCalls.find((c) => c.name === ASK_HUMAN_TOOL) : undefined;
+      if (askCall && this.d.tryBeforeAsking && askedTooSoon(transcript, this.canWrite())) {
+        await this.d.recorder.step({ type: RunStepType.TOOL_CALL, title: 'Question sent back: work not started yet', detail: firstLine(parseAskQuestion(askCall.arguments), 200) });
+        for (const call of response.toolCalls) transcript.push({ role: 'tool', content: call === askCall ? ASKED_TOO_SOON : CLARIFICATION_DEFERRAL, toolCallId: call.id, name: call.name });
+        continue;
+      }
+      const before = askCall && earlierAnswer(transcript, askCall);
+      if (before) {
+        await this.d.recorder.step({ type: RunStepType.TOOL_CALL, title: 'Same question again: the earlier answer was repeated', detail: firstLine(before, 200) });
+        for (const call of response.toolCalls) transcript.push({ role: 'tool', content: call === askCall ? `You already asked this. The answer was: ${before}\nAct on it now.` : CLARIFICATION_DEFERRAL, toolCallId: call.id, name: call.name });
+        continue;
+      }
       if (askCall) {
         const cancelled = await this.handleClarification(response.toolCalls, askCall, transcript, turns, spend());
         if (cancelled) return cancelled;
@@ -728,7 +816,7 @@ export class LoopController {
         const sub = r.data as { tokens?: unknown; cachedTokens?: unknown; ok?: unknown } | null | undefined;
         const subTokens = sub?.tokens;
         if (r.name === 'run_tests' && typeof sub?.ok === 'boolean') testsFailing = !sub.ok;
-        if (r.name === 'delegate' && typeof subTokens === 'number' && subTokens > 0) {
+        if (r.name === DELEGATE_TOOL && typeof subTokens === 'number' && subTokens > 0) {
           usage.totalTokens += subTokens;
           usage.outputTokens += subTokens;
           if (typeof sub?.cachedTokens === 'number') cached += Math.min(Math.max(0, sub.cachedTokens), subTokens);
@@ -752,9 +840,13 @@ export class LoopController {
     return this.finishAwaitingReview(turns, spend(), `Reached the ${this.maxSteps}-step ceiling; handing to human for review.`, transcript);
   }
 
+  private canWrite(): boolean {
+    return this.d.tools.list().some((t) => WRITE_TOOLS.has(t.name));
+  }
+
   /** A final answer with a code block, from a run that could write files and never tried to. Asked once. */
   private showedButDidNotWrite(answer: string, transcript: readonly ChatMessage[]): boolean {
-    if (!answer.includes('```') || !this.d.tools.list().some((t) => WRITE_TOOLS.has(t.name))) return false;
+    if (!answer.includes('```') || !this.canWrite()) return false;
     return !transcript.some((m) => m.content === SHOWN_NOT_WRITTEN || m.toolCalls?.some((c) => WRITE_TOOLS.has(c.name) || c.name === DELEGATE_TOOL));
   }
 
@@ -905,6 +997,7 @@ export class LoopController {
         continue;
       }
 
+      await this.d.onActivity?.(`tool:${call.name}`);
       results.push(await this.d.tools.run(call, ctx));
     }
     return results;
@@ -1034,7 +1127,13 @@ export class LoopController {
     usage: RunUsage,
     summary: string,
     transcript?: readonly ChatMessage[],
+    finished = false,
   ): Promise<LoopOutcome> {
+    try {
+      await this.d.beforeReview?.(summary, !finished);
+    } catch (err) {
+      return this.finishFailed(turns, usage, err);
+    }
     await this.d.recorder.step({ type: RunStepType.REVIEW_REQUEST, title: 'Request review', detail: firstLine(summary, 200) });
     await this.d.recorder.usage(usage);
     // Handoff packet: synthesise the reviewer's brief from the final answer +
@@ -1062,5 +1161,25 @@ export class LoopController {
     await this.d.recorder.usage(usage);
     await this.d.recorder.transition(RunStatus.CANCELLED, { summary: 'Run cancelled.' });
     return { status: RunStatus.CANCELLED, turns, tokensUsed: usage.totalTokens, ...(usage.cachedInputTokens ? { cachedTokens: usage.cachedInputTokens } : {}) };
+  }
+}
+
+/** Did the agent write a file after the last time anyone spoke to it, this message aside? */
+function wroteSinceAsked(transcript: readonly ChatMessage[]): boolean {
+  for (let i = transcript.length - 2; i >= 0 && transcript[i].role !== 'user'; i--) {
+    if (transcript[i].toolCalls?.some((c) => WRITE_TOOLS.has(c.name))) return true;
+  }
+  return false;
+}
+
+/** Turn a reply of the shape FILE_SCHEMA into the tool call it stands for. Anything else is left as it is. */
+function asFileWrite(response: ModelResponse, turn: number): ModelResponse {
+  if (response.finishReason === 'length') return response;
+  try {
+    const { path, content } = JSON.parse(response.content) as { path?: unknown; content?: unknown };
+    if (typeof path !== 'string' || !path.trim() || typeof content !== 'string' || !content.trim()) return response;
+    return { ...response, content: '', finishReason: 'tool_calls', toolCalls: [{ id: `file_${turn}`, name: 'write_file', arguments: JSON.stringify({ path, content }) }] };
+  } catch {
+    return response;
   }
 }

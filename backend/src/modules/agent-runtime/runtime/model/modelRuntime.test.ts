@@ -1,9 +1,10 @@
+import { ollamaBody } from './ollamaWire';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpModelClient } from './httpModelClient';
 import { describeModelRuntime, limitsForWindow, resetModelRuntimeCache } from './modelRuntime';
 import { checkReadiness } from './modelReadiness';
 import { streamComplete } from './streamComplete';
-import { ModelContextOverflowError } from './errors';
+import { isMalformedToolCallRejection, ModelRepeatingError, ModelContextOverflowError } from './errors';
 import type { CompletionRequest } from './types';
 
 type Routes = Record<string, unknown>;
@@ -32,7 +33,7 @@ describe('describeModelRuntime', () => {
   it('recognises Ollama and asks for a window that fits agent work', async () => {
     expect(await describeIt(OLLAMA)).toEqual({
       wire: 'ollama',
-      limits: { contextWindow: 32_768, replyTokens: 8_192, promptTokens: 24_576, modelMax: 1_048_576 },
+      limits: { contextWindow: 32_768, replyTokens: 8_192, promptTokens: 24_576, modelMax: 1_048_576, temperature: 0.2 },
       supportsTools: true,
       installed: true,
     });
@@ -44,6 +45,12 @@ describe('describeModelRuntime', () => {
     resetModelRuntimeCache();
     expect((await describeIt(show({ parameters: 'stop "x"\nnum_ctx                        6000' }))).limits?.contextWindow).toBe(6_000);
   });
+
+  it('keeps a temperature set in the Modelfile', async () => {
+    const show = (extra: object) => ({ ...OLLAMA, '/api/show': { model_info: { 'x.context_length': 8_192 }, ...extra } });
+    expect((await describeIt(show({ parameters: 'temperature                    0.6' }))).limits).not.toHaveProperty('temperature');
+  });
+
 
   it('gives the operator the prompt budget they set, plus room for the reply', async () => {
     const { limits } = await describeIt(OLLAMA, {}, { LUMEY_MODEL_CONTEXT_TOKENS: '60000' });
@@ -123,6 +130,25 @@ describe('HttpModelClient speaking to Ollama', () => {
     expect(messages[1]).toMatchObject({ thinking: 'look first', tool_calls: [{ id: 'a', function: { name: 'read_file', arguments: { path: 'x' } } }] });
     expect(messages[2]).toEqual({ role: 'tool', content: 'data', tool_call_id: 'a', tool_name: 'read_file' });
     expect(out.usage).toEqual({ promptTokens: 100, completionTokens: 5, totalTokens: 105, cachedInputTokens: 90 });
+  });
+
+  it('uses the steady temperature unless the request names one', () => {
+    const limits = { contextWindow: 8, promptTokens: 6, replyTokens: 2, temperature: 0.2 };
+    const sent = (temperature?: number) => JSON.parse(ollamaBody('m', { messages: [], ...(temperature === undefined ? {} : { temperature }) }, limits, false)).options.temperature;
+    expect([sent(), sent(0)]).toEqual([0.2, 0]);
+  });
+
+  it('knows a model stuck on repeat from a server that is down', async () => {
+    const f = server({ '/api/chat': new Response('{"error":"prediction aborted, token repeat limit reached"}', { status: 500 }) });
+    await expect(make(f).complete(req)).rejects.toBeInstanceOf(ModelRepeatingError);
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it('gives an unreadable tool call to the agent instead of calling the server down', async () => {
+    const f = server({ '/api/chat': new Response('{"error":"error parsing tool call: raw=\'{\' err=unexpected end of JSON input"}', { status: 500 }) });
+    const err = await make(f).complete(req).catch((e: unknown) => e);
+    expect(isMalformedToolCallRejection(err)).toBe(true);
+    expect(f.calls).toHaveLength(1);
   });
 
   it('streams text, reasoning and several tool calls', async () => {

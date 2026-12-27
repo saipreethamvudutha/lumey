@@ -1,8 +1,7 @@
 # Human-in-the-Loop module (Enterprise Phase 1–2)
 
 How a human stays *in control of a run while it runs* — not just at the end. This
-is the "Glass Cockpit + collaboration" surface from
-[`docs/planning/ENTERPRISE-PLAN.md`](../planning/ENTERPRISE-PLAN.md): watch a run
+is the "Glass Cockpit + collaboration" surface: watch a run
 live, suspend/resume it, answer its questions, and approve or refuse its risky
 actions — all without killing it and losing the work.
 

@@ -26,7 +26,7 @@ function FleetStatusPill() {
         className={cn(
           'hidden sm:inline-flex items-center gap-1.5 h-8 rounded-md px-2.5 text-[12px] font-medium transition-colors',
           active > 0
-            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/12 dark:text-brand-300'
+            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300'
             : 'text-content-muted hover:bg-surface-muted dark:hover:bg-surface-muted',
         )}
         aria-label="Agent fleet status"

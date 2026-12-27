@@ -339,3 +339,14 @@ describe('errorHandler — headersSent guard (audit fix)', () => {
     expect((loggerMock.error.mock.calls.at(-1) as any)[0].err).toBe(err);
   });
 });
+
+describe('errorHandler — database away', () => {
+  it('says so with a 503, never as a missing record', () => {
+    for (const err of [Object.assign(new Error("Can't reach database server"), { name: 'PrismaClientInitializationError' }), Object.assign(new Error('pool timeout'), { code: 'P2024' })]) {
+      const res = makeRes();
+      errorHandler(err, {} as any, res, vi.fn());
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(res.json.mock.calls[0][0].error.code).toBe('DATABASE_UNAVAILABLE');
+    }
+  });
+});

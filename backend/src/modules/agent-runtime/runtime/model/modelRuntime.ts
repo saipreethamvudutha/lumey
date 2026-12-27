@@ -32,6 +32,8 @@ export const DEFAULT_OLLAMA_WINDOW = 32_768;
 /** Most of a very large window one prompt may use: cost and speed get worse long before 1M tokens. */
 const MAX_DEFAULT_PROMPT = 128_000;
 const MAX_REPLY = 8_192;
+/** Ollama's own default of 0.8 suits stories. Code and tool calls need less chance. */
+const STEADY = 0.2;
 const LOOKUP_TIMEOUT_MS = 3_000;
 const FOUND_TTL_MS = 5 * 60_000;
 const NOT_FOUND_TTL_MS = 15_000;
@@ -103,7 +105,7 @@ async function ollamaRuntime(q: Lookup): Promise<ModelRuntime | null> {
   const capabilities = Array.isArray(show?.data.capabilities) ? (show.data.capabilities as unknown[]) : null;
   return {
     wire: 'ollama',
-    limits: { ...limitsForWindow(window, configured), ...(modelMax ? { modelMax } : {}) },
+    limits: { ...limitsForWindow(window, configured), ...(modelMax ? { modelMax } : {}), ...(/^temperature\s/m.test(params) ? {} : { temperature: STEADY }) },
     supportsTools: capabilities ? capabilities.includes('tools') : null,
     installed: show ? show.status !== 404 : null,
   };

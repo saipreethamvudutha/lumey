@@ -267,8 +267,10 @@ describe('symlink escape containment (M1)', () => {
     const sandbox = new WorktreeSandbox(dir, { owned: true });
     try {
       // An agent plants a symlink inside the worktree pointing at a host file.
-      await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link'));
-      await expect(sandbox.readFile('link')).rejects.toThrow(SandboxPathError);
+      // Windows only lets administrators link files, but anyone can link a folder.
+      if (process.platform === 'win32') await fs.symlink(outside, path.join(dir, 'link'), 'junction');
+      else await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link'));
+      await expect(sandbox.readFile(process.platform === 'win32' ? 'link/secret.txt' : 'link')).rejects.toThrow(SandboxPathError);
     } finally {
       await sandbox.dispose();
       await fs.rm(outside, { recursive: true, force: true });
@@ -286,6 +288,23 @@ describe('exec kills the whole process tree (grandchildren cannot hang the run)'
       const result = await sandbox.exec('bash', ['-c', 'sleep 300 & echo started'], { timeoutMs: 5_000 });
       expect(result.stdout).toContain('started');
       expect(result.timedOut).toBe(false);
+    } finally {
+      await sandbox.dispose();
+    }
+  }, 15_000);
+
+  it('ends the grandchildren too, so nothing keeps running after a cancel', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-tree3-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      const beat = "setInterval(() => require('fs').appendFileSync('beat', '.'), 50)";
+      const child = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(beat)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
+      await sandbox.exec(process.execPath, ['-e', child], { timeoutMs: 1_500 });
+      await new Promise((r) => setTimeout(r, 700));
+      const size = (await fs.stat(path.join(dir, 'beat'))).size;
+      expect(size).toBeGreaterThan(0);
+      await new Promise((r) => setTimeout(r, 400));
+      expect((await fs.stat(path.join(dir, 'beat'))).size).toBe(size);
     } finally {
       await sandbox.dispose();
     }

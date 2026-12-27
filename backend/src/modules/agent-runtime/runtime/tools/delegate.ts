@@ -22,7 +22,7 @@
  * opt-in and bounded on every axis.
  */
 import { z } from 'zod';
-import { LoopController, type LoopBudget } from '../loop/loopController';
+import { DELEGATE_TOOL, LoopController, type LoopBudget } from '../loop/loopController';
 import { InMemoryRecorder } from '../loop/inMemoryRecorder';
 import { ContextEngine, budgetFor } from '../context/contextEngine';
 import { estimateToolTokens } from '../context/tokens';
@@ -96,7 +96,7 @@ export function createDelegateTool(opts: DelegateOptions): ToolDefinition<{ obje
   };
 
   return {
-    name: 'delegate',
+    name: DELEGATE_TOOL,
     description:
       'Delegate a single, separable sub-objective to a sub-agent that works in the same workspace and reports back (e.g. "investigate how auth is wired", "add unit tests for module X"). Use for work that is genuinely independent; it costs an extra agent loop.',
     mutates: true,

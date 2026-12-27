@@ -30,6 +30,8 @@ export interface ToolDefinition<A = unknown> {
   readonly description: string;
   /** Argument schema — validates input AND generates the model-facing JSON-Schema. */
   readonly schema: z.ZodType<A>;
+  /** A ready-made JSON Schema to advertise instead, for a tool described by someone else (MCP). */
+  readonly parameters?: Record<string, unknown>;
   /** True if the tool can change the workspace (write/edit/bash). Drives guardrails + trace. */
   readonly mutates: boolean;
   handler(args: A, ctx: ToolContext): Promise<ToolOutput>;

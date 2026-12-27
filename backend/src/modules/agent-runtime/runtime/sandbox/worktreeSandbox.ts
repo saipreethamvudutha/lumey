@@ -20,7 +20,8 @@
  * memory/pid caps, and a read-only rootfs. See `containerSandbox.ts` and
  * `docs/security/SANDBOX.md`.
  */
-import { spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
+import { existsSync } from 'fs';
 import { recordSandboxCommand } from '../../../../observability/metrics';
 import { withSpan } from '../../../../observability/tracing';
 import { constants as fsConstants, promises as fs } from 'fs';
@@ -67,7 +68,10 @@ export interface WorktreeSandboxOptions {
  * to find binaries and a home for caches; anything sensitive is passed
  * explicitly via ExecOptions.env by a trusted caller.
  */
-const SANDBOX_ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TZ', 'TMPDIR', 'SHELL', 'USER', 'LOGNAME'] as const;
+const SANDBOX_ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TZ', 'TMPDIR', 'SHELL', 'USER', 'LOGNAME',
+  // Windows programs need these to find system files, their profile and a temp folder.
+  ...(process.platform === 'win32' ? ['SYSTEMROOT', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'PROGRAMDATA'] : []),
+];
 function sandboxBaseEnv(): Record<string, string> {
   const base: Record<string, string> = {};
   for (const key of SANDBOX_ENV_ALLOWLIST) {
@@ -76,6 +80,16 @@ function sandboxBaseEnv(): Record<string, string> {
   }
   return base;
 }
+
+/**
+ * On Windows a bare `bash` can be WSL's, which sees another file system. Use Git's,
+ * or the one named by LUMEY_BASH_PATH.
+ */
+const BASH = (() => {
+  if (process.platform !== 'win32') return 'bash';
+  const candidates = [process.env.LUMEY_BASH_PATH, `${process.env.PROGRAMFILES}\\Git\\bin\\bash.exe`, `${process.env.LOCALAPPDATA}\\Programs\\Git\\bin\\bash.exe`];
+  return candidates.find((p) => p && existsSync(p)) ?? 'bash';
+})();
 
 export class WorktreeSandbox implements Sandbox {
   readonly root: string;
@@ -122,7 +136,7 @@ export class WorktreeSandbox implements Sandbox {
     const res = await runGit(opts.repoPath, ['worktree', 'add', '--detach', dir, checkoutRef]);
     if (res.exitCode !== 0) {
       await fs.rm(dir, { recursive: true, force: true });
-      throw new Error(`git worktree add failed: ${res.stderr.trim() || res.stdout.trim()}`);
+      throw new Error(`git worktree add failed: ${res.stderr.trim() || res.stdout.trim() || `exit code ${res.exitCode}`}`);
     }
     // Recorded now, before any agent code can rewrite the workspace's .git file.
     const where = await runHostGit(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: dir });
@@ -255,13 +269,15 @@ export class WorktreeSandbox implements Sandbox {
     const maxBytes = opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
 
     return new Promise<ExecResult>((resolve, reject) => {
-      const child = spawn(command, args, {
+      const child = spawn(command === 'bash' ? BASH : command, args, {
         cwd,
         shell: false,
+        windowsHide: true,
         // Own process group, so timeout/abort can kill the whole tree — a
         // grandchild (e.g. `bash -c "npm run dev &"`) would otherwise survive
         // the kill AND hold the stdio pipes open, hanging the tool call forever.
-        detached: true,
+        // (Windows has no process groups; there the tree is ended with taskkill.)
+        detached: process.platform !== 'win32',
         // SECURITY (C1): sandbox children get a MINIMAL env, never the backend's
         // full process.env. The agent's tool commands are untrusted (LLM output)
         // — inheriting the process env would hand `printenv` the JWT secret, DB
@@ -271,6 +287,10 @@ export class WorktreeSandbox implements Sandbox {
         env: { ...sandboxBaseEnv(), ...(opts.env ?? {}) },
       });
       const killTree = () => {
+        if (child.pid && process.platform === 'win32') {
+          execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => child.kill('SIGKILL'));
+          return;
+        }
         if (child.pid) {
           try {
             process.kill(-child.pid, 'SIGKILL'); // the whole group
@@ -333,7 +353,7 @@ export class WorktreeSandbox implements Sandbox {
           if (settled) return;
           settled = true;
           cleanup();
-          resolve({ stdout, stderr, exitCode: timedOut ? null : code, timedOut, truncated });
+          resolve({ stdout, stderr, exitCode: timedOut || opts.signal?.aborted ? null : code, timedOut, truncated });
         }, STDIO_FLUSH_GRACE_MS);
         grace.unref?.();
       });
@@ -341,7 +361,7 @@ export class WorktreeSandbox implements Sandbox {
         if (settled) return;
         settled = true;
         cleanup();
-        resolve({ stdout, stderr, exitCode: timedOut ? null : code, timedOut, truncated });
+        resolve({ stdout, stderr, exitCode: timedOut || opts.signal?.aborted ? null : code, timedOut, truncated });
       });
     });
   }

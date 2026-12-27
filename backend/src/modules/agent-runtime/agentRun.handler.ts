@@ -35,8 +35,7 @@ export async function getTaskRunHandler(req: Request, res: Response, next: NextF
 
 // POST /api/v1/tasks/:id/runs — dispatch an agent run on the task. Body may
 // name an `agentId`; otherwise we default to the task's agent assignee (if any)
-// or the first active agent. The reference runtime executes synchronously, so
-// the response already reflects the parked-for-review run.
+// or the first active agent. The run is queued; a worker picks it up.
 export async function startTaskRunHandler(req: Request, res: Response, next: NextFunction) {
   try {
     const agentId: string | undefined = req.body?.agentId ?? undefined;

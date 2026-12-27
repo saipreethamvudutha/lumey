@@ -3,11 +3,11 @@
 A hands-on companion to [`INGESTION_SPEC.md`](INGESTION_SPEC.md) (the grammar
 reference). This shows the **actual flow** an operator follows to turn a plan
 into Epics → Sprints → **Milestones** → Tasks, for both the markdown and CSV
-paths, with screenshots from a live run.
+paths, with values from a live run.
 
 > Every step below was captured against the running app (frontend `:5180`,
 > backend `:3000`) using the seeded demo project **CornerPOS**. The counts in
-> the screenshots are the real values returned by the parser + committer.
+> these are the real values returned by the parser + committer.
 
 **Where to find the screen:** open any project → **Ingest plan**
 (`/projects/:id/ingest`). Parsing only previews the structure; **nothing is
@@ -47,12 +47,10 @@ plan declares them once and links tasks to them:
    Tasks · Story points** — and a dedicated **Milestones** section listing each
    marker with its date and description.
 
-![Milestone preview: five-stat strip with Milestones=2, and the Milestones section listing "Closed beta open" (2026-07-26) and "Public GA" (2026-08-23)](screenshots/ingest-01-milestone-preview.png)
 
 4. Every task that rolls up to a milestone shows a flag chip inline, so you can
    see the linkage before committing.
 
-![A task carrying its milestone: "Invite-code redemption flow · 5pt · 3 AC · ⚑ Closed beta open"](screenshots/ingest-02-milestone-task-chip.png)
 
 **Resolution rules.** A task's `**Milestone:**` reference resolves by title
 (case-insensitive) against milestones declared **in this plan** *and* milestones
@@ -81,12 +79,10 @@ Backend,Sprint 2,2026-07-26,2026-08-08,Public Beta,2026-08-09,List + detail UI,F
    lists the recognised columns, the editor label reads **CSV rows**, and the
    action button becomes **Parse CSV →**.
 
-![CSV source panel: the "CSV mode" hint listing recognised columns, the "CSV rows" editor, and the "Parse CSV →" button](screenshots/ingest-03-csv-source.png)
 
 2. Click **Parse CSV →**. The rows are grouped into the **same** preview as the
    markdown path — epics, sprints, milestones, and per-task milestone chips.
 
-![CSV preview: Epics=2, Milestones=1, Sprints=2, Tasks=5, with the Backend epic's sprints and the ⚑ Public Beta chip on a linked task](screenshots/ingest-04-csv-preview.png)
 
 **Column synonyms** (case-insensitive): `Title`/`Task`/`Name`/`Story`;
 `Sprint Start`/`Start`; `Milestone Date`/`MS Date`; `Points`/`Est`/`Size`
@@ -103,7 +99,6 @@ Click **Import** on the preview. The commit runs in a single transaction under a
 per-project advisory lock, and the **Done** step reports exactly what was created
 vs. skipped (an existing item is skipped, not duplicated).
 
-![Done report: "Plan imported." with Epics Created 3, Milestones Created 2, Sprints Created 3, Tasks Created 9](screenshots/ingest-05-done-report.png)
 
 Milestones created this way land as normal project milestones (status
 `UPCOMING`, client-visible — adjust on the Milestones page), and each task's
@@ -116,14 +111,3 @@ above, both milestones ("Closed beta open" → 2026-07-26, "Public GA" →
 the service re-checks membership as defense-in-depth, so a workspace admin who
 isn't a member of the target project gets a `403` on commit even though they can
 reach the screen.
-
----
-
-## How these screenshots were captured
-
-Frontend on `:5180` (the `lumey` preview target), backend on `:3000`; signed in
-as a workspace admin who is a member of the demo project **CornerPOS**. Parser
-changes are exercised through the real `POST /projects/:id/ingest/parse` and
-`/ingest/commit` endpoints — the same path the product uses. The image files
-live under [`screenshots/`](screenshots/); drop the captured PNGs there to render
-this guide.

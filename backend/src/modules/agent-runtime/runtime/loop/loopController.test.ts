@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { ModelRepeatingError } from '../model/errors';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -12,7 +13,7 @@ import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import { askHumanTool } from '../tools/askHuman';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from '../tools/finalize';
-import { referenceGitProvider } from '../git/referenceProvider';
+import { fakeGitProvider } from '../../../../test/fakeGitProvider';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
 import type { ModelClient, ModelResponse, CompletionRequest, ModelToolCall } from '../model/types';
 import type { RunContext } from '../../runtimeAdapter';
@@ -496,7 +497,7 @@ describe('LoopController — full agent flow over a real git worktree', () => {
         createRunTestsTool({ command: `${process.execPath} -e "process.exit(0)"` }),
         createGitCommitTool({ branch: 'lumey/run-e2e', author: { name: 'Lumey Agent', email: 'agent@lumey.local' } }),
         createOpenPrTool({
-          provider: referenceGitProvider,
+          provider: fakeGitProvider,
           branch: 'lumey/run-e2e',
           onOpened: async (ref, input) => {
             linkedPrs.push({ externalId: ref.externalId, title: input.title });
@@ -631,6 +632,69 @@ describe('LoopController clarification (ask_human)', () => {
     // the question is on the trace
     expect(recorder.steps.some((s) => s.title === 'ask_human')).toBe(true);
     expect(recorder.steps.some((s) => s.title === 'Human answered')).toBe(true);
+  });
+
+  it('sends back a question asked before the work was started, then lets one through', async () => {
+    const asked: string[] = [];
+    const run = async (turns: ConstructorParameters<typeof ScriptedModel>[0]) => {
+      const askTools = new ToolRunner([...defaultTools(), askHumanTool]);
+      return new LoopController({
+        model: new ScriptedModel(turns), tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
+        sandbox, recorder: new FakeRecorder(), tryBeforeAsking: true, clarify: async (q) => { asked.push(q); return 'Yes.'; },
+      }).run();
+    };
+    await run([callTool('q1', 'ask_human', '{"question":"Should I start?"}'), callTool('l1', 'list_dir', '{"path":"."}'), callTool('q1b', 'ask_human', '{"question":"What next?"}'), callTool('w1', 'write_file', '{"path":"w.txt","content":"x"}'), callTool('q2', 'ask_human', '{"question":"Tabs or spaces?"}'), say('Done.')]);
+    expect(asked).toEqual(['Tabs or spaces?']);
+    // An agent that only ever asks still reaches a person: it is not refused forever.
+    asked.length = 0;
+    await run([callTool('q1', 'ask_human', '{"question":"One?"}'), callTool('q2', 'ask_human', '{"question":"Two?"}'), callTool('q3', 'ask_human', '{"question":"Three?"}'), say('Done.')]);
+    expect(asked).toEqual(['Three?']);
+  });
+
+  it.each([[1, 'AWAITING_REVIEW', 2], [9, 'FAILED', 3]])('goes on differently when the model gets stuck repeating itself (%i times)', async (times, status, calls) => {
+    const asked: CompletionRequest[] = [];
+    const model: ModelClient = {
+      model: 'mock',
+      async complete(q) { asked.push({ ...q, messages: [...q.messages] }); if (asked.length <= times) throw new ModelRepeatingError(500); return say('Done.'); },
+      // eslint-disable-next-line require-yield
+      async *stream() { throw new Error('not used'); },
+    };
+    const tools = new ToolRunner(defaultTools());
+    const out = await new LoopController({ model, tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }), sandbox, recorder: new FakeRecorder() }).run();
+    expect([out.status, asked.length]).toEqual([status, calls]);
+    expect(asked[0].temperature).toBeUndefined();
+    expect(asked[1].temperature).toBe(0.7);
+    expect(asked[1].messages.at(-1)!.content).toContain('repeated the same text');
+  });
+
+  it('repeats an earlier answer instead of asking a person the same thing twice', async () => {
+    const asked: string[] = [];
+    const tools = new ToolRunner([...defaultTools(), askHumanTool]);
+    await new LoopController({
+      model: new ScriptedModel([callTool('q1', 'ask_human', '{"question":"Tabs or spaces?"}'), callTool('q2', 'ask_human', '{"question":"tabs, or spaces"}'), callTool('q3', 'ask_human', '{"question":"Which port?"}'), say('Done.')]),
+      tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }),
+      sandbox, recorder: new FakeRecorder(), clarify: async (q) => { asked.push(q); return 'Spaces.'; },
+    }).run();
+    expect(asked).toEqual(['Tabs or spaces?', 'Which port?']);
+  });
+
+  it('takes a file the agent only showed, through write_file and its rules', async () => {
+    const shown = say('Here is the fix:\n```js\nexport const a = 2;\n```');
+    const start = (allowed: boolean) => {
+      const tools = new ToolRunner(defaultTools());
+      const recorder = new FakeRecorder();
+      const model = new ScriptedModel([shown, shown, say(JSON.stringify({ path: 'fix.js', content: 'export const a = 2;\n' })), say('Done.')]);
+      return new LoopController({
+        model, tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }), sandbox, recorder, takeShownFile: true,
+        isToolAllowed: (t) => allowed || t !== 'write_file',
+        grader: async () => { const passed = await sandbox.readFile('fix.js').then(() => true, () => false); return { passed, feedback: passed ? 'ok' : 'Still failing.' }; },
+        maxRevisions: 1,
+      }).run();
+    };
+    await start(false);
+    await expect(sandbox.readFile('fix.js')).rejects.toThrow();
+    await start(true);
+    expect(await sandbox.readFile('fix.js')).toBe('export const a = 2;\n');
   });
 
   it('finishes CANCELLED if the run is cancelled while awaiting input', async () => {

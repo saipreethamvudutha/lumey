@@ -64,19 +64,10 @@ function clarificationAlreadyFolded(messages: readonly { role: string; name?: st
   return false;
 }
 
-/**
- * Pick the default runtime for an org: `native` when it has any configured
- * model provider (env or DB-backed), else the `reference` simulator. This is
- * why "Run with agent" produces a real, live-transcript run the moment a model
- * is wired up — no adapter id needed from the caller.
- */
-async function defaultAdapterForOrg(organizationId: string): Promise<string> {
-  try {
-    const env = await envWithOrgProviders(organizationId);
-    const hasModel = listModelProviders(env).some((p) => p.configured);
-    return hasModel ? 'native' : DEFAULT_ADAPTER_ID;
-  } catch {
-    return DEFAULT_ADAPTER_ID; // never let provider resolution block a run
+/** Refuse work nobody can do. A run with no model would only fail later, out of sight. */
+async function assertModelConnected(organizationId: string): Promise<void> {
+  if (!listModelProviders(await envWithOrgProviders(organizationId)).some((p) => p.configured)) {
+    throw new ConflictError('No model is connected yet. Choose one on the Models page, then try again.');
   }
 }
 
@@ -127,12 +118,10 @@ export async function startRun(input: {
   }
 
   // Resolve the runtime up front so an unknown adapter fails before we create a
-  // run that nothing will execute. Default: the REAL `native` runtime whenever
-  // a model is configured for this org (so "Run with agent" drives an actual
-  // model and produces a live transcript); fall back to the `reference`
-  // simulator only when no model is set up, so a zero-config demo still works.
-  const adapterId = input.adapterId ?? (await defaultAdapterForOrg(task.project.organizationId));
+  // run that nothing will execute. With no model connected, say so instead.
+  const adapterId = input.adapterId ?? DEFAULT_ADAPTER_ID;
   getAdapter(adapterId);
+  if (adapterId === DEFAULT_ADAPTER_ID) await assertModelConnected(task.project.organizationId);
 
   // Enqueue only: persist the run QUEUED and return immediately. A background
   // worker (see runWorker.ts) claims it from the durable queue and drives the
@@ -426,10 +415,9 @@ export async function resolveRunnerAgentId(taskId: string): Promise<string | nul
   if (task.assignee && task.assignee.userType === UserType.AGENT && task.assignee.agentActive) {
     return task.assignee.id;
   }
-  const agent = await prisma.user.findFirst({
-    where: { userType: UserType.AGENT, agentActive: true, isActive: true, organizationId: task.project.organizationId },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true },
-  });
+  const able = { userType: UserType.AGENT, agentActive: true, isActive: true, organizationId: task.project.organizationId };
+  const pick = (where: object) => prisma.user.findFirst({ where: { ...able, ...where }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+  // Nobody chosen: an engineer, because most agents on the team are not allowed to write code.
+  const agent = (await pick({ agentProfile: { specialty: 'ENGINEERING' } })) ?? (await pick({}));
   return agent?.id ?? null;
 }

@@ -48,7 +48,7 @@ async function parkedRun(ctx: { orgId: string; agentId: string; projectId: strin
   return prisma.agentRun.create({
     data: {
       taskId: task.id, agentId: ctx.agentId, organizationId: ctx.orgId, projectId: ctx.projectId,
-      status: RunStatus.AWAITING_INPUT, adapterId: 'reference', leaseExpiresAt: null, claimedBy: null,
+      status: RunStatus.AWAITING_INPUT, adapterId: 'native', leaseExpiresAt: null, claimedBy: null,
     },
   });
 }

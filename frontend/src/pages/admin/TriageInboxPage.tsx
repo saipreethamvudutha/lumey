@@ -33,17 +33,17 @@ const KIND_ORDER: AttentionKind[] = [
 ];
 
 const TONE_PILL: Record<NonNullable<ReturnType<typeof getKindTone>>, string> = {
-  rose:   'bg-rose-500/12 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
-  amber:  'bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/25',
+  rose:   'bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
+  amber:  'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/25',
   gray:   'bg-gray-500/10 text-content ring-1 ring-gray-500/15',
-  orange: 'bg-orange-500/12 text-orange-700 dark:text-orange-300 ring-1 ring-orange-500/25',
+  orange: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 ring-1 ring-orange-500/25',
   brand:  'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/25',
 };
 const TONE_ICON: Record<NonNullable<ReturnType<typeof getKindTone>>, string> = {
-  rose:   'bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/25',
+  rose:   'bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/25',
   amber:  'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20',
-  gray:   'bg-gray-500/8 text-content-secondary ring-1 ring-gray-500/15',
-  orange: 'bg-orange-500/12 text-orange-600 dark:text-orange-400 ring-1 ring-orange-500/25',
+  gray:   'bg-gray-500/10 text-content-secondary ring-1 ring-gray-500/15',
+  orange: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 ring-1 ring-orange-500/25',
   brand:  'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/25',
 };
 

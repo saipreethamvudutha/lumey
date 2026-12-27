@@ -36,7 +36,7 @@ async function appendEvent(runId: string, type: string, payload: Record<string, 
 }
 
 /** Create a QUEUED run for a task. */
-export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null; priority?: number }) {
+export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null; priority?: number; missionStepId?: string }) {
   // Tenancy (PR1): the run inherits its org from the task's project at
   // enqueue time — denormalized so fleet/gateway/audit rollups scope by org
   // without joins. A run for a nonexistent task was always an FK error; now
@@ -54,9 +54,10 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
       // Denormalized alongside organizationId so the fair-share claim query can
       // scope per-project without joining tasks on the hot path.
       projectId: task.projectId,
-      adapterId: input.adapterId ?? 'reference',
+      adapterId: input.adapterId ?? 'native',
       model: input.model ?? null,
       priority: input.priority ?? 0,
+      missionStepId: input.missionStepId ?? null,
       // Snapshot the task's autonomy at dispatch, so changing the task later
       // never retroactively loosens a run already in flight.
       autonomyMode: task.autonomyMode,
