@@ -68,7 +68,8 @@ Status: `[x]` done with evidence, `[~]` partly, `[ ]` open.
 - [~] **Every button works; no number on screen is made up.** The team, mission, model and connection pages were used by hand and by the demo script. The older project pages have browser tests for their main paths only.
 - [x] **Docs match behaviour** for install, agents, MCP, models and security. Older design documents under `docs/architecture/` and `docs/archive/` describe how things came to be.
 - [x] **Demo recorded from the real app.** `docs/scripts/record-demo.mjs`.
-- [ ] **Owner approves the license, the push and the release.**
+- [x] Owner approved the Apache-2.0 license and the pull request (2026-12-27).
+- [ ] **Owner approves the release and making the repository public.**
 
 ## Last full check
 
