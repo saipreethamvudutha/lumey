@@ -32,6 +32,8 @@ const GOALS = {
   duration: ['duration.js', 'Create duration.js that exports formatDuration(seconds): it returns text like 1h 2m 5s, leaving out parts that are zero, and 0s for zero. Add tests with node:test in duration.test.js and a package.json with a test script.',
     "const f = m.formatDuration ?? m.default; assert.equal(f(3725), '1h 2m 5s'); assert.equal(f(0), '0s'); assert.equal(f(3600), '1h'); assert.equal(f(65), '1m 5s');"],
 };
+/** Local models run almost without chance, so the same words give the same result. Each round says it differently. */
+const WORDING = [(g) => g, (g) => `Please do this for me: ${g}`, (g) => `${g} Keep the code short and easy to read.`, (g) => `I am starting a small project. ${g}`];
 const rounds = Number(process.argv[2] ?? 1);
 const names = (process.argv[3] ?? Object.keys(GOALS).join(',')).split(',').filter((n) => GOALS[n]);
 
@@ -85,7 +87,7 @@ for (let round = 1; round <= rounds; round++) {
   for (const name of names) {
     const project = await api('POST', '/projects', { name: `${name} ${Date.now() % 1e6}`, category: 'PLATFORM', phase: 'DEVELOPMENT' });
     const began = Date.now();
-    const { id } = await api('POST', '/missions', { projectId: project.id, goal: GOALS[name][1], teamId: team });
+    const { id } = await api('POST', '/missions', { projectId: project.id, goal: WORDING[(round - 1) % WORDING.length](GOALS[name][1]), teamId: team });
     let m;
     let answered = 0;
     for (;;) {

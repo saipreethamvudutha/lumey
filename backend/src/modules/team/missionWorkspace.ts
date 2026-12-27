@@ -207,6 +207,10 @@ export function certainFixes(output: string, files: readonly string[]): string[]
     const rel = path.posix.relative(path.posix.dirname(importer), target);
     fixes.add(`${importer} must import '${rel.startsWith('.') ? rel : `./${rel}`}', with the file ending. ES modules do not add it.`);
   }
+  // "node test" runs a file called test. The test runner is "node --test".
+  if (/^> node test\b/m.test(output) && /Cannot find module '[^'\n]*[\\/]test'/.test(output) && !files.some((f) => /^test(\.[cm]?js$|\.json$|\/)/.test(f))) {
+    fixes.add('In package.json the test script must be exactly "node --test", with the two dashes. "node test" looks for a file named test.');
+  }
   return [...fixes];
 }
 

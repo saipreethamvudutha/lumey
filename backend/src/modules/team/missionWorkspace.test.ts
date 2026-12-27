@@ -57,3 +57,19 @@ it('names the exact import when only the file ending is missing', () => {
   expect(certainFixes(`${from('C:\\tmp\\x\\wordcount')}C:\\tmp\\x\\__tests__\\wordcount.test.js\n`, files)).toEqual(["__tests__/wordcount.test.js must import '../wordcount.js', with the file ending. ES modules do not add it."]);
   expect(certainFixes(`${from('/tmp/x/other')}/tmp/x/wordcount.js\n`, files)).toEqual([]);
 });
+
+it('knows that "node test" was meant to be "node --test", unless there is a file named test', async () => {
+  const own = await WorktreeSandbox.create({ repoPath: dir, ref: 'HEAD' });
+  try {
+    await own.writeFile('package.json', '{ "scripts": { "test": "node test" } }');
+    await own.writeFile('a.test.js', "require('node:test')('a', () => {});\n");
+    const real = await testsAgree(own, undefined, false);
+    expect(real).toMatchObject({ passed: false, feedback: expect.stringContaining('must be exactly "node --test"') });
+    const said = "> node test\n\nError: Cannot find module '/tmp/x/test'\n";
+    expect(certainFixes(said, ['a.test.js'])).toHaveLength(1);
+    expect(certainFixes(said, ['test.js'])).toEqual([]);
+    expect(certainFixes(said.replace('node test', 'node --test'), ['a.test.js'])).toEqual([]);
+    await own.writeFile('package.json', '{ "scripts": { "test": "node --test" } }');
+    expect(await testsAgree(own, undefined, false)).toMatchObject({ passed: true });
+  } finally { await own.dispose(); }
+});

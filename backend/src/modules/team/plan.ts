@@ -6,6 +6,7 @@
  * file at the same time.
  */
 import type { AgentSpecialty } from '@prisma/client';
+import { CHARACTERS } from './lumeys';
 
 export interface CrewMember {
   readonly agentId: string;
@@ -36,6 +37,12 @@ export interface Plan {
 export const MAX_STEPS = 6;
 
 export const isTestFile = (f: string): boolean => /(?:^|\/)(?:[^/]+[._](?:test|spec)\.\w+|test_[^/]+\.py|tests?\/[^/]+)$/.test(f);
+
+/** The same team in the same order, however it was put together. The order changes what a small model plans. */
+export function rosterOrder<T extends { slug: string; name: string }>(crew: readonly T[]): T[] {
+  const place = (c: T) => { const i = CHARACTERS.indexOf(c.slug); return i < 0 ? CHARACTERS.length : i; };
+  return [...crew].sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
+}
 
 /** Members who can be given work: everyone who may write, and the lead only when nobody else can. */
 export function workers(crew: readonly CrewMember[]): CrewMember[] {

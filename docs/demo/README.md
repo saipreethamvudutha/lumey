@@ -17,7 +17,8 @@ MCP connection, one team and one project, and leaves them there. Use a workspace
 private data. If the mission does not reach your review, the script says so and writes no
 video: run it again or use a larger model.
 
-`LUMEY_WEB` sets the address and `LUMEY_GOAL` the goal.
+`LUMEY_WEB` sets the address, `LUMEY_GOAL` the goal, and `LUMEY_MODEL` a downloaded model to
+choose on screen.
 
 ## Storyboard and script
 

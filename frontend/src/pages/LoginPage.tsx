@@ -1,5 +1,5 @@
 import { Lumey } from '@/components/crew/Lumey';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu, KeyRound } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -242,9 +242,10 @@ interface FieldProps {
 }
 
 function Field({ label, icon, type, value, onChange, placeholder, autoComplete, required, trailing }: FieldProps) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-content-secondary mb-1.5">
+      <label htmlFor={id} className="block text-[11px] font-medium uppercase tracking-[0.08em] text-content-secondary mb-1.5">
         {label}
       </label>
       <div className={cn(
@@ -257,6 +258,7 @@ function Field({ label, icon, type, value, onChange, placeholder, autoComplete, 
           {icon}
         </span>
         <input
+          id={id}
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}

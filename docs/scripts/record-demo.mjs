@@ -6,7 +6,7 @@
  *   node docs/scripts/record-demo.mjs out.webm
  *
  * Settings: LUMEY_WEB (address), LUMEY_EMAIL, LUMEY_PASSWORD, LUMEY_BROWSER (msedge or chrome,
- * a browser that is already installed), LUMEY_GOAL.
+ * a browser that is already installed), LUMEY_GOAL, LUMEY_MODEL (a downloaded model to choose).
  */
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -53,7 +53,12 @@ await hold(5_000);
 await page.goto(`${WEB}/models`);
 await page.getByText('Models on this computer').scrollIntoViewIfNeeded();
 scene('Lumey reads your hardware and suggests local models that fit');
-await hold(7_000);
+await hold(4_000);
+if (env.LUMEY_MODEL) { // choose one that is already on this computer
+  const row = page.locator('li').filter({ hasText: env.LUMEY_MODEL }).filter({ has: page.getByRole('button', { name: 'Use', exact: true }) }).last();
+  if (await row.isVisible()) await row.getByRole('button', { name: 'Use', exact: true }).click();
+}
+await hold(3_500);
 
 await page.goto(`${WEB}/connections`);
 scene('Connect any MCP server. This one is a small program on this computer');
@@ -93,10 +98,11 @@ await page.waitForURL(/missions/);
 scene('Real agents on a local model: plan, build, test, fix, review', { fast: true });
 const started = Date.now();
 const ended = page.getByText(/^(Ready for your review|Needs your help)$/).first();
-while (!(await ended.isVisible())) {
+const question = page.getByLabel('Your answer').first();
+for (let quiet = 0; quiet < 6;) { // an agent with a question also says "Needs your help": wait until it is really over
+  quiet = (await ended.isVisible()) && !(await question.isVisible()) ? quiet + 1 : 0;
   if (Date.now() - started > MISSION_LIMIT_MS) throw new Error('The mission took too long to film.');
-  const answer = page.getByLabel('Your answer').first();
-  if (await answer.isVisible()) { await answer.fill('Decide yourself and finish your part.'); await page.keyboard.press('Enter'); }
+  if (await question.isVisible()) { await question.fill('Decide yourself and finish your part.'); await page.keyboard.press('Enter'); await hold(1_500); }
   await hold(500);
 }
 const result = await ended.innerText();

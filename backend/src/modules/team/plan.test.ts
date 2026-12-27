@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalisePlan, parseVerdict, reviewers, type CrewMember } from './plan';
+import { normalisePlan, parseVerdict, reviewers, type CrewMember, rosterOrder } from './plan';
 
 const member = (slug: string, specialty: CrewMember['specialty'], more: Partial<CrewMember> = {}): CrewMember => ({ agentId: `id-${slug}`, name: slug, slug, title: slug, specialty, isLead: false, canWrite: true, ...more });
 const CREW = [member('bloop', 'COORDINATION', { isLead: true, canWrite: false }), member('byte', 'ENGINEERING'), member('glitch', 'DEBUGGING'), member('dotty', 'TESTING'), member('bonk', 'SECURITY', { canWrite: false })];
@@ -42,4 +42,11 @@ describe('review', () => {
     expect(parseVerdict('{"verdict":"approve","summary":"ok","issues":[]}').verdict).toBe('approve');
     for (const reply of ['Looks good, approve!', '{"verdict":"approved"}', '{"verdict":"request_changes","issues":[],"summary":""}', '']) expect(parseVerdict(reply).verdict).toBe('none');
   });
+});
+
+it('orders a team the same way however it was put together', () => {
+  const c = (slug: string, name = slug) => ({ slug, name });
+  const order = (...x: { slug: string; name: string }[]) => rosterOrder(x).map((y) => y.name);
+  expect(order(c('dotty'), c('my-b', 'B'), c('byte'), c('my-a', 'A'), c('bloop'))).toEqual(['bloop', 'byte', 'dotty', 'A', 'B']);
+  expect(order(c('bloop'), c('dotty'), c('byte'), c('my-a', 'A'), c('my-b', 'B'))).toEqual(['bloop', 'byte', 'dotty', 'A', 'B']);
 });

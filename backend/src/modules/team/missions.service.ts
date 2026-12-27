@@ -10,7 +10,7 @@ import { listModelProviders } from '../agent-runtime/runtime/model/modelProvider
 import { cancelMission, missionEngine, note, pauseMission, resumeMission } from './missionEngine';
 import { missionTokens, type StepResult } from './missionRun';
 import { branchSha, changedFiles, deliver, diffText, dropBranch, type Checks, type MissionWorkspace } from './missionWorkspace';
-import { fixer, type CrewMember } from './plan';
+import { fixer, rosterOrder, type CrewMember } from './plan';
 
 export type Viewer = Pick<User, 'id' | 'role' | 'organizationId'>;
 
@@ -65,12 +65,12 @@ async function assembleCrew(organizationId: string, input: MissionInput): Promis
     where: { id: { in: members.map((m) => m.agentId) }, organizationId, userType: 'AGENT', isActive: true, agentActive: true, agentProfile: { isNot: null } },
     select: { id: true, name: true, agentProfile: { select: { slug: true, title: true, specialty: true } }, agentPolicy: { select: { enabled: true, allowedTools: true } } },
   });
-  const crew = members.flatMap((m): CrewMember[] => {
+  const crew = rosterOrder(members.flatMap((m): CrewMember[] => {
     const a = agents.find((x) => x.id === m.agentId);
     if (!a?.agentProfile || a.agentPolicy?.enabled === false) return [];
     const tools = Array.isArray(a.agentPolicy?.allowedTools) ? (a.agentPolicy.allowedTools as string[]) : null;
     return [{ agentId: a.id, name: a.name, ...a.agentProfile, isLead: m.isLead, canWrite: !tools || WRITE_TOOLS.some((t) => tools.includes(t)) }];
-  });
+  }));
   if (!crew.length) throw new ValidationError('Every agent on this team is switched off.');
   if (!crew.some((c) => c.canWrite)) throw new ValidationError('Nobody on this team is allowed to change files.');
   if (!crew.some((c) => c.isLead)) crew[0] = { ...crew[0], isLead: true };

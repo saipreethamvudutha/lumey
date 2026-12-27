@@ -1,4 +1,4 @@
-import { forwardRef, useId, cloneElement, isValidElement, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, type SelectHTMLAttributes } from 'react';
+import { forwardRef, Fragment, useId, cloneElement, isValidElement, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, type SelectHTMLAttributes } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -118,7 +118,15 @@ interface FieldProps {
  *   </Field>
  */
 export function Field({ label, required, hint, error, icon, trailing, children, className }: FieldProps) {
-  const id = useId();
+  const ownId = useId();
+  const errorId = `${ownId}-error`;
+
+  // Give the control the id the label points to, so a screen reader can name it.
+  const named = isValidElement<{ id?: string; 'aria-describedby'?: string }>(children) && children.type !== Fragment;
+  const id = (named && children.props.id) || ownId;
+  const control = named
+    ? cloneElement(children, { id, 'aria-describedby': children.props['aria-describedby'] ?? (error ? errorId : undefined) })
+    : children;
 
   // When there's an icon or trailing slot, we need to overlay them on the input.
   // The simplest reliable way: wrap the input in a relative container and pad
@@ -144,7 +152,7 @@ export function Field({ label, required, hint, error, icon, trailing, children, 
             </span>
           )}
           <CloneWithPadding leftPad={!!icon} rightPad={!!trailing}>
-            {children}
+            {control}
           </CloneWithPadding>
           {trailing && (
             <span className="absolute right-2 top-1/2 -translate-y-1/2">
@@ -153,11 +161,11 @@ export function Field({ label, required, hint, error, icon, trailing, children, 
           )}
         </div>
       ) : (
-        children
+        control
       )}
 
       {error && (
-        <div className="mt-1.5 flex items-start gap-1.5 text-[12px] text-rose-600 dark:text-rose-400">
+        <div id={errorId} className="mt-1.5 flex items-start gap-1.5 text-[12px] text-rose-600 dark:text-rose-400">
           <AlertCircle size={12} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
