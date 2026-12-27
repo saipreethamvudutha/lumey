@@ -195,10 +195,50 @@ async function runTests(sandbox: Sandbox, files: string[], signal?: AbortSignal)
 }
 
 
+/** Mistakes whose fix is certain from the message and the file list. Saying it outright saves small models several rounds. */
+export function certainFixes(output: string, files: readonly string[]): string[] {
+  const fixes = new Set<string>();
+  const missing = /Cannot find module '([^'\n]+)' imported from ([^\n]+)/g;
+  for (const [, wanted, from] of output.matchAll(missing)) {
+    const [w, f] = [wanted, from.trim()].map((p) => p.replace(/\\/g, '/'));
+    const target = files.find((x) => w.endsWith(`/${x.replace(/\.[cm]?js$/, '')}`) && /\.[cm]?js$/.test(x));
+    const importer = files.find((x) => f.endsWith(`/${x}`));
+    if (!target || !importer) continue;
+    const rel = path.posix.relative(path.posix.dirname(importer), target);
+    fixes.add(`${importer} must import '${rel.startsWith('.') ? rel : `./${rel}`}', with the file ending. ES modules do not add it.`);
+  }
+  return [...fixes];
+}
+
 /** The lines that say what went wrong, once each. Long stack traces hide the cause from small models. */
 export function failureReasons(output: string): string[] {
   const said = output.split('\n').map((l) => l.trim()).filter((l) => l.length < 300 && /(^|\b)\w*(Error|Exception)\b|^(expected|actual|assert|error|FAILED)\b|^[+-] (expected|actual)|did you mean/i.test(l) && !/^at |\($/.test(l));
   return [...new Set(said)].slice(0, 8);
+}
+
+const PARSE = `
+import vm from 'node:vm'; import { readFileSync } from 'node:fs'; const bad = [];
+for (const f of JSON.parse(process.argv[1])) {
+  try {
+    const text = readFileSync(f, 'utf8');
+    if (f.endsWith('.json')) JSON.parse(text);
+    else if (f.endsWith('.mjs') || (!f.endsWith('.cjs') && /^\\s*(import\\s*[\\w{*'"]|export\\s)/m.test(text))) new vm.SourceTextModule(text, { identifier: f });
+    else vm.compileFunction(text, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: f });
+  } catch (e) { bad.push(f + ' cannot be read: ' + String(e.stack ?? e).split('\\n').filter((l) => l.trim() && !/^\\s+at /.test(l)).slice(0, 5).join('\\n')); }
+}
+process.stdout.write(JSON.stringify(bad));
+`;
+
+/** JavaScript and JSON files that do not even parse. They are not run. */
+export async function unreadableFiles(sandbox: Sandbox, files: readonly string[], signal?: AbortSignal): Promise<string[]> {
+  const known = files.filter((f) => /\.(?:[cm]?js|json)$/.test(f)).slice(0, 50);
+  if (!known.length) return [];
+  const r = await sandbox.exec('node', ['--experimental-vm-modules', '--no-warnings', '--input-type=module', '-e', PARSE, JSON.stringify(known)], { timeoutMs: 20_000, signal });
+  try {
+    return JSON.parse(r.stdout) as string[];
+  } catch {
+    return []; // could not check, so there is nothing to claim
+  }
 }
 
 /** Planned files that are not there. Someone who changed nothing and left these missing has not done their part. */
@@ -213,9 +253,11 @@ export const missingFiles = (planned: readonly string[], present: readonly strin
  * enough: the tests run in its own workspace, and what they say goes back to it.
  */
 export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwnTests = false, planned: readonly string[] = []): Promise<{ passed: boolean; inconclusive?: boolean; feedback: string }> {
+  const changed = await sandbox.exec('git', ['status', '--porcelain', '-uall']);
+  const broken = await unreadableFiles(sandbox, changed.stdout.split('\n').filter((l) => l && !/^.?D/.test(l)).map((l) => l.slice(3).trim()), signal);
+  if (broken.length) return { passed: false, feedback: `This cannot run yet:\n${broken.join('\n\n')}\n\nFix that first.` };
   if (onlyOwnTests) {
     // Someone building one part answers for the tests they wrote, not for parts that are still to come.
-    const changed = await sandbox.exec('git', ['status', '--porcelain', '-uall']);
     if (planned.length && !changed.stdout.trim()) {
       const present = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);
       const missing = missingFiles(planned, present.stdout.split('\n'));
@@ -224,13 +266,15 @@ export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwn
     if (!changed.stdout.split('\n').some((l) => isTestFile(l.slice(3)))) return { passed: true, feedback: 'No tests were changed in this step.' };
   }
   const listed = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);
-  const t = await runTests(sandbox, listed.stdout.split('\n').filter(Boolean), signal);
+  const files = listed.stdout.split('\n').filter(Boolean);
+  const t = await runTests(sandbox, files, signal);
   if (!t) return { passed: true, feedback: 'The project has no tests.' };
   if (t.passed) return { passed: true, feedback: `${t.command} passed.` };
   const reasons = failureReasons(t.output);
+  const fixes = certainFixes(t.output, files);
   return {
     passed: false,
-    feedback: [`I ran \`${t.command}\` and it still fails.`, ...(reasons.length ? ['What it says:', ...reasons.map((r) => `- ${r}`)] : []), '', 'End of the output:', t.output.slice(-1_500), '', 'Read the file it names, change it with your tools, and do not stop before the cause is gone.'].join('\n'),
+    feedback: [`I ran \`${t.command}\` and it still fails.`, ...(fixes.length ? ['Do this:', ...fixes.map((r) => `- ${r}`)] : []), ...(reasons.length ? ['What it says:', ...reasons.map((r) => `- ${r}`)] : []), '', 'End of the output:', t.output.slice(-1_500), '', 'Read the file it names, change it with your tools, and do not stop before the cause is gone.'].join('\n'),
   };
 }
 

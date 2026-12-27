@@ -18,7 +18,7 @@ export interface GoalExamples {
   /** Examples that ran, could be compared and were not themselves judged wrong. */
   readonly ran: number;
   /** Where the code disagrees with the goal, in words. */
-  readonly wrong: string[];
+  wrong: string[];
   /** Enough disagreement to ask for a fix. A single one may be the example's own mistake. */
   readonly sure: boolean;
 }

@@ -35,9 +35,11 @@ leaves the machine.
 3. **One step, one run, one worktree.** Finished steps are merged into the mission branch with
    `git merge-tree`. A conflict sends the step back to run again on the new base.
 4. **Tests are run by the platform.** An agent saying "tests pass" is never the evidence.
+   Tests an agent wrote can agree with its own bug, so a reviewer also works out examples from the goal
+   alone, without seeing the code, and the platform runs them (`backend/src/modules/team/goalExamples.ts`).
 5. **Reviewers cannot review their own work,** and a missing verdict is never counted as approval.
 6. **Character states come from run state only.** No timers that pretend.
-7. **MCP servers are untrusted.** Tools arrive switched off for agents and needing approval.
+7. **MCP servers are untrusted.** No agent can use a server until a person allows it, and every tool asks first until a person says otherwise.
 8. **The official MCP SDK** (`@modelcontextprotocol/sdk`, MIT) is the one new runtime dependency.
 
 ## Work

@@ -47,12 +47,13 @@ and one that can write it.
 ## What happens in a mission
 
 1. **Plan.** The lead proposes steps. Code checks the plan: known agents, no circles, a sensible size. You can ask to approve it first.
-2. **Work.** Steps that do not depend on each other can run at the same time. Each one is a normal run in its own git worktree.
+2. **Work.** A step is not done while a file it was asked to create is missing. Tests wait for the code they test. Steps that do not depend on each other can run at the same time. Each one is a normal run in its own git worktree.
 3. **Merge.** Finished steps are merged into the mission's branch. If two steps clash, the later one starts again on the new version.
 4. **Test.** Lumey runs the project's tests itself in a clean copy. An agent saying "tests pass" is not evidence.
 5. **Fix.** Failing tests go to an agent, with the reasons. The number of rounds is limited.
-6. **Review.** An agent that wrote none of it reads the changes. A missing verdict counts as "not approved".
-7. **You decide.** Accept, ask for changes, or discard. Only then does the work reach your main branch, or a pull request if the project has a GitHub repository.
+6. **Check against the goal.** Tests can agree with the bug they should catch. So a reviewer first works out examples from the goal alone, without seeing the code, and Lumey runs them. When several disagree, the work goes back. A single odd one is shown to you instead. This covers JavaScript and TypeScript modules that export functions or classes; for other work the summary simply does not mention examples.
+7. **Review.** An agent that wrote none of it reads the changes. A missing verdict counts as "not approved".
+8. **You decide.** Accept, ask for changes, or discard. Only then does the work reach your main branch, or a pull request if the project has a GitHub repository.
 
 A mission has limits for tokens, runs and minutes. When one is reached it stops as
 **Blocked** and says why. You can raise the limit and continue, or look at the work as it is.

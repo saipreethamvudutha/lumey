@@ -232,18 +232,11 @@ async function reviewMessages(work: MissionWork, model: ModelClient, reviewer: C
   ];
 }
 
-async function checkExamples(runId: string, work: MissionWork, model: ModelClient, sha: string, signal: AbortSignal, redact: SecretRedactor): Promise<GoalExamples | null> {
+async function checkExamples(work: MissionWork, model: ModelClient, sha: string, signal: AbortSignal, onUsage: Parameters<typeof goalExamples>[0]['onUsage']): Promise<GoalExamples | null> {
   const files = (await changedFiles(work.workspace, sha)).map((f) => f.path);
   const sandbox = await openSandbox(work.workspace, work.taskId, { ref: sha });
   try {
-    const found = await goalExamples({
-      goal: work.goal, files, sandbox, model, signal,
-      onUsage: (u) => recordUsage(runId, { inputTokens: u.promptTokens, outputTokens: u.completionTokens, totalTokens: u.totalTokens }).then(() => undefined),
-    });
-    if (!found) return null;
-    const clean = { ...found, wrong: found.wrong.map((w) => redact(w).text) };
-    await appendStep(runId, { type: 'TOOL_CALL', title: `Examples from the goal: ${clean.ran - clean.wrong.length} of ${clean.ran} agree`, detail: clean.wrong.join('\n') });
-    return clean;
+    return await goalExamples({ goal: work.goal, files, sandbox, model, signal, onUsage });
   } finally {
     await sandbox.dispose();
   }
@@ -257,7 +250,19 @@ export async function executeOneShot(runId: string, work: MissionWork, model: Mo
   const sha = await branchSha(work.workspace, work.branch);
   const step = await prisma.missionStep.findUniqueOrThrow({ where: { id: work.stepId }, select: { agentId: true } });
   const reviewer = work.crew.find((c) => c.agentId === step.agentId);
-  const examples = work.withExamples ? await checkExamples(runId, work, model, sha, signal, redact) : null;
+  const spent = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  // The run holds totals, so every extra question is added up here.
+  const spend = async (u: { promptTokens: number; completionTokens: number; totalTokens: number }) => {
+    spent.inputTokens += u.promptTokens;
+    spent.outputTokens += u.completionTokens;
+    spent.totalTokens += u.totalTokens;
+    await recordUsage(runId, { ...spent });
+  };
+  const examples = work.withExamples ? await checkExamples(work, model, sha, signal, spend) : null;
+  if (examples) {
+    examples.wrong = examples.wrong.map((w) => redact(w).text);
+    await appendStep(runId, { type: 'TOOL_CALL', title: `Examples from the goal: ${examples.ran - examples.wrong.length} of ${examples.ran} agree`, detail: examples.wrong.join('\n') });
+  }
   if (examples?.sure) {
     // Running the code settles it. An opinion on top would not change that.
     const issues = examples.wrong.map((w) => `${w}. Fix the code, and correct any test that expects the old result.`);
@@ -269,7 +274,7 @@ export async function executeOneShot(runId: string, work: MissionWork, model: Mo
   }
   const messages = planning ? await planMessages(work) : await reviewMessages(work, model, reviewer, sha, redact);
   const reply = await model.complete({ messages, responseSchema: planning ? planSchema(work.crew) : REVIEW_SCHEMA, temperature: 0, maxTokens: 2_500, signal });
-  await recordUsage(runId, { inputTokens: reply.usage.promptTokens, outputTokens: reply.usage.completionTokens, totalTokens: reply.usage.totalTokens });
+  await spend(reply.usage);
   const text = redact(reply.content).text;
   if (planning) {
     await appendStep(runId, { type: 'PLAN', title: 'Proposed a plan', detail: text.slice(0, 4_000) });

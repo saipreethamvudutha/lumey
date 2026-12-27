@@ -105,7 +105,7 @@ export const editFileTool: ToolDefinition<{ path: string; find: string; replace:
   schema: z.object({
     path: z.string().describe('Workspace-relative file path.'),
     find: z.string().describe('Exact substring to replace.'),
-    replace: z.string().describe('Replacement text.'),
+    replace: z.string({ error: 'say what to put there instead; use "" to delete the text' }).describe('Replacement text. Use "" to delete the found text.'),
     replaceAll: z.boolean().describe('Replace every occurrence instead of requiring a unique match.').optional(),
   }),
   async handler({ path: p, find, replace, replaceAll }, { sandbox }: ToolContext): Promise<ToolOutput> {

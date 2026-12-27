@@ -151,6 +151,8 @@ describe('a mission', () => {
     expect(model.asked.some((q) => q.task.includes('sum(1, 1) gives 1, but the goal says 2'))).toBe(true);
     expect(git(m, 'show', `${m.branch}:sum.js`)).toBe(SUM);
     expect(m.summary).toContain('3 of 3 examples made from the goal agree.');
+    // Three questions about examples in the first review, all paid for from the mission's budget.
+    expect(m.steps.find((s) => s.key === 'review-1')!.runs[0].totalTokens).toBe(4 * 120);
   });
 
   it('shows a single odd example to the person instead of changing the code for it', async () => {
@@ -176,6 +178,20 @@ describe('a mission', () => {
     const m = await until(id, 'AWAITING_REVIEW');
     expect(m.steps.find((s) => s.key === 's1')!.runs).toHaveLength(1);
     expect(git(m, 'log', '--format=%s', m.branch!, '--', 'sum.js')).toContain('Write sum');
+  });
+
+  it('sends back a file that cannot even be read', async () => {
+    let tries = 0;
+    answer = (q) => {
+      if (who(q) !== 'Byte' || isPlan(q) || isReview(q)) return goodTeam(q);
+      tries++;
+      if (tries === 1) return write('sum.js', "import a from 'node:fs';\nimport a from 'node:fs';\n");
+      return tries === 3 ? write('sum.js', SUM) : 'Done.';
+    };
+    const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    await until(id, 'AWAITING_REVIEW');
+    expect(JSON.stringify(model.asked.map((q) => q.messages))).toContain("sum.js cannot be read: SyntaxError");
+    expect(tries).toBe(4);
   });
 
   it('never counts a step as done when its file was never written', async () => {
