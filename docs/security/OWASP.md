@@ -81,9 +81,7 @@ anything. The command check catches mistakes. The real wall is ASI05.
 `npm audit`, and publishes a parts list (SBOM). Releases are signed; see
 [RELEASE_HARDENING.md](../RELEASE_HARDENING.md).
 
-**Still open.** `zod` 3 has a published advisory whose fix is the next major
-version (4), so `npm audit` still reports it. Base images are pinned by tag, not
-by digest.
+**Still open.** Base images are pinned by tag, not by digest.
 
 ### ASI05 Unexpected Code Execution
 

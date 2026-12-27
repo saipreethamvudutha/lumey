@@ -66,7 +66,7 @@ describe('validate — happy path', () => {
 
   it('REPLACES req.params', () => {
     const schema = z.object({
-      params: z.object({ id: z.string().uuid() }),
+      params: z.object({ id: z.guid() }),
     });
     const id = '00000000-0000-0000-0000-000000000001';
     const req = makeReq({ params: { id } });

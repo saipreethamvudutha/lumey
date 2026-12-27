@@ -48,6 +48,8 @@ jobs:
       NODE_ENV: development
       CORS_ORIGIN: http://localhost:5174
       PRISMA_LOG_QUERIES: 'false'
+      # The suite is one client making many requests; the default limit makes it flaky.
+      LUMEY_API_RATE_LIMIT: '5000'
 
     steps:
       - uses: actions/checkout@v7

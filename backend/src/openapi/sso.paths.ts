@@ -8,7 +8,7 @@ import { registry, ErrorResponse, successEnvelope } from './registry';
 
 const IdpSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     type: z.enum(['OIDC', 'SAML']),
     name: z.string().openapi({ example: 'Acme Keycloak' }),
     issuer: z.string().nullable().openapi({ example: 'https://keycloak.example.com/realms/acme' }),
@@ -20,7 +20,7 @@ const IdpSchema = z
     }),
     domains: z.array(z.string()).openapi({ example: ['example.com'] }),
     jitProvisioning: z.boolean(),
-    roleMapping: z.record(z.unknown()).openapi({
+    roleMapping: z.record(z.string(), z.unknown()).openapi({
       description: 'JIT role mapping: { "default": ROLE, "groups": { "idp-group": ROLE } }. SUPER_ADMIN can never be minted.',
     }),
     isEnabled: z.boolean(),
@@ -48,7 +48,7 @@ registry.registerPath({
   path: '/auth/sso/{providerId}/start',
   tags: ['SSO'],
   summary: 'Begin the OIDC flow — 302 to the identity provider',
-  request: { params: z.object({ providerId: z.string().uuid() }) },
+  request: { params: z.object({ providerId: z.guid() }) },
   responses: {
     302: { description: "Redirect to the IdP's authorization endpoint (state + nonce bound)" },
   },

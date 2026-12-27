@@ -60,7 +60,7 @@ export const updateMeSchema = z.object({
 export const avatarUploadUrlSchema = z.object({
   body: z.object({
     contentType: z.enum(['image/png', 'image/jpeg', 'image/webp'], {
-      errorMap: () => ({ message: 'Avatar must be a PNG, JPEG, or WebP image' }),
+      error: 'Avatar must be a PNG, JPEG, or WebP image',
     }),
     sizeBytes: z.number().int().positive().max(5 * 1024 * 1024, 'Avatar must be 5 MB or smaller'),
   }),

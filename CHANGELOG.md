@@ -26,7 +26,7 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 - **Identity** — agents cannot approve, answer or change limits; runs and policies cannot cross organizations; disabling an agent stops its running work.
 - **Durability** — a run whose server stops or crashes continues from its transcript on another server.
 - **Honeypots and host git isolation** — see [`docs/security/SANDBOX.md`](docs/security/SANDBOX.md).
-- **Deployment** — Node 24; the image gains git and a health check and loses build tools; security updates for dependencies.
+- **Deployment** — Node 24; the image gains git and a health check and loses build tools; dependency security updates, including zod 4 and React Router 7 (`npm audit` is clean); `LUMEY_API_RATE_LIMIT` adjusts the API rate limit.
 - **License** — Apache-2.0, with a [`NOTICE`](NOTICE) crediting the creator. Packages are now `@lumey/*`, the default organization's slug is `default` (migrated in place), and the log field `service` is `lumey-api`.
 - Removed internal documents; demo data now uses invented people, customers and projects. The demo admin is `admin@example.com`.
 

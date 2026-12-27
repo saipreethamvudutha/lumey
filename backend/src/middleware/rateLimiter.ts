@@ -49,7 +49,7 @@ export const refreshLimiter = rateLimit({
 
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: env.NODE_ENV === 'development' ? 200 : 100,
+  max: env.LUMEY_API_RATE_LIMIT ?? (env.NODE_ENV === 'development' ? 200 : 100),
   message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests. Slow down.' } },
   standardHeaders: true,
   legacyHeaders: false,

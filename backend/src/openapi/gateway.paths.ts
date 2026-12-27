@@ -10,13 +10,13 @@ const TargetSchema = z.object({
 
 const RoutePolicySchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     name: z.string(),
     enabled: z.boolean(),
-    matchRules: z.record(z.unknown()).openapi({ description: 'taskType / priority / projectId / agentId / labels — AND-ed; labels match on any overlap.' }),
+    matchRules: z.record(z.string(), z.unknown()).openapi({ description: 'taskType / priority / projectId / agentId / labels — AND-ed; labels match on any overlap.' }),
     orderedTargets: z.array(TargetSchema),
-    fallbackRules: z.record(z.unknown()),
-    budgetRules: z.record(z.unknown()).openapi({ description: 'monthlyUsdMicros / perAgentMonthlyUsdMicros — frontier spend ceilings, most restrictive wins.' }),
+    fallbackRules: z.record(z.string(), z.unknown()),
+    budgetRules: z.record(z.string(), z.unknown()).openapi({ description: 'monthlyUsdMicros / perAgentMonthlyUsdMicros — frontier spend ceilings, most restrictive wins.' }),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -35,7 +35,7 @@ const RouteDecisionSchema = z
 
 const RequestLogRowSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     runId: z.string().nullable(),
     providerKind: z.string(),
     model: z.string(),

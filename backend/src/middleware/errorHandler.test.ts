@@ -115,7 +115,6 @@ describe('errorHandler — ZodError branch', () => {
       {
         code: 'invalid_type',
         expected: 'string',
-        received: 'number',
         path: ['body', 'title'],
         message: 'Expected string, received number',
       },
@@ -144,7 +143,6 @@ describe('errorHandler — ZodError branch', () => {
       {
         code: 'invalid_type',
         expected: 'string',
-        received: 'number',
         path: ['body', 'title'],
         message: 'Expected string, received number',
       },
@@ -168,7 +166,6 @@ describe('errorHandler — ZodError branch', () => {
       {
         code: 'invalid_type',
         expected: 'string',
-        received: 'undefined',
         path: ['body', 'assigneeId'],
         message: 'Required',
       },

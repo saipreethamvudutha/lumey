@@ -13,14 +13,14 @@ export const createUserSchema = z.object({
     role: z.nativeEnum(UserRole),
     company: z.string().max(200).optional(),
     projectIds: z.array(z.object({
-      projectId: z.string().uuid(),
+      projectId: z.guid(),
       role: z.nativeEnum(UserRole),
     })).max(200).optional(),
   }),
 });
 
 export const updateUserSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     name: z.string().min(1).max(100).optional(),
     email: z.string().email().max(254).transform(normalizeEmail).optional(),
@@ -34,7 +34,7 @@ export const updateUserSchema = z.object({
 });
 
 export const resetPasswordSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     newPassword: passwordPolicy,
   }),
@@ -43,6 +43,6 @@ export const resetPasswordSchema = z.object({
 // 2026-06-01 — bulk replace the agent-visibility allowlist.
 export const setAgentViewersSchema = z.object({
   body: z.object({
-    userIds: z.array(z.string().uuid()).max(500),
+    userIds: z.array(z.guid()).max(500),
   }),
 });
