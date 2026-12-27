@@ -57,6 +57,10 @@ export const updateRoutePolicySchema = z.object({
   body: policyBody.partial(),
 });
 
+export const apiFallbackSchema = z.object({
+  body: z.object({ mode: z.enum(['off', 'ask', 'auto']) }).strict(),
+});
+
 export const gatewayWindowSchema = z.object({
   query: z.object({
     days: z.coerce.number().int().min(1).max(90).optional(),

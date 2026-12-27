@@ -21,6 +21,7 @@ import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { listModelProviders } from './runtime/model/modelProviders';
 import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
 import { isRunInflight } from './runExecutor';
+import { STEP_UP_ACTION } from './runtime/loop/loopController';
 
 /**
  * The durable paths below re-enqueue a run this process does not hold. If the
@@ -390,8 +391,14 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   // results weren't persisted). Record the decision, then re-enqueue — the adapter
   // hands the verdict to the rehydrated loop, which runs (or refuses) the call.
   await assertNotLiveElsewhere(runId); // a current lease = a live loop on another server
-  const calls = pendingParkCalls((await getTranscript(runId))?.messages ?? []);
-  if (!calls || calls.length !== 1 || calls[0].name !== approval.action) {
+  const messages = (await getTranscript(runId))?.messages ?? [];
+  const calls = pendingParkCalls(messages);
+  // Moving to the API model is not a tool call: the run waits between turns, so its
+  // transcript has nothing open and the re-queued run just reads the decision.
+  const resumable = approval.action === STEP_UP_ACTION
+    ? messages.length > 0 && !calls
+    : calls?.length === 1 && calls[0].name === approval.action;
+  if (!resumable) {
     throw new ValidationError('This run cannot be resumed for approval after a restart (it did not pause on a single gated action). Cancel it to clear.');
   }
   const result = await recordApprovalDecision(input);

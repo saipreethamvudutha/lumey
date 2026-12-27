@@ -6,8 +6,8 @@
  * many runs can target the SAME provider, and a self-hosted vLLM box or a
  * rate-limited frontier key has its own ceiling. Without a gate there, ten runs
  * fan their model calls at one endpoint simultaneously and it degrades for
- * everyone. This module is that gate, keyed by provider KIND (LOCAL /
- * SELF_HOSTED / FRONTIER):
+ * everyone. This module is that gate, one per tier (LOCAL / SELF_HOSTED /
+ * FRONTIER) and server address:
  *
  *   1. **Concurrency limit** — at most `maxConcurrent` in-flight requests per
  *      kind. Above it, a request WAITS for a slot (bounded), so a burst is
@@ -29,6 +29,8 @@
  * existing deployments and tests see no behavior change until a cap is set.
  */
 import type { ModelProviderKind } from './modelProviders';
+import { ModelError } from './errors';
+import { endpointFor } from './modelHealth';
 import type { ModelClient, CompletionRequest, ModelResponse, ModelStreamChunk } from './types';
 import {
   recordProviderInflight,
@@ -106,6 +108,7 @@ export function governorConfigFromEnv(kind: ModelProviderKind, env: NodeJS.Proce
 }
 
 interface KindState {
+  readonly kind: ModelProviderKind;
   inflight: number;
   waiters: Array<() => void>;
   consecutiveFailures: number;
@@ -132,6 +135,8 @@ export interface Lease {
   success(): void;
   /** The request failed — advances the breaker, frees the slot. */
   failure(): void;
+  /** Cancelled by us: says nothing about the provider, so only frees the slot. */
+  release(): void;
 }
 
 /**
@@ -139,18 +144,20 @@ export interface Lease {
  * tests are deterministic; production uses `Date.now`.
  */
 export class ProviderGovernor {
-  private readonly state = new Map<ModelProviderKind, KindState>();
+  /** Per server, not per tier: one organization's sick server must not block another's. */
+  private readonly state = new Map<string, KindState>();
 
   constructor(
     private readonly resolveConfig: (kind: ModelProviderKind, env: NodeJS.ProcessEnv) => GovernorConfig = governorConfigFromEnv,
     private readonly now: () => number = Date.now,
   ) {}
 
-  private stateFor(kind: ModelProviderKind): KindState {
-    let s = this.state.get(kind);
+  private stateFor(kind: ModelProviderKind, env: NodeJS.ProcessEnv): KindState {
+    const key = `${kind}|${endpointFor(kind, env).baseUrl ?? ''}`;
+    let s = this.state.get(key);
     if (!s) {
-      s = { inflight: 0, waiters: [], consecutiveFailures: 0, openUntil: 0, halfOpenTrial: false };
-      this.state.set(kind, s);
+      s = { kind, inflight: 0, waiters: [], consecutiveFailures: 0, openUntil: 0, halfOpenTrial: false };
+      this.state.set(key, s);
     }
     return s;
   }
@@ -165,9 +172,9 @@ export class ProviderGovernor {
    * when admitted; rejects with {@link ProviderUnavailableError} (circuit open)
    * or {@link ProviderOverloadedError} (concurrency + queue full).
    */
-  async acquire(kind: ModelProviderKind, env: NodeJS.ProcessEnv = process.env): Promise<Lease> {
+  async acquire(kind: ModelProviderKind, env: NodeJS.ProcessEnv = process.env, signal?: AbortSignal): Promise<Lease> {
     const cfg = this.resolveConfig(kind, env);
-    const s = this.stateFor(kind);
+    const s = this.stateFor(kind, env);
     const phase = this.circuitPhase(s);
 
     // Circuit breaker: open → fail fast. half-open → allow exactly one trial.
@@ -194,27 +201,43 @@ export class ProviderGovernor {
       recordProviderAdmissionBlock(kind, 'at_capacity');
       throw new ProviderOverloadedError(kind);
     }
-    // Wait for a freed slot (FIFO), then admit.
-    await new Promise<void>((resolve) => s.waiters.push(resolve));
-    return this.admit(kind, s);
+    // Wait for a freed slot (FIFO). The slot is taken for us as it is freed, so a
+    // newcomer cannot slip in between. A cancelled run leaves the queue at once.
+    return new Promise<Lease>((resolve, reject) => {
+      const take = () => {
+        signal?.removeEventListener('abort', leave);
+        resolve(this.admit(kind, s));
+      };
+      const leave = () => {
+        const at = s.waiters.indexOf(take);
+        if (at === -1) return;
+        s.waiters.splice(at, 1);
+        if (phase === 'half-open') s.halfOpenTrial = false;
+        reject(new Error('model request aborted'));
+      };
+      s.waiters.push(take);
+      if (signal?.aborted) leave();
+      else signal?.addEventListener('abort', leave, { once: true });
+    });
   }
 
   private admit(kind: ModelProviderKind, s: KindState): Lease {
     s.inflight += 1;
     recordProviderInflight(kind, 1);
     let settled = false;
-    const release = (ok: boolean) => {
+    const release = (ok: boolean | null) => {
       if (settled) return;
       settled = true;
       s.inflight -= 1;
       recordProviderInflight(kind, -1);
-      if (ok) this.onSuccess(kind, s);
+      if (ok === null) s.halfOpenTrial = false; // let the next request be the trial
+      else if (ok) this.onSuccess(kind, s);
       else this.onFailure(kind, s);
       // Hand the freed slot to the next waiter, if any.
       const next = s.waiters.shift();
       if (next) next();
     };
-    return { success: () => release(true), failure: () => release(false) };
+    return { success: () => release(true), failure: () => release(false), release: () => release(null) };
   }
 
   private onSuccess(kind: ModelProviderKind, s: KindState): void {
@@ -246,7 +269,8 @@ export class ProviderGovernor {
   /** Current pressure across all kinds that have been touched — for the ops API. */
   snapshot(env: NodeJS.ProcessEnv = process.env): ProviderPressure[] {
     const out: ProviderPressure[] = [];
-    for (const [kind, s] of this.state) {
+    for (const s of this.state.values()) {
+      const { kind } = s;
       const cfg = this.resolveConfig(kind, env);
       out.push({
         kind,
@@ -263,6 +287,16 @@ export class ProviderGovernor {
 
 /** Process-wide governor singleton — one capacity/breaker state per replica. */
 export const providerGovernor = new ProviderGovernor();
+
+/**
+ * Report a failed call. The breaker is about a sick provider: a run we cancelled is
+ * not one, and a provider that answers "your prompt is too long" is alive and well.
+ */
+function settleFailure(lease: Lease, err: unknown, signal?: AbortSignal): void {
+  if (signal?.aborted) lease.release();
+  else if (err instanceof ModelError && !err.retryable && err.status !== undefined && err.status !== 401 && err.status !== 403) lease.success();
+  else lease.failure();
+}
 
 /**
  * Wrap a ModelClient so every `complete`/`stream` acquires a provider slot
@@ -283,30 +317,32 @@ export function governModelClient(
 ): ModelClient {
   return {
     model: base.model,
+    limits: base.limits,
+    providerKind: base.providerKind ?? kind,
     async complete(req: CompletionRequest): Promise<ModelResponse> {
-      const lease = await governor.acquire(kind, env);
+      const lease = await governor.acquire(kind, env, req.signal);
       try {
         const res = await base.complete(req);
         lease.success();
         return res;
       } catch (err) {
-        lease.failure();
+        settleFailure(lease, err, req.signal);
         throw err;
       }
     },
     async *stream(req: CompletionRequest): AsyncIterable<ModelStreamChunk> {
-      const lease = await governor.acquire(kind, env);
-      let failed = false;
+      const lease = await governor.acquire(kind, env, req.signal);
+      let failure: { err: unknown } | null = null;
       try {
         yield* base.stream(req);
       } catch (err) {
-        failed = true;
+        failure = { err };
         throw err;
       } finally {
         // finally (not a post-yield call) so the slot is released even when the
         // consumer breaks out of the iteration early — otherwise a `.return()`
         // on the generator would skip the release and leak the provider slot.
-        if (failed) lease.failure();
+        if (failure) settleFailure(lease, failure.err, req.signal);
         else lease.success();
       }
     },

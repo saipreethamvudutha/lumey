@@ -195,6 +195,10 @@ A refused/broken admission surfaces to the loop like any model error — the run
 records it and ends/pauses, rather than dragging the whole fleet down. That's the
 graceful-degradation contract.
 
+The limits and the breaker are kept per server, so one unreachable server does
+not block another organization's. An Ollama server gets a limit even when none is
+set: `OLLAMA_NUM_PARALLEL`, or 1. A cancelled run leaves the queue at once.
+
 **Config:** `LUMEY_<KIND>_MAX_CONCURRENT` (per kind) or
 `LUMEY_PROVIDER_MAX_CONCURRENT` (global). A per-org value set from the Gateway UI
 (`model_provider_configs.maxConcurrentRequests`) overlays onto the per-kind key.

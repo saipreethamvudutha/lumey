@@ -7,6 +7,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { listRoutePolicies, createRoutePolicy, updateRoutePolicy, deleteRoutePolicy } from '../../services/gatewayPolicy.service';
 import { listModelRequests, getGatewaySummary } from '../../services/gatewayAudit.service';
 import { checkFrontierBudget } from '../../services/gatewayBudget.service';
+import { getApiFallbackMode, setApiFallbackMode } from '../../services/apiFallback.service';
 import { logActivity } from '../../services/activity.service';
 
 // GET /api/v1/gateway/route-policies
@@ -64,6 +65,33 @@ export async function deleteRoutePolicyHandler(req: Request, res: Response, next
       details: { policyId: req.params.id },
     });
     res.json({ success: true, data: null });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/gateway/api-fallback
+export async function getApiFallbackHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: { mode: await getApiFallbackMode(req.user!.organizationId) } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/v1/gateway/api-fallback — audited: it decides whether code may leave the network.
+export async function setApiFallbackHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { mode } = req.body as { mode: 'off' | 'ask' | 'auto' };
+    await setApiFallbackMode(req.user!.organizationId, mode);
+    await logActivity({
+      userId: req.user!.id,
+      action: 'updated_api_fallback',
+      targetType: 'organization',
+      targetId: req.user!.organizationId,
+      details: { mode },
+    });
+    res.json({ success: true, data: { mode } });
   } catch (err) {
     next(err);
   }

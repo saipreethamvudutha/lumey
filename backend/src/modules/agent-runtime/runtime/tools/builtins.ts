@@ -177,7 +177,7 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
       } catch {
         return; // unreadable / binary
       }
-      const rel = path.relative(sandbox.root, file);
+      const rel = path.relative(sandbox.root, file).split(path.sep).join('/');
       const lines = text.split('\n');
       for (let i = 0; i < lines.length && matches.length < GREP_MAX_MATCHES; i++) {
         const line = lines[i].length > GREP_MAX_LINE_CHARS ? lines[i].slice(0, GREP_MAX_LINE_CHARS) : lines[i];

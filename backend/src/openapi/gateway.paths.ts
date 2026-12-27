@@ -109,6 +109,27 @@ registry.registerPath({
   responses: { 201: { description: 'The created policy', content: { 'application/json': { schema: successEnvelope(RoutePolicySchema) } } } },
 });
 
+const ApiFallbackSchema = z
+  .object({ mode: z.enum(['off', 'ask', 'auto']).openapi({ description: 'off: a stuck run comes back to a person. ask: a person approves each move to the hosted model. auto: it moves by itself.' }) })
+  .openapi('ApiFallback');
+
+registry.registerPath({
+  method: 'get',
+  path: '/gateway/api-fallback',
+  tags: ['Gateway'],
+  summary: 'Whether a stuck local run may continue on the hosted API model',
+  responses: { 200: { description: 'The current mode', content: { 'application/json': { schema: successEnvelope(ApiFallbackSchema) } } } },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/gateway/api-fallback',
+  tags: ['Gateway'],
+  summary: 'Set whether a stuck local run may use the hosted API model (SUPER_ADMIN, audited)',
+  request: { body: { content: { 'application/json': { schema: ApiFallbackSchema } } } },
+  responses: { 200: { description: 'The new mode', content: { 'application/json': { schema: successEnvelope(ApiFallbackSchema) } } } },
+});
+
 registry.registerPath({
   method: 'get',
   path: '/gateway/requests',

@@ -156,6 +156,19 @@ export class ModelRequestError extends ModelError {
   }
 }
 
+/**
+ * The prompt is longer than the model's window. Sending it again cannot help, but a
+ * shorter prompt can, so the loop compacts and tries once more.
+ */
+export class ModelContextOverflowError extends ModelRequestError {}
+
+/** How servers say "too long": Ollama and llama.cpp, OpenAI, vLLM, Anthropic. */
+const OVERFLOW_PHRASES = ['available context size', 'context_length_exceeded', 'maximum context length', 'prompt is too long', 'exceeds the context', 'input length'];
+export function saysContextOverflow(status: number, body: string): boolean {
+  const text = body.toLowerCase();
+  return (status === 400 || status === 413) && OVERFLOW_PHRASES.some((p) => text.includes(p));
+}
+
 /** Client-side timeout (our deadline, not the caller's cancel). Retried. */
 export class ModelTimeoutError extends ModelError {
   constructor(ms: number) {

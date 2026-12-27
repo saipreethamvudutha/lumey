@@ -27,6 +27,19 @@ export interface ProviderHealth {
   httpStatus?: number;
   latencyMs?: number;
   detail?: string;
+  /** Whether agents can use the model there. Null when the server could not be asked. */
+  readiness?: ModelReadiness | null;
+}
+
+export interface ModelReadiness {
+  /** Tokens for prompt and reply together; null = the server does not say. */
+  contextWindow: number | null;
+  promptTokens: number | null;
+  modelMax: number | null;
+  supportsTools: boolean | null;
+  /** Share of the loaded model in graphics memory, 0-100; null = not loaded or not said. */
+  gpuPercent: number | null;
+  warnings: string[];
 }
 
 /** Probe a tier's endpoint — is it reachable, and does the key work? */

@@ -6,17 +6,19 @@
  * cost up front, so the first *real* run is instant. No-op for a frontier
  * backend or when no local model is configured; never throws.
  */
-import { modelClientFromEnv } from './factory';
+import { connectModel } from './factory';
 import type { ModelClient } from './types';
 
 export async function warmLocalModel(
   env: NodeJS.ProcessEnv = process.env,
-  makeClient: (e: NodeJS.ProcessEnv) => ModelClient = modelClientFromEnv,
+  // Through the same connection a run uses: Ollama reloads a model whose window changes,
+  // so warming it with another window would only slow the first run down.
+  makeClient: (e: NodeJS.ProcessEnv) => ModelClient | Promise<ModelClient> = (e) => connectModel('LOCAL', e.LUMEY_LOCAL_MODEL ?? null, e),
 ): Promise<boolean> {
   if ((env.LUMEY_MODEL_BACKEND ?? 'local').toLowerCase() === 'frontier') return false;
   if (!env.LUMEY_LOCAL_MODEL) return false;
   try {
-    await makeClient(env).complete({ messages: [{ role: 'user', content: 'warm' }], maxTokens: 1 });
+    await (await makeClient(env)).complete({ messages: [{ role: 'user', content: 'warm' }], maxTokens: 1 });
     return true;
   } catch {
     return false; // a cold/unreachable model must never block startup

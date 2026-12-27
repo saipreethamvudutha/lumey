@@ -19,13 +19,13 @@
  */
 import { RunStatus, RunStepType } from '@prisma/client';
 import { withSpan } from '../../../../observability/tracing';
-import type { ModelClient, ChatMessage, ModelToolCall } from '../model/types';
+import type { ModelClient, ChatMessage, ModelLimits, ModelToolCall } from '../model/types';
 import type { ToolRunner } from '../tools/toolRunner';
 import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
 import { estimateMessagesTokens } from '../context/tokens';
 import { streamComplete } from '../model/streamComplete';
-import { isMalformedToolCallRejection } from '../model/errors';
+import { isMalformedToolCallRejection, ModelAuthError, ModelBudgetError, ModelContextOverflowError } from '../model/errors';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
@@ -34,6 +34,38 @@ export interface RunUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly totalTokens: number;
+  /** Part of `inputTokens` the server had already read and reused. */
+  readonly cachedInputTokens?: number;
+}
+
+const TAKEOVER = '[You are taking this task over from a smaller model that got stuck.]';
+const takeoverMessage = (reason: string): string =>
+  `${TAKEOVER} ${reason} Look at the current state of the workspace first, fix or replace what it did, and finish the task.`;
+
+/** A person answered the step-up question while no server was running the loop: put the answer into the conversation, once. */
+export function applyStepUpDecision(messages: readonly ChatMessage[], approved: boolean): readonly ChatMessage[] {
+  const last = messages[messages.length - 1];
+  if (last?.role === 'assistant' && last.toolCalls?.length) return messages; // parked on a call since then
+  if (approved) {
+    if (messages.some((m) => m.role === 'user' && m.content.startsWith(TAKEOVER))) return messages;
+    return [...messages, { role: 'user', content: takeoverMessage('') }];
+  }
+  // Anything after the agent's last words (a reviewer's comment, say) is what it should act on instead.
+  if (last?.role !== 'assistant') return messages;
+  return [...messages, { role: 'user', content: '[A person decided to stay on the current model.] Say what is done and what is not, then stop.' }];
+}
+
+/** The action name on the approval that asks to continue a run on the hosted API model. */
+export const STEP_UP_ACTION = 'use_api_model';
+
+/** A stronger model this run may move to when the one it started on is stuck. */
+export interface StepUp {
+  /** Shown to the person asked, e.g. "glm-5.3 at openrouter.ai". */
+  readonly label: string;
+  /** Ask a person first, because the task and code leave this network. */
+  readonly ask: boolean;
+  /** Make the move. Returns the new model's limits, when known. */
+  readonly activate: () => Promise<ModelLimits | undefined>;
 }
 
 export interface RunRecorder {
@@ -45,7 +77,11 @@ export interface RunRecorder {
 export interface LoopBudget {
   /** Max model turns before the loop hands off to a human. Default 20. */
   readonly maxSteps?: number;
-  /** Cumulative token ceiling (prompt + completion) before hand-off. Default 200_000. */
+  /**
+   * Ceiling on new tokens (prompt + completion) before hand-off. Default 200_000.
+   * Every turn sends the conversation again; the part the server reports as reused
+   * costs next to nothing, so it does not count.
+   */
   readonly maxTokens?: number;
 }
 
@@ -144,6 +180,8 @@ export interface LoopDeps {
    * dispatch and budget accounting are identical to the non-streaming path.
    */
   readonly onAssistantDelta?: (delta: string) => void;
+  /** When set, a run that gets stuck may continue once on a stronger model. */
+  readonly stepUp?: StepUp;
   /** Max grade→revise cycles before handing off to a human. Default 2. */
   readonly maxRevisions?: number;
   /**
@@ -170,6 +208,8 @@ export interface LoopOutcome {
   readonly status: RunStatus;
   readonly turns: number;
   readonly tokensUsed: number;
+  /** Part of `tokensUsed` that was reused from the server's cache. */
+  readonly cachedTokens?: number;
   readonly summary?: string;
 }
 
@@ -225,6 +265,13 @@ const REPEAT_STOP_AT = 4;
  * discarded call would leave the agent believing work happened that never did.
  */
 const MAX_TOOL_CALLS_PER_TURN = 32;
+/** How often to shorten a prompt the server refused as too long. */
+const MAX_OVERFLOW_RETRIES = 3;
+const WRITE_TOOLS: ReadonlySet<string> = new Set(['write_file', 'edit_file']);
+const SHOWN_NOT_WRITTEN =
+  'Your answer contains code, but no file in the workspace was changed. If the task needs that change, make it now with write_file or edit_file and check the result. If it needs no change, say so.';
+/** Moving with fewer steps left than this would only spend money. */
+const MIN_STEPS_TO_MOVE = 3;
 /** Sentinel prefix on a policy-denied tool result, so the trace can label it clearly. */
 const POLICY_BLOCK_PREFIX = 'Blocked by agent policy:';
 
@@ -249,6 +296,11 @@ function clipForTranscript(content: string): string {
 function firstLine(text: string, max = 80): string {
   const line = text.trim().split('\n')[0] ?? '';
   return line.length > max ? `${line.slice(0, max)}…` : line;
+}
+
+/** Said to the reviewer when the agent's own last test run did not pass. */
+function failingNote(testsFailing: boolean): string {
+  return testsFailing ? '\n\n[The last test run still FAILED.]' : '';
 }
 
 /** The multi-agent tool name — batched for parallel execution in runTools. */
@@ -300,6 +352,7 @@ export class LoopController {
   private readonly maxSteps: number;
   private readonly maxTokens: number;
   private readonly maxRevisions: number;
+  private steppedUp = false;
 
   constructor(deps: LoopDeps) {
     this.d = deps;
@@ -325,6 +378,8 @@ export class LoopController {
     const usage = resume
       ? { ...resume.usage }
       : { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+    let cached = resume?.usage.cachedInputTokens ?? 0;
+    const spend = (): RunUsage => ({ ...usage, ...(cached ? { cachedInputTokens: cached } : {}) });
     let turns = resume?.turns ?? 0;
     let revisions = resume?.revisions ?? 0;
     // Degenerate-behavior guards (weak local models hit all three): truncated
@@ -335,6 +390,25 @@ export class LoopController {
     let toolRepairs = 0;
     let lastCallSignature = '';
     let repeatCount = 0;
+    let overflows = 0;
+    let testsFailing = false;
+
+    // Stuck on this model: try the stronger one, if there is one. Null = there is not
+    // (or a person said no), so carry on with handing over; otherwise the loop goes on.
+    const stepUp = async (reason: string): Promise<LoopOutcome | 'continue' | null> => {
+      if (!this.d.stepUp) return null;
+      await this.persist(transcript, turns, revisions, spend()); // a restart while a person decides must lose nothing
+      const moved = await this.tryStepUp(reason, turns, spend());
+      if (moved !== true) return moved || null;
+      lengthNudges = emptyNudges = toolRepairs = repeatCount = overflows = revisions = 0;
+      lastCallSignature = '';
+      transcript.push({
+        role: 'user',
+        content: takeoverMessage(reason),
+      });
+      await this.persist(transcript, turns, revisions, spend());
+      return 'continue';
+    };
 
     // Resuming a run that parked on a human approval: resolve the gated call the
     // transcript ends on before the loop proceeds — run it on approve, inject the
@@ -343,11 +417,11 @@ export class LoopController {
     // the transcript ends with the single gated call.)
     if (resume?.pendingApproval) {
       await this.applyPendingApproval(transcript, resume.pendingApproval);
-      await this.persist(transcript, turns, revisions, usage);
+      await this.persist(transcript, turns, revisions, spend());
     }
 
     while (turns < this.maxSteps) {
-      if (this.aborted()) return this.finishCancelled(turns, usage);
+      if (this.aborted()) return this.finishCancelled(turns, spend());
       // Turn boundary: if a human has paused this run, park here (transcript and
       // sandbox stay live) until resumed — or until a cancel aborts the wait,
       // which the abort re-check below then turns into a clean CANCELLED.
@@ -355,7 +429,7 @@ export class LoopController {
       // edits survive if this process dies before the human resumes.
       if (this.d.pause?.isPaused()) await this.snapshotSandbox();
       await this.d.pause?.waitWhilePaused(this.d.signal);
-      if (this.aborted()) return this.finishCancelled(turns, usage);
+      if (this.aborted()) return this.finishCancelled(turns, spend());
       turns++;
 
       // Observability (PR3): each turn's thinking phase (context assembly +
@@ -374,7 +448,20 @@ export class LoopController {
             : this.d.model.complete(turnReq);
         });
       } catch (e) {
-        if (this.aborted()) return this.finishCancelled(turns, usage);
+        if (this.aborted()) return this.finishCancelled(turns, spend());
+
+        // Too long for the model's window: compact harder and send the turn again.
+        // Not a turn the agent used, so it does not count as one.
+        if (e instanceof ModelContextOverflowError && overflows < MAX_OVERFLOW_RETRIES && this.d.context.tighten()) {
+          overflows++;
+          turns--;
+          await this.d.recorder.step({
+            type: RunStepType.PLAN,
+            title: 'The conversation outgrew the model — compacting it and trying again',
+            detail: firstLine(e.message, 200),
+          });
+          continue;
+        }
 
         /*
          * A provider that validates tool calls server-side rejects the WHOLE
@@ -409,13 +496,22 @@ export class LoopController {
               'Re-issue the call using only the tools and parameters listed in your instructions, including every required parameter and no others. ' +
               'If you cannot, continue without that tool.',
           });
-          await this.persist(transcript, turns, revisions, usage);
+          await this.persist(transcript, turns, revisions, spend());
           continue;
         }
 
-        return this.finishFailed(turns, usage, e);
+        // A refused key or a spent budget needs a person, not another model.
+        if (!(e instanceof ModelAuthError) && !(e instanceof ModelBudgetError)) {
+          const next = await stepUp(`the model could not answer (${firstLine(e instanceof Error ? e.message : String(e), 160)}).`);
+          if (next === 'continue') continue;
+          if (next) return next;
+        }
+        return this.finishFailed(turns, spend(), e);
       }
+      overflows = 0;
       if (response.usage.totalTokens > 0) {
+        this.d.context.observe(assembled, response.usage.promptTokens);
+        cached += Math.min(response.usage.cachedInputTokens ?? 0, response.usage.promptTokens);
         usage.inputTokens += response.usage.promptTokens;
         usage.outputTokens += response.usage.completionTokens;
         usage.totalTokens += response.usage.totalTokens;
@@ -435,11 +531,27 @@ export class LoopController {
         role: 'assistant',
         content: response.content,
         ...(response.toolCalls.length ? { toolCalls: response.toolCalls } : {}),
+        ...(response.toolCalls.length && response.reasoning ? { reasoning: response.reasoning } : {}),
       });
       // Persist now: this assistant turn is the exact state a clarification- or
       // approval-park would resume from (the park await follows below, in the same
       // turn, once the pending call is known).
-      await this.persist(transcript, turns, revisions, usage);
+      await this.persist(transcript, turns, revisions, spend());
+
+      // The provider's safety filter stopped the reply. What arrived is a fragment:
+      // run none of its calls, and never describe the task as finished.
+      if (response.finishReason === 'content_filter') {
+        for (const call of response.toolCalls) {
+          transcript.push({ role: 'tool', content: 'Not executed: the reply was stopped by the model provider.', toolCallId: call.id, name: call.name });
+        }
+        await this.persist(transcript, turns, revisions, spend());
+        return this.finishAwaitingReview(
+          turns,
+          spend(),
+          `NOT FINISHED: the model provider's safety filter stopped the reply${response.content.trim() ? ` after "${firstLine(response.content, 120)}"` : ''}. Check the work so far, then reword the task or use another model.`,
+          transcript,
+        );
+      }
 
       // A length-truncated reply is not a final answer and its tool calls are
       // not safe to execute (arguments may be cut mid-JSON). Close the wire
@@ -464,12 +576,18 @@ export class LoopController {
             role: 'user',
             content: 'Your reply was cut off by the output limit. Continue from where it stopped — re-issue any truncated tool call in full, or state your final summary concisely.',
           });
-          await this.persist(transcript, turns, revisions, usage);
+          await this.persist(transcript, turns, revisions, spend());
           continue;
         }
+        for (const call of response.toolCalls) {
+          transcript.push({ role: 'tool', content: 'This tool call was truncated and was NOT executed.', toolCallId: call.id, name: call.name });
+        }
+        const next = await stepUp('its replies kept getting cut off.');
+        if (next === 'continue') continue;
+        if (next) return next;
         return this.finishAwaitingReview(
           turns,
-          usage,
+          spend(),
           `The model's replies kept exceeding the output limit (${MAX_LENGTH_NUDGES} continuation attempts); handing to human for review.`,
           transcript,
         );
@@ -500,8 +618,26 @@ export class LoopController {
             role: 'user',
             content: 'Your reply was empty. Either call a tool to continue the work, or write your final summary for human review.',
           });
-          await this.persist(transcript, turns, revisions, usage);
+          await this.persist(transcript, turns, revisions, spend());
           continue;
+        }
+        if (!response.content.trim()) {
+          const next = await stepUp('it stopped answering.');
+          if (next === 'continue') continue;
+          if (next) return next;
+        }
+        // Smaller models often show the fix in their answer and never write it to a file.
+        if (this.showedButDidNotWrite(response.content, transcript)) {
+          transcript.push({ role: 'user', content: SHOWN_NOT_WRITTEN });
+          await this.d.recorder.step({ type: RunStepType.PLAN, title: 'The agent showed code but changed no file — asking it to make the change' });
+          await this.persist(transcript, turns, revisions, spend());
+          continue;
+        }
+        // The agent says it is done, but the last test run it made says otherwise.
+        if (testsFailing) {
+          const next = await stepUp('it finished while the tests were still failing.');
+          if (next === 'continue') continue;
+          if (next) return next;
         }
         if (this.d.grader) {
           const grade = await this.d.grader(response.content, transcript);
@@ -522,6 +658,11 @@ export class LoopController {
             });
             continue; // iterate → grade → revise
           }
+          if (!grade.passed && !grade.inconclusive) {
+            const next = await stepUp(`the result still fails the acceptance criteria (${firstLine(grade.feedback, 160)}).`);
+            if (next === 'continue') continue;
+            if (next) return next;
+          }
           // The reviewer must be able to tell "a judge checked this and was
           // satisfied" apart from "nothing checked this" — so an inconclusive
           // grade is called out rather than silently reading as a pass.
@@ -530,9 +671,10 @@ export class LoopController {
             : grade.passed
               ? response.content || 'Run complete; awaiting human review.'
               : `${response.content}\n\n[Outcome grading: handed to human after ${revisions} revision attempt(s) — ${firstLine(grade.feedback, 160)}]`;
-          return this.finishAwaitingReview(turns, usage, summary, transcript);
+          return this.finishAwaitingReview(turns, spend(), summary + failingNote(testsFailing), transcript);
         }
-        return this.finishAwaitingReview(turns, usage, response.content || 'Run complete; awaiting human review.', transcript);
+        const answer = response.content.trim() ? response.content : 'The agent stopped without a final answer. Check what it changed.';
+        return this.finishAwaitingReview(turns, spend(), answer + failingNote(testsFailing), transcript);
       }
 
       if (response.content.trim()) {
@@ -547,7 +689,7 @@ export class LoopController {
       const askAllowed = this.d.isToolAllowed ? this.d.isToolAllowed(ASK_HUMAN_TOOL) : true;
       const askCall = this.d.clarify && askAllowed ? response.toolCalls.find((c) => c.name === ASK_HUMAN_TOOL) : undefined;
       if (askCall) {
-        const cancelled = await this.handleClarification(response.toolCalls, askCall, transcript, turns, usage);
+        const cancelled = await this.handleClarification(response.toolCalls, askCall, transcript, turns, spend());
         if (cancelled) return cancelled;
         continue;
       }
@@ -558,15 +700,21 @@ export class LoopController {
       repeatCount = callSignature === lastCallSignature ? repeatCount + 1 : 0;
       lastCallSignature = callSignature;
       if (repeatCount >= REPEAT_STOP_AT) {
+        for (const call of response.toolCalls) {
+          transcript.push({ role: 'tool', content: 'Not executed: the same call was already made several times in a row.', toolCallId: call.id, name: call.name });
+        }
+        const next = await stepUp('it kept repeating the same step.');
+        if (next === 'continue') continue;
+        if (next) return next;
         return this.finishAwaitingReview(
           turns,
-          usage,
+          spend(),
           `Stopped after ${repeatCount + 1} identical consecutive tool-call turns (no progress); handing to human for review.`,
           transcript,
         );
       }
 
-      const gated = await this.runTools(response.toolCalls, turns, usage);
+      const gated = await this.runTools(response.toolCalls, turns, spend());
       if (!Array.isArray(gated)) return gated; // cancelled during an approval wait
       const results = gated;
       await this.recordToolResults(response.toolCalls, results);
@@ -577,10 +725,13 @@ export class LoopController {
         transcript.push({ role: 'tool', content: clipForTranscript(r.content), toolCallId: response.toolCalls[i].id, name: r.name });
         // A delegated sub-agent's spend counts against the LEAD's budget —
         // otherwise 20 delegate calls × 60k worker tokens escapes the ceiling.
-        const subTokens = (r.data as { tokens?: unknown } | null | undefined)?.tokens;
+        const sub = r.data as { tokens?: unknown; cachedTokens?: unknown; ok?: unknown } | null | undefined;
+        const subTokens = sub?.tokens;
+        if (r.name === 'run_tests' && typeof sub?.ok === 'boolean') testsFailing = !sub.ok;
         if (r.name === 'delegate' && typeof subTokens === 'number' && subTokens > 0) {
           usage.totalTokens += subTokens;
           usage.outputTokens += subTokens;
+          if (typeof sub?.cachedTokens === 'number') cached += Math.min(Math.max(0, sub.cachedTokens), subTokens);
         }
       });
       if (repeatCount === REPEAT_WARN_AT) {
@@ -591,14 +742,56 @@ export class LoopController {
       }
       // Persist the completed turn (assistant + tool results). This is the state a
       // pause-park at the next turn boundary would resume from.
-      await this.persist(transcript, turns, revisions, usage);
+      await this.persist(transcript, turns, revisions, spend());
 
-      if (usage.totalTokens >= this.maxTokens) {
-        return this.finishAwaitingReview(turns, usage, `Reached the token budget (${this.maxTokens}) after ${turns} turn(s); handing to human for review.`, transcript);
+      if (usage.totalTokens - cached >= this.maxTokens) {
+        return this.finishAwaitingReview(turns, spend(), `Reached the token budget (${this.maxTokens}) after ${turns} turn(s); handing to human for review.`, transcript);
       }
     }
 
-    return this.finishAwaitingReview(turns, usage, `Reached the ${this.maxSteps}-step ceiling; handing to human for review.`, transcript);
+    return this.finishAwaitingReview(turns, spend(), `Reached the ${this.maxSteps}-step ceiling; handing to human for review.`, transcript);
+  }
+
+  /** A final answer with a code block, from a run that could write files and never tried to. Asked once. */
+  private showedButDidNotWrite(answer: string, transcript: readonly ChatMessage[]): boolean {
+    if (!answer.includes('```') || !this.d.tools.list().some((t) => WRITE_TOOLS.has(t.name))) return false;
+    return !transcript.some((m) => m.content === SHOWN_NOT_WRITTEN || m.toolCalls?.some((c) => WRITE_TOOLS.has(c.name) || c.name === DELEGATE_TOOL));
+  }
+
+  /**
+   * Move a stuck run to the stronger model, once, asking a person first when the
+   * organization wants that. True = moved; false = no; an outcome = cancelled meanwhile.
+   */
+  private async tryStepUp(reason: string, turns: number, usage: RunUsage): Promise<LoopOutcome | boolean> {
+    const up = this.d.stepUp;
+    if (!up || this.steppedUp || turns > this.maxSteps - MIN_STEPS_TO_MOVE || this.aborted()) return false;
+    this.steppedUp = true;
+    if (up.ask) {
+      if (!this.d.approve) return false;
+      const summary = `The local model got stuck: ${reason} Continue with ${up.label}?`;
+      await this.d.recorder.step({ type: RunStepType.REVIEW_REQUEST, title: `Asking to continue on ${up.label}`, detail: firstLine(reason, 200) });
+      await this.d.recorder.transition(RunStatus.AWAITING_INPUT, { summary: firstLine(summary, 200) });
+      await this.snapshotSandbox();
+      const decision = await this.d.approve(
+        { action: STEP_UP_ACTION, summary, detail: `If you approve, the task and the project files the agent reads are sent to ${up.label}, and the provider may charge for it. If you decline, the run comes to you for review as it is.` },
+        this.d.signal,
+      );
+      if (decision === null) return this.finishCancelled(turns, usage);
+      await this.d.recorder.transition(RunStatus.RUNNING);
+      if (!decision.approved) {
+        await this.d.recorder.step({ type: RunStepType.PLAN, title: 'Staying on the local model', ...(decision.reason ? { detail: firstLine(decision.reason, 200) } : {}) });
+        return false;
+      }
+    }
+    try {
+      const limits = await up.activate();
+      if (limits) this.d.context.retarget(limits);
+    } catch (e) {
+      await this.d.recorder.step({ type: RunStepType.PLAN, title: `Could not continue on ${up.label}`, detail: firstLine(e instanceof Error ? e.message : String(e), 200) });
+      return false;
+    }
+    await this.d.recorder.step({ type: RunStepType.PLAN, title: `Continuing on ${up.label}`, detail: firstLine(reason, 200) });
+    return true;
   }
 
   /**
@@ -851,23 +1044,23 @@ export class LoopController {
       await this.d.handoff(summary, transcript).catch(() => undefined);
     }
     await this.d.recorder.transition(RunStatus.AWAITING_REVIEW, { summary });
-    return { status: RunStatus.AWAITING_REVIEW, turns, tokensUsed: usage.totalTokens, summary };
+    return { status: RunStatus.AWAITING_REVIEW, turns, tokensUsed: usage.totalTokens, ...(usage.cachedInputTokens ? { cachedTokens: usage.cachedInputTokens } : {}), summary };
   }
 
   private async finishFailed(turns: number, usage: RunUsage, error: unknown): Promise<LoopOutcome> {
     const message = error instanceof Error ? error.message : String(error);
     await this.d.recorder.usage(usage);
     await this.d.recorder.transition(RunStatus.FAILED, { error: message });
-    return { status: RunStatus.FAILED, turns, tokensUsed: usage.totalTokens, summary: message };
+    return { status: RunStatus.FAILED, turns, tokensUsed: usage.totalTokens, ...(usage.cachedInputTokens ? { cachedTokens: usage.cachedInputTokens } : {}), summary: message };
   }
 
   private async finishCancelled(turns: number, usage: RunUsage): Promise<LoopOutcome> {
     // Not ours to end: the caller requeues the run, or another server owns it.
     const stopReason = this.d.stopReason?.();
     if (stopReason) return this.finishFailed(turns, usage, stopReason);
-    if (this.d.interrupted?.()) return { status: RunStatus.RUNNING, turns, tokensUsed: usage.totalTokens };
+    if (this.d.interrupted?.()) return { status: RunStatus.RUNNING, turns, tokensUsed: usage.totalTokens, ...(usage.cachedInputTokens ? { cachedTokens: usage.cachedInputTokens } : {}) };
     await this.d.recorder.usage(usage);
     await this.d.recorder.transition(RunStatus.CANCELLED, { summary: 'Run cancelled.' });
-    return { status: RunStatus.CANCELLED, turns, tokensUsed: usage.totalTokens };
+    return { status: RunStatus.CANCELLED, turns, tokensUsed: usage.totalTokens, ...(usage.cachedInputTokens ? { cachedTokens: usage.cachedInputTokens } : {}) };
   }
 }

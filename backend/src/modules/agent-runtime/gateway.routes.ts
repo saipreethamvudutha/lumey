@@ -3,7 +3,7 @@ import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { requireRoles } from '../../middleware/requireRoles';
 import { validate } from '../../middleware/validate';
-import { createRoutePolicySchema, updateRoutePolicySchema, gatewayWindowSchema } from '../../validators/gateway.schema';
+import { createRoutePolicySchema, updateRoutePolicySchema, gatewayWindowSchema, apiFallbackSchema } from '../../validators/gateway.schema';
 import * as handler from './gateway.handler';
 
 const router = Router();
@@ -20,6 +20,10 @@ router.delete('/gateway/route-policies/:id', authenticate, requireRoles('SUPER_A
 router.get('/gateway/providers', authenticate, authorize('analytics.view_portfolio'), handler.listProviderConfigsHandler);
 router.put('/gateway/providers/:kind', authenticate, requireRoles('SUPER_ADMIN'), handler.upsertProviderConfigHandler);
 router.delete('/gateway/providers/:kind', authenticate, requireRoles('SUPER_ADMIN'), handler.deleteProviderConfigHandler);
+
+// Whether a stuck local run may continue on the hosted API model (code leaves the network).
+router.get('/gateway/api-fallback', authenticate, authorize('analytics.view_portfolio'), handler.getApiFallbackHandler);
+router.put('/gateway/api-fallback', authenticate, requireRoles('SUPER_ADMIN'), validate(apiFallbackSchema), handler.setApiFallbackHandler);
 
 router.get('/gateway/requests', authenticate, authorize('analytics.view_portfolio'), validate(gatewayWindowSchema), handler.listGatewayRequestsHandler);
 router.get('/gateway/summary', authenticate, authorize('analytics.view_portfolio'), validate(gatewayWindowSchema), handler.gatewaySummaryHandler);

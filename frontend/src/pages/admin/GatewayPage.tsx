@@ -220,9 +220,9 @@ function OpsStat({ label, value, sub, tone }: { label: string; value: string; su
 // ─── Provider connections: per-org endpoints + sealed keys (DB-backed) ──────
 
 const TIER_META: Record<TierKind, { label: string; placeholderUrl: string; placeholderModel: string; needsKey: 'no' | 'optional' | 'required' }> = {
-  LOCAL: { label: 'Local (Ollama / llama.cpp)', placeholderUrl: 'http://localhost:11434/v1', placeholderModel: 'qwen2.5-coder:32b', needsKey: 'no' },
-  SELF_HOSTED: { label: 'Self-hosted (vLLM / TGI)', placeholderUrl: 'https://gpu.internal/v1', placeholderModel: 'meta-llama/Llama-3.3-70B', needsKey: 'optional' },
-  FRONTIER: { label: 'Frontier (OpenRouter / OpenAI-compatible)', placeholderUrl: 'https://openrouter.ai/api/v1', placeholderModel: 'anthropic/claude-sonnet-4.6', needsKey: 'required' },
+  LOCAL: { label: 'Local (Ollama / llama.cpp)', placeholderUrl: 'http://localhost:11434/v1', placeholderModel: 'e.g. ibm/granite4:tiny-h', needsKey: 'no' },
+  SELF_HOSTED: { label: 'Self-hosted (vLLM / TGI)', placeholderUrl: 'https://gpu.internal/v1', placeholderModel: 'the name your server lists', needsKey: 'optional' },
+  FRONTIER: { label: 'Frontier (OpenRouter / OpenAI-compatible)', placeholderUrl: 'https://openrouter.ai/api/v1', placeholderModel: 'provider/model-name', needsKey: 'required' },
 };
 
 function ProviderConnectionsSection() {
@@ -321,7 +321,7 @@ export function ProviderConnectionCard({ kind, existing, readOnly }: { kind: Tie
           type="number"
           min="1"
           step="1"
-          placeholder="max concurrent requests · blank = unlimited"
+          placeholder="max concurrent requests · blank = automatic"
           value={maxConc}
           onChange={(e) => setMaxConc(e.target.value)}
         />

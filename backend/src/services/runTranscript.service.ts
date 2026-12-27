@@ -40,7 +40,7 @@ export interface TranscriptSnapshot {
   readonly messages: readonly ChatMessage[];
   readonly turns: number;
   readonly revisions: number;
-  readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly totalTokens: number };
+  readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly totalTokens: number; readonly cachedInputTokens?: number };
 }
 
 /** The persisted transcript as read back (messages typed, counters flattened). */
@@ -52,6 +52,7 @@ export interface StoredTranscript {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly totalTokens: number;
+  readonly cachedInputTokens: number;
   readonly updatedAt: Date;
 }
 
@@ -70,6 +71,7 @@ export async function saveTranscript(runId: string, snapshot: TranscriptSnapshot
     inputTokens: snapshot.usage.inputTokens,
     outputTokens: snapshot.usage.outputTokens,
     totalTokens: snapshot.usage.totalTokens,
+    cachedInputTokens: snapshot.usage.cachedInputTokens ?? 0,
   };
   await prisma.runTranscript.upsert({
     where: { runId },
@@ -110,7 +112,7 @@ export async function appendClarificationAnswer(runId: string, answer: string): 
     messages,
     turns: stored.turns,
     revisions: stored.revisions,
-    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens, cachedInputTokens: stored.cachedInputTokens },
   });
   return true;
 }
@@ -141,7 +143,7 @@ export async function closeInterruptedTranscript(runId: string): Promise<boolean
     ],
     turns: stored.turns,
     revisions: stored.revisions,
-    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens, cachedInputTokens: stored.cachedInputTokens },
   });
   return true;
 }
@@ -158,6 +160,7 @@ export async function getTranscript(runId: string): Promise<StoredTranscript | n
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
     totalTokens: row.totalTokens,
+    cachedInputTokens: row.cachedInputTokens,
     updatedAt: row.updatedAt,
   };
 }
@@ -177,7 +180,7 @@ export async function appendReviewFeedback(runId: string, feedback: string, mark
     messages: [...stored.messages, { role: 'user', content: `${feedback}\n\n${marker}` }],
     turns: stored.turns,
     revisions: stored.revisions,
-    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens, cachedInputTokens: stored.cachedInputTokens },
   });
   return true;
 }

@@ -120,6 +120,26 @@ credential-stripped; the API key is never sent to the client. This is exactly th
 "connect any OpenAI-compatible model" story — e.g. GLM‑4.6 drops into the frontier
 (or self-hosted) tier with no code change.*
 
+## API fallback for a stuck run (opt-in)
+
+The health probe below picks a tier *before* a run starts. This setting covers a
+run already under way on a local or self-hosted model that cannot finish: the
+model stops answering, repeats itself, or its result still fails the acceptance
+criteria.
+
+| Mode | What happens |
+|---|---|
+| `off` (default) | The run stops and hands over to a person. Nothing leaves the network. |
+| `ask` | The run waits for a person to approve sending the task to the hosted model. |
+| `auto` | The run continues on the hosted model by itself. |
+
+A super admin sets it on the Models page (`PUT /api/v1/gateway/api-fallback`,
+audited); `LUMEY_API_FALLBACK` is the default for organizations that have not
+chosen. A run moves at most once and keeps its step and token limits. It never
+moves when the task has a `privacy:*` label other than `privacy:public`, when a
+strict policy does not list FRONTIER, when the spend limit is reached, or when
+any of these cannot be read.
+
 ## Health-probed fallback (opt-in)
 
 By default the router picks one tier and commits to it — if that endpoint is down,
