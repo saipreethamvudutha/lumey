@@ -169,3 +169,16 @@ export async function saveProviderConnection(
 export async function deleteProviderConnection(kind: TierKind): Promise<void> {
   await api.delete(`/gateway/providers/${kind}`);
 }
+
+/** What happens when a local run gets stuck: come back to you, ask first, or move by itself. */
+export type ApiFallbackMode = 'off' | 'ask' | 'auto';
+
+export async function getApiFallback(): Promise<ApiFallbackMode> {
+  const { data } = await api.get('/gateway/api-fallback');
+  return data.data.mode;
+}
+
+export async function setApiFallback(mode: ApiFallbackMode): Promise<ApiFallbackMode> {
+  const { data } = await api.put('/gateway/api-fallback', { mode });
+  return data.data.mode;
+}

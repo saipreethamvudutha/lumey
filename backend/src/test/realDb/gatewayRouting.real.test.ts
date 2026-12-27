@@ -13,6 +13,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { getTestPrisma, prepareSchema, resetDb, disconnectTestPrisma, ensureTestOrg } from './harness';
 import { routedModelClientForRun } from '../../modules/agent-runtime/runtime/model/factory';
+import { getApiFallbackMode, setApiFallbackMode } from '../../services/apiFallback.service';
 import type { RouteRequestContext } from '../../modules/agent-runtime/runtime/model/routingPolicy';
 
 const prisma = getTestPrisma();
@@ -109,5 +110,30 @@ describe('routedModelClientForRun — decision is resolved AND audited', () => {
     const log = await waitForLog(ctx.runId!);
     expect(log, 'even a failed model call must be audited').not.toBeNull();
     expect(log!.outcome).toBe('error');
+  });
+});
+
+describe('streamed replies (how agents run by default)', () => {
+  it('land in the request log with their tokens, like buffered ones', async () => {
+    const body = 'data: {"choices":[{"delta":{"content":"hi"},"finish_reason":"stop"}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":7,"total_tokens":19}}\n\ndata: [DONE]\n';
+    vi.stubGlobal('fetch', (async (url: string) => (url.endsWith('/chat/completions') ? new Response(body) : new Response('{}', { status: 404 }))) as unknown as typeof fetch);
+    const ctx = await ctxFor();
+    const client = await routedModelClientForRun(ctx, LOCAL_ENV);
+    for await (const chunk of client.stream({ messages: [{ role: 'user', content: 'x' }] })) void chunk;
+    expect(await waitForLog(ctx.runId!)).toMatchObject({ outcome: 'ok', inputTokens: 12, outputTokens: 7, providerKind: 'LOCAL' });
+  });
+});
+
+describe('the API fallback setting', () => {
+  it('is off by default, and saving it keeps the other settings', async () => {
+    const id = await ensureTestOrg();
+    expect(await getApiFallbackMode(id, {})).toBe('off');
+    expect(await getApiFallbackMode(id, { LUMEY_API_FALLBACK: 'ask' })).toBe('ask');
+    await prisma.organization.update({ where: { id }, data: { settings: { theme: 'dark' } } });
+    await setApiFallbackMode(id, 'auto');
+    expect(await getApiFallbackMode(id, {})).toBe('auto');
+    await setApiFallbackMode(id, 'off'); // a saved "off" beats the deployment default
+    expect(await getApiFallbackMode(id, { LUMEY_API_FALLBACK: 'auto' })).toBe('off');
+    expect((await prisma.organization.findUniqueOrThrow({ where: { id } })).settings).toEqual({ theme: 'dark', apiFallback: 'off' });
   });
 });

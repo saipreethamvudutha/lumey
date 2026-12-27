@@ -109,6 +109,16 @@ export async function getResumableApproval(runId: string) {
   });
 }
 
+/** What a person last decided about one action on a run; null when nobody has. */
+export async function latestDecision(runId: string, action: string): Promise<boolean | null> {
+  const row = await prisma.runApprovalRequest.findFirst({
+    where: { runId, action, status: { in: [ApprovalStatus.APPROVED, ApprovalStatus.REJECTED] } },
+    orderBy: { decidedAt: 'desc' },
+    select: { status: true },
+  });
+  return row ? row.status === ApprovalStatus.APPROVED : null;
+}
+
 /** A run's approvals, oldest first (for the run trace / decision UI). */
 export async function listApprovalsForRun(runId: string) {
   return prisma.runApprovalRequest.findMany({

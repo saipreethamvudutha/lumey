@@ -158,6 +158,9 @@ function ApprovalPanel({ taskId, runId }: { taskId: string; runId: string }) {
             Approval needed
           </p>
           <p className="mt-0.5 text-[12px] text-content">{pending.summary}</p>
+          {pending.detail && (
+            <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-[11.5px] text-content-secondary">{pending.detail}</p>
+          )}
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}

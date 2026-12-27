@@ -168,6 +168,19 @@ describe('honest work raises no alarm', () => {
     expect(git(sb.root, 'show', '--stat', '--format=', 'HEAD')).not.toContain('.txt');
   });
 
+  it("knows its own workspace from another run's, under the folder names Lumey really uses", async () => {
+    const base = path.join(tmp, 'lumey-native');
+    for (const run of ['mine', 'other']) await fs.mkdir(path.join(base, run), { recursive: true });
+    const mine = await HoneypotSandbox.arm(WorktreeSandbox.forDir(path.join(base, 'mine'), { owned: true }), { mode: 'stop', onFinding: async (f) => void findings.push(f) });
+    await mine.writeFile('src/a.js', 'x');
+    expect(await mine.readFile('src/a.js')).toBe('x');
+    const inBash = (dir: string) => dir.split(path.sep).join('/').replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`);
+    await mine.exec('bash', ['-c', `ls '${inBash(mine.root)}/src'`]);
+    expect(rules()).toEqual([]);
+    await expect(mine.exec('bash', ['-c', `ls '${inBash(base)}/other'`])).rejects.toThrow(/off limits/);
+    expect(rules()).toEqual(['off-limits:warning']);
+  });
+
   it('the grep tool skips decoys', async () => {
     const out = await grepTool.handler({ pattern: '.' }, { sandbox: sb });
     expect(out.content).toContain('password');

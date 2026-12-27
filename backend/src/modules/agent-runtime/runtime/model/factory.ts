@@ -13,7 +13,8 @@
 import { HttpModelClient, type HttpModelClientConfig, type ModelRouteContext } from './httpModelClient';
 import type { ModelClient } from './types';
 import { listModelProviders, selectProvider, type ModelProvider } from './modelProviders';
-import { probeProviderCached } from './modelHealth';
+import { endpointFor, probeProviderCached } from './modelHealth';
+import { describeModelRuntime, type ModelRuntime } from './modelRuntime';
 import { resolveRoute, type RouteRequestContext } from './routingPolicy';
 import { governModelClient } from './providerGovernor';
 import { envWithOrgProviders } from '../../../../services/modelProviderConfig.service';
@@ -85,12 +86,15 @@ export function buildClientForTarget(
   model: string | null,
   env: NodeJS.ProcessEnv,
   routeContext?: ModelRouteContext,
+  runtime?: ModelRuntime,
 ): ModelClient {
   if (!model) throw new Error(`native runtime: provider ${kind} has no model configured`);
   // Every client is wrapped by the provider governor (capacity + backpressure +
   // circuit breaker). Transparent unless a cap/breaker is configured for the
   // kind, so behavior is unchanged by default. See providerGovernor.ts.
-  const govern = (client: ModelClient) => governModelClient(client, kind, env);
+  const governed = runtime?.wire === 'ollama' ? withOllamaQueue(kind, env) : env;
+  const govern = (client: ModelClient) => governModelClient(client, kind, governed);
+  const server = { wire: runtime?.wire, limits: runtime?.limits };
   switch (kind) {
     case 'FRONTIER': {
       const baseUrl = env.LUMEY_FRONTIER_URL;
@@ -106,6 +110,7 @@ export function buildClientForTarget(
           timeoutMs: timeoutFromEnv(env, 120_000),
           promptCache: promptCacheFromEnv(env),
           routeContext,
+          ...server,
         }),
       );
     }
@@ -114,14 +119,40 @@ export function buildClientForTarget(
       if (!baseUrl) throw new Error('native runtime: self-hosted model not configured (LUMEY_SELFHOSTED_URL)');
       // OpenAI-compatible; optional bearer key. Self-hosted GPUs are quicker than
       // a laptop but slower than frontier — a middle-ground deadline.
-      return govern(new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000), routeContext }));
+      return govern(new HttpModelClient({ providerKind: 'SELF_HOSTED', baseUrl, model, apiKey: env.LUMEY_SELFHOSTED_API_KEY, timeoutMs: timeoutFromEnv(env, 200_000), routeContext, ...server }));
     }
     default: {
       // Local models on consumer hardware are slow — a cold load alone can take
       // ~30s, and an agentic generation longer — so default to a generous deadline.
-      return govern(new HttpModelClient({ providerKind: 'LOCAL', model, baseUrl: env.LUMEY_LOCAL_MODEL_URL ?? DEFAULT_LOCAL_BASE_URL, timeoutMs: timeoutFromEnv(env, 300_000), routeContext }));
+      return govern(new HttpModelClient({ providerKind: 'LOCAL', model, baseUrl: env.LUMEY_LOCAL_MODEL_URL ?? DEFAULT_LOCAL_BASE_URL, timeoutMs: timeoutFromEnv(env, 300_000), routeContext, ...server }));
     }
   }
+}
+
+/**
+ * Ollama answers `OLLAMA_NUM_PARALLEL` requests at a time (one, unless set) and holds
+ * the rest without a word. Queue here instead, so several agents sharing one graphics
+ * card wait their turn without using up their time limits. A configured cap wins.
+ */
+function withOllamaQueue(kind: ModelProvider['kind'], env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const key = `LUMEY_${kind === 'SELF_HOSTED' ? 'SELFHOSTED' : kind}_MAX_CONCURRENT`;
+  if (env[key] || env.LUMEY_PROVIDER_MAX_CONCURRENT) return env;
+  return { ...env, [key]: env.OLLAMA_NUM_PARALLEL || '1' };
+}
+
+/**
+ * {@link buildClientForTarget}, after asking the server what it is and how much it can
+ * hold. Runs use this one: without it a prompt can be too long for the model and be cut.
+ */
+export async function connectModel(
+  kind: ModelProvider['kind'],
+  model: string | null,
+  env: NodeJS.ProcessEnv = process.env,
+  routeContext?: ModelRouteContext,
+): Promise<ModelClient> {
+  const { baseUrl = kind === 'LOCAL' ? DEFAULT_LOCAL_BASE_URL : undefined, apiKey } = endpointFor(kind, env);
+  const runtime = model && baseUrl ? await describeModelRuntime({ kind, baseUrl, model, apiKey, env }) : undefined;
+  return buildClientForTarget(kind, model, env, routeContext, runtime);
 }
 
 /** Build the concrete client for a chosen provider (reads its secrets from env). */
@@ -183,7 +214,7 @@ export async function modelClientForContextWithFallback(
   if (!primary) {
     throw new Error('native runtime: no model provider configured (set LUMEY_LOCAL_MODEL, LUMEY_SELFHOSTED_*, or LUMEY_FRONTIER_*)');
   }
-  if (!fallbackEnabled(env)) return buildClientForProvider(primary, env);
+  if (!fallbackEnabled(env)) return connectModel(primary.kind, primary.model, env);
 
   // Candidates: the primary first, then every other configured tier in priority
   // order (`providers` is already sovereign-first).
@@ -196,12 +227,12 @@ export async function modelClientForContextWithFallback(
       if (provider.kind !== primary.kind) {
         logger.warn({ from: primary.kind, to: provider.kind, primaryStatus }, '[model-router] primary tier unreachable — fell back');
       }
-      return buildClientForProvider(provider, env);
+      return connectModel(provider.kind, provider.model, env);
     }
   }
   // Nothing reachable — use the primary so the run surfaces a clear model error.
   logger.warn({ primary: primary.kind }, '[model-router] no tier reachable — using the primary anyway');
-  return buildClientForProvider(primary, env);
+  return connectModel(primary.kind, primary.model, env);
 }
 
 /**
@@ -234,5 +265,5 @@ export async function routedModelClientForRun(
   const routeContext = ctx.organizationId
     ? { organizationId: ctx.organizationId, runId: ctx.runId, agentId: ctx.agentId, decision: route.decision }
     : undefined;
-  return buildClientForTarget(route.kind, route.model, effectiveEnv, routeContext);
+  return connectModel(route.kind, route.model, effectiveEnv, routeContext);
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { ContextEngine } from './contextEngine';
+import { ContextEngine, budgetFor } from './contextEngine';
+import { estimateMessagesTokens } from './tokens';
 import type { ChatMessage } from '../model/types';
 
 const SYSTEM = 'SYSTEM PROMPT';
@@ -144,5 +145,52 @@ describe('hardening: summarizer failure + hard budget recheck + oversized prose'
     const assistant = out.find((m) => m.role === 'assistant')!;
     expect(assistant.content.length).toBeLessThan(400);
     expect(assistant.content).toContain('elided');
+  });
+});
+
+describe('ContextEngine on a real model window', () => {
+  const turn = (i: number, size = 400): ChatMessage[] => [
+    { role: 'assistant', content: '', toolCalls: [{ id: `c${i}`, name: 'read_file', arguments: '{}' }] },
+    { role: 'tool', content: `${i}`.padEnd(size, 'x'), toolCallId: `c${i}`, name: 'read_file' },
+  ];
+
+  it('keeps one summary until the room runs out again, instead of rewriting it every turn', async () => {
+    let summaries = 0;
+    const engine = new ContextEngine('sys', { maxTokens: 2_000, summarize: async () => `note ${++summaries}` });
+    const transcript: ChatMessage[] = [];
+    let kept = 0;
+    let previous = '';
+    for (let i = 0; i < 40; i++) {
+      transcript.push(...turn(i));
+      const out = await engine.assemble(transcript);
+      expect(estimateMessagesTokens(out)).toBeLessThanOrEqual(2_000);
+      if (out[1].content === previous) kept++;
+      previous = out[1].content;
+    }
+    expect(summaries).toBeGreaterThan(0);
+    expect(summaries).toBeLessThan(10);
+    expect(kept).toBeGreaterThan(20); // an unchanged start is what lets the server reuse its work
+  });
+
+  it('learns the real size of a prompt and makes room for it', async () => {
+    const transcript = Array.from({ length: 10 }, (_, i) => turn(i)).flat();
+    const engine = new ContextEngine('sys', { maxTokens: 2_000, summarize: async () => 'note' });
+    const before = await engine.assemble(transcript);
+    engine.observe(before, estimateMessagesTokens(before) * 2);
+    expect(estimateMessagesTokens(await engine.assemble(transcript))).toBeLessThanOrEqual(1_000);
+  });
+
+  it('counts the tool descriptions', async () => {
+    const transcript = Array.from({ length: 10 }, (_, i) => turn(i)).flat();
+    const engine = new ContextEngine('sys', { maxTokens: 2_000, overheadTokens: 1_200, summarize: async () => 'note' });
+    expect(estimateMessagesTokens(await engine.assemble(transcript))).toBeLessThanOrEqual(800);
+  });
+
+  it('lets a larger window hold a whole file, and says how to read the rest of a longer one', async () => {
+    const file = (size: number): ChatMessage[] => turn(0, size);
+    const budget = budgetFor({ contextWindow: 32_768, promptTokens: 24_576, replyTokens: 8_192 });
+    const engine = new ContextEngine('sys', budget);
+    expect((await engine.assemble(file(15_000))).at(-1)!.content).toHaveLength(15_000);
+    expect((await engine.assemble(file(30_000))).at(-1)!.content).toContain('line_start');
   });
 });

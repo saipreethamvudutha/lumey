@@ -1,8 +1,26 @@
 # Local-model performance — making agents not struggle
 
-Lumey runs on **local models only**. On consumer hardware that means two failure
+Lumey runs on **local models first**; a hosted API is an opt-in fallback. On consumer hardware that means two failure
 modes to engineer around: **slow inference** and **cold-load stalls**. The levers
 below (biggest-bang first), with what's automated vs operator config.
+
+## 0. Context window (automated)
+
+Lumey asks the model server what it can do instead of assuming. For Ollama it
+uses the native `/api/chat` API, because the OpenAI-compatible route cannot set
+the window: Ollama then uses its own default (often 4,096 tokens) and silently
+drops the start of longer prompts. Lumey requests up to 32,768 tokens and has
+Ollama refuse a prompt that does not fit; the run then shortens its history and
+tries again. vLLM, llama.cpp and hosted servers are read from `/v1/models` or
+`/props`.
+
+**Models -> Check** shows the window, whether the model can call tools, and how
+much of it fits in graphics memory. If it does not all fit, pick a smaller model
+or lower `LUMEY_MODEL_CONTEXT_TOKENS`.
+
+Several agents can run at once on one GPU. Their requests take turns, one at a
+time by default. If you raise `OLLAMA_NUM_PARALLEL` for the Ollama server, set
+the same value for Lumey; each extra slot needs memory for its own window.
 
 ## 1. Keep the model warm (the #1 win) — operator config
 
@@ -52,5 +70,7 @@ The runtime is model-agnostic, so swapping is a config change.
 | `LUMEY_LOCAL_MODEL` | the model the runtime uses (e.g. `qwen2.5-coder:7b`) |
 | `LUMEY_LOCAL_MODEL_URL` | OpenAI-compatible base (default Ollama `:11434/v1`) |
 | `LUMEY_MODEL_TIMEOUT_MS` | per-request deadline (local default **300s**) |
+| `LUMEY_MODEL_CONTEXT_TOKENS` | prompt budget (default: detected) |
+| `LUMEY_API_FALLBACK` | `off` (default), `ask` or `auto`; see [MODEL-ROUTING](../modules/MODEL-ROUTING.md) |
 | `LUMEY_EMBED_MODEL` | embedding model for semantic recall (e.g. `nomic-embed-text`) |
 | `OLLAMA_KEEP_ALIVE` / `OLLAMA_FLASH_ATTENTION` / `OLLAMA_KV_CACHE_TYPE` | Ollama server tuning (above) |

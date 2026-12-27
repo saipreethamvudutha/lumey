@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { listModelProviders } from './runtime/model/modelProviders';
-import { probeProvider } from './runtime/model/modelHealth';
+import { probeProvider, resetHealthCache } from './runtime/model/modelHealth';
+import { checkReadiness } from './runtime/model/modelReadiness';
 import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
 import { NotFoundError, ValidationError } from '../../utils/errors';
 
@@ -18,7 +19,7 @@ export async function listModelProvidersHandler(req: Request, res: Response, nex
 }
 
 // POST /api/v1/models/providers/:id/check — probe a tier's endpoint (reachable /
-// auth-failed / unreachable + latency), through the org's effective config.
+// auth-failed / unreachable + latency) and whether agents can use its model, through the org's effective config.
 // Only the server-resolved provider is probed, addressed by tier id — never a
 // caller-supplied URL (no SSRF).
 export async function checkModelProviderHandler(req: Request, res: Response, next: NextFunction) {
@@ -27,7 +28,10 @@ export async function checkModelProviderHandler(req: Request, res: Response, nex
     const provider = listModelProviders(env).find((p) => p.id === req.params.id);
     if (!provider) throw new NotFoundError('Model provider');
     if (!provider.configured) throw new ValidationError('This model tier is not configured.');
-    res.json({ success: true, data: await probeProvider(provider.kind, env) });
+    resetHealthCache(provider.kind); // the person asking has probably just changed something
+    const health = await probeProvider(provider.kind, env);
+    const readiness = health.status === 'healthy' && provider.model ? await checkReadiness(provider.kind, provider.model, env) : null;
+    res.json({ success: true, data: { ...health, readiness } });
   } catch (err) {
     next(err);
   }
