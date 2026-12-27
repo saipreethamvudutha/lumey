@@ -10,7 +10,6 @@
  */
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 const root = new URL('../../', import.meta.url);
 const { chromium } = createRequire(new URL('frontend/package.json', root))('@playwright/test');
@@ -36,6 +35,8 @@ cdp.on('Page.screencastFrame', (f) => {
 const scene = (caption, { fast = false } = {}) => scenes.push({ at: Date.now(), caption, fast });
 const hold = (ms) => page.waitForTimeout(ms);
 const type = async (box, text) => { await box.click(); await box.pressSequentially(text, { delay: 14 }); };
+/** Move around the way a person does. A reload would show loading screens. */
+const open = async (name) => { await page.locator('aside, nav').getByRole('link', { name, exact: true }).first().click(); await hold(900); };
 const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
 
 await page.goto(`${WEB}/login`);
@@ -50,7 +51,7 @@ await page.waitForURL(/crew/);
 scene('Meet the Lumeys. What they do on screen is what they are really doing');
 await hold(5_000);
 
-await page.goto(`${WEB}/models`);
+await open('Models');
 await page.getByText('Models on this computer').scrollIntoViewIfNeeded();
 scene('Lumey reads your hardware and suggests local models that fit');
 await hold(4_000);
@@ -60,13 +61,13 @@ if (env.LUMEY_MODEL) { // choose one that is already on this computer
 }
 await hold(3_500);
 
-await page.goto(`${WEB}/connections`);
+await open('Connections');
 scene('Connect any MCP server. This one is a small program on this computer');
 await page.getByRole('button', { name: /add/i }).first().click();
 const form = page.getByRole('dialog');
 await type(form.getByLabel('Name', { exact: false }).first(), `House rules ${stamp}`);
 await type(form.getByLabel('Program', { exact: false }), 'node');
-await type(form.getByLabel('Arguments', { exact: false }), fileURLToPath(new URL('examples/mcp-notes/server.mjs', root)));
+await type(form.getByLabel('Arguments', { exact: false }), '../examples/mcp-notes/server.mjs');
 await hold(700);
 await form.getByRole('button', { name: /^(add|save|connect)/i }).last().click();
 await page.getByText('get_rule').last().waitFor({ timeout: 30_000 });
@@ -74,7 +75,7 @@ scene('Its tools are found. Agents need your permission, and every call asks fir
 await page.getByText('get_rule').last().scrollIntoViewIfNeeded();
 await hold(6_000);
 
-await page.goto(`${WEB}/crew`);
+await open('Your team');
 await page.getByRole('button', { name: 'New team' }).scrollIntoViewIfNeeded();
 scene('Put a team together');
 await page.getByRole('button', { name: 'New team' }).click();
@@ -118,10 +119,10 @@ const accept = page.getByRole('button', { name: /^Accept/ });
 await accept.scrollIntoViewIfNeeded(); await hold(2_500); await accept.click();
 await page.getByText('Accepted', { exact: true }).first().waitFor({ timeout: 30_000 }); await hold(3_500);
 
-await page.goto(`${WEB}/observability`);
+await open('Observability');
 scene('Speed, tokens and failures are measured, never made up');
 await hold(6_000);
-await page.goto(`${WEB}/crew`);
+await open('Your team');
 await page.getByRole('button', { name: /^Byte/ }).first().click();
 scene('Each agent has its own tools and limits, enforced by code');
 await hold(5_000);

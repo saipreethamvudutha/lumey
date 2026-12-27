@@ -40,8 +40,8 @@ newer instead of a container, put `DATABASE_URL` in `backend/.env` first.
 ## What to expect from local models
 
 Be realistic about small models. On a laptop with 6 GB of graphics memory and a 4 GB model, a
-team finished 6 of 12 small coding goals, each in about a minute, and all six were correct by
-checks the agents never saw. The other six stopped as **Blocked** and said why. A larger
+team finished 11 of 18 small coding goals, most in under two minutes, and all 11 were correct
+by checks the agents never saw. The other seven stopped as **Blocked** and said why. A larger
 model should help more than any setting. See
 [how we measured and how to measure yours](docs/architecture/local-model-performance.md).
 

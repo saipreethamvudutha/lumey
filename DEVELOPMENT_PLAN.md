@@ -57,19 +57,31 @@ Status: `[x]` done with evidence, `[~]` partly, `[ ]` open.
 
 ## Release acceptance
 
-- [ ] A new user can install and start it by following the README
-- [ ] Local inference works with no paid API
-- [ ] Several agents finish a real task together
-- [ ] MCP works end to end, both directions, against real peers
-- [ ] A run and a mission can be watched, paused, cancelled and recovered after a restart
-- [ ] Security boundaries have adversarial tests
-- [ ] Unused code and old branding are gone
-- [ ] Performance is measured, before and after
-- [ ] Every button works; no number on screen is made up
-- [ ] Docs match behaviour
-- [ ] Demo recorded from the real app
-- [ ] Owner approves the licence, the push and the release
+- [x] **A new user can install and start it by following the README.** Done from a clean copy on Windows with Podman: `npm run setup` took 1 min 47 s with a warm package cache, 4 min 5 s without. Not tried on macOS or Linux.
+- [x] **Local inference works with no paid API.** All missions and the demo ran on Ollama on one laptop.
+- [x] **Several agents finish a real task together.** See the benchmark and the demo. A small model does not finish every goal.
+- [x] **MCP works end to end, in both directions.** `mcp.real.test.ts` uses the official SDK on both sides. No third-party server or client has been tried.
+- [x] **A mission can be watched, paused, cancelled and recovered after a restart.** `missions.real.test.ts`.
+- [x] **Security boundaries have adversarial tests.** Listed in `docs/security/OWASP.md`.
+- [~] **Unused code and old branding are gone.** About 69 unused exports remain in the frontend and backend. The old name stays in applied migrations.
+- [x] **Performance is measured, before and after.** `docs/architecture/local-model-performance.md`.
+- [~] **Every button works; no number on screen is made up.** The team, mission, model and connection pages were used by hand and by the demo script. The older project pages have browser tests for their main paths only.
+- [x] **Docs match behaviour** for install, agents, MCP, models and security. Older design documents under `docs/architecture/` and `docs/archive/` describe how things came to be.
+- [x] **Demo recorded from the real app.** `docs/scripts/record-demo.mjs`.
+- [ ] **Owner approves the license, the push and the release.**
 
 ## Known limitations
 
-See the end of this file; kept current as work lands.
+The list for users is in `docs/releases/v1.0.0.md`. For developers also:
+
+- Six known vulnerabilities remain in development tools (through `workbox-build` and `jsdom`). None ships with the app. Fixing them needs major upgrades.
+- GitHub Actions have not run for this branch, so CI, CodeQL and gitleaks are unproven here. The same tests were run by hand on Windows and Linux.
+- The container image was not rebuilt for this branch.
+- An agent busy on another mission is shown as "Ready" on a mission page where it has no work.
+
+## Next
+
+1. OAuth for MCP servers.
+2. Examples from the goal for Python.
+3. Measure a larger model and publish the numbers next to the small one.
+4. Try the installer on macOS and Linux.

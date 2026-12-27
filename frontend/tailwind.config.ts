@@ -38,20 +38,20 @@ export default {
         // ── Semantic, theme-aware tokens (backed by CSS vars in index.css) ──
         // Prefer these on new/rebuilt surfaces so a component reads the same in
         // both themes: bg-app, bg-surface, text-content, border-line, bg-accent…
-        app:      'var(--bg-app)',
+        app:      tinted('--bg-app'),
         surface: {
-          DEFAULT: 'var(--bg-surface)',
-          raised:  'var(--bg-surface-raised)',
-          muted:   'var(--bg-surface-muted)',
+          DEFAULT: tinted('--bg-surface'),
+          raised:  tinted('--bg-surface-raised'),
+          muted:   tinted('--bg-surface-muted'),
         },
         content: {
-          DEFAULT:   'var(--text-primary)',
-          secondary: 'var(--text-secondary)',
-          muted:     'var(--text-muted)',
+          DEFAULT:   tinted('--text-primary'),
+          secondary: tinted('--text-secondary'),
+          muted:     tinted('--text-muted'),
         },
         line: {
-          DEFAULT: 'var(--border-subtle)',
-          strong:  'var(--border-strong)',
+          DEFAULT: tinted('--border-subtle'),
+          strong:  tinted('--border-strong'),
         },
         accent: {
           DEFAULT: tinted('--accent-primary'),
