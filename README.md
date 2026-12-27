@@ -39,10 +39,11 @@ newer instead of a container, put `DATABASE_URL` in `backend/.env` first.
 
 ## What to expect from local models
 
-Be realistic about small models. With a 4B model on a laptop, planning, single files and
-short fixes work; goals that span several files often end as **Blocked**, with the reason.
-Lumey does not hide that. A larger model helps more than any setting. Measurements are in
-[local model performance](docs/architecture/local-model-performance.md).
+Be realistic about small models. On a laptop with 6 GB of graphics memory and a 4 GB model, a
+team finished 6 of 12 small coding goals, each in about a minute, and all six were correct by
+checks the agents never saw. The other six stopped as **Blocked** and said why. A larger
+model should help more than any setting. See
+[how we measured and how to measure yours](docs/architecture/local-model-performance.md).
 
 ## Guides
 

@@ -26,7 +26,10 @@ export async function assertProjectAccess(viewer: Viewer, projectId: string): Pr
 async function owned(viewer: Viewer, id: string): Promise<Mission> {
   const m = await prisma.mission.findFirst({ where: { id, organizationId: viewer.organizationId } });
   if (!m) throw new NotFoundError('Mission');
-  await assertProjectAccess(viewer, m.projectId).catch(() => { throw new NotFoundError('Mission'); });
+  await assertProjectAccess(viewer, m.projectId).catch((err: unknown) => {
+    // Only a real "no" may read as "not found". An outage must not look like lost work.
+    throw err instanceof NotFoundError ? new NotFoundError('Mission') : err;
+  });
   return m;
 }
 

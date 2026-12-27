@@ -1,5 +1,8 @@
 # Lumey — Product Documentation
 
+> **Kept for history.** This describes the project-management part of Lumey before version 1.0.
+> Start with the [README](../../README.md) instead.
+
 ## Overview
 
 Lumey is an enterprise-grade internal project management and productivity platform built for tracking development progress across multiple projects. It replaces daily standup meetings, status update calls, and scattered communication tools with a single unified platform.

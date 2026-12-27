@@ -37,9 +37,10 @@ const names = (process.argv[3] ?? Object.keys(GOALS).join(',')).split(',').filte
 
 let token;
 async function api(method, url, body, again = true) {
-  const res = await fetch(`${WEB}/api/v1${url}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
+  const res = await fetch(`${WEB}/api/v1${url}`, { method, headers: { 'content-type': 'application/json', origin: new URL(WEB).origin, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
   if (res.status === 401 && again && token) { await signIn(); return api(method, url, body, false); } // sign-ins are short
   const json = await res.json().catch(() => ({}));
+  if (res.status === 503 && method === 'GET') { await wait(5_000); return api(method, url, body, again); }
   if (!res.ok) throw new Error(`${method} ${url}: ${res.status} ${JSON.stringify(json).slice(0, 200)}`);
   return json.data ?? json;
 }

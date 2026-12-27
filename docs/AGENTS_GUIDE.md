@@ -72,5 +72,5 @@ database.
 Small models plan and write single files well enough to be useful. They often fail at
 work that spans several files. Lumey helps them: it sends back code that was only shown,
 asks for whole files when small edits keep failing, and gives new projects one code style.
-It cannot make a 4B model reason like a large one. When a mission is blocked, a larger
+It cannot make a small model reason like a large one. When a mission is blocked, a larger
 local model is the first thing to try.

@@ -44,16 +44,16 @@ leaves the machine.
 
 ## Work
 
-Status: `[x]` done with evidence, `[~]` in progress, `[ ]` not started.
+Status: `[x]` done with evidence, `[~]` partly, `[ ]` open.
 
-- [~] P0 Windows fixes and clean-up
-- [ ] P0 Agent profiles, teams, missions
-- [ ] P0 MCP client, registry and server
-- [ ] P0 Character system and team workspace
-- [ ] P1 Hardware detection and model setup
-- [ ] P1 Security and failure tests for the new parts
-- [ ] P1 Real mission on a local model, and benchmarks
-- [ ] P1 Install path, docs, release notes, demo recording
+- [x] **Windows fixes and clean-up.** Two path bugs fixed. Simulated runtime, simulated pull requests, the reference agent and old branding removed. Two old names stay in applied database migrations, which must not be edited.
+- [x] **Agents, teams, missions.** `backend/src/modules/team/`. Evidence: `missions.real.test.ts`, on real Postgres, git and processes: conflicts, failing tests, reviews, limits, cancel, restart, false claims of being done.
+- [x] **MCP client, registry and server.** `backend/src/modules/mcp/`. Evidence: `mcp.real.test.ts`, with the official SDK on both sides.
+- [x] **Characters and workspace.** Every state comes from run rows. Evidence: `crew.test.tsx`, `missions.real.test.ts`.
+- [x] **Hardware detection and model setup.** `backend/src/modules/agent-runtime/localModels.ts`, the Models page, `npm run doctor`.
+- [x] **Security and failure tests** for the new parts, in the two files above and in `docs/security/OWASP.md`.
+- [x] **Real missions and benchmark.** `scripts/mission-benchmark.mjs`; results in `docs/architecture/local-model-performance.md`.
+- [~] **Install, docs, release notes, demo.** See the acceptance list.
 
 ## Release acceptance
 

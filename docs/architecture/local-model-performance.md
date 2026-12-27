@@ -1,76 +1,93 @@
-# Local-model performance — making agents not struggle
+# Local model performance
 
-Lumey runs on **local models first**; a hosted API is an opt-in fallback. On consumer hardware that means two failure
-modes to engineer around: **slow inference** and **cold-load stalls**. The levers
-below (biggest-bang first), with what's automated vs operator config.
+Measured on one laptop: Windows 11, NVIDIA RTX 4050 with 6 GB, 16 GB of memory, Ollama
+0.40.25, model `ibm/granite4:tiny-h` (6.9B parameters in a 4 GB file). Your computer and model will differ, so
+measure your own; see the end of this page.
 
-## 0. Context window (automated)
+## Team missions
 
-Lumey asks the model server what it can do instead of assuming. For Ollama it
-uses the native `/api/chat` API, because the OpenAI-compatible route cannot set
-the window: Ollama then uses its own default (often 4,096 tokens) and silently
-drops the start of longer prompts. Lumey requests up to 32,768 tokens and has
-Ollama refuse a prompt that does not fit; the run then shortens its history and
-tries again. vLLM, llama.cpp and hosted servers are read from `/v1/models` or
-`/props`.
+`node scripts/mission-benchmark.mjs 2` gives six small JavaScript goals to a team, twice
+each. Every goal needs code, tests and a package.json. The result is graded by checks that
+neither the agents nor Lumey can see.
 
-**Models -> Check** shows the window, whether the model can call tools, and how
-much of it fits in graphics memory. If it does not all fit, pick a smaller model
-or lower `LUMEY_MODEL_CONTEXT_TOKENS`.
+| Goal | Finished and correct | Time | Tokens |
+|---|---|---|---|
+| Convert temperatures | 2 of 2 | 32 s, 38 s | 14,000 |
+| Count words | 2 of 2 | 45 s, 69 s | 34,000 to 58,000 |
+| Split a list into chunks | 2 of 2 | 41 s, 48 s | 19,000 |
+| Shopping cart class | 0 of 2, blocked | 622 s, 280 s | 175,000 to 191,000 |
+| Text to web address | 0 of 2, blocked | 93 s, 290 s | 97,000 to 246,000 |
+| Seconds to "1h 2m 5s" | 0 of 2, blocked | 260 s, 293 s | 167,000 to 194,000 |
+| **All** | **6 of 12** | | |
+| **Handed over as finished, but wrong** | **0 of 12** | | |
 
-Several agents can run at once on one GPU. Their requests take turns, one at a
-time by default. If you raise `OLLAMA_NUM_PARALLEL` for the Ollama server, set
-the same value for Lumey; each extra slot needs memory for its own window.
+What this means: with a model this small, expect about half of such goals to be finished.
+The rest stop as **Blocked** with the reason. The last row matters most to us:
+work that is handed over as finished and is wrong. It was zero here, but twelve missions are
+too few to promise that, so read what you accept.
 
-## 1. Keep the model warm (the #1 win) — operator config
+Lumey was improved while watching the first four of these goals, so they flatter it a little.
+The other two, chunks and seconds, were new to it when first tried. In an earlier version
+the cart goal was finished correctly once.
 
-A 7B model takes ~30–60s to *load* on the first request after the server (or its
-keep-alive window) goes cold — exactly when the first run is dispatched. Run
-Ollama with a long keep-alive so it stays resident:
+### What the hidden checks taught us
+
+Before they existed, "the tests pass and the reviewer approved" looked like success. In one
+mission it was not: the code dropped the dashes the goal asked for, the tests expected the
+same mistake, and the reviewer approved it.
+
+We then gave the reviewer eight small changes with known answers, four right and four wrong,
+all with passing tests. Reading the code, this model approved all eight. Asked for examples
+from the goal alone, which Lumey then ran, it noticed the fault in 10 of 12 attempts on
+broken code, and raised 4 false alarms in 12 attempts on correct code. Two of those false
+alarms, and two of the ten catches, came from comparing whole objects, which Lumey no longer
+does. It now asks for a fix only when two examples disagree, and shows a single one to you.
+These rules were chosen on this small sample, so treat the numbers as a direction, not a rate.
+
+## Long conversations
+
+A task that needs more context than Ollama's default window. The old code used the
+OpenAI-compatible route, where the start of a long prompt is dropped without a word.
+
+| | Before | After |
+|---|---|---|
+| Finished correctly | 0 of 10 | 20 of 20 |
+
+On short tasks there was no clear difference: 9 of 36 before, 26 of 81 after.
+
+## What Lumey does by itself
+
+- Asks for the window the model supports, up to 32,768 tokens, and never sends a prompt that would be cut. If one does not fit, the history is shortened and sent again.
+- Keeps the start of every prompt the same, so the server can reuse its cache.
+- Loads the model when Lumey starts.
+- Lets one request at a time use the GPU. If you raise `OLLAMA_NUM_PARALLEL`, set the same value for Lumey; each extra slot needs memory for its own window.
+- Uses a temperature of 0.2 unless the model file names one. Ollama's default of 0.8 suits stories, not code.
+- Notices a model that is stuck repeating itself, and asks it to go on differently instead of sending the same prompt again.
+- Uses no model for things code can decide: order of work, merging, running tests, finding missing or unreadable files, and import fixes that are certain.
+
+**Models → Check** shows the window, whether the model can call tools, and how much of it
+fits in graphics memory. If it does not all fit, choose a smaller model or lower
+`LUMEY_MODEL_CONTEXT_TOKENS`.
+
+## Settings that help
+
+| Setting | Effect |
+|---|---|
+| `OLLAMA_KEEP_ALIVE=30m` | Keeps the model loaded between runs |
+| `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` | Less memory for the window |
+| `LUMEY_LOCAL_MODEL`, `LUMEY_LOCAL_MODEL_URL` | Which model, and where its server is |
+| `LUMEY_MODEL_TIMEOUT_MS` | Longest wait for one reply (300 seconds for local models) |
+| `LUMEY_MODEL_CONTEXT_TOKENS` | Limit for one prompt; found automatically if unset |
+| `LUMEY_API_FALLBACK` | `off` (default), `ask` or `auto`; see [model routing](../modules/MODEL-ROUTING.md) |
+| `LUMEY_EMBED_MODEL` | Model for recalling project memory, for example `nomic-embed-text` |
+
+When memory is short, everything slows down. Close other programs before blaming the model:
+running our test suite beside the model left under 200 MB free and made both crawl.
+
+## Measure your own model
 
 ```bash
-OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_KEEP_ALIVE=30m ollama serve
+LUMEY_EMAIL=you@example.com LUMEY_PASSWORD=... node scripts/mission-benchmark.mjs 2
 ```
 
-- **`OLLAMA_KEEP_ALIVE=30m`** — the model stays loaded between runs (no cold reload).
-- **`OLLAMA_FLASH_ATTENTION=1`** + **`OLLAMA_KV_CACHE_TYPE=q8_0`** — faster
-  attention + a smaller KV cache. Measured **~+30%** tok/s on `qwen2.5-coder:7b`
-  (≈8 → ≈10.5 tok/s warm) and lower memory.
-
-## 2. Warm at startup (automated) — `warmLocalModel()`
-
-The backend fires a tiny throwaway completion at boot (`runtime/model/warmup.ts`,
-wired into `bootstrap()`), paying the load cost up front so the **first real run
-is instant**. Fire-and-forget, non-blocking; no-op without a local model.
-
-## 3. Pick the right model
-
-| Model | Tool-call reliability | Speed | Use |
-|---|---|---|---|
-| `qwen2.5-coder:7b` | ✅ reliable structured tool calls | moderate | the coding loop |
-| `llama3.2:3b` | ⚠️ narrates tool use under complex prompts | fast | quick/triage |
-| `nomic-embed-text` | n/a (embeddings) | very fast | semantic memory (RAG) |
-
-The 7B coder is the sweet spot for agentic tool use; smaller models trade
-reliability for speed (we saw 3B *narrate* tool use instead of calling tools).
-The runtime is model-agnostic, so swapping is a config change.
-
-## 4. Spend fewer tokens / turns (built in)
-
-- **Prefix-stable prompts** (`ContextEngine`, M2.6) → the model/KV cache reuses
-  the system prefix across turns instead of re-encoding it.
-- **Context editing + compaction** → the window never bloats.
-- **Semantic memory** (M2.19) recalls only the *relevant* learnings, not all.
-- **Budgets** (step + token ceilings) cap a runaway loop.
-
-## Tuning knobs (env)
-
-| Var | Effect |
-|---|---|
-| `LUMEY_LOCAL_MODEL` | the model the runtime uses (e.g. `qwen2.5-coder:7b`) |
-| `LUMEY_LOCAL_MODEL_URL` | OpenAI-compatible base (default Ollama `:11434/v1`) |
-| `LUMEY_MODEL_TIMEOUT_MS` | per-request deadline (local default **300s**) |
-| `LUMEY_MODEL_CONTEXT_TOKENS` | prompt budget (default: detected) |
-| `LUMEY_API_FALLBACK` | `off` (default), `ask` or `auto`; see [MODEL-ROUTING](../modules/MODEL-ROUTING.md) |
-| `LUMEY_EMBED_MODEL` | embedding model for semantic recall (e.g. `nomic-embed-text`) |
-| `OLLAMA_KEEP_ALIVE` / `OLLAMA_FLASH_ATTENTION` / `OLLAMA_KV_CACHE_TYPE` | Ollama server tuning (above) |
+Six goals twice took about 35 minutes on this laptop. It creates twelve small projects.
