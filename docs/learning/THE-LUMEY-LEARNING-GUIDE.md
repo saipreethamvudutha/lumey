@@ -239,8 +239,7 @@ The whole runtime is built **in-house, from scratch, with no external agent SDK*
 behind two stable **seams** (interfaces) that make everything swappable:
 
 - **`RuntimeAdapter` seam** — the firewall between the platform and whatever
-  *executes* a run. We ship a `reference` adapter (a deterministic simulator, so
-  the UI always works) and our `native` adapter (the real loop). Swapping runtimes
+  *executes* a run. We ship our `native` adapter (the real loop). Swapping runtimes
   is "write a new adapter," never "rewrite the platform."
 - **`ModelClient` seam** — the firewall between the runtime and the *model*. One
   HTTP client speaks the OpenAI-compatible wire format, so **any** model behind

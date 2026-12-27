@@ -5,7 +5,7 @@ import path from 'path';
 import { spawn } from 'child_process';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from './finalize';
-import { referenceGitProvider } from '../git/referenceProvider';
+import { fakeGitProvider } from '../../../../test/fakeGitProvider';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ToolContext } from './types';
 
@@ -209,7 +209,7 @@ describe('open_pr', () => {
 
   it('opens a PR via the provider and links it to the task', async () => {
     const onOpened = vi.fn().mockResolvedValue(undefined);
-    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'lumey/run-x', base: 'develop', onOpened });
+    const tool = createOpenPrTool({ provider: fakeGitProvider, branch: 'lumey/run-x', base: 'develop', onOpened });
 
     const out = await tool.handler({ title: 'My PR', body: 'desc' }, noSandbox);
 
@@ -223,7 +223,7 @@ describe('open_pr', () => {
   });
 
   it('defaults the base branch to main', async () => {
-    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'b' });
+    const tool = createOpenPrTool({ provider: fakeGitProvider, branch: 'b' });
     const out = await tool.handler({ title: 'T' }, noSandbox);
     expect(out.content).toContain('→ main');
   });
@@ -263,7 +263,7 @@ describe('open_pr', () => {
   });
 
   it('still opens a PR when the check runs and finds nothing', async () => {
-    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'b', findExisting: async () => null });
+    const tool = createOpenPrTool({ provider: fakeGitProvider, branch: 'b', findExisting: async () => null });
     const out = await tool.handler({ title: 'T' }, noSandbox);
     expect(out.content).toContain('Opened PR');
   });

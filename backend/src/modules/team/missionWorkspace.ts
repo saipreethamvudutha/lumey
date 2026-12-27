@@ -32,7 +32,7 @@ const STARTER_IGNORE = 'node_modules/\ndist/\nbuild/\ncoverage/\n.venv/\n__pycac
 async function git(repoPath: string, args: string[], ok: readonly number[] = [0]): Promise<{ stdout: string; exitCode: number | null }> {
   const dirs = await ownGitDirs(repoPath);
   const r = await runHostGit(args, { cwd: repoPath, env: dirs ? pinnedGitEnv(dirs, repoPath) : {} });
-  if (r.exitCode === null || !ok.includes(r.exitCode)) throw new Error(`git ${args.find((a) => !a.startsWith('-') && !a.includes('=')) ?? ''} failed: ${(r.stderr || r.stdout).trim().slice(0, 400)}`);
+  if (r.exitCode === null || !ok.includes(r.exitCode)) throw new Error(`git ${args.find((a) => !a.startsWith('-') && !a.includes('=')) ?? ''} failed: ${(r.stderr || r.stdout).trim().slice(0, 400) || `exit code ${r.exitCode}`}`);
   return r;
 }
 

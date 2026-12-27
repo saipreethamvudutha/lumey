@@ -1,7 +1,6 @@
 /**
  * The RuntimeAdapter seam — the firewall between Lumey and whatever runtime
- * actually executes a run (a reference simulator, our in-house `native`
- * runtime, a third-party agent, …).
+ * actually executes a run (our in-house `native` runtime, a third-party agent, …).
  *
  * The rule that keeps us runtime-neutral: an adapter translates its runtime's
  * NATIVE execution into OUR run model (lifecycle + steps + events) via the run
@@ -75,7 +74,7 @@ export interface RuntimeAdapter {
   /**
    * Cooperatively suspend an in-flight run at its next turn boundary, keeping
    * its work alive for {@link resume}. Optional: a runtime that cannot suspend
-   * mid-run (e.g. the fire-and-forget reference simulator) omits it, and the
+   * mid-run omits it, and the
    * orchestrator refuses the pause rather than faking one.
    */
   pause?(runId: string): Promise<void>;

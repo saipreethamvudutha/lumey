@@ -54,7 +54,7 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
       // Denormalized alongside organizationId so the fair-share claim query can
       // scope per-project without joining tasks on the hot path.
       projectId: task.projectId,
-      adapterId: input.adapterId ?? 'reference',
+      adapterId: input.adapterId ?? 'native',
       model: input.model ?? null,
       priority: input.priority ?? 0,
       missionStepId: input.missionStepId ?? null,

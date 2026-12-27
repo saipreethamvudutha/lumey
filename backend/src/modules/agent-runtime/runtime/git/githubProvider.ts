@@ -1,7 +1,6 @@
 /**
  * The real `github` GitProvider — pushes the run branch and opens a pull request
- * via the GitHub REST API (raw fetch, no Octokit dependency). Same seam as the
- * reference simulator: the runtime above never knows which provider ran.
+ * via the GitHub REST API (raw fetch, no Octokit dependency).
  *
  * Auth is a token passed in (the project's GitHub integration is webhook-inbound
  * only and stores no token, so the deployment supplies one — a GitHub App

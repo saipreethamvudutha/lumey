@@ -136,7 +136,7 @@ export class WorktreeSandbox implements Sandbox {
     const res = await runGit(opts.repoPath, ['worktree', 'add', '--detach', dir, checkoutRef]);
     if (res.exitCode !== 0) {
       await fs.rm(dir, { recursive: true, force: true });
-      throw new Error(`git worktree add failed: ${res.stderr.trim() || res.stdout.trim()}`);
+      throw new Error(`git worktree add failed: ${res.stderr.trim() || res.stdout.trim() || `exit code ${res.exitCode}`}`);
     }
     // Recorded now, before any agent code can rewrite the workspace's .git file.
     const where = await runHostGit(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: dir });

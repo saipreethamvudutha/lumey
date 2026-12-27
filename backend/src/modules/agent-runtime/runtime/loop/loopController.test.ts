@@ -12,7 +12,7 @@ import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import { askHumanTool } from '../tools/askHuman';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from '../tools/finalize';
-import { referenceGitProvider } from '../git/referenceProvider';
+import { fakeGitProvider } from '../../../../test/fakeGitProvider';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
 import type { ModelClient, ModelResponse, CompletionRequest, ModelToolCall } from '../model/types';
 import type { RunContext } from '../../runtimeAdapter';
@@ -496,7 +496,7 @@ describe('LoopController — full agent flow over a real git worktree', () => {
         createRunTestsTool({ command: `${process.execPath} -e "process.exit(0)"` }),
         createGitCommitTool({ branch: 'lumey/run-e2e', author: { name: 'Lumey Agent', email: 'agent@lumey.local' } }),
         createOpenPrTool({
-          provider: referenceGitProvider,
+          provider: fakeGitProvider,
           branch: 'lumey/run-e2e',
           onOpened: async (ref, input) => {
             linkedPrs.push({ externalId: ref.externalId, title: input.title });
@@ -633,7 +633,7 @@ describe('LoopController clarification (ask_human)', () => {
     expect(recorder.steps.some((s) => s.title === 'Human answered')).toBe(true);
   });
 
-  it('sends back a question asked before anything was tried, then lets one through', async () => {
+  it('sends back a question asked before the work was started, then lets one through', async () => {
     const asked: string[] = [];
     const run = async (turns: ConstructorParameters<typeof ScriptedModel>[0]) => {
       const askTools = new ToolRunner([...defaultTools(), askHumanTool]);
@@ -642,12 +642,31 @@ describe('LoopController clarification (ask_human)', () => {
         sandbox, recorder: new FakeRecorder(), tryBeforeAsking: true, clarify: async (q) => { asked.push(q); return 'Yes.'; },
       }).run();
     };
-    await run([callTool('q1', 'ask_human', '{"question":"Should I start?"}'), callTool('l1', 'list_dir', '{"path":"."}'), callTool('q2', 'ask_human', '{"question":"Tabs or spaces?"}'), say('Done.')]);
+    await run([callTool('q1', 'ask_human', '{"question":"Should I start?"}'), callTool('l1', 'list_dir', '{"path":"."}'), callTool('q1b', 'ask_human', '{"question":"What next?"}'), callTool('w1', 'write_file', '{"path":"w.txt","content":"x"}'), callTool('q2', 'ask_human', '{"question":"Tabs or spaces?"}'), say('Done.')]);
     expect(asked).toEqual(['Tabs or spaces?']);
     // An agent that only ever asks still reaches a person: it is not refused forever.
     asked.length = 0;
     await run([callTool('q1', 'ask_human', '{"question":"One?"}'), callTool('q2', 'ask_human', '{"question":"Two?"}'), callTool('q3', 'ask_human', '{"question":"Three?"}'), say('Done.')]);
     expect(asked).toEqual(['Three?']);
+  });
+
+  it('takes a file the agent only showed, through write_file and its rules', async () => {
+    const shown = say('Here is the fix:\n```js\nexport const a = 2;\n```');
+    const start = (allowed: boolean) => {
+      const tools = new ToolRunner(defaultTools());
+      const recorder = new FakeRecorder();
+      const model = new ScriptedModel([shown, shown, say(JSON.stringify({ path: 'fix.js', content: 'export const a = 2;\n' })), say('Done.')]);
+      return new LoopController({
+        model, tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }), sandbox, recorder, takeShownFile: true,
+        isToolAllowed: (t) => allowed || t !== 'write_file',
+        grader: async () => { const passed = await sandbox.readFile('fix.js').then(() => true, () => false); return { passed, feedback: passed ? 'ok' : 'Still failing.' }; },
+        maxRevisions: 1,
+      }).run();
+    };
+    await start(false);
+    await expect(sandbox.readFile('fix.js')).rejects.toThrow();
+    await start(true);
+    expect(await sandbox.readFile('fix.js')).toBe('export const a = 2;\n');
   });
 
   it('finishes CANCELLED if the run is cancelled while awaiting input', async () => {

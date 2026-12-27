@@ -7,9 +7,8 @@
  *   ContextEngine (M2.6) — token-efficient prompt assembly
  *   LoopController (M2.7) — the agentic loop + safety rails
  *
- * Nothing above the seam changes: the same start-run API and trace UI that the
- * `referenceAdapter` drives now run on a real loop when a model is configured.
- * The `referenceAdapter` stays the default so demos work with no model at all.
+ * Nothing above the seam changes: the same start-run API and trace UI
+ * drive any adapter.
  *
  * Construction is dependency-injected so the whole adapter is testable with a
  * mock model over a real sandbox + tools + context engine. The default factories
@@ -874,6 +873,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           recorder: serviceRecorder(ctx.runId),
           // The step's changes are committed before the run is declared finished.
           tryBeforeAsking: !!work,
+          takeShownFile: !!work,
           beforeReview: work ? async (summary, stoppedEarly) => saveMissionWork(work!, ctx, sandbox!, summary, stoppedEarly) : undefined,
           onAssistantDelta: deltas?.onDelta,
           // Per-run ceilings (the circuit breaker) come from policy, falling back

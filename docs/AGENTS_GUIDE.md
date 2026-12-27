@@ -1,0 +1,75 @@
+# Agents, teams and missions
+
+## The Lumeys
+
+Ten agents come with every workspace. Each has a role, a list of tools it may use and a
+personality that is added to its instructions.
+
+| Agent | Role | Can change files |
+|---|---|---|
+| Bloop | Team coordinator: writes plans | No |
+| Byte | Software engineer | Yes |
+| Glitch | Bug hunter | Yes |
+| Mochi | UI and UX designer | Yes |
+| Quark | Research specialist | Yes, no commands |
+| Bonk | Security engineer: reviews | No |
+| Zip | DevOps engineer | Yes |
+| Pip | MCP specialist | Yes |
+| Dotty | Quality engineer | Yes |
+| Miso | Knowledge and memory | Yes, no commands |
+
+What a character does on screen comes from its run in the database: thinking, using a
+tool, waiting for you, reviewing, failed. If nothing runs, it sits still or sleeps. You
+can switch to still pictures or plain initials with the display switch on **Your team**,
+and the system setting for reduced motion is respected.
+
+## Make your own agent
+
+**Your team → New agent.** Everything can be changed later.
+
+- **Look:** one of the ten characters and any color.
+- **Role and skills:** the planner uses these to decide who gets which step.
+- **Personality:** free text added to the agent's instructions. It cannot widen permissions.
+- **Model:** leave empty for the workspace's normal choice, or name one of your connected models.
+- **Tools:** the most the agent may use. Tools that are not ticked do not exist for it.
+- **Limits:** steps, tokens and minutes for each run.
+- **MCP servers:** which connected servers it may call.
+
+Limits are enforced by code before a tool runs. They do not depend on the model
+following instructions.
+
+## Teams
+
+A team is a list of agents and one lead. The lead writes the plan. Someone who did not
+write the code reviews it, so a useful team has at least two agents that can read code
+and one that can write it.
+
+## What happens in a mission
+
+1. **Plan.** The lead proposes steps. Code checks the plan: known agents, no circles, a sensible size. You can ask to approve it first.
+2. **Work.** Steps that do not depend on each other can run at the same time. Each one is a normal run in its own git worktree.
+3. **Merge.** Finished steps are merged into the mission's branch. If two steps clash, the later one starts again on the new version.
+4. **Test.** Lumey runs the project's tests itself in a clean copy. An agent saying "tests pass" is not evidence.
+5. **Fix.** Failing tests go to an agent, with the reasons. The number of rounds is limited.
+6. **Review.** An agent that wrote none of it reads the changes. A missing verdict counts as "not approved".
+7. **You decide.** Accept, ask for changes, or discard. Only then does the work reach your main branch, or a pull request if the project has a GitHub repository.
+
+A mission has limits for tokens, runs and minutes. When one is reached it stops as
+**Blocked** and says why. You can raise the limit and continue, or look at the work as it is.
+
+Pause, resume and cancel work at any time. After a restart, a mission continues from the
+database.
+
+## Where the work is kept
+
+- A project with a GitHub repository uses a clone of it.
+- A project without one gets its own git repository in `~/.lumey/projects` (change it with `LUMEY_DATA_DIR`).
+- `LUMEY_RUN_REPO_PATH` points Lumey at one repository you already have.
+
+## Which model to use
+
+Small models plan and write single files well enough to be useful. They often fail at
+work that spans several files. Lumey helps them: it sends back code that was only shown,
+asks for whole files when small edits keep failing, and gives new projects one code style.
+It cannot make a 4B model reason like a large one. When a mission is blocked, a larger
+local model is the first thing to try.

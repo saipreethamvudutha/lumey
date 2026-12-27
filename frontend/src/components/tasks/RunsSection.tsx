@@ -351,9 +351,7 @@ function RunRow({
 
 /**
  * Agent runs for a task — dispatch an agent and watch its run trace (plan,
- * edits, tests, PR/review). Today the run executes via the reference runtime
- * (a deterministic simulator); the in-house runtime slots in behind the same
- * API as it lands.
+ * edits, tests, PR/review).
  */
 export function RunsSection({ taskId, task }: { taskId: string; task?: any }) {
   const { data: runs, isLoading } = useTaskRuns(taskId);

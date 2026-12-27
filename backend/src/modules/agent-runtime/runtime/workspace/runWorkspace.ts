@@ -14,12 +14,19 @@ import type { GitProvider } from '../git/gitProvider';
 import { createInstallationTokenSource, type InstallationTokenSource } from '../git/githubAppAuth';
 import { createGitHubProvider } from '../git/githubProvider';
 import type { PushInput } from '../git/hostGit';
-import { referenceGitProvider } from '../git/referenceProvider';
 import { ContainerSandbox, assertContainerRuntime, containerConfigFromEnv, gitMountsForWorkspace } from '../sandbox/containerSandbox';
 import type { Sandbox } from '../sandbox/sandbox';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
 import type { GitAuthor } from '../tools/finalize';
 import { ensureRepoClone } from './repoWorkspace';
+
+/** Used when a project has no GitHub repository: says so, instead of reporting a pull request that does not exist. */
+const noRepository: GitProvider = {
+  id: 'none',
+  async openPullRequest({ branch }) {
+    throw new Error(`No pull request was opened: this project is not connected to a GitHub repository. The work is saved on branch ${branch}. Do not try again. Finish and say so in your summary.`);
+  },
+};
 
 async function tempDirSandbox(): Promise<Sandbox> {
   const base = path.join(os.tmpdir(), 'lumey-native');
@@ -33,7 +40,7 @@ async function tempDirSandbox(): Promise<Sandbox> {
  *   1. the task's **project repo** — cloned once into a per-project cache, then
  *      worktreed from `origin/<defaultBranch>` (needs `LUMEY_GITHUB_TOKEN`);
  *   2. a `LUMEY_RUN_REPO_PATH` local repo (single-repo override);
- *   3. a fresh temp dir (no repo configured — the simulator path).
+ *   3. a fresh temp dir (no repo configured).
  */
 
 /**
@@ -155,8 +162,8 @@ export async function resolveGitHubToken(owner: string, repo: string): Promise<s
  * Pick the GitProvider + PR base for a run. The real `github` one is used when
  * the task's project has a GitHub integration (repo identity) AND a token is
  * configured (`LUMEY_GITHUB_TOKEN`, a deployment secret); the base branch comes
- * from the project's `defaultBranch`. Otherwise the reference simulator — so the
- * flow works with no integration/auth at all. `LUMEY_GITHUB_REPO`/`LUMEY_PR_BASE`
+ * from the project's `defaultBranch`. Otherwise opening a pull request
+ * fails with a message that says why. `LUMEY_GITHUB_REPO`/`LUMEY_PR_BASE`
  * remain a single-repo override for deployments without per-project config.
  */
 /**
@@ -210,5 +217,5 @@ export async function resolveGitProviderAndBase(ctx: RunContext, sandbox: Sandbo
     const [owner, name] = envRepo.split('/');
     return { provider: createGitHubProvider({ push, token: envToken, owner, repo: name }), base: process.env.LUMEY_PR_BASE };
   }
-  return { provider: referenceGitProvider, base: process.env.LUMEY_PR_BASE };
+  return { provider: noRepository, base: process.env.LUMEY_PR_BASE };
 }
