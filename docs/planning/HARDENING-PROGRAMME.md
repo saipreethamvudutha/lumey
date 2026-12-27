@@ -441,14 +441,14 @@ inspection.
 
 ### ⚠️ Environment hazard found while running this
 
-`harness.ts` defaults to `localhost:5433/exargen_cc_test`, and its safety guard
+`harness.ts` defaults to `localhost:5433/lumey_test`, and its safety guard
 accepts `DATABASE_URL` **only if it points at port 5433** — a guard against
 truncating the dev database. On the current machine port 5433 is held by
-`furix-registry`, an unrelated project's Postgres. The guard checks the *port*,
+`aurora-registry`, an unrelated project's Postgres. The guard checks the *port*,
 which is no longer sufficient to identify the database.
 
 `prisma migrate deploy` would fail rather than destroy anything (the
-`exargen_cc_test` database does not exist there), but the suite `TRUNCATE`s
+`lumey_test` database does not exist there), but the suite `TRUNCATE`s
 every user table, so the guard should assert the *identity* of the database it
 is about to reset, not its port.
 
@@ -742,7 +742,7 @@ fixed first, and both are the failure mode this programme is about:
   `✅ BLOCKED` and exited 0 either way. As a CI gate that is a green light that
   proves nothing. Every attempt now decides the exit code.
 * **It would have passed vacuously.** It tried to read a hardcoded developer
-  path (`/Users/preetham/Furix-compliance`). On a Linux runner that path does
+  path (`/Users/preetham/Aurora-compliance`). On a Linux runner that path does
   not exist, so every escape "failed" and the job would have gone green while
   testing nothing.
 

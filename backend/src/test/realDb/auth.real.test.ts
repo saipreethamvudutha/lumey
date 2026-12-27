@@ -48,7 +48,7 @@ describe('auth — case-insensitive email login (real Postgres)', () => {
     await prisma.user.create({
       data: {
                 organizationId: await ensureTestOrg(),
-        email: 'john@exargen.in',
+        email: 'john@example.com',
         name: 'John',
         passwordHash,
         role: 'ENGINEER',
@@ -63,8 +63,8 @@ describe('auth — case-insensitive email login (real Postgres)', () => {
     const { login } = await import('../../services/auth.service');
 
     // The actual regression: case-mixed email must resolve to the row.
-    const result = await login('John@Exargen.IN', 'Sup3r$ecure!');
-    expect(result.user.email).toBe('john@exargen.in');
+    const result = await login('John@Example.COM', 'Sup3r$ecure!');
+    expect(result.user.email).toBe('john@example.com');
     expect(result.accessToken).toBeTypeOf('string');
   });
 
@@ -77,11 +77,11 @@ describe('auth — case-insensitive email login (real Postgres)', () => {
     // case can't coexist.
     const hash = await hashPassword('Pwd!12345');
     await prisma.user.create({
-      data: { email: 'dup@exargen.in', name: 'A', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
+      data: { email: 'dup@example.com', name: 'A', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
     });
     await expect(
       prisma.user.create({
-        data: { email: 'dup@exargen.in', name: 'B', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
+        data: { email: 'dup@example.com', name: 'B', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
       }),
     ).rejects.toThrow(/Unique constraint/i);
   });
@@ -96,7 +96,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     const user = await prisma.user.create({
       data: {
                 organizationId: await ensureTestOrg(),
-        email: 'locked-out@exargen.in',
+        email: 'locked-out@example.com',
         name: 'Locked',
         passwordHash: hash,
         role: 'ENGINEER',
@@ -106,7 +106,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     });
 
     const { login } = await import('../../services/auth.service');
-    await expect(login('locked-out@exargen.in', 'WRONG')).rejects.toThrow();
+    await expect(login('locked-out@example.com', 'WRONG')).rejects.toThrow();
 
     const after = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -123,7 +123,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     await prisma.user.create({
       data: {
                 organizationId: await ensureTestOrg(),
-        email: 'still-locked@exargen.in',
+        email: 'still-locked@example.com',
         name: 'StillLocked',
         passwordHash: hash,
         role: 'ENGINEER',
@@ -133,7 +133,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     });
 
     const { login } = await import('../../services/auth.service');
-    await expect(login('still-locked@exargen.in', 'TheRealPwd!1')).rejects.toThrow(
+    await expect(login('still-locked@example.com', 'TheRealPwd!1')).rejects.toThrow(
       /temporarily locked/i,
     );
   });
@@ -143,7 +143,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     const user = await prisma.user.create({
       data: {
                 organizationId: await ensureTestOrg(),
-        email: 'recovers@exargen.in',
+        email: 'recovers@example.com',
         name: 'Recovers',
         passwordHash: hash,
         role: 'ENGINEER',
@@ -153,7 +153,7 @@ describe('auth — lockout state machine (real Postgres + real Date arithmetic)'
     });
 
     const { login } = await import('../../services/auth.service');
-    await login('recovers@exargen.in', 'TheRealPwd!1');
+    await login('recovers@example.com', 'TheRealPwd!1');
 
     const after = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },

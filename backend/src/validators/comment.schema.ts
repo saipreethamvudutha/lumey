@@ -22,8 +22,8 @@ export const createCommentSchema = z.object({
       // `content` server-side from `storyData`. The superRefine below
       // enforces "plain ⇒ content required".
       content: z.string().min(1).max(5000).optional(),
-      taskId: z.string().uuid().optional(),
-      milestoneId: z.string().uuid().optional(),
+      taskId: z.guid().optional(),
+      milestoneId: z.guid().optional(),
       kind: z.enum(['plain', 'story_update']).optional(),
       storyData: storyUpdateDataSchema.optional(),
     })
@@ -60,11 +60,11 @@ export const createCommentSchema = z.object({
 // `prisma.comment.findUnique({ where: { id: req.params.id } })` would do a DB
 // round-trip on every garbage value an attacker tries (QA finding #4).
 export const commentIdParamSchema = z.object({
-  params: z.object({ id: z.string().uuid('Invalid comment id') }),
+  params: z.object({ id: z.guid('Invalid comment id') }),
 });
 
 export const updateCommentSchema = z.object({
-  params: z.object({ id: z.string().uuid('Invalid comment id') }),
+  params: z.object({ id: z.guid('Invalid comment id') }),
   // No taskId/milestoneId — those are immutable once a comment is posted.
   // Editing only changes the body; reattaching to a different task would
   // break @-mention notification history and audit consistency.

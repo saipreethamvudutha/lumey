@@ -44,6 +44,8 @@ export interface RuntimeCapabilities {
   readonly multiAgent: boolean;
 }
 
+export type InterruptMode = 'requeue' | 'abandon';
+
 export interface RuntimeAdapter {
   /** Stable id, e.g. `reference`, `claude-agent-sdk`, `openhands`. */
   readonly id: string;
@@ -59,6 +61,16 @@ export interface RuntimeAdapter {
 
   /** Best-effort cancel of an in-flight run. */
   cancel(runId: string): Promise<void>;
+
+  /**
+   * Stop working on an in-flight run WITHOUT ending it, because this process is
+   * no longer the right one to run it. Optional: a runtime that cannot resume a
+   * run omits it.
+   *   - `requeue`: we are shutting down; save the work and put it back on the queue.
+   *   - `abandon`: we lost the lease, so another server may own the run already.
+   *     Write nothing about it.
+   */
+  interrupt?(runId: string, mode: InterruptMode): Promise<void>;
 
   /**
    * Cooperatively suspend an in-flight run at its next turn boundary, keeping

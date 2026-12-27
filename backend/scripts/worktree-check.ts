@@ -52,6 +52,24 @@ async function main() {
     ])) && ok;
   ok = (await step(sandbox, 'git log', 'git', ['log', '--oneline', '-1'])) && ok;
 
+  // The shared config and hooks are inherited by every later run, so container
+  // code must not be able to change them, by writing or by replacing.
+  if (cfg) {
+    const common = mounts[0]?.hostPath ?? '';
+    const attempts: Array<[string, string]> = [
+      ['plant a git hook', `require('fs').writeFileSync('${common}/hooks/post-checkout','x')`],
+      ['rewrite git config', `require('fs').appendFileSync('${common}/config','x')`],
+      ['replace git config', `require('fs').renameSync('${common}/HEAD','${common}/config')`],
+      ['replace the hooks dir', `require('fs').renameSync('${common}/hooks','${common}/hooks2')`],
+    ];
+    for (const [label, js] of attempts) {
+      const r = await sandbox.exec('node', ['-e', js], { timeoutMs: 60_000 });
+      const refused = r.exitCode !== 0 && /EROFS|EBUSY|EACCES|EPERM/.test(r.stderr);
+      console.log(`${refused ? '✅ BLOCKED' : '❌ FAILED '} ${label}`);
+      ok = refused && ok;
+    }
+  }
+
   // The commit must be visible from the HOST repo too — proving it landed in
   // the shared object store rather than a container-local copy. This was
   // printed but never asserted, so a container-local commit would have shown a

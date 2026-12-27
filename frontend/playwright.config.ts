@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
  *   - Frontend dev server running at http://localhost:5174 (Vite default in
  *     this repo). Boot via `npm run dev:frontend` from the monorepo root.
  *   - Backend running at http://localhost:3002 with seed data loaded.
- *     Tests log in with `<seedEmail>@exargen.in` / `Admin@1234`.
+ *     Tests log in with `<seedEmail>@example.com` / `Admin@1234`.
  *
  * Run with: `npx playwright test`
  */

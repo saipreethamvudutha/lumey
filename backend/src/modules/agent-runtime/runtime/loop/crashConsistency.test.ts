@@ -26,7 +26,7 @@ import path from 'path';
 import { RunStatus, RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder, type LoopSnapshot, type LoopOutcome } from './loopController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import { createGitCommitTool, createOpenPrTool } from '../tools/finalize';
@@ -165,7 +165,7 @@ function buildLoop(opts: {
   return new LoopController({
     model: opts.model,
     tools,
-    context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 60_000 }),
+    context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], maxTokens: 60_000 }),
     sandbox: opts.sandbox,
     recorder: new Recorder(),
     budget: { maxSteps: 12, maxTokens: 1_000_000 },

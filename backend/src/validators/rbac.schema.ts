@@ -8,7 +8,7 @@ export const updateRoleSchema = z.object({
   body: z.object({
     permissions: z.array(
       z.object({
-        permissionId: z.string().uuid(),
+        permissionId: z.guid(),
         granted: z.boolean(),
       })
     ),

@@ -3,18 +3,20 @@ import { RunStatus } from '@prisma/client';
 
 // The worker orchestrates the queue protocol + dispatch + adapter registry; spy
 // each so the test asserts orchestration, not their internals.
-const { claimSpy, renewSpy, releaseSpy, dispatchSpy, getAdapterSpy, transitionSpy } = vi.hoisted(() => ({
+const { claimSpy, renewSpy, releaseSpy, dispatchSpy, getAdapterSpy, transitionSpy, stopReasonSpy } = vi.hoisted(() => ({
   claimSpy: vi.fn(),
   renewSpy: vi.fn().mockResolvedValue(true),
   releaseSpy: vi.fn().mockResolvedValue(undefined),
   dispatchSpy: vi.fn().mockResolvedValue(undefined),
   getAdapterSpy: vi.fn(),
   transitionSpy: vi.fn().mockResolvedValue({}),
+  stopReasonSpy: vi.fn().mockResolvedValue(null),
 }));
 vi.mock('./runQueue.service', () => ({
   claimNextRun: claimSpy,
   renewLease: renewSpy,
   releaseRun: releaseSpy,
+  runStopReason: stopReasonSpy,
 }));
 vi.mock('./runExecutor', () => ({ dispatchRun: dispatchSpy }));
 vi.mock('./adapterRegistry', () => ({ getAdapter: getAdapterSpy }));
@@ -31,6 +33,7 @@ const claimed = {
 beforeEach(() => {
   vi.clearAllMocks();
   renewSpy.mockResolvedValue(true);
+  stopReasonSpy.mockResolvedValue(null);
   dispatchSpy.mockResolvedValue(undefined);
 });
 
@@ -85,6 +88,76 @@ describe('executeClaimed', () => {
     expect(dispatchSpy).not.toHaveBeenCalled();
     expect(transitionSpy).toHaveBeenCalledWith('r1', RunStatus.FAILED, expect.objectContaining({ error: expect.stringMatching(/adapter/i) }));
     expect(releaseSpy).toHaveBeenCalledWith('r1', 'worker-1');
+  });
+});
+
+describe('stopping a run that is in progress', () => {
+  /** An adapter whose run lasts until it is interrupted or cancelled. */
+  function longRun() {
+    let finish!: () => void;
+    dispatchSpy.mockImplementation(() => new Promise<void>((r) => { finish = r; }));
+    const adapter = { execute: vi.fn(), cancel: vi.fn(async () => finish()), interrupt: vi.fn(async () => finish()) };
+    getAdapterSpy.mockReturnValue(adapter);
+    return adapter;
+  }
+
+  it('abandons the run once the lease belongs to another worker', async () => {
+    const adapter = longRun();
+    renewSpy.mockResolvedValue(false);
+    await executeClaimed('w', claimed as never, 2_000);
+    expect(adapter.interrupt).toHaveBeenCalledWith('r1', 'abandon');
+    expect(adapter.cancel).not.toHaveBeenCalled();
+  });
+
+  it('abandons the run when the database is unreachable for a whole lease', async () => {
+    const adapter = longRun();
+    renewSpy.mockRejectedValue(new Error('db down'));
+    await executeClaimed('w', claimed as never, 1_500);
+    expect(adapter.interrupt).toHaveBeenCalledWith('r1', 'abandon');
+  });
+
+  it.each(['agent-disabled', 'ended'])('cancels the run when a heartbeat finds it should stop (%s)', async (reason) => {
+    const adapter = longRun();
+    stopReasonSpy.mockResolvedValueOnce(null).mockResolvedValue(reason);
+    await executeClaimed('w', claimed as never, 2_000);
+    expect(adapter.cancel).toHaveBeenCalledWith('r1');
+  });
+
+  it('does not start a queued run of a disabled agent', async () => {
+    longRun();
+    stopReasonSpy.mockResolvedValue('agent-disabled');
+    await executeClaimed('w', claimed as never, 60_000);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(transitionSpy).toHaveBeenCalledWith('r1', RunStatus.CANCELLED, expect.anything());
+    expect(releaseSpy).toHaveBeenCalledWith('r1', 'w');
+  });
+
+  it('hands a working run back to the queue when the pool stops', async () => {
+    const adapter = longRun();
+    claimSpy.mockResolvedValueOnce(claimed).mockResolvedValue(null);
+    const pool = new RunWorkerPool();
+    pool.start({ concurrency: 1, pollIntervalMs: 1, leaseMs: 60_000 });
+    await vi.waitFor(() => expect(dispatchSpy).toHaveBeenCalled());
+    await pool.stop();
+    expect(adapter.interrupt).toHaveBeenCalledWith('r1', 'requeue');
+  });
+
+  it('only drops the lease of a run that is waiting for a human', async () => {
+    const adapter = longRun();
+    const hang = dispatchSpy.getMockImplementation()!;
+    dispatchSpy.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 1));
+      void bus.publish({ type: 'run.transitioned', runId: 'r1', taskId: 't1', from: 'RUNNING', to: RunStatus.AWAITING_INPUT });
+      await hang();
+    });
+    claimSpy.mockResolvedValueOnce(claimed).mockResolvedValue(null);
+    const pool = new RunWorkerPool();
+    pool.start({ concurrency: 1, pollIntervalMs: 1, leaseMs: 60_000 });
+    await vi.waitFor(() => expect(claimSpy.mock.calls.length).toBeGreaterThan(1)); // the slot was freed
+    await pool.stop();
+    expect(adapter.interrupt).not.toHaveBeenCalled();
+    expect(releaseSpy).toHaveBeenCalledWith('r1', 'worker-1');
+    await adapter.cancel(); // let the mock run end
   });
 });
 

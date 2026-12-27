@@ -15,7 +15,7 @@ const passwordPolicy = z
 export const loginSchema = z.object({
   body: z.object({
     // `.transform(normalizeEmail)` runs AFTER `.email()` and `.max()`
-    // validate the raw input, so a user typing `John@Exargen.in` is first
+    // validate the raw input, so a user typing `John@Example.com` is first
     // validated as a syntactically-valid email and then lowercased before
     // the value reaches the handler. Fixes the "case-sensitive login"
     // bug reported 2026-05-21.
@@ -60,7 +60,7 @@ export const updateMeSchema = z.object({
 export const avatarUploadUrlSchema = z.object({
   body: z.object({
     contentType: z.enum(['image/png', 'image/jpeg', 'image/webp'], {
-      errorMap: () => ({ message: 'Avatar must be a PNG, JPEG, or WebP image' }),
+      error: 'Avatar must be a PNG, JPEG, or WebP image',
     }),
     sizeBytes: z.number().int().positive().max(5 * 1024 * 1024, 'Avatar must be 5 MB or smaller'),
   }),

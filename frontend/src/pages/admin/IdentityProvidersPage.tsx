@@ -154,13 +154,13 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         <KeyRound size={13} className="text-accent" /> New OIDC provider
       </h2>
       {err && <p className="text-[12px] text-rose-600 dark:text-rose-400">{err}</p>}
-      <input className={field} placeholder="Name (e.g. Exargen Keycloak)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+      <input className={field} placeholder="Name (e.g. Acme Keycloak)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
       <input className={field} placeholder="Issuer URL (e.g. https://keycloak.example/realms/main)" value={form.issuer} onChange={(e) => setForm({ ...form, issuer: e.target.value })} required />
       <div className="grid gap-2.5 sm:grid-cols-2">
         <input className={field} placeholder="Client ID" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} required />
         <input className={field} placeholder="Secret env var name (e.g. KEYCLOAK_SECRET)" value={form.clientSecretRef} onChange={(e) => setForm({ ...form, clientSecretRef: e.target.value })} />
       </div>
-      <input className={field} placeholder="Email domains, comma-separated (e.g. exargen.in)" value={form.domains} onChange={(e) => setForm({ ...form, domains: e.target.value })} />
+      <input className={field} placeholder="Email domains, comma-separated (e.g. example.com)" value={form.domains} onChange={(e) => setForm({ ...form, domains: e.target.value })} />
       <div className="flex items-center justify-between gap-2 pt-1">
         <p className="flex items-start gap-1.5 text-[10.5px] leading-snug text-content-secondary">
           <Info size={11} className="mt-0.5 shrink-0 text-accent" />

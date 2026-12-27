@@ -60,7 +60,7 @@ interface KanbanColumnProps {
    */
   fit?: 'fixed' | 'fluid';
   /**
-   * Collapsed mode (2026-05-21 Pankaj feedback).
+   * Collapsed mode (2026-05-21 product owner feedback).
    * When true, render only the header — no task list. The header
    * stays clickable so the user can re-expand. The collapsed column
    * keeps its width so the row layout doesn't reflow as columns toggle.
@@ -118,7 +118,7 @@ export function KanbanColumn({
           When `onToggleCollapse` is provided, the whole left half acts as a
           toggle (chevron + dot + title + count). The +-button stays on the
           right and remains independent.
-          Pankaj 2026-05-22 feedback: the chevron was too subtle to find.
+          product owner 2026-05-22 feedback: the chevron was too subtle to find.
           Bumped size (11 → 13), added a tooltip, and the whole header
           now gets a clear hover bg + cursor-pointer so the affordance
           reads. */}

@@ -7,7 +7,7 @@ const dateOnlyOrDateTime = z.string().refine((value) => {
 }, 'Invalid date format');
 
 export const createMilestoneSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1).max(200),
     description: z.string().optional(),
@@ -18,7 +18,7 @@ export const createMilestoneSchema = z.object({
 });
 
 export const updateMilestoneSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1).max(200).optional(),
     description: z.string().nullable().optional(),

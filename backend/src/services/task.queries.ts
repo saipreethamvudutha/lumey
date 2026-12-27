@@ -112,7 +112,7 @@ export async function listTasks(
   const tasks = await prisma.task.findMany({
     where,
     include: {
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
@@ -322,7 +322,7 @@ export async function getTask(
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     include: {
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },

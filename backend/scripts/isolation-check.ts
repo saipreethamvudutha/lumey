@@ -16,7 +16,7 @@
  *      to remove. Every escape now decides the exit code.
  *
  *   2. **It cannot pass vacuously.** The earlier version tried to read a
- *      hardcoded developer path (`/Users/preetham/Furix-compliance`). On a
+ *      hardcoded developer path (`/Users/preetham/Aurora-compliance`). On a
  *      Linux runner that path does not exist, so every attempt "failed" and the
  *      check went green while testing nothing. The bait is now CREATED at
  *      runtime, outside the workspace, and its readability from the host is

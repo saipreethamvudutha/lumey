@@ -90,10 +90,20 @@ export interface LoopDeps {
   readonly budget?: LoopBudget;
   readonly signal?: AbortSignal;
   /**
+   * Why `signal` was aborted, when it was a security stop rather than a human
+   * cancelling. The run then ends FAILED with this reason, not CANCELLED.
+   */
+  readonly stopReason?: () => string | undefined;
+  /**
    * When set, the loop parks at each turn boundary while the controller is
    * paused — a human suspend/resume that keeps the transcript + sandbox alive.
    */
   readonly pause?: PauseController;
+  /**
+   * True when the abort means "stop here, someone else continues" rather than
+   * "end the run". The loop then returns without recording an outcome.
+   */
+  readonly interrupted?: () => boolean;
   /**
    * When set, the agent may call `ask_human`: the loop opens a clarification,
    * parks the run on AWAITING_INPUT, and resumes with the returned answer
@@ -304,14 +314,14 @@ export class LoopController {
     // continue the loop from there (the transcript is a complete conversation up
     // to a turn boundary, so the next model call is well-formed).
     const resume = this.d.resume;
-    // Fresh run: seed a kickoff USER turn. The task lives in the system prompt,
-    // so an un-seeded transcript would send an all-`system` message array —
+    // Fresh run: seed a kickoff USER turn. The task lives in the context
+    // engine's preamble, so an un-seeded transcript would send an all-`system` message array —
     // which real providers (Anthropic, strict OpenAI) reject with "at least one
     // non-system message is required". A resumed run already has a full
     // conversation, so it's left untouched.
     const transcript: ChatMessage[] = resume
       ? [...resume.messages]
-      : [{ role: 'user', content: 'Begin. Complete the task described in your instructions using the available tools, then stop and request review.' }];
+      : [{ role: 'user', content: 'Begin. Complete the task in the task brief using the available tools, then stop and request review.' }];
     const usage = resume
       ? { ...resume.usage }
       : { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
@@ -852,6 +862,10 @@ export class LoopController {
   }
 
   private async finishCancelled(turns: number, usage: RunUsage): Promise<LoopOutcome> {
+    // Not ours to end: the caller requeues the run, or another server owns it.
+    const stopReason = this.d.stopReason?.();
+    if (stopReason) return this.finishFailed(turns, usage, stopReason);
+    if (this.d.interrupted?.()) return { status: RunStatus.RUNNING, turns, tokensUsed: usage.totalTokens };
     await this.d.recorder.usage(usage);
     await this.d.recorder.transition(RunStatus.CANCELLED, { summary: 'Run cancelled.' });
     return { status: RunStatus.CANCELLED, turns, tokensUsed: usage.totalTokens };

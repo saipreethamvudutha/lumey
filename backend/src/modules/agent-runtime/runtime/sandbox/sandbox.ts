@@ -1,3 +1,5 @@
+import type { PushInput } from '../git/hostGit';
+
 /**
  * The Sandbox is the execution environment for a run: a scoped workspace with
  * filesystem + process access, and a hard boundary around both. Every tool the
@@ -52,6 +54,8 @@ export interface ExecOptions {
 export interface Sandbox {
   /** Absolute path of the workspace root. */
   readonly root: string;
+  /** Workspace-relative files that searches must skip (honeypot decoys). */
+  readonly hiddenFiles?: readonly string[];
   /** Resolve a workspace-relative path to an absolute one, or throw if it escapes root. */
   resolve(relPath: string): string;
   readFile(relPath: string): Promise<string>;
@@ -72,6 +76,11 @@ export interface Sandbox {
   snapshot?(): Promise<void>;
   /** Discard a persisted snapshot once the run is finished. Idempotent. Optional. */
   clearSnapshot?(): Promise<void>;
+  /**
+   * Push a branch from the platform side. The credential is used outside the
+   * workspace, so agent code never sees it and it works with no container network.
+   */
+  pushBranch?(input: PushInput): Promise<ExecResult>;
 }
 
 /** A tool tried to touch a path outside the sandbox root. */

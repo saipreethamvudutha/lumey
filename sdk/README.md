@@ -1,4 +1,4 @@
-# @exargen/sdk — the Lumey Platform SDK
+# @lumey/sdk — the Lumey Platform SDK
 
 The typed client agents and integrations use to talk to Lumey: **pull work,
 drive runs, observe the trace**. Schema-first (one `zod` contract → TS types +
@@ -12,7 +12,7 @@ errors and idempotent writes.
 ## Quickstart (hello, run)
 
 ```ts
-import { LumeyClient } from '@exargen/sdk';
+import { LumeyClient } from '@lumey/sdk';
 
 const lumey = new LumeyClient({
   baseUrl: 'http://localhost:3000/api/v1',
@@ -44,7 +44,7 @@ console.log(detail.status, detail.steps.map((s) => s.type));
 ## Testing your integration
 
 ```ts
-import { LumeyClient, MockTransport } from '@exargen/sdk';
+import { LumeyClient, MockTransport } from '@lumey/sdk';
 
 const transport = new MockTransport((method, path) =>
   path === '/agents/me/next-task' ? { id: 't1', title: 'demo', status: 'TODO' } : null,

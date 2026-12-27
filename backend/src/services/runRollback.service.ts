@@ -16,7 +16,6 @@
  *
  * Everything is recorded (step + summary), so the rollback itself is auditable.
  */
-import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
 import { RunStatus } from '@prisma/client';
 import prisma from '../config/database';
@@ -26,6 +25,7 @@ import { isTerminal } from '../lib/runLifecycle';
 import { appendStep, transitionRun } from './agentRun.service';
 import { resolveRunRepoConfig } from './runRepoConfig.service';
 import { runBranch, wipRefForRun } from '../modules/agent-runtime/runRefs';
+import { ownGitDirs, pinnedGitEnv, runHostGit } from '../modules/agent-runtime/runtime/git/hostGit';
 import { repoClonePath } from '../modules/agent-runtime/runtime/workspace/repoWorkspace';
 
 export interface RollbackResult {
@@ -41,14 +41,10 @@ export interface RollbackResult {
 
 type GitExec = (args: string[], cwd: string) => Promise<{ exitCode: number | null; stderr: string }>;
 
-const defaultGit: GitExec = (args, cwd) =>
-  new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', cwd, ...args], { shell: false });
-    let stderr = '';
-    child.stderr?.on('data', (c: Buffer) => (stderr += c.toString('utf8')));
-    child.on('error', reject);
-    child.on('close', (exitCode) => resolve({ exitCode, stderr }));
-  });
+const defaultGit: GitExec = async (args, cwd) => {
+  const dirs = await ownGitDirs(cwd);
+  return runHostGit(args, { cwd, env: dirs ? pinnedGitEnv(dirs) : {} });
+};
 
 async function pathExists(p: string): Promise<boolean> {
   try {

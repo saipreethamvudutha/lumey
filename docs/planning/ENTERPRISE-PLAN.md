@@ -55,7 +55,7 @@
   persistent budget/circuit-breaker** (the loop has only in-memory step/token
   caps), **no provenance/audit receipts**, **no fleet dashboard**, **no run-scoped
   SDLC graph entities** (`RunCommit`/`RunPullRequest`/`RunCheck` → 0 hits).
-- **README is stale** — still "Exargen Command Center… internal PM platform" with
+- **README is stale** — still "Lumey… internal PM platform" with
   leave/CMS; references removed services. It **undersells the agentic product
   entirely** and must be rewritten.
 
@@ -400,7 +400,7 @@ approval-required actions, budgets.
 
 ---
 
-## 10. Exargen Team Mode vs Enterprise Mode
+## 10. Team Mode vs Enterprise Mode
 
 | Capability | Team Mode (now, 10 ppl) | Enterprise Mode (sellable) |
 |---|---|---|

@@ -76,8 +76,7 @@ export default defineConfig({
         statements: 25,
         functions: 45,
         branches: 55, // v4 coverage-v8 re-baseline (was 75; measured 57.85)
-        // Per-file locks. Each entry was earned by a specific Phase 2
-        // sub-PR — see docs/HARDENING_PROGRESS.md for the trail.
+        // Per-file locks. Each entry only ever goes up.
         'src/utils/password.ts': { lines: 100, statements: 100, functions: 100, branches: 100 },
         'src/services/rbac.service.ts': { lines: 100, statements: 100, functions: 100, branches: 95 },
         'src/middleware/requireRoles.ts': { lines: 100, statements: 100, functions: 100, branches: 100 },

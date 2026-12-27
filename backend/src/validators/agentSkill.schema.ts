@@ -17,7 +17,7 @@ export const createSkillSchema = z.object({
 });
 
 export const updateSkillSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     name: z.string().min(1).max(80).optional(),
     description: z.string().max(300).nullable().optional(),

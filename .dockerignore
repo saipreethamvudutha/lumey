@@ -9,7 +9,8 @@ README.md
 .vscode
 .idea
 .DS_Store
-frontend
+frontend/*
+!frontend/package.json
 *.log
 coverage
 .turbo

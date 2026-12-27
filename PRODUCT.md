@@ -1,6 +1,6 @@
 # Lumey — Product Status
 
-**Lumey by Exargen** is an **enterprise agent runtime and control plane**: AI
+**Lumey** is an **enterprise agent runtime and control plane**: AI
 agents pick up kanban tasks, write & test code, open pull requests, and tag
 humans for review — routed **sovereign-first across a team's own local,
 self-hosted, and (controlled) frontier models**, with a built-from-scratch
@@ -12,7 +12,7 @@ approvals, receipts), and traceable (SDLC graph, immutable audit).
 > runtime is **capability-complete** (self-hosted · memory · outcomes ·
 > multi-agent) and has executed real runs against a local model end-to-end.
 > **1,296 backend + 126 frontend + 39 SDK tests green**, zero dead code, on
-> `Exargen-AI/lumey`.
+> `saipreethamvudutha/lumey`.
 
 ---
 
@@ -195,7 +195,7 @@ Illustrated deep-dives:
   Vitest. **Frontend:** React + Vite + Tailwind (cobalt light + navy dark theme).
 - **SDK:** TypeScript core (zod) + generated Python (`urllib`, dependency-free).
 - **Models:** local via Ollama (`qwen2.5-coder:7b`, `nomic-embed-text`, …).
-- **Repo:** `Exargen-AI/lumey` (private), `~/LUMEY/lumey`.
+- **Repo:** `saipreethamvudutha/lumey`.
 
 ## 8. Roadmap (next)
 

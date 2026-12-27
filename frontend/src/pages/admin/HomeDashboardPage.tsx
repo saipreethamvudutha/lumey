@@ -297,13 +297,13 @@ export function HomeDashboardPage() {
 
       {/* ── Footer strip ── */}
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[10.5px] text-content-muted">
-        <span>© {new Date().getFullYear()} Exargen Inc.</span>
+        <span>Lumey · Created by Sai Preetham Vudutha</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           All systems operational
         </span>
         <span className="flex items-center gap-3">
-          <a className="hover:text-content" href="https://github.com/Exargen-AI/lumey#readme" target="_blank" rel="noopener noreferrer">Documentation</a>
+          <a className="hover:text-content" href="https://github.com/saipreethamvudutha/lumey#readme" target="_blank" rel="noopener noreferrer">Documentation</a>
           <Link className="hover:text-content" to="/settings">Settings</Link>
           <span className="inline-flex items-center gap-1"><ShieldCheck size={11} /> Sovereign by design</span>
         </span>

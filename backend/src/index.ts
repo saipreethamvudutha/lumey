@@ -5,6 +5,7 @@ import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import path from 'path';
+import os from 'node:os';
 
 import { env } from './config/env';
 import { logger } from './lib/logger';
@@ -267,19 +268,21 @@ app.use(errorHandler);
 let server: ReturnType<typeof app.listen>;
 
 let shuttingDown = false;
+let recoveryTimer: NodeJS.Timeout | undefined;
 const shutdown = async (signal?: string) => {
   // Guard against double-fire (SIGTERM then SIGINT, or a handler racing
   // an uncaught-exception exit).
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'shutting down gracefully');
-  // Stop the worker pool from claiming new runs and let in-flight ones drain,
-  // bounded to 5s so a long run can't block the deploy. Anything still executing
-  // when we exit is recovered (failed) on the next boot — no lie left behind.
+  // Stop claiming new runs and hand the ones in progress back to the queue, saved,
+  // so another server continues them. Bounded so a stuck run can't block the
+  // deploy; one that misses the deadline is picked up when its lease expires.
+  if (recoveryTimer) clearInterval(recoveryTimer);
   await agentScheduler.stop();
   await Promise.race([
     runWorkerPool.stop(),
-    new Promise<void>((resolve) => { const t = setTimeout(resolve, 5_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
+    new Promise<void>((resolve) => { const t = setTimeout(resolve, 10_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
   ]);
   // 2026-06-01 hardening — DRAIN in-flight requests before tearing down
   // the DB. Previously `server.close()` was fire-and-forget and
@@ -341,9 +344,8 @@ async function bootstrap() {
   logger.info({ modules: registry.enabledModuleIds() }, 'kernel modules enabled');
 
   // Durable run queue recovery: a QUEUED run a previous process didn't get to is
-  // left for a worker to drain (it survives the restart); a run cut off mid-
-  // execution (RUNNING/PAUSED/AWAITING_INPUT — no persisted transcript) is failed
-  // so the trace never lies. Non-fatal.
+  // left for a worker to drain; a run cut off mid-execution continues from its
+  // saved transcript. Non-fatal.
   try {
     await recoverInterruptedRuns();
   } catch (err) {
@@ -356,7 +358,17 @@ async function bootstrap() {
   const workerConcurrency = Math.max(1, Number(process.env.LUMEY_RUN_WORKERS ?? 2) || 2);
   const leaseMs = Math.max(5_000, Number(process.env.LUMEY_RUN_LEASE_MS ?? 60_000) || 60_000);
   const pollIntervalMs = Math.max(100, Number(process.env.LUMEY_RUN_POLL_MS ?? 1_000) || 1_000);
-  runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs });
+  // Leases are matched on the worker id, so it must be unique across servers and
+  // restarts: two servers both calling themselves "worker-1" could renew each
+  // other's leases and run the same task twice.
+  const workerIdPrefix = `${os.hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
+  runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs, workerIdPrefix });
+  // Keep looking for runs whose server died, so a survivor takes over within
+  // about two leases instead of at the next restart.
+  recoveryTimer = setInterval(() => {
+    void recoverInterruptedRuns().catch((err) => logger.warn({ err }, 'interrupted-run recovery sweep failed (non-fatal)'));
+  }, leaseMs);
+  recoveryTimer.unref();
 
   // Autonomous dispatch (opt-in): auto-start runs for ready, agent-assigned tasks.
   // Off by default so enabling it is a deliberate choice; governance still gates

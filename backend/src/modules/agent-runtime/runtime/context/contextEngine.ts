@@ -25,6 +25,7 @@
  */
 import type { ChatMessage } from '../model/types';
 import { estimateMessagesTokens } from './tokens';
+import { fenceUntrusted } from '../security/untrustedContent';
 
 export interface ContextEngineConfig {
   /** Token ceiling for the assembled prompt (leave headroom for the reply). Default 24_000. */
@@ -39,7 +40,7 @@ export interface ContextEngineConfig {
   readonly estimate?: (messages: readonly ChatMessage[]) => number;
   /**
    * Stable context inserted right after the system prompt and before the
-   * transcript — e.g. recalled cross-run memories. Identical every turn within a
+   * transcript — the task brief and recalled cross-run memories. Identical every turn within a
    * run (so still cache-friendly) and never compacted.
    */
   readonly preamble?: readonly ChatMessage[];
@@ -77,14 +78,14 @@ export class ContextEngine {
     const edited = transcript.map((m) => this.editOversized(m));
 
     if (this.estimate([...head, ...edited]) <= this.maxTokens) {
-      return [...head, ...edited];
+      return mergeUserTurns([...head, ...edited]);
     }
 
     const split = this.safeSplitIndex(edited);
     const older = edited.slice(0, split);
     let recent = edited.slice(split);
     if (older.length === 0) {
-      return [...head, ...recent]; // nothing left to compact; best effort
+      return mergeUserTurns([...head, ...recent]); // nothing left to compact; best effort
     }
 
     // A summarizer blip must degrade the summary, not fail the run — the
@@ -95,7 +96,12 @@ export class ContextEngine {
     } catch {
       summaryText = structuralSummary(older);
     }
-    const summaryMsg: ChatMessage = { role: 'system', content: `[Earlier progress, compacted to fit the context window]\n${summaryText}` };
+    // A `user` message, not `system`: the summary is derived from tool output, so
+    // an injected line could otherwise be promoted to operator authority here.
+    const summaryMsg: ChatMessage = {
+      role: 'user',
+      content: `[Earlier progress, compacted to fit the context window]\n${fenceUntrusted('progress summary', summaryText)}`,
+    };
 
     // Compaction must actually land under budget: if the kept window alone
     // still exceeds it, shrink the window (never below the final message) —
@@ -112,7 +118,7 @@ export class ContextEngine {
       // contextEngine.property.test.ts, which shrank it to four messages.
       while (recent.length > 0 && recent[0].role === 'tool') recent = recent.slice(1);
     }
-    return [...head, summaryMsg, ...recent];
+    return mergeUserTurns([...head, summaryMsg, ...recent]);
   }
 
   /** Clip any oversized message so no single entry dominates the window. Tool
@@ -134,6 +140,21 @@ export class ContextEngine {
     while (split < messages.length && messages[split].role === 'tool') split++;
     return split;
   }
+}
+
+/**
+ * Join neighbouring `user` messages. The task brief, memories, a summary and the
+ * kickoff can now sit side by side, and some model chat templates reject two
+ * `user` turns in a row.
+ */
+function mergeUserTurns(messages: readonly ChatMessage[]): ChatMessage[] {
+  const out: ChatMessage[] = [];
+  for (const m of messages) {
+    const prev = out[out.length - 1];
+    if (prev?.role === 'user' && m.role === 'user') out[out.length - 1] = { ...prev, content: `${prev.content}\n\n${m.content}` };
+    else out.push(m);
+  }
+  return out;
 }
 
 function structuralSummary(older: ChatMessage[]): string {

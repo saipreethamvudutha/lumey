@@ -96,12 +96,12 @@ describe('the lifecycle graph is well-formed', () => {
     }
   });
 
-  it('the only way back to QUEUED is a durable re-enqueue from a parked state', () => {
-    // QUEUED is re-entrant by design (durable resume), but only from the three
-    // states that park with a stored transcript. Any other edge into QUEUED
-    // would re-run work that already happened.
+  it('the only ways back to QUEUED are a durable re-enqueue of a parked or interrupted run', () => {
+    // QUEUED is re-entrant by design (durable resume), but only from states
+    // that continue from a stored transcript: the three that park, and RUNNING when
+    // its server stops. Any other edge into QUEUED would re-run finished work.
     const intoQueued = ALL.filter((s) => canTransition(s, RunStatus.QUEUED));
-    expect(intoQueued.sort()).toEqual([RunStatus.AWAITING_INPUT, RunStatus.AWAITING_REVIEW, RunStatus.PAUSED].sort());
+    expect(intoQueued.sort()).toEqual([RunStatus.AWAITING_INPUT, RunStatus.AWAITING_REVIEW, RunStatus.PAUSED, RunStatus.RUNNING].sort());
   });
 });
 

@@ -6,7 +6,7 @@ into Epics → Sprints → **Milestones** → Tasks, for both the markdown and C
 paths, with screenshots from a live run.
 
 > Every step below was captured against the running app (frontend `:5180`,
-> backend `:3000`) using the seeded demo project **BountiPOS**. The counts in
+> backend `:3000`) using the seeded demo project **CornerPOS**. The counts in
 > the screenshots are the real values returned by the parser + committer.
 
 **Where to find the screen:** open any project → **Ingest plan**
@@ -122,7 +122,7 @@ reach the screen.
 ## How these screenshots were captured
 
 Frontend on `:5180` (the `lumey` preview target), backend on `:3000`; signed in
-as a workspace admin who is a member of the demo project **BountiPOS**. Parser
+as a workspace admin who is a member of the demo project **CornerPOS**. Parser
 changes are exercised through the real `POST /projects/:id/ingest/parse` and
 `/ingest/commit` endpoints — the same path the product uses. The image files
 live under [`screenshots/`](screenshots/); drop the captured PNGs there to render

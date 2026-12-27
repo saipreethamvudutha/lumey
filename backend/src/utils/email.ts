@@ -5,8 +5,8 @@
  *
  *   The `User.email` column is `String @unique` in Postgres, and Postgres
  *   string comparison is case-sensitive by default. Before normalization
- *   was in place, a user who registered with `John@Exargen.in` and later
- *   logged in with `john@exargen.in` (or vice-versa) hit a hard
+ *   was in place, a user who registered with `John@Example.com` and later
+ *   logged in with `john@example.com` (or vice-versa) hit a hard
  *   "Invalid email or password" — the lookup misses because the strings
  *   don't byte-match. Reported as a prod bug 2026-05-21.
  *

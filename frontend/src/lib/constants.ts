@@ -15,9 +15,9 @@ export {
   SPRINT_STATUS_LABELS,
   STORY_POINT_OPTIONS,
   EPIC_STATUS_LABELS,
-} from '@exargen/shared';
+} from '@lumey/shared';
 
-import { UserRole } from '@exargen/shared';
+import { UserRole } from '@lumey/shared';
 
 const PROJECT_VIEW_PERMISSIONS = ['project.view_all', 'project.view_assigned'];
 const ACTIVITY_PERMISSIONS = ['analytics.view_portfolio', 'analytics.view_project'];

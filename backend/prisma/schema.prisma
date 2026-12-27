@@ -252,7 +252,7 @@ model User {
   // ─── Tenancy (PR1) ───
   // The outer boundary. Every user belongs to exactly one organization;
   // project membership stays the inner authorization layer. Backfilled to the
-  // default "exargen" org by 20260704100000_add_organization_tenancy.
+  // default organization by 20260704100000_add_organization_tenancy.
   organizationId String
   organization   Organization   @relation(fields: [organizationId], references: [id])
   authIdentities AuthIdentity[]
@@ -1210,8 +1210,8 @@ model RolePermission {
 }
 
 /// Per-product custom field definition. Lets each project track its own
-/// domain-specific structured data without schema migrations — Furix tracks
-/// CVE/CVSS, RozCar tracks KYC status, ManaCalendar tracks Tithi, etc.
+/// domain-specific structured data without schema migrations — Aurora tracks
+/// CVE/CVSS, DriveShare tracks KYC status, DayPlanner tracks Tithi, etc.
 /// Values are stored as a JSON map on Task.customFields keyed by definition.key.
 enum CustomFieldType {
   TEXT
@@ -1781,7 +1781,7 @@ model RunCheck {
 // them) all hang off it. Project membership remains the *inner* authorization
 // layer — org is "may you be here at all", membership is "what may you touch".
 //
-// Day one there is exactly one org (slug "exargen", created by the tenancy
+// Day one there is exactly one org (slug "default", created by the tenancy
 // migration's backfill); every code path is written against the boundary so a
 // second org Just Works when sales needs it.
 

@@ -2,6 +2,8 @@
   "name": "lumey",
   "version": "1.0.0",
   "private": true,
+  "license": "Apache-2.0",
+  "author": "Sai Preetham Vudutha (https://github.com/saipreethamvudutha)",
   "workspaces": [
     "shared",
     "sdk",
@@ -31,7 +33,7 @@
     "test:all": "npm run typecheck && npm run lint && npm run test:unit && npm run test:e2e"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

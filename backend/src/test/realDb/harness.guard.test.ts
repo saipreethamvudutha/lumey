@@ -15,8 +15,8 @@ import { describe, it, expect } from 'vitest';
 import { decideDatabaseSafety, type DatabaseFacts } from './harness';
 
 const facts = (over: Partial<DatabaseFacts> = {}): DatabaseFacts => ({
-  urlName: 'exargen_cc_test',
-  actualName: 'exargen_cc_test',
+  urlName: 'lumey_test',
+  actualName: 'lumey_test',
   hasMarker: true,
   userTableCount: 40,
   adoptRequested: false,
@@ -31,8 +31,8 @@ describe('the name must look like a test database', () => {
   });
 
   it('refuses a neighbouring project that happens to answer on the port', () => {
-    // The actual scenario: :5433 served `furix_registry`, not our test DB.
-    const d = decideDatabaseSafety(facts({ urlName: 'furix_registry', actualName: 'furix_registry' }));
+    // The actual scenario: :5433 served `aurora_registry`, not our test DB.
+    const d = decideDatabaseSafety(facts({ urlName: 'aurora_registry', actualName: 'aurora_registry' }));
     expect(d.action).toBe('refuse');
   });
 
@@ -41,7 +41,7 @@ describe('the name must look like a test database', () => {
   });
 
   it('accepts names that clearly mark a throwaway', () => {
-    for (const name of ['exargen_cc_test', 'lumey_test', 'ci_test_db', 'TEST_DB']) {
+    for (const name of ['lumey_test', 'lumey_test', 'ci_test_db', 'TEST_DB']) {
       expect(decideDatabaseSafety(facts({ urlName: name, actualName: name })).action).not.toBe('refuse');
     }
   });
@@ -50,7 +50,7 @@ describe('the name must look like a test database', () => {
 describe('the connection must serve the database the URL names', () => {
   it('refuses when the server served something else', () => {
     // A URL can say anything; the connection is what gets truncated.
-    const d = decideDatabaseSafety(facts({ urlName: 'exargen_cc_test', actualName: 'production_test_mirror' }));
+    const d = decideDatabaseSafety(facts({ urlName: 'lumey_test', actualName: 'production_test_mirror' }));
     expect(d.action).toBe('refuse');
     expect(d.action === 'refuse' && d.reason).toMatch(/connected to "production_test_mirror"/);
   });

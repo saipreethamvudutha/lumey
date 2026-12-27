@@ -7,8 +7,8 @@ import { cn } from '@/lib/cn';
 import { SIDEBAR_NAV } from '@/lib/constants';
 import { Tooltip, useConfirm, UserAvatar } from '@/components/ui';
 import { LumeyMark } from '@/components/brand';
-import { ROLE_LABELS } from '@exargen/shared';
-import { UserRole } from '@exargen/shared';
+import { ROLE_LABELS } from '@lumey/shared';
+import { UserRole } from '@lumey/shared';
 
 const iconMap: Record<string, React.ComponentType<any>> = {
   LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge,
@@ -79,9 +79,6 @@ export function Sidebar() {
               <LumeyMark size={28} />
               <span className="flex flex-col min-w-0 leading-none">
                 <span className="text-[15px] font-semibold tracking-[-0.01em] text-content truncate">Lumey</span>
-                <span className="text-[10px] font-medium tracking-tight text-content-muted truncate">
-                  by <span className="text-brand-600 dark:text-brand-400">Exargen</span>
-                </span>
               </span>
             </div>
             <Tooltip content="Collapse sidebar" side="right">

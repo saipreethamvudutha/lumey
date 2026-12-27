@@ -1,7 +1,7 @@
 import { UserRole } from '@prisma/client';
 import prisma from '../config/database';
-import { PERMISSIONS } from '@exargen/shared';
-import { DEFAULT_ROLE_PERMISSIONS } from '@exargen/shared';
+import { PERMISSIONS } from '@lumey/shared';
+import { DEFAULT_ROLE_PERMISSIONS } from '@lumey/shared';
 
 const PERMISSION_DEFINITIONS = [
   { key: PERMISSIONS.PROJECT_CREATE, label: 'Create Projects', category: 'project' },

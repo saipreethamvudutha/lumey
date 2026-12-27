@@ -12,7 +12,7 @@
 # belong in env vars, never in source — including tests — and code review
 # remains the backstop for test files.
 
-title = "Command Center gitleaks config"
+title = "Lumey gitleaks config"
 
 [extend]
 useDefault = true
@@ -24,4 +24,8 @@ paths = [
   '''.*\.test\.tsx''',
   '''.*\.spec\.ts''',
   '''.*\.spec\.tsx''',
+]
+# A planted fake secret: isolation-check.ts proves the sandbox cannot read it.
+regexes = [
+  '''LUMEY_ISOLATION_CANARY_a7f3e9''',
 ]

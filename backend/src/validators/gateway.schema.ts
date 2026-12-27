@@ -10,8 +10,8 @@ const matchRules = z
   .object({
     taskType: z.enum(['FEATURE', 'BUG', 'CHORE', 'SPIKE']).optional(),
     priority: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
-    projectId: z.string().uuid().optional(),
-    agentId: z.string().uuid().optional(),
+    projectId: z.guid().optional(),
+    agentId: z.guid().optional(),
     labels: z.array(z.string().min(1).max(100)).max(20).optional(),
   })
   .strict();
@@ -53,7 +53,7 @@ export const createRoutePolicySchema = z.object({
 });
 
 export const updateRoutePolicySchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: policyBody.partial(),
 });
 

@@ -9,7 +9,7 @@ import {
 } from './KanbanFilterChips';
 
 /**
- * 2026-05-21: Pankaj asked for a per-user assignee picker (replaces the
+ * 2026-05-21: product owner asked for a per-user assignee picker (replaces the
  * coarse "mine / unassigned / everyone" axis with a real filter). These
  * tests pin the new logic:
  *
@@ -74,7 +74,7 @@ describe('applyKanbanFilters — mine + unassigned (legacy axis)', () => {
   });
 });
 
-describe('applyKanbanFilters — assigneeId picker (Pankaj 2026-05-21)', () => {
+describe('applyKanbanFilters — assigneeId picker (product owner 2026-05-21)', () => {
   it('shows only the picked user when assigneeId is set', () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, assigneeId: VIJAY };
     expect(applyKanbanFilters(makeTask({ assigneeId: VIJAY }), filters, ME)).toBe(true);
@@ -124,7 +124,7 @@ describe('applyKanbanFilters — assigneeId picker (Pankaj 2026-05-21)', () => {
   });
 });
 
-describe('applyKanbanFilters — hide DONE when assignee filter active (Pankaj 2026-05-22 bug)', () => {
+describe('applyKanbanFilters — hide DONE when assignee filter active (product owner 2026-05-22 bug)', () => {
   it('hides DONE tasks when filtering Unassigned (the reported bug)', async () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, unassigned: true };
     // Unassigned + Done → hidden (was previously showing — the bug).
@@ -167,7 +167,7 @@ describe('applyKanbanFilters — priority OR within category', () => {
   });
 });
 
-describe('applyKanbanFilters — agents-only (Pankaj 2026-05-22)', () => {
+describe('applyKanbanFilters — agents-only (product owner 2026-05-22)', () => {
   function makeAgentTask(assigneeId: string | null, userType: 'AGENT' | 'HUMAN' | undefined = undefined): any {
     return {
       id: 't-agent',

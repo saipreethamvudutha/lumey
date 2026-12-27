@@ -16,9 +16,9 @@ The single most common failure mode is missing or wrong env vars. Verify these b
 | `JWT_ACCESS_EXPIRY` | no | `15m` | Default fine |
 | `JWT_REFRESH_EXPIRY` | no | `7d` | Default fine |
 | `NODE_ENV` | yes | `production` | Required so cookies use `Secure + SameSite=None`, CSP turns on, etc. |
-| `CORS_ORIGIN` | yes | `https://command-center.exargen.in` | Comma-separated. Localhost defaults are REJECTED in production. |
-| `BACKEND_PUBLIC_URL` | yes (recommended) | `https://command-center-production.up.railway.app` | Helmet uses this for CSP `connect-src`. Without it the prod SPA can't fetch (CSP blocks the cross-origin XHR). |
-| `CMS_PUBLIC_BASE_URL` | optional | `https://blog.exargen.in` | Only if CMS public routes are exposed externally |
+| `CORS_ORIGIN` | yes | `https://lumey.example.com` | Comma-separated. Localhost defaults are REJECTED in production. |
+| `BACKEND_PUBLIC_URL` | yes (recommended) | `https://lumey-production.up.railway.app` | Helmet uses this for CSP `connect-src`. Without it the prod SPA can't fetch (CSP blocks the cross-origin XHR). |
+| `CMS_PUBLIC_BASE_URL` | optional | `https://blog.example.com` | Only if CMS public routes are exposed externally |
 | `PORT` | no | `3000` | Railway sets `PORT` automatically; the default in code is fine |
 | `LOAD_SEED_DATA` | no, but **set to false in prod** | `false` | Seed users carry the documented `Admin@1234` password. Rotate via `backend/scripts/reset-admin-password.ts` before onboarding. |
 
@@ -26,7 +26,7 @@ The single most common failure mode is missing or wrong env vars. Verify these b
 
 | Variable | Required? | Example | Notes |
 |---|---|---|---|
-| `VITE_API_URL` | **yes** | `https://command-center-production.up.railway.app` | No trailing slash. **Without this set on Vercel, the SPA calls its own origin and 404s on every request.** |
+| `VITE_API_URL` | **yes** | `https://lumey-production.up.railway.app` | No trailing slash. **Without this set on Vercel, the SPA calls its own origin and 404s on every request.** |
 
 Vercel preview URLs land on `https://<project>-<hash>.vercel.app`. To allow them through CORS, add `https://*.vercel.app` to Railway's `CORS_ORIGIN` (the backend's CORS allowlist supports wildcards).
 
@@ -60,7 +60,7 @@ The CMS upload route now uses `multer` for multipart uploads (10 MB / file, 10 f
 1. Connect the repo. Build command is the default Vite (`npm run build`), output dir `frontend/dist`.
 2. Set `VITE_API_URL` in Project → Settings → Environment Variables to the Railway backend URL.
 3. Deploy. Visit the Vercel URL.
-4. Sign in. The first-ever login uses `admin@exargen.in` with whatever password the `reset-admin-password.ts` script printed during your last rotation.
+4. Sign in. The first-ever login uses `admin@example.com` with whatever password the `reset-admin-password.ts` script printed during your last rotation.
 
 ### Smoke test sequence (run after both deploys are live)
 
@@ -79,7 +79,7 @@ curl -I -X OPTIONS https://<backend>.up.railway.app/api/v1/auth/login \
 curl -i -X POST https://<backend>.up.railway.app/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -H "Origin: https://<frontend>.vercel.app" \
-  -d '{"email":"admin@exargen.in","password":"<rotated pw>"}'
+  -d '{"email":"admin@example.com","password":"<rotated pw>"}'
 # Expect: 200, Set-Cookie: refreshToken=…; Path=/api/v1/auth; HttpOnly; Secure; SameSite=None
 
 # 4. Refresh works

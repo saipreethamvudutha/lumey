@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateCommentInput } from '@exargen/shared';
+import type { CreateCommentInput } from '@lumey/shared';
 import * as commentApi from '@/api/comments';
 
 export function useTaskComments(taskId: string) {

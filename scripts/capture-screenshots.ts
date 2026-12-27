@@ -11,7 +11,7 @@
  * Pre-reqs:
  *   - Frontend dev server on http://localhost:5174 (default Vite port)
  *   - Backend on http://localhost:3002 with seed data + custom-fields seed
- *   - Admin login `admin@exargen.in` / `Admin@1234`
+ *   - Admin login `admin@example.com` / `Admin@1234`
  */
 import { chromium } from '@playwright/test';
 import path from 'node:path';
@@ -34,7 +34,7 @@ async function main() {
 
   // ─── Login as admin via API, then visit pages with token in localStorage ───
   const loginRes = await page.request.post(`${API}/api/v1/auth/login`, {
-    data: { email: 'admin@exargen.in', password: 'Admin@1234' },
+    data: { email: 'admin@example.com', password: 'Admin@1234' },
   });
   const login = await loginRes.json();
   const { accessToken, refreshToken, user } = login.data;
@@ -47,14 +47,14 @@ async function main() {
     localStorage.setItem('user', JSON.stringify(u));
   }, [accessToken, refreshToken, user]);
 
-  // Get a Furix project + a Furix task id for deep-link screenshots.
+  // Get a Aurora project + a Aurora task id for deep-link screenshots.
   const projectsRes = await page.request.get(`${API}/api/v1/projects`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const projects = (await projectsRes.json()).data;
-  const furix = projects.find((p: any) => p.slug === 'furix-ai') ?? projects[0];
+  const aurora = projects.find((p: any) => p.slug === 'aurora-ai') ?? projects[0];
 
-  const tasksRes = await page.request.get(`${API}/api/v1/projects/${furix.id}/tasks`, {
+  const tasksRes = await page.request.get(`${API}/api/v1/projects/${aurora.id}/tasks`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   const tasks = (await tasksRes.json()).data;
@@ -65,31 +65,31 @@ async function main() {
     { label: '01-login',                   visit: `/login` },
     { label: '02-studio-portfolio',        visit: `/dashboard` },
     { label: '03-triage-inbox',            visit: `/inbox` },
-    { label: '04-project-detail-board',    visit: `/projects/${furix.id}`,
+    { label: '04-project-detail-board',    visit: `/projects/${aurora.id}`,
       setup: async () => {
         await page.locator('button', { hasText: /^Board$/ }).first().click({ trial: false }).catch(() => {});
       },
     },
-    { label: '05-project-detail-sprints',  visit: `/projects/${furix.id}`,
+    { label: '05-project-detail-sprints',  visit: `/projects/${aurora.id}`,
       setup: async () => {
         await page.locator('button', { hasText: /^Sprints$/ }).first().click().catch(() => {});
         await page.waitForTimeout(800);
       },
     },
-    { label: '06-project-detail-epics',    visit: `/projects/${furix.id}`,
+    { label: '06-project-detail-epics',    visit: `/projects/${aurora.id}`,
       setup: async () => {
         await page.locator('button', { hasText: /^Epics$/ }).first().click().catch(() => {});
         await page.waitForTimeout(600);
       },
     },
-    { label: '07-project-detail-settings', visit: `/projects/${furix.id}`,
+    { label: '07-project-detail-settings', visit: `/projects/${aurora.id}`,
       setup: async () => {
         await page.locator('button', { hasText: /^Settings$/ }).first().click().catch(() => {});
         await page.waitForTimeout(600);
       },
     },
-    { label: '08-task-detail',             visit: `/projects/${furix.id}/tasks/${sampleTask.id}` },
-    { label: '09-keyboard-shortcuts',      visit: `/projects/${furix.id}`,
+    { label: '08-task-detail',             visit: `/projects/${aurora.id}/tasks/${sampleTask.id}` },
+    { label: '09-keyboard-shortcuts',      visit: `/projects/${aurora.id}`,
       setup: async () => {
         await page.locator('button', { hasText: /^Board$/ }).first().click().catch(() => {});
         await page.waitForTimeout(500);

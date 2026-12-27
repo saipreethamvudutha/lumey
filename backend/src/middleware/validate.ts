@@ -1,7 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodSchema } from 'zod';
+import type { z } from 'zod';
 
-export function validate(schema: ZodSchema) {
+/** What a request schema may replace on the request. */
+interface ParsedRequest {
+  body?: unknown;
+  query?: unknown;
+  params?: unknown;
+}
+
+export function validate(schema: z.ZodType) {
   return (req: Request, _res: Response, next: NextFunction) => {
     const result = schema.safeParse({
       body: req.body,
@@ -13,9 +20,10 @@ export function validate(schema: ZodSchema) {
       return next(result.error);
     }
 
-    req.body = result.data.body ?? req.body;
-    req.query = result.data.query ?? req.query;
-    req.params = result.data.params ?? req.params;
+    const parsed = result.data as ParsedRequest;
+    req.body = parsed.body ?? req.body;
+    req.query = (parsed.query ?? req.query) as Request['query'];
+    req.params = (parsed.params ?? req.params) as Request['params'];
 
     next();
   };

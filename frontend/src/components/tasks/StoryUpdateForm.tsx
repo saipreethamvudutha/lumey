@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Send, X } from 'lucide-react';
-import type { StoryUpdateData } from '@exargen/shared';
+import type { StoryUpdateData } from '@lumey/shared';
 import { Field, Input, Textarea, Select } from '@/components/ui';
 
 interface StoryUpdateFormProps {

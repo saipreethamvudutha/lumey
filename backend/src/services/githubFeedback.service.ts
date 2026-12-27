@@ -11,7 +11,9 @@
  * Guards: only runs parked in AWAITING_REVIEW re-engage (a running or dead
  * run is left alone); each comment re-engages at most once (an idempotency
  * marker rides inside the transcript, so redelivery is a no-op); the agent's
- * own comments never trigger it (bot-loop protection).
+ * own comments never trigger it (bot-loop protection); and only people with
+ * write-level standing in the repository are heard. On a public repository anyone
+ * can comment, and this text becomes an instruction to an agent that can push code.
  */
 import { PrState, RunStatus } from '@prisma/client';
 import prisma from '../config/database';
@@ -23,10 +25,17 @@ import { isTerminal } from '../lib/runLifecycle';
 /** Mentioning this handle in a plain PR comment addresses the agent. */
 export const AGENT_MENTION = '@lumey';
 
+/** GitHub's `author_association` values that may instruct an agent. Missing means no. */
+const TRUSTED_ASSOCIATIONS: ReadonlySet<string> = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+function isTrustedAuthor(payload: GitHubFeedbackEvent): boolean {
+  return TRUSTED_ASSOCIATIONS.has((payload.review ?? payload.comment)?.author_association ?? '');
+}
+
 export interface GitHubFeedbackEvent {
   action: string;
-  review?: { id: number; state?: string; body?: string | null; user?: { login?: string; type?: string } } | null;
-  comment?: { id: number; body?: string | null; user?: { login?: string; type?: string }; path?: string | null; line?: number | null } | null;
+  review?: { id: number; state?: string; body?: string | null; user?: { login?: string; type?: string }; author_association?: string } | null;
+  comment?: { id: number; body?: string | null; user?: { login?: string; type?: string }; path?: string | null; line?: number | null; author_association?: string } | null;
   issue?: { number?: number; pull_request?: unknown } | null;
   pull_request?: { number?: number } | null;
   repository?: { full_name?: string } | null;
@@ -96,6 +105,10 @@ export async function processFeedbackEvent(
 ): Promise<{ runId?: string; requeued?: boolean; captured?: boolean; ignored?: string }> {
   const extracted = extractFeedback(kind, payload);
   if (!extracted) return { ignored: 'not agent-addressed feedback' };
+  if (!isTrustedAuthor(payload)) {
+    logger.warn({ marker: extracted.markerId, repo: payload.repository?.full_name }, '[github-feedback] ignored: author has no write access to the repository');
+    return { ignored: 'author is not a repository owner, member or collaborator' };
+  }
   const repo = payload.repository?.full_name;
   if (!repo) return { ignored: 'no repository in payload' };
 
@@ -157,7 +170,7 @@ export async function processFeedbackEvent(
   await transitionRun(run.id, RunStatus.QUEUED, { summary: 'PR review feedback — re-queued to revise.' });
   await prisma.agentRun.update({
     where: { id: run.id },
-    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null, attempts: 0 },
   });
   logger.info({ runId: run.id, marker: extracted.markerId }, '[github-feedback] run re-engaged by review feedback');
   return { runId: run.id, requeued: true };

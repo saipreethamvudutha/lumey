@@ -36,6 +36,8 @@ const envSchema = z.object({
   // Structured-logger verbosity (pino). Defaults to info in prod, debug
   // in dev (resolved in lib/logger.ts when unset).
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
+  // API requests allowed per client IP per minute. UNSET = 100 (200 in development).
+  LUMEY_API_RATE_LIMIT: z.coerce.number().int().min(1).optional(),
   // Kernel module entitlements (day-one, config-based). Comma-separated
   // module ids to DISABLE; every registered module is enabled by default.
   // A tenant-scoped, DB-backed entitlement source replaces this when

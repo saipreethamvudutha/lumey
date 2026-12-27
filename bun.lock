@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "exargen-command-center",
+      "name": "lumey-command-center",
       "devDependencies": {
         "@eslint/js": "^9.39.4",
         "eslint": "^9.39.4",
@@ -18,13 +18,13 @@
       },
     },
     "backend": {
-      "name": "@exargen/backend",
+      "name": "@lumey/backend",
       "version": "1.0.0",
       "dependencies": {
         "@asteasolutions/zod-to-openapi": "^7.3.4",
         "@aws-sdk/client-s3": "^3.1045.0",
         "@aws-sdk/s3-request-presigner": "^3.1045.0",
-        "@exargen/shared": "*",
+        "@lumey/shared": "*",
         "@prisma/client": "^5.18.0",
         "@types/multer": "^2.1.0",
         "@types/pdfkit": "^0.17.6",
@@ -59,13 +59,13 @@
       },
     },
     "frontend": {
-      "name": "@exargen/frontend",
+      "name": "@lumey/frontend",
       "version": "1.0.0",
       "dependencies": {
         "@dnd-kit/core": "^6.1.0",
         "@dnd-kit/sortable": "^8.0.0",
         "@dnd-kit/utilities": "^3.2.2",
-        "@exargen/shared": "*",
+        "@lumey/shared": "*",
         "@hookform/resolvers": "^3.9.0",
         "@tanstack/react-query": "^5.51.0",
         "@tiptap/extension-link": "^2.6.6",
@@ -112,7 +112,7 @@
       },
     },
     "shared": {
-      "name": "@exargen/shared",
+      "name": "@lumey/shared",
       "version": "1.0.0",
       "dependencies": {
         "zod": "^3.23.0",
@@ -495,11 +495,11 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
-    "@exargen/backend": ["@exargen/backend@workspace:backend"],
+    "@lumey/backend": ["@lumey/backend@workspace:backend"],
 
-    "@exargen/frontend": ["@exargen/frontend@workspace:frontend"],
+    "@lumey/frontend": ["@lumey/frontend@workspace:frontend"],
 
-    "@exargen/shared": ["@exargen/shared@workspace:shared"],
+    "@lumey/shared": ["@lumey/shared@workspace:shared"],
 
     "@hookform/resolvers": ["@hookform/resolvers@3.10.0", "", { "peerDependencies": { "react-hook-form": "^7.0.0" } }, "sha512-79Dv+3mDF7i+2ajj7SkypSKHhl1cbln1OGavqrsF7p6mbUv11xpqpacPsGDCTRvCSjEEIez2ef1NveSVL3b0Ag=="],
 

@@ -25,15 +25,15 @@ const AcceptanceCriterionSchema = z
 
 const NextTaskSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     taskNumber: z.number().int(),
     title: z.string(),
     description: z.string().nullable(),
     status: z.enum(['BACKLOG', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']),
     priority: z.enum(['P0', 'P1', 'P2', 'P3']),
-    projectId: z.string().uuid(),
+    projectId: z.guid(),
     projectSlug: z.string(),
-    sprintId: z.string().uuid().nullable(),
+    sprintId: z.guid().nullable(),
     dueDate: z.string().datetime().nullable(),
     storyPoints: z.number().int().nullable(),
     acceptanceCriteria: z.array(AcceptanceCriterionSchema).openapi({
@@ -41,7 +41,7 @@ const NextTaskSchema = z
         'The Done definition for this task. Agents should read these before starting work — the move to DONE will be refused until every item is checked.',
     }),
     blockingTaskIds: z
-      .array(z.string().uuid())
+      .array(z.guid())
       .openapi({
         description:
           'Tasks that THIS task blocks. When the agent finishes, these become unblocked. Read-only metadata.',
@@ -132,7 +132,7 @@ registry.registerPath({
       in: 'path',
       required: true,
       schema: { type: 'string' },
-      description: 'The project slug (e.g. `exargen-com`)',
+      description: 'The project slug (e.g. `lumey-com`)',
     },
   ],
   responses: {

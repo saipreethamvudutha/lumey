@@ -5,7 +5,7 @@ import { z } from 'zod';
 const ghName = z.string().min(1).max(100).regex(/^[A-Za-z0-9._-]+$/, 'Invalid GitHub name');
 
 export const connectGitHubSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     repoOwner: ghName,
     repoName: ghName,
@@ -19,9 +19,9 @@ export const connectGitHubSchema = z.object({
 });
 
 export const projectIdParamSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
 });
 
 export const taskIdParamSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
 });

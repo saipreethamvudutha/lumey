@@ -26,7 +26,7 @@ import { HttpModelClient } from './httpModelClient';
 import { streamComplete } from './streamComplete';
 import { LoopController, type RunRecorder } from '../loop/loopController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
@@ -290,7 +290,7 @@ describe('the run record distinguishes a truncated answer from a finished one', 
       const outcome = await new LoopController({
         model: truncating,
         tools,
-        context: new ContextEngine(buildSystemPrompt(LOOP_CTX, tools.list()), { maxTokens: 50_000 }),
+        context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(LOOP_CTX)], maxTokens: 50_000 }),
         sandbox,
         recorder,
         onAssistantDelta: () => {}, // selects the streaming path
@@ -332,7 +332,7 @@ describe('the run record distinguishes a truncated answer from a finished one', 
       await new LoopController({
         model: clean,
         tools,
-        context: new ContextEngine(buildSystemPrompt(LOOP_CTX, tools.list()), { maxTokens: 50_000 }),
+        context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(LOOP_CTX)], maxTokens: 50_000 }),
         sandbox,
         recorder,
         onAssistantDelta: () => {},

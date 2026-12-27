@@ -26,12 +26,16 @@ import { ToolRunner } from './tools/toolRunner';
 import { defaultTools, readFileTool, writeFileTool, listDirTool } from './tools/builtins';
 import { createGitCommitTool } from './tools/finalize';
 import { toModelTool } from './tools/schema';
-import { buildSystemPrompt } from './context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from './context/systemPrompt';
 import { WorktreeSandbox } from './sandbox/worktreeSandbox';
 import type { ToolContext } from './tools/types';
 import type { RunContext } from '../runtimeAdapter';
 import { modelGrader } from '../adapters/native';
 import type { ModelClient, ModelResponse } from './model/types';
+
+/** Everything the agent is told up front: the system prompt, then the task brief. */
+const agentPrompt = (c: RunContext) =>
+  `${buildSystemPrompt([{ name: 'read_file', description: 'Read a file', parameters: {} }])}\n\n${buildTaskMessage(c).content}`;
 
 let dir: string;
 let ctx: ToolContext;
@@ -199,7 +203,6 @@ describe('reordering acceptance criteria does not change what is conveyed', () =
     autonomyMode: 'EXECUTE',
     task: { title: 'Task', description: null, acceptanceCriteria: criteria },
   });
-  const TOOLS = [{ name: 'read_file', description: 'Read a file', parameters: {} }];
 
   /** The criteria block, as a SET — order is the thing under test. */
   function criteriaLines(prompt: string): string[] {
@@ -213,9 +216,9 @@ describe('reordering acceptance criteria does not change what is conveyed', () =
   }
 
   it('conveys the same set of criteria, none dropped or duplicated', () => {
-    const forward = buildSystemPrompt(baseCtx(CRITERIA), TOOLS);
-    const reversed = buildSystemPrompt(baseCtx([...CRITERIA].reverse()), TOOLS);
-    const shuffled = buildSystemPrompt(baseCtx([CRITERIA[1], CRITERIA[2], CRITERIA[0]]), TOOLS);
+    const forward = agentPrompt(baseCtx(CRITERIA));
+    const reversed = agentPrompt(baseCtx([...CRITERIA].reverse()));
+    const shuffled = agentPrompt(baseCtx([CRITERIA[1], CRITERIA[2], CRITERIA[0]]));
 
     expect(criteriaLines(reversed)).toEqual(criteriaLines(forward));
     expect(criteriaLines(shuffled)).toEqual(criteriaLines(forward));
@@ -228,19 +231,21 @@ describe('reordering acceptance criteria does not change what is conveyed', () =
     // instructions, not just their order.
     const strip = (p: string) => {
       const start = p.indexOf('## Acceptance criteria');
-      const after = p.indexOf('## Tools');
+      const after = p.indexOf('</task_brief>');
+      expect(start).toBeGreaterThan(-1);
+      expect(after).toBeGreaterThan(start);
       return p.slice(0, start) + p.slice(after);
     };
-    expect(strip(buildSystemPrompt(baseCtx([...CRITERIA].reverse()), TOOLS))).toBe(
-      strip(buildSystemPrompt(baseCtx(CRITERIA), TOOLS)),
+    expect(strip(agentPrompt(baseCtx([...CRITERIA].reverse())))).toBe(
+      strip(agentPrompt(baseCtx(CRITERIA))),
     );
   });
 
   // NEGATIVE CONTROL: dropping a criterion must be visible. If not, the
   // extraction above is not reading the criteria at all.
   it('control: removing a criterion DOES change what is conveyed', () => {
-    const full = buildSystemPrompt(baseCtx(CRITERIA), TOOLS);
-    const fewer = buildSystemPrompt(baseCtx(CRITERIA.slice(0, 2)), TOOLS);
+    const full = agentPrompt(baseCtx(CRITERIA));
+    const fewer = agentPrompt(baseCtx(CRITERIA.slice(0, 2)));
     expect(criteriaLines(fewer)).not.toEqual(criteriaLines(full));
   });
 });
@@ -286,7 +291,7 @@ describe('the criteria the agent is TOLD match the criteria it is GRADED on', ()
   }
 
   it('renders the identical criteria set on both paths', async () => {
-    const prompt = buildSystemPrompt(makeCtx(CRITERIA), [{ name: 'read_file', description: 'Read', parameters: {} }]);
+    const prompt = agentPrompt(makeCtx(CRITERIA));
     const grader = await graderPrompt(CRITERIA);
     const fromPrompt = bullets(prompt, '## Acceptance criteria');
     const fromGrader = bullets(grader, 'Acceptance criteria:');
@@ -300,7 +305,7 @@ describe('the criteria the agent is TOLD match the criteria it is GRADED on', ()
 
   it('stays identical when the criteria are reordered', async () => {
     const reversed = [...CRITERIA].reverse();
-    const prompt = buildSystemPrompt(makeCtx(reversed), [{ name: 'read_file', description: 'Read', parameters: {} }]);
+    const prompt = agentPrompt(makeCtx(reversed));
     const grader = await graderPrompt(reversed);
     expect(bullets(grader, 'Acceptance criteria:')).toEqual(bullets(prompt, '## Acceptance criteria'));
   });
@@ -310,7 +315,7 @@ describe('the criteria the agent is TOLD match the criteria it is GRADED on', ()
     // `{text}` objects, and falsy entries that one path filters and the other
     // might not.
     const mixed = [{ text: 'From an object' }, '', 'A plain string'];
-    const prompt = buildSystemPrompt(makeCtx(mixed), [{ name: 'read_file', description: 'Read', parameters: {} }]);
+    const prompt = agentPrompt(makeCtx(mixed));
     const grader = await graderPrompt(mixed);
     expect(bullets(grader, 'Acceptance criteria:')).toEqual(bullets(prompt, '## Acceptance criteria'));
   });

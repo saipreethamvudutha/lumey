@@ -49,7 +49,7 @@ const NEW_USER_ID = '00000000-0000-0000-0000-00000000000b';
 function makeStoredUser(overrides: Partial<{ id: string; email: string; role: UserRole; isActive: boolean }> = {}) {
   return {
     id: overrides.id ?? NEW_USER_ID,
-    email: overrides.email ?? 'jane@exargen.in',
+    email: overrides.email ?? 'jane@example.com',
     name: 'Jane',
     passwordHash: 'hashed',
     role: overrides.role ?? UserRole.ENGINEER,
@@ -84,12 +84,12 @@ describe('createUser — email normalization (prod bug 2026-05-21)', () => {
     // added by PR1 tenancy — resolves the creator's org.
     prismaMock.user.findUnique.mockImplementation(((args: any) =>
       args?.where?.id ? { organizationId: 'org-1' } : null) as never);
-    prismaMock.user.create.mockResolvedValue(makeStoredUser({ email: 'john@exargen.in' }));
+    prismaMock.user.create.mockResolvedValue(makeStoredUser({ email: 'john@example.com' }));
 
     await createUser(
       {
         name: 'John',
-        email: 'John@Exargen.IN',
+        email: 'John@Example.COM',
         password: 'Sup3r$ecure!',
         role: UserRole.ENGINEER,
       },
@@ -99,28 +99,28 @@ describe('createUser — email normalization (prod bug 2026-05-21)', () => {
     // Lookup must hit the lowercased email — otherwise the dedupe is a no-op
     // for users typing in mixed case.
     expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
-      where: { email: 'john@exargen.in' },
+      where: { email: 'john@example.com' },
     });
 
     // The create call must persist the lowercased form so the next login
     // attempt (which also normalizes) lands on the same row.
     const createArgs = prismaMock.user.create.mock.calls[0]?.[0] as any;
-    expect(createArgs.data.email).toBe('john@exargen.in');
+    expect(createArgs.data.email).toBe('john@example.com');
   });
 
   it('rejects a duplicate even when the existing email is lowercased and the new email is mixed case', async () => {
-    // A row already exists as 'john@exargen.in'. Caller tries to create
-    // 'JOHN@EXARGEN.IN'. Without normalization, findUnique misses and we'd
+    // A row already exists as 'john@example.com'. Caller tries to create
+    // 'JOHN@EXAMPLE.COM'. Without normalization, findUnique misses and we'd
     // crash later on the unique-constraint violation OR (worse, if the
     // constraint isn't case-folded) create a duplicate row that can never
     // log in. With normalization, we get a clean ConflictError before write.
-    prismaMock.user.findUnique.mockResolvedValue(makeStoredUser({ email: 'john@exargen.in' }));
+    prismaMock.user.findUnique.mockResolvedValue(makeStoredUser({ email: 'john@example.com' }));
 
     await expect(
       createUser(
         {
           name: 'John 2',
-          email: 'JOHN@EXARGEN.IN',
+          email: 'JOHN@EXAMPLE.COM',
           password: 'Sup3r$ecure!',
           role: UserRole.ENGINEER,
         },
@@ -137,12 +137,12 @@ describe('createUser — email normalization (prod bug 2026-05-21)', () => {
     // added by PR1 tenancy — resolves the creator's org.
     prismaMock.user.findUnique.mockImplementation(((args: any) =>
       args?.where?.id ? { organizationId: 'org-1' } : null) as never);
-    prismaMock.user.create.mockResolvedValue(makeStoredUser({ email: 'spaced@exargen.in' }));
+    prismaMock.user.create.mockResolvedValue(makeStoredUser({ email: 'spaced@example.com' }));
 
     await createUser(
       {
         name: 'Spaced',
-        email: '  spaced@exargen.in  ',
+        email: '  spaced@example.com  ',
         password: 'Sup3r$ecure!',
         role: UserRole.ENGINEER,
       },
@@ -150,41 +150,41 @@ describe('createUser — email normalization (prod bug 2026-05-21)', () => {
     );
 
     const createArgs = prismaMock.user.create.mock.calls[0]?.[0] as any;
-    expect(createArgs.data.email).toBe('spaced@exargen.in');
+    expect(createArgs.data.email).toBe('spaced@example.com');
   });
 });
 
 describe('updateUser — email normalization (admin path)', () => {
   it('lowercases the email patch before persisting', async () => {
-    const existing = makeStoredUser({ email: 'oldemail@exargen.in' });
+    const existing = makeStoredUser({ email: 'oldemail@example.com' });
     // 1st findUnique → load target user
     // 2nd findUnique → dedupe check on the new (lowercased) email
     prismaMock.user.findUnique.mockResolvedValueOnce(existing);
     prismaMock.user.findUnique.mockResolvedValueOnce(null);
-    prismaMock.user.update.mockResolvedValue({ ...existing, email: 'new@exargen.in' });
+    prismaMock.user.update.mockResolvedValue({ ...existing, email: 'new@example.com' });
 
-    await updateUser(NEW_USER_ID, { email: 'NEW@Exargen.IN' }, ACTING_USER_ID);
+    await updateUser(NEW_USER_ID, { email: 'NEW@Example.COM' }, ACTING_USER_ID);
 
     // The lowercased value must be what gets queried for the dedupe...
     expect(prismaMock.user.findUnique).toHaveBeenNthCalledWith(2, {
-      where: { email: 'new@exargen.in' },
+      where: { email: 'new@example.com' },
     });
     // ...and what gets written.
     const updateCall = prismaMock.user.update.mock.calls[0]?.[0] as any;
-    expect(updateCall.data.email).toBe('new@exargen.in');
+    expect(updateCall.data.email).toBe('new@example.com');
   });
 
   it('refuses a case-only-different email collision', async () => {
-    const target = makeStoredUser({ id: NEW_USER_ID, email: 'me@exargen.in' });
+    const target = makeStoredUser({ id: NEW_USER_ID, email: 'me@example.com' });
     const clash = makeStoredUser({
       id: '00000000-0000-0000-0000-00000000000c',
-      email: 'taken@exargen.in',
+      email: 'taken@example.com',
     });
     prismaMock.user.findUnique.mockResolvedValueOnce(target);
     prismaMock.user.findUnique.mockResolvedValueOnce(clash);
 
     await expect(
-      updateUser(NEW_USER_ID, { email: 'TAKEN@Exargen.IN' }, ACTING_USER_ID),
+      updateUser(NEW_USER_ID, { email: 'TAKEN@Example.COM' }, ACTING_USER_ID),
     ).rejects.toBeInstanceOf(ConflictError);
 
     expect(prismaMock.user.update).not.toHaveBeenCalled();
@@ -193,11 +193,11 @@ describe('updateUser — email normalization (admin path)', () => {
   it('does NOT run the dedupe query when email is unchanged after normalization', async () => {
     // Setting email to its own value (just with different casing) is a no-op
     // — skip the duplicate check entirely so we don't 409 ourselves.
-    const existing = makeStoredUser({ email: 'same@exargen.in' });
+    const existing = makeStoredUser({ email: 'same@example.com' });
     prismaMock.user.findUnique.mockResolvedValueOnce(existing);
     prismaMock.user.update.mockResolvedValue(existing);
 
-    await updateUser(NEW_USER_ID, { email: 'Same@Exargen.IN' }, ACTING_USER_ID);
+    await updateUser(NEW_USER_ID, { email: 'Same@Example.COM' }, ACTING_USER_ID);
 
     // Only the initial "load target" findUnique should have fired — no
     // dedupe call.

@@ -52,3 +52,21 @@ describe('checkCommand', () => {
     expect(checkCommand('sudo git push', policy).allowed).toBe(false);
   });
 });
+
+describe('checkCommand on ordinary multi-command lines', () => {
+  it.each([
+    'cd backend && npm test 2>&1 | tail -20',
+    'npm test > out.log 2>&1; cat out.log',
+    `grep -rn "a;b|c" src | sort | uniq -c`,
+    `node -e "console.log(1); console.log(2)"`,
+    `git log --format='%h; %s' | head`,
+    'ls # list; python would be here',
+    `cat > notes.txt <<'EOF'\npython is mentioned here; nc too\nEOF\ncat notes.txt`,
+    'ls; for f in *.ts; do cat "$f"; done',
+    'ls && if test -f a; then echo yes; else echo no; fi',
+    `echo "today $(git rev-parse HEAD) and more text"`,
+    'CI=1 npm test && FOO=bar',
+  ])('allows %j', (cmd) => {
+    expect(checkCommand(cmd, { allowedBinaries: DEFAULT_ALLOWED_BINARIES })).toEqual({ allowed: true });
+  });
+});

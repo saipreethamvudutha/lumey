@@ -9,7 +9,7 @@ import { logger } from '../lib/logger';
 
 /**
  * GitHub PR linking — wires a project up to a GitHub repo so that any PR
- * mentioning a task identifier (FURIX-7, BOUNTIPOS-12) shows up on the task
+ * mentioning a task identifier (AURORA-7, CORNERPOS-12) shows up on the task
  * page automatically. Optional auto-close on `Closes <ID>` + merge.
  *
  *  Flow:
@@ -302,8 +302,8 @@ async function processPullRequestEventInner(projectId: string, event: GitHubPull
   const { references, closes } = extractTaskRefs(`${event.pull_request.title}\n\n${event.pull_request.body || ''}`);
 
   // Only references whose project-slug matches THIS project. A repo wired to
-  // BountiPOS shouldn't update Furix tasks even if a clever PR mentions a
-  // FURIX-7 ID. (Cross-project linking is a future feature gated behind a
+  // CornerPOS shouldn't update Aurora tasks even if a clever PR mentions a
+  // AURORA-7 ID. (Cross-project linking is a future feature gated behind a
   // separate permission.)
   const ourRefs = references.filter((r) => r.slug === project.slug.toLowerCase());
   const ourCloses = closes.filter((c) => c.slug === project.slug.toLowerCase());

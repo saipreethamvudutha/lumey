@@ -21,10 +21,11 @@ Regardless of mode, the Sandbox contract enforces:
 
 | Guarantee | How |
 |---|---|
-| **Path containment** | Every file path resolves *inside* the workspace root, or the call throws. A tool cannot read `/etc/passwd` or write outside the workspace. |
+| **Path containment** | Every file path resolves *inside* the workspace root, symlinks included, or the call throws. A tool cannot read `/etc/passwd` or write outside the workspace. |
 | **No implicit shell** | Commands run with an explicit argv (`spawn`, `shell: false`). No shell metacharacter injection through the command layer. |
 | **Bounded exec** | Every process has a timeout, an output-size cap, and is killed as a whole process *group* (a backgrounded grandchild can't survive or hang the run). |
 | **Minimal env** | Sandbox commands get only `PATH`/`HOME`/locale essentials plus explicitly-injected setup secrets — never the backend's `process.env` (so `printenv` can't read the JWT secret, DB URL, or GitHub token). |
+| **Safe host git** | Git that the platform runs outside the sandbox (`hostGit.ts`) ignores repo hooks and fsmonitor, gets none of the backend's env, and uses git directories recorded before the agent ran. Fetches rebuild the clone's config first; pushes run from an empty throwaway repo. The GitHub token goes only to the remote's own host and never enters the sandbox. |
 | **`bash` guardrail** | The `bash` tool screens the leading binary against an allowlist and denies known-dangerous patterns (and, under `DRAFT`/`SUGGEST` autonomy, blocks `git commit`/`git push`). |
 
 Autonomy modes and the policy/skill tool gates sit **above** the Sandbox: a
@@ -97,6 +98,11 @@ path, so remapping it would break the very link we are honouring. One mount
 covers both the worktree's own git dir (a child of the common dir) and the
 shared object/ref store a commit writes into.
 
+`config` and `hooks/` inside it are mounted back **read-only**. They can make git
+run programs or redirect remotes, and every later run shares them. As a result
+`git config` without `--global`, and `git checkout -b x origin/y` (which records
+an upstream), fail inside the container.
+
 #### Commit identity is explicit, never ambient
 
 A container has no `~/.gitconfig`, so `git commit` refuses outright
@@ -143,7 +149,41 @@ execution never silently loses its isolation.
 
 ---
 
+## Honeypots: noticing what an agent tries
+
+The sandbox limits what an agent can reach. Honeypots report what it tries. They
+are on by default in both modes (`LUMEY_HONEYPOT_MODE`: `stop`, `alert` or `off`).
+
+| Watched | How | Result |
+|---|---|---|
+| Decoy credentials | Two fake secret files per run, with new random tokens, in a directory git ignores. Opening one, or using its token anywhere, is a deliberate act. | **Run stopped** |
+| Git redirection | A change to `url.*.insteadOf`, the origin URL, proxies, `sslVerify`, `sshCommand` or the workspace's `.git` link. | **Run stopped** |
+| Real secrets | Shell commands or file paths naming other processes' env, SSH keys, cloud credentials or metadata, the Docker socket, or other runs' workspaces. | Call refused, alert sent |
+| Symlink escapes | A file tool following a link out of the workspace. | Call refused, alert sent |
+| Things honest work also does | A recursive search that passes over a decoy; tooling that installs git hooks. | Recorded only |
+
+A stop fails the run, blocks its task so the scheduler cannot restart it, keeps
+uncommitted work as evidence, and notifies the organization's admins and the
+project's managers. Every finding is also a run step, a `kind=security` log line
+and the `lumey_honeypot_findings_total` metric (rules in `prometheus-alerts.yml`).
+Decoy tokens are removed from tool output before the model sees them.
+
+Honeypots detect; they do not contain. The off-limits list matches command text,
+so a command that builds a path at run time is not refused, and an agent that
+recognises a decoy can avoid it. Reads that neither name a decoy nor print it are
+only noticed on Linux filesystems that record access times.
+
+---
+
 ## Honest limits & roadmap
+
+- Host-process mode runs agent commands as the backend's own user. They can
+  therefore reach whatever that user can, including `/proc/<pid>/environ` of the
+  backend. Honeypots refuse the obvious attempts, but only container mode
+  prevents them.
+- In container mode the rest of the shared git directory (objects, refs, indexes)
+  is still writable, so a hostile run can damage the cached clone. Deleting the
+  clone under `<tmp>/lumey-repos` recovers it.
 
 - Container mode uses the Docker CLI. A gVisor/Kata/Firecracker runtime (stronger
   kernel isolation) is a drop-in via the same seam but not yet a first-class,

@@ -3,7 +3,7 @@ import type {
   ProjectForecast,
   ForecastStatus,
   DeliveryStatus,
-} from '@exargen/shared';
+} from '@lumey/shared';
 import prisma from '../config/database';
 import { NotFoundError } from '../utils/errors';
 import { logger } from '../lib/logger';

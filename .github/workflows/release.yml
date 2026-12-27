@@ -9,7 +9,7 @@
 # bytes must be the thing that attests them.
 #
 # A consumer verifies any artifact with:
-#   gh attestation verify <file> --repo Exargen-AI/lumey
+#   gh attestation verify <file> --repo saipreethamvudutha/lumey
 # Full guide: docs/RELEASE_HARDENING.md.
 name: Release
 
@@ -34,7 +34,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - run: npm ci

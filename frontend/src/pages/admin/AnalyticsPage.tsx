@@ -227,7 +227,7 @@ function MetricCard({ icon, title, value, trend, variant = 'default', loading }:
 }
 
 /**
- * Team Utilization card — Pankaj 2026-05-23 follow-up.
+ * Team Utilization card — product owner 2026-05-23 follow-up.
  *
  * Pre-fix the page hard-coded `team.slice(0, 8)`, which:
  *   1. Cut off the team list at 8 people regardless of team size.

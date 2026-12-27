@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { taskAccess } from '../../middleware/taskAccess';
 import { authorize } from '../../middleware/authorize';
+import { requireHuman } from '../../middleware/requireHuman';
 import * as handler from './agentRun.handler';
 import * as stream from './runStream/runStream.handler';
 
@@ -83,6 +84,7 @@ router.post(
   authenticate,
   taskAccess,
   authorize('run.control'),
+  requireHuman,
   handler.answerClarificationHandler,
 );
 
@@ -99,6 +101,7 @@ router.post(
   authenticate,
   taskAccess,
   authorize('run.control'),
+  requireHuman,
   handler.approveRunApprovalHandler,
 );
 router.post(
@@ -106,6 +109,7 @@ router.post(
   authenticate,
   taskAccess,
   authorize('run.control'),
+  requireHuman,
   handler.rejectRunApprovalHandler,
 );
 

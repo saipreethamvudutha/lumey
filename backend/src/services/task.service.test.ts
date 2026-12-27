@@ -181,7 +181,7 @@ describe('assertLegalTransition', () => {
 });
 
 // ─── assertAssigneeForActiveStatus (pure) ───────────────────────────────
-// Pankaj 2026-06-02: a task slid into In Progress with nobody assigned.
+// product owner 2026-06-02: a task slid into In Progress with nobody assigned.
 // Active statuses (In Progress / In Review / Done) must have an owner;
 // Backlog / To Do stay assignable-later for triage. Enforced in every
 // status-change path (moveTask, updateTask, bulkUpdateTasks).
@@ -281,7 +281,7 @@ describe('enforceDoneGate', () => {
     ).toThrow(/1 acceptance criterion is still unchecked/);
   });
 
-  // 2026-05-23 Pankaj UX report: the error said "2 acceptance criteria are
+  // 2026-05-23 product owner UX report: the error said "2 acceptance criteria are
   // still unchecked" without naming WHICH. He had to open the modal to
   // figure out what to tick. The error now lists the unchecked items
   // inline. These tests pin the user-facing format so a future rewrite

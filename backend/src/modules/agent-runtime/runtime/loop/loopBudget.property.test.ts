@@ -26,7 +26,7 @@ import path from 'path';
 import { RunStatus, RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder } from './loopController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import type { ModelClient, ModelResponse, CompletionRequest } from '../model/types';
@@ -106,7 +106,7 @@ async function runWith(costs: readonly number[], maxTokens: number, maxSteps: nu
   const outcome = await new LoopController({
     model,
     tools,
-    context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 100_000 }),
+    context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], maxTokens: 100_000 }),
     sandbox,
     recorder,
     budget: { maxTokens, maxSteps },

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Send, TrendingUp } from 'lucide-react';
-import type { StoryUpdateData } from '@exargen/shared';
+import type { StoryUpdateData } from '@lumey/shared';
 import { useTaskComments, useCreateTaskComment, useUpdateTaskComment } from '@/hooks/useComments';
 import { usePermission } from '@/hooks/usePermission';
 import { useAuthStore } from '@/stores/authStore';

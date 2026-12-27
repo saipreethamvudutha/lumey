@@ -6,7 +6,7 @@ import { useUIStore } from '@/stores/uiStore';
 import { useFleetOverview } from '@/hooks/useFleet';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Tooltip, UserAvatar, useConfirm } from '@/components/ui';
-import { ROLE_LABELS, UserRole } from '@exargen/shared';
+import { ROLE_LABELS, UserRole } from '@lumey/shared';
 import { cn } from '@/lib/cn';
 import { Z } from '@/lib/zIndex';
 

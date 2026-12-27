@@ -23,7 +23,7 @@
 import { spawn } from 'child_process';
 import { recordSandboxCommand } from '../../../../observability/metrics';
 import { withSpan } from '../../../../observability/tracing';
-import { promises as fs } from 'fs';
+import { constants as fsConstants, promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import {
@@ -32,6 +32,7 @@ import {
   type Sandbox,
   SandboxPathError,
 } from './sandbox';
+import { ownGitDirs, pinnedGitEnv, pushBranchIsolated, runHostGit, type GitDirs, type PushInput } from '../git/hostGit';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT = 1_000_000;
@@ -41,9 +42,6 @@ const STDIO_FLUSH_GRACE_MS = 250;
 /** readFile window: enough for any source file; a multi-GB artifact must not
  *  be slurped into memory (the tool layer clips further for the prompt). */
 const MAX_READ_BYTES = 2_000_000;
-/** Plumbing git calls (worktree add/remove, snapshot refs) should be fast;
- *  a stale index.lock must not hang parks/dispose forever. */
-const GIT_TIMEOUT_MS = 120_000;
 
 export interface WorktreeSandboxOptions {
   /** The repo to attach the worktree to (required for `create`). */
@@ -59,6 +57,8 @@ export interface WorktreeSandboxOptions {
    * durable snapshot (snapshot/restore become no-ops).
    */
   readonly wipRef?: string;
+  /** This worktree's git dirs, recorded at creation (see `pinnedGitEnv`). */
+  readonly gitDirs?: GitDirs;
 }
 
 /**
@@ -83,6 +83,7 @@ export class WorktreeSandbox implements Sandbox {
   private readonly isWorktree: boolean;
   private readonly owned: boolean;
   private readonly wipRef?: string;
+  private readonly gitDirs?: GitDirs;
   private disposed = false;
 
   constructor(root: string, opts: WorktreeSandboxOptions = {}) {
@@ -91,6 +92,7 @@ export class WorktreeSandbox implements Sandbox {
     this.isWorktree = opts.isWorktree ?? false;
     this.owned = opts.owned ?? false;
     this.wipRef = opts.wipRef;
+    this.gitDirs = opts.gitDirs;
   }
 
   /**
@@ -122,7 +124,16 @@ export class WorktreeSandbox implements Sandbox {
       await fs.rm(dir, { recursive: true, force: true });
       throw new Error(`git worktree add failed: ${res.stderr.trim() || res.stdout.trim()}`);
     }
-    const sandbox = new WorktreeSandbox(dir, { repoPath: opts.repoPath, isWorktree: true, owned: true, wipRef: opts.wipRef });
+    // Recorded now, before any agent code can rewrite the workspace's .git file.
+    const where = await runHostGit(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: dir });
+    const [gitDir, commonDir] = where.stdout.trim().split(/\r?\n/);
+    if (where.exitCode !== 0 || !gitDir || !commonDir) {
+      await runGit(opts.repoPath, ['worktree', 'remove', '--force', dir]).catch(() => undefined);
+      throw new Error(`cannot locate the git directory of ${dir}: ${where.stderr.trim()}`);
+    }
+    const sandbox = new WorktreeSandbox(dir, {
+      repoPath: opts.repoPath, isWorktree: true, owned: true, wipRef: opts.wipRef, gitDirs: { gitDir, commonDir },
+    });
     if (wipExists) await sandbox.restoreWip();
     return sandbox;
   }
@@ -141,34 +152,60 @@ export class WorktreeSandbox implements Sandbox {
     return abs;
   }
 
-  /**
-   * Like {@link resolve} but ALSO follows symlinks and re-asserts containment
-   * (M1 hardening): the lexical check can't stop `ln -s /etc/passwd x` inside
-   * the worktree, so a real read/write confirms the physical target (or, for a
-   * not-yet-existing write target, its parent dir) stays under root.
-   */
-  private async resolveReal(relPath: string, forWrite: boolean): Promise<string> {
-    const abs = this.resolve(relPath); // lexical guard first
-    const probe = forWrite ? path.dirname(abs) : abs;
-    let real: string;
-    try {
-      real = await fs.realpath(probe);
-    } catch {
-      return abs; // target/parent doesn't exist yet — lexical guard already held
-    }
-    // Compare against the REALPATH of root too — the root itself may sit under
-    // a symlinked prefix (e.g. macOS /var → /private/var), which would
-    // otherwise read as an escape.
-    const realRoot = await fs.realpath(this.root).catch(() => this.root);
+  private assertContained(realRoot: string, real: string, relPath: string): void {
     const rel = path.relative(realRoot, real);
     if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
       throw new SandboxPathError(relPath);
     }
-    return abs;
+  }
+
+  /**
+   * Like {@link resolve} but ALSO follows symlinks and re-asserts containment
+   * (M1 hardening): the lexical check can't stop `ln -s /etc/passwd x` inside
+   * the worktree. Returns the physical path, so the caller opens what was checked.
+   */
+  private async resolveExisting(relPath: string): Promise<string> {
+    const abs = this.resolve(relPath); // lexical guard first
+    const real = await fs.realpath(abs); // ENOENT is the honest answer for a missing file
+    // Compare against the REALPATH of root too — the root itself may sit under
+    // a symlinked prefix (e.g. macOS /var → /private/var), which would
+    // otherwise read as an escape.
+    this.assertContained(await fs.realpath(this.root), real, relPath);
+    return real;
+  }
+
+  /**
+   * Physical path for a write, creating missing parent dirs. Every component is
+   * checked, including the LAST: a symlink there would otherwise redirect the
+   * write. Checks come before `mkdir`, which follows symlinks too.
+   */
+  private async resolveForWrite(relPath: string): Promise<string> {
+    const abs = this.resolve(relPath);
+    const realRoot = await fs.realpath(this.root);
+    const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
+
+    let ancestor = path.dirname(abs);
+    if (abs === this.root) ancestor = this.root;
+    while (ancestor !== this.root && !(await exists(ancestor))) ancestor = path.dirname(ancestor);
+    // A dangling link exists for lstat but not realpath: refuse it.
+    const realAncestor = await fs.realpath(ancestor).catch(() => {
+      throw new SandboxPathError(relPath);
+    });
+    this.assertContained(realRoot, realAncestor, relPath);
+
+    const parent = path.join(realAncestor, path.relative(ancestor, path.dirname(abs)));
+    await fs.mkdir(parent, { recursive: true });
+    const target = path.join(parent, path.basename(abs));
+    if (!(await fs.lstat(target).then((st) => st.isSymbolicLink(), () => false))) return target;
+    const real = await fs.realpath(target).catch(() => {
+      throw new SandboxPathError(relPath);
+    });
+    this.assertContained(realRoot, real, relPath);
+    return real;
   }
 
   async readFile(relPath: string): Promise<string> {
-    const abs = await this.resolveReal(relPath, false);
+    const abs = await this.resolveExisting(relPath);
     // Never slurp an unbounded file into memory — a multi-GB build artifact
     // would OOM the process long before the tool layer's char cap applies.
     const stat = await fs.stat(abs);
@@ -184,15 +221,20 @@ export class WorktreeSandbox implements Sandbox {
   }
 
   async writeFile(relPath: string, content: string): Promise<void> {
-    // mkdir the parent first so realpath can resolve it, then symlink-check.
-    const lexical = this.resolve(relPath);
-    await fs.mkdir(path.dirname(lexical), { recursive: true });
-    const abs = await this.resolveReal(relPath, true);
-    await fs.writeFile(abs, content, 'utf8');
+    const target = await this.resolveForWrite(relPath);
+    // O_NOFOLLOW: if a link is swapped in after the check, fail, don't follow it.
+    // (Undefined on Windows, where the check above is the control.)
+    const flags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | (fsConstants.O_NOFOLLOW ?? 0);
+    const fh = await fs.open(target, flags, 0o666);
+    try {
+      await fh.writeFile(content, 'utf8');
+    } finally {
+      await fh.close();
+    }
   }
 
   async list(relDir: string): Promise<string[]> {
-    return fs.readdir(this.resolve(relDir || '.'));
+    return fs.readdir(await this.resolveExisting(relDir || '.'));
   }
 
   exec(command: string, args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
@@ -345,7 +387,16 @@ export class WorktreeSandbox implements Sandbox {
 
   /** Run git inside this worktree (shares the clone's object store + refs). */
   private git(args: string[]): Promise<ExecResult> {
-    return runGit(this.root, args);
+    return runHostGit(args, {
+      cwd: this.root,
+      env: this.gitDirs ? pinnedGitEnv(this.gitDirs, this.root) : {},
+    });
+  }
+
+  async pushBranch(input: PushInput): Promise<ExecResult> {
+    const dirs = this.gitDirs ?? (await ownGitDirs(this.root));
+    if (!dirs) throw new Error('cannot push: the workspace is not a git repository');
+    return pushBranchIsolated(dirs, input);
   }
 
   async dispose(): Promise<void> {
@@ -374,36 +425,8 @@ async function refExists(repoPath: string, ref: string): Promise<boolean> {
   return (await runGit(repoPath, ['rev-parse', '--verify', '--quiet', ref])).exitCode === 0;
 }
 
-function runGit(repoPath: string, args: string[]): Promise<ExecResult> {
-  return new Promise((resolve, reject) => {
-    // Deadline + no interactive prompts: every park/create/dispose funnels
-    // through here, and a stale index.lock or a credential prompt must hang
-    // THIS call visibly, not the whole run forever.
-    const child = spawn('git', ['-C', repoPath, ...args], {
-      shell: false,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-    });
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
-    let settled = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGKILL');
-    }, GIT_TIMEOUT_MS);
-    child.stdout?.on('data', (c: Buffer) => (stdout += c.toString('utf8')));
-    child.stderr?.on('data', (c: Buffer) => (stderr += c.toString('utf8')));
-    child.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(err);
-    });
-    child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({ stdout, stderr, exitCode: timedOut ? null : code, timedOut, truncated: false });
-    });
-  });
+/** Host git in the shared repo, with its git dir pinned (see `pinnedGitEnv`). */
+async function runGit(repoPath: string, args: string[]): Promise<ExecResult> {
+  const dirs = await ownGitDirs(repoPath);
+  return runHostGit(args, { cwd: repoPath, env: dirs ? pinnedGitEnv(dirs) : {} });
 }

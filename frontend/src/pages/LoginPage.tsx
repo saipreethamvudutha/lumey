@@ -62,7 +62,7 @@ export function LoginPage() {
 
       {/* ── Left: brand narrative (desktop) ─────────────────────────────── */}
       <div className="relative hidden lg:flex flex-col justify-between px-14 py-12 border-r border-line/70">
-        <LumeyLockup markSize={34} endorsed />
+        <LumeyLockup markSize={34} />
 
         <div className="max-w-md">
           <h2 className="font-display text-[46px] leading-[1.05] text-content">
@@ -89,7 +89,7 @@ export function LoginPage() {
           </ul>
         </div>
 
-        <p className="text-xs text-content-muted">© {new Date().getFullYear()} Exargen · Secured & operated by Exargen</p>
+        <p className="text-xs text-content-muted">Lumey · Created by Sai Preetham Vudutha</p>
       </div>
 
       {/* ── Right: sign-in ──────────────────────────────────────────────── */}

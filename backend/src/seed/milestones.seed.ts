@@ -2,38 +2,38 @@ import { MilestoneStatus } from '@prisma/client';
 import prisma from '../config/database';
 
 const MILESTONES_BY_PROJECT: Record<string, { title: string; date: Date; status: MilestoneStatus; clientVisible: boolean }[]> = {
-  'furix-ai': [
+  'aurora-ai': [
     { title: 'MVP Demo Internal', date: new Date('2026-05-15'), status: MilestoneStatus.UPCOMING, clientVisible: false },
     { title: 'Beta Launch (100 users)', date: new Date('2026-07-01'), status: MilestoneStatus.UPCOMING, clientVisible: true },
     { title: 'Architecture Review Complete', date: new Date('2026-02-28'), status: MilestoneStatus.COMPLETED, clientVisible: false },
   ],
-  'rozcar': [
+  'driveshare': [
     { title: 'Alpha Release (Delhi NCR)', date: new Date('2026-04-30'), status: MilestoneStatus.UPCOMING, clientVisible: true },
     { title: 'Payment Integration Complete', date: new Date('2026-05-15'), status: MilestoneStatus.UPCOMING, clientVisible: true },
     { title: 'Design System Finalized', date: new Date('2026-02-15'), status: MilestoneStatus.COMPLETED, clientVisible: false },
   ],
-  'hpcl-analytics': [
+  'fuel-analytics': [
     { title: 'Phase 1 Delivery', date: new Date('2025-12-31'), status: MilestoneStatus.COMPLETED, clientVisible: true },
     { title: 'Mobile App Launch', date: new Date('2026-05-30'), status: MilestoneStatus.UPCOMING, clientVisible: true },
     { title: 'Phase 2 - Predictive Analytics', date: new Date('2026-03-15'), status: MilestoneStatus.COMPLETED, clientVisible: true },
   ],
-  'bountipos': [
+  'cornerpos': [
     { title: 'Offline Mode MVP', date: new Date('2026-04-15'), status: MilestoneStatus.MISSED, clientVisible: false },
     { title: 'UPI Integration Complete', date: new Date('2026-05-01'), status: MilestoneStatus.UPCOMING, clientVisible: false },
   ],
-  'manacalendar': [
+  'dayplanner': [
     { title: 'Beta Release', date: new Date('2026-04-01'), status: MilestoneStatus.COMPLETED, clientVisible: false },
     { title: 'App Store Launch', date: new Date('2026-04-30'), status: MilestoneStatus.UPCOMING, clientVisible: false },
   ],
-  'clawmates-adk': [
+  'beacon-adk': [
     { title: 'API Specification Complete', date: new Date('2026-04-15'), status: MilestoneStatus.UPCOMING, clientVisible: false },
     { title: 'SDK v0.1 Release', date: new Date('2026-06-30'), status: MilestoneStatus.UPCOMING, clientVisible: false },
   ],
-  'neerati': [
+  'loommarket': [
     { title: 'Weaver Onboarding Pilot (10 weavers)', date: new Date('2026-05-01'), status: MilestoneStatus.UPCOMING, clientVisible: false },
     { title: 'Marketplace Launch', date: new Date('2026-07-15'), status: MilestoneStatus.UPCOMING, clientVisible: false },
   ],
-  'dhandhaphone': [
+  'fieldphone': [
     { title: 'Hardware Prototype v1', date: new Date('2026-09-01'), status: MilestoneStatus.UPCOMING, clientVisible: false },
   ],
 };

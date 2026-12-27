@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn';
 
 /**
  * The Lumey mark — per the brand board's "logo mark construction":
- * Exargen's ribbon DNA, shaped into an **L** for Lumey, with a **lens**
+ * A folded ribbon, shaped into an **L** for Lumey, with a **lens**
  * (a soft circular node holding a four-point star) that represents clarity,
  * intelligence, and impact, plus a small floating spark above it.
  *

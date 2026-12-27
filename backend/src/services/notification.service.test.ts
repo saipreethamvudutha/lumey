@@ -53,14 +53,14 @@ beforeEach(() => {
 
 // ─── notifyTaskAssigned (role-aware link) ───────────────────────────────
 // A CLIENT assignee must land in their portal task view, not /eng/my-tasks
-// (a route they can't open). Pankaj 2026-06: "assign a ticket to the client
+// (a route they can't open). product owner 2026-06: "assign a ticket to the client
 // and notify them when we need their decision."
 
 describe('notifyTaskAssigned', () => {
   it('links a CLIENT assignee to their portal task view + uses the "needs your input" copy', async () => {
     prismaMock.user.findUnique.mockResolvedValue({ role: 'CLIENT' } as any);
 
-    await notifyTaskAssigned('task-1', 'client-1', 'Decide on hosting', 'Furix AI', 'pm-1', 'proj-9');
+    await notifyTaskAssigned('task-1', 'client-1', 'Decide on hosting', 'Aurora AI', 'pm-1', 'proj-9');
 
     expect(prismaMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,7 +77,7 @@ describe('notifyTaskAssigned', () => {
   it('links a non-client assignee to the internal task list', async () => {
     prismaMock.user.findUnique.mockResolvedValue({ role: 'ENGINEER' } as any);
 
-    await notifyTaskAssigned('task-1', 'eng-1', 'Wire SSO', 'Furix AI', 'pm-1', 'proj-9');
+    await notifyTaskAssigned('task-1', 'eng-1', 'Wire SSO', 'Aurora AI', 'pm-1', 'proj-9');
 
     expect(prismaMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -91,7 +91,7 @@ describe('notifyTaskAssigned', () => {
   });
 
   it('does not notify when the assigner assigns to themselves', async () => {
-    await notifyTaskAssigned('task-1', 'same-user', 'X', 'Furix AI', 'same-user', 'proj-9');
+    await notifyTaskAssigned('task-1', 'same-user', 'X', 'Aurora AI', 'same-user', 'proj-9');
     expect(prismaMock.notification.create).not.toHaveBeenCalled();
   });
 });
@@ -813,7 +813,7 @@ describe('notifyProjectDeleted — fan-out to members + deleter excluded', () =>
     await notifyProjectDeleted({
       projectName: 'Acme Corp',
       deletedBy: 'admin-1',
-      deletedByName: 'Pankaj',
+      deletedByName: 'Alex',
       memberIds: ['member-1', 'member-2', 'admin-1'], // admin-1 is the deleter
     });
 
@@ -832,7 +832,7 @@ describe('notifyProjectDeleted — fan-out to members + deleter excluded', () =>
     await notifyProjectDeleted({
       projectName: 'Acme Corp',
       deletedBy: 'admin-1',
-      deletedByName: 'Pankaj',
+      deletedByName: 'Alex',
       memberIds: ['admin-1'],
     });
 
@@ -843,7 +843,7 @@ describe('notifyProjectDeleted — fan-out to members + deleter excluded', () =>
     await notifyProjectDeleted({
       projectName: 'Acme Corp',
       deletedBy: 'admin-1',
-      deletedByName: 'Pankaj',
+      deletedByName: 'Alex',
       memberIds: ['member-1'],
     });
 
@@ -852,7 +852,7 @@ describe('notifyProjectDeleted — fan-out to members + deleter excluded', () =>
       type: 'project_deleted',
       title: 'Acme Corp was deleted',
     });
-    expect(call.data[0].body).toContain('Pankaj deleted Acme Corp');
+    expect(call.data[0].body).toContain('Alex deleted Acme Corp');
   });
 });
 

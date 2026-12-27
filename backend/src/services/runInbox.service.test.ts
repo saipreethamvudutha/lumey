@@ -11,7 +11,7 @@ vi.mock('./rbac.service', async (orig) => ({
 }));
 
 const runCtx = (over: object, priority = 'P2') => ({
-  run: { id: 'run1', taskId: 't1', task: { taskNumber: 6, title: 'Sales dashboard', priority, projectId: 'p1', project: { name: 'BountiPOS', slug: 'bountipos' } } },
+  run: { id: 'run1', taskId: 't1', task: { taskNumber: 6, title: 'Sales dashboard', priority, projectId: 'p1', project: { name: 'CornerPOS', slug: 'cornerpos' } } },
   ...over,
 });
 
@@ -42,7 +42,7 @@ describe('listInboxItems', () => {
 
     // approval (09:00) is older than the clarification (10:00) → sorts first
     expect(items.map((i) => i.kind)).toEqual(['approval', 'clarification']);
-    expect(items[0]).toMatchObject({ id: 'a1', action: 'open_pr', taskNumber: 6, projectName: 'BountiPOS' });
+    expect(items[0]).toMatchObject({ id: 'a1', action: 'open_pr', taskNumber: 6, projectName: 'CornerPOS' });
     expect(items[1]).toMatchObject({ id: 'c1', kind: 'clarification', prompt: 'Which DB?', action: null });
     // admin → no project scoping applied
     expect(prismaMock.projectMember.findMany).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe('listInboxItems', () => {
   it('includes AWAITING_REVIEW runs as review items in the lane', async () => {
     prismaMock.agentRun.findMany.mockResolvedValue([
       { id: 'run9', taskId: 't9', summary: 'Implemented export; please review.', endedAt: new Date('2026-06-28T08:00:00Z'), updatedAt: new Date('2026-06-28T08:00:00Z'),
-        task: { taskNumber: 9, title: 'Export', priority: 'P2', projectId: 'p1', project: { name: 'BountiPOS', slug: 'bountipos' } } },
+        task: { taskNumber: 9, title: 'Export', priority: 'P2', projectId: 'p1', project: { name: 'CornerPOS', slug: 'cornerpos' } } },
     ] as never);
     const items = await listInboxItems({ id: 'admin', organizationId: 'org1', role: UserRole.SUPER_ADMIN, canViewAgents: true });
     expect(items).toHaveLength(1);

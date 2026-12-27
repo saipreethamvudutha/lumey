@@ -1,5 +1,5 @@
 import { TaskStatus } from '@prisma/client';
-import type { RecentProgressItem, RecentProgressResponse } from '@exargen/shared';
+import type { RecentProgressItem, RecentProgressResponse } from '@lumey/shared';
 import prisma from '../config/database';
 import { NotFoundError } from '../utils/errors';
 

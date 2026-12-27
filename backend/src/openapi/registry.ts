@@ -124,10 +124,10 @@ export function buildOpenApiDocument() {
   return generator.generateDocument({
     openapi: '3.0.0',
     info: {
-      title: 'Lumey by Exargen API',
+      title: 'Lumey API',
       version: '1.0.0',
       description: [
-        'REST API for the Lumey by Exargen platform.',
+        'REST API for the Lumey platform.',
         '',
         '## Layers',
         '',
@@ -148,8 +148,8 @@ export function buildOpenApiDocument() {
         'Every error response uses the shape `{ success: false, error: { code, message, errorId } }`. Validation failures include a `details.fieldErrors` map. See `ErrorResponse` schema below.',
       ].join('\n'),
       contact: {
-        name: 'Exargen Engineering',
-        url: 'https://github.com/Exargen-AI/lumey',
+        name: 'Sai Preetham Vudutha',
+        url: 'https://github.com/saipreethamvudutha/lumey',
       },
     },
     servers: [

@@ -4,7 +4,7 @@
 
 ### *The enterprise platform where AI agents and humans deliver software together*
 
-**Lumey by Exargen**
+**Lumey**
 
 `sovereign-first` · `human-in-the-loop` · `runtime-enforced trust` · `self-hostable`
 
@@ -64,7 +64,7 @@ and can *optionally* route to a frontier provider (Claude, etc.) when a deployme
 chooses to. No agent framework lock-in — the agent loop, tools, sandbox, and
 context engine are all in-house.
 
-The product name is **Lumey by Exargen**.
+The product name is **Lumey**.
 
 ---
 
