@@ -81,10 +81,3 @@ export async function withSpan<T>(
   });
 }
 
-/** The current trace id (for log correlation), or undefined when not tracing. */
-export function currentTraceId(): string | undefined {
-  const span = trace.getActiveSpan();
-  const ctx = span?.spanContext();
-  // The no-op tracer hands back an all-zeroes trace id — treat it as absent.
-  return ctx && ctx.traceId !== '00000000000000000000000000000000' ? ctx.traceId : undefined;
-}

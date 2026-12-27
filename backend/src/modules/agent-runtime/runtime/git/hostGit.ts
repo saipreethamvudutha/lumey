@@ -29,6 +29,8 @@ export const GIT_NETWORK_TIMEOUT_MS = 600_000;
 const HOST_GIT_CONFIG: readonly string[] = [
   '-c', `core.hooksPath=${os.devNull}`,
   '-c', 'core.fsmonitor=false',
+  // Git for Windows rewrites line endings by default; agents must see and save the real bytes.
+  '-c', 'core.autocrlf=false',
   '-c', 'protocol.ext.allow=never',
   // An agent can create a nested repo with its own config; don't descend into it.
   '-c', 'submodule.recurse=false',

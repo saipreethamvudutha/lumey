@@ -16,7 +16,11 @@ import { requireOrigin } from './middleware/requireOrigin';
 import { stripDangerousKeys } from './middleware/stripDangerousKeys';
 import prisma from './config/database';
 import { syncPermissionDefinitions } from './services/permissionSync.service';
-import { seedAgentUsers } from './seed/agentUsers.seed';
+import { ensureLumeysEverywhere } from './modules/team/roster';
+import { missionEngine } from './modules/team/missionEngine';
+import { teamModule } from './modules/team';
+import { mcpModule } from './modules/mcp';
+import { mcpServerRouter } from './modules/mcp/server';
 
 import authRoutes from './routes/auth.routes';
 import rbacRoutes from './routes/rbac.routes';
@@ -81,6 +85,8 @@ const registry = new ModuleRegistry(entitlements);
 registry.register(commentsModule);
 registry.register(notificationsModule);
 registry.register(agentRuntimeModule);
+registry.register(teamModule);
+registry.register(mcpModule);
 
 // Middleware stack — Security hardened
 //
@@ -171,6 +177,8 @@ app.use(cookieParser());
 // header are refused with 403. Sits after cookieParser so refresh-cookie
 // flows still work when Origin IS sent (the common case). See requireOrigin
 // for the carve-outs (public CMS, /uploads, GET/HEAD/OPTIONS).
+// Outside AI clients (MCP). They are programs, not browsers: no Origin, no cookie, their own token.
+app.use('/mcp', mcpServerRouter);
 app.use(requireOrigin);
 app.use(apiLimiter);
 app.use(
@@ -280,6 +288,7 @@ const shutdown = async (signal?: string) => {
   // deploy; one that misses the deadline is picked up when its lease expires.
   if (recoveryTimer) clearInterval(recoveryTimer);
   await agentScheduler.stop();
+  await missionEngine.stop();
   await Promise.race([
     runWorkerPool.stop(),
     new Promise<void>((resolve) => { const t = setTimeout(resolve, 10_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
@@ -312,15 +321,11 @@ async function bootstrap() {
     logger.info({ inserted: permSync.inserted, total: permSync.total }, 'permission sync');
   }
 
-  // Idempotently provision Manjari (the v1 agent user) if MANJARI_PASSWORD
-  // is set in the environment. Skipped silently otherwise — the seed itself
-  // checks the env var and returns early without logging anything sensitive.
-  // Same non-fatal pattern as the onboarding seed: a failure is logged but
-  // does not block server startup.
+  // The built-in agent team, for every organization that does not have it yet.
   try {
-    await seedAgentUsers();
+    await ensureLumeysEverywhere();
   } catch (err) {
-    logger.warn({ err }, 'agent user seed failed (non-fatal)');
+    logger.warn({ err }, 'could not set up the built-in agent team (non-fatal)');
   }
 
   // OTLP tracing (PR3): registers the exporter only when configured; spans
@@ -362,6 +367,7 @@ async function bootstrap() {
   // restarts: two servers both calling themselves "worker-1" could renew each
   // other's leases and run the same task twice.
   const workerIdPrefix = `${os.hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
+  missionEngine.start();
   runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs, workerIdPrefix });
   // Keep looking for runs whose server died, so a survivor takes over within
   // about two leases instead of at the next restart.

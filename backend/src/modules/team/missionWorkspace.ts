@@ -1,0 +1,226 @@
+/**
+ * The repository side of a mission.
+ *
+ * Every step works in its own worktree and ends as a commit. This file joins those
+ * commits into one mission branch without checking anything out, so two steps can never
+ * overwrite each other's files: git either merges them or names the files that clash.
+ */
+import { promises as fs } from 'fs';
+import os from 'os';
+import path from 'path';
+import prisma from '../../config/database';
+import { ConflictError, ValidationError } from '../../utils/errors';
+import { resolveRunRepoConfig } from '../../services/runRepoConfig.service';
+import { ensureRepoClone } from '../agent-runtime/runtime/workspace/repoWorkspace';
+import { hardenSandbox, resolveGitHubToken, runSandboxSetup } from '../agent-runtime/runtime/workspace/runWorkspace';
+import { ownGitDirs, pinnedGitEnv, runHostGit } from '../agent-runtime/runtime/git/hostGit';
+import { createGitHubProvider } from '../agent-runtime/runtime/git/githubProvider';
+import { WorktreeSandbox } from '../agent-runtime/runtime/sandbox/worktreeSandbox';
+import type { Sandbox } from '../agent-runtime/runtime/sandbox/sandbox';
+
+export interface MissionWorkspace {
+  readonly repoPath: string;
+  /** local: Lumey's own folder for the project. existing: a repo the operator named. github: a clone. */
+  readonly kind: 'local' | 'existing' | 'github';
+  readonly baseBranch: string;
+  readonly baseSha: string;
+}
+
+const COMMITTER = ['-c', 'user.name=Lumey', '-c', 'user.email=missions@lumey.local'];
+const STARTER_IGNORE = 'node_modules/\ndist/\nbuild/\ncoverage/\n.venv/\n__pycache__/\n.env\n';
+
+async function git(repoPath: string, args: string[], ok: readonly number[] = [0]): Promise<{ stdout: string; exitCode: number | null }> {
+  const dirs = await ownGitDirs(repoPath);
+  const r = await runHostGit(args, { cwd: repoPath, env: dirs ? pinnedGitEnv(dirs, repoPath) : {} });
+  if (r.exitCode === null || !ok.includes(r.exitCode)) throw new Error(`git ${args.find((a) => !a.startsWith('-') && !a.includes('=')) ?? ''} failed: ${(r.stderr || r.stdout).trim().slice(0, 400)}`);
+  return r;
+}
+
+export const missionBranch = (missionId: string): string => `lumey/mission-${missionId}`;
+
+/** Where projects without a repository of their own live. */
+export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
+  return path.resolve(env.LUMEY_DATA_DIR || path.join(os.homedir(), '.lumey'));
+}
+
+/** Lumey's own git repository for a project that has none. Created on first use, kept for good. */
+export async function ensureLocalRepo(projectId: string): Promise<string> {
+  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { slug: true, name: true } });
+  const dir = path.join(dataDir(), 'projects', `${project.slug.replace(/[^a-z0-9-]/gi, '-').slice(0, 40)}-${projectId.slice(0, 8)}`);
+  if (await ownGitDirs(dir)) {
+    const head = await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD'], [0, 1]);
+    if (head.exitCode === 0) return dir;
+  }
+  await fs.mkdir(dir, { recursive: true });
+  await runHostGit(['init', '-q', '-b', 'main', '--template=', dir]);
+  await fs.writeFile(path.join(dir, '.gitignore'), STARTER_IGNORE, { flag: 'wx' }).catch(() => undefined);
+  await git(dir, ['add', '.gitignore']);
+  await git(dir, [...COMMITTER, 'commit', '-q', '-m', 'Start the project']);
+  return dir;
+}
+
+export async function prepareWorkspace(mission: { id: string; projectId: string; taskId: string }): Promise<MissionWorkspace> {
+  const cfg = await resolveRunRepoConfig(mission.taskId);
+  const token = cfg ? await resolveGitHubToken(cfg.owner, cfg.repo) : null;
+  let found: Omit<MissionWorkspace, 'baseSha'>;
+  let ref: string;
+  if (cfg && token) {
+    const repoPath = await ensureRepoClone({
+      remoteUrl: `https://github.com/${cfg.owner}/${cfg.repo}.git`, cacheKey: `${cfg.owner}/${cfg.repo}`, authHeader: `Authorization: Bearer ${token}`,
+    });
+    found = { repoPath, kind: 'github', baseBranch: cfg.baseBranch };
+    ref = `refs/remotes/origin/${cfg.baseBranch}`;
+  } else if (process.env.LUMEY_RUN_REPO_PATH) {
+    const repoPath = path.resolve(process.env.LUMEY_RUN_REPO_PATH);
+    ref = process.env.LUMEY_RUN_REF || 'HEAD';
+    found = { repoPath, kind: 'existing', baseBranch: (await git(repoPath, ['rev-parse', '--abbrev-ref', ref])).stdout.trim() };
+  } else {
+    found = { repoPath: await ensureLocalRepo(mission.projectId), kind: 'local', baseBranch: 'main' };
+    ref = 'refs/heads/main';
+  }
+  const baseSha = (await git(found.repoPath, ['rev-parse', '--verify', `${ref}^{commit}`])).stdout.trim();
+  await git(found.repoPath, ['update-ref', `refs/heads/${missionBranch(mission.id)}`, baseSha]);
+  return { ...found, baseSha };
+}
+
+export async function branchSha(ws: MissionWorkspace, branch: string): Promise<string> {
+  return (await git(ws.repoPath, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`])).stdout.trim();
+}
+
+export type MergeResult = { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly conflicts: string[] };
+
+/** Join one step's commit into the mission branch, or say which files clash. */
+export async function mergeStep(ws: MissionWorkspace, branch: string, sha: string, message: string): Promise<MergeResult> {
+  const ref = `refs/heads/${branch}`;
+  const tip = await branchSha(ws, branch);
+  const contained = await git(ws.repoPath, ['merge-base', '--is-ancestor', sha, tip], [0, 1]);
+  if (contained.exitCode === 0) return { ok: true, sha: tip }; // merged before a restart
+  const ahead = await git(ws.repoPath, ['merge-base', '--is-ancestor', tip, sha], [0, 1]);
+  if (ahead.exitCode === 0) {
+    await git(ws.repoPath, ['update-ref', ref, sha, tip]);
+    return { ok: true, sha };
+  }
+  const merged = await git(ws.repoPath, ['merge-tree', '--write-tree', '--name-only', '--no-messages', tip, sha], [0, 1]);
+  const [tree, ...files] = merged.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (merged.exitCode !== 0) return { ok: false, conflicts: [...new Set(files)] };
+  const commit = (await git(ws.repoPath, [...COMMITTER, 'commit-tree', tree, '-p', tip, '-p', sha, '-m', message])).stdout.trim();
+  await git(ws.repoPath, ['update-ref', ref, commit, tip]); // fails if someone else moved the branch
+  return { ok: true, sha: commit };
+}
+
+export interface FileChange {
+  readonly path: string;
+  readonly added: number;
+  readonly removed: number;
+}
+
+export async function changedFiles(ws: MissionWorkspace, to: string, from: string = ws.baseSha): Promise<FileChange[]> {
+  const out = await git(ws.repoPath, ['diff', '--no-renames', '--numstat', '-z', from, to]);
+  return out.stdout.split('\0').filter(Boolean).map((row) => {
+    const [added, removed, ...name] = row.split('\t');
+    return { path: name.join('\t'), added: Number(added) || 0, removed: Number(removed) || 0 };
+  });
+}
+
+export async function diffText(ws: MissionWorkspace, to: string, maxChars: number, file?: string): Promise<{ text: string; cut: boolean }> {
+  const { stdout } = await git(ws.repoPath, ['diff', '--no-renames', '--no-ext-diff', '--no-textconv', ws.baseSha, to, ...(file ? ['--', `:(literal)${file}`] : [])]);
+  return stdout.length > maxChars ? { text: stdout.slice(0, maxChars), cut: true } : { text: stdout, cut: false };
+}
+
+export async function listFiles(ws: MissionWorkspace, ref: string, max = 120): Promise<{ files: string[]; total: number }> {
+  const all = (await git(ws.repoPath, ['ls-tree', '-r', '-z', '--name-only', ref])).stdout.split('\0').filter(Boolean);
+  return { files: all.slice(0, max), total: all.length };
+}
+
+/** An isolated copy of the mission branch, with the same protections as any run. */
+export async function openSandbox(ws: MissionWorkspace, taskId: string, opts: { ref: string; wipRef?: string; resumeBranch?: string }): Promise<Sandbox> {
+  const sandbox = await hardenSandbox(await WorktreeSandbox.create({ repoPath: ws.repoPath, ...opts }));
+  if (ws.kind === 'github') {
+    const cfg = await resolveRunRepoConfig(taskId);
+    await runSandboxSetup(sandbox, cfg?.setupCommands, cfg?.setupEnvRefs);
+  }
+  return sandbox;
+}
+
+export interface Checks {
+  readonly command: string | null;
+  readonly passed: boolean | null;
+  readonly exitCode: number | null;
+  readonly output: string;
+  readonly sha: string;
+  readonly at: string;
+}
+
+/** The project's own test command, worked out from its files. Null when it has no tests. */
+export async function findTestCommand(files: readonly string[], read: (file: string) => Promise<string>): Promise<string | null> {
+  if (process.env.LUMEY_TEST_CMD) return process.env.LUMEY_TEST_CMD;
+  if (files.includes('package.json')) {
+    const script = await read('package.json').then((t) => (JSON.parse(t) as { scripts?: { test?: unknown } }).scripts?.test).catch(() => undefined);
+    if (typeof script === 'string' && script.trim() && !script.includes('no test specified')) return 'npm test';
+  }
+  if (files.some((f) => /(?:^|\/)[^/]+\.(?:test|spec)\.[cm]?js$/.test(f) || /(?:^|\/)test\/[^/]+\.[cm]?js$/.test(f))) return 'node --test';
+  if (files.some((f) => /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(f))) {
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    const tests = files.filter((f) => /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(f));
+    const usesPytest = (await Promise.all(tests.slice(0, 5).map((f) => read(f).catch(() => '')))).some((t) => /\bpytest\b/.test(t) || !/\bunittest\b/.test(t));
+    return usesPytest ? `${python} -m pytest -q` : `${python} -m unittest discover -p "*test*.py"`;
+  }
+  if (files.includes('go.mod')) return 'go test ./...';
+  if (files.includes('Cargo.toml')) return 'cargo test';
+  return null;
+}
+
+const OUTPUT_TAIL = 6_000;
+
+/** Run the tests in a clean copy of the mission branch. The platform does this, not an agent. */
+export async function runChecks(ws: MissionWorkspace, taskId: string, branch: string, signal?: AbortSignal): Promise<Checks> {
+  const sha = await branchSha(ws, branch);
+  const { files } = await listFiles(ws, sha, 20_000);
+  const sandbox = await openSandbox(ws, taskId, { ref: sha });
+  try {
+    const command = await findTestCommand(files, (f) => sandbox.readFile(f));
+    if (!command) return { command: null, passed: null, exitCode: null, output: 'The project has no tests to run.', sha, at: new Date().toISOString() };
+    const r = await sandbox.exec('bash', ['-c', command], { timeoutMs: 300_000, maxOutputBytes: 400_000, signal });
+    const output = [r.stdout, r.stderr, r.timedOut ? 'Stopped after 5 minutes.' : ''].filter(Boolean).join('\n').trim();
+    return { command, passed: r.exitCode === 0 && !r.timedOut, exitCode: r.exitCode, output: output.length > OUTPUT_TAIL ? `…${output.slice(-OUTPUT_TAIL)}` : output, sha, at: new Date().toISOString() };
+  } finally {
+    await sandbox.dispose();
+  }
+}
+
+export interface Delivery {
+  readonly message: string;
+  readonly url: string | null;
+}
+
+/** Hand over accepted work: into the project folder, as a branch, or as a pull request. */
+export async function deliver(ws: MissionWorkspace, mission: { id: string; taskId: string; branch: string; title: string; body: string }): Promise<Delivery> {
+  if (ws.kind === 'existing') return { message: `The work is on branch ${mission.branch} in ${ws.repoPath}. Your own checkout was not touched.`, url: null };
+  if (ws.kind === 'local') {
+    const status = await git(ws.repoPath, ['status', '--porcelain', '--untracked-files=no']);
+    if (status.stdout.trim()) throw new ConflictError(`There are unsaved changes in ${ws.repoPath}. Commit or undo them, then accept again.`);
+    try {
+      await git(ws.repoPath, [...COMMITTER, 'merge', '--no-ff', '-q', '-m', mission.title, mission.branch]);
+    } catch (err) {
+      await git(ws.repoPath, ['merge', '--abort'], [0, 128]).catch(() => undefined);
+      throw new ConflictError(`The work no longer fits onto ${ws.baseBranch}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return { message: `Merged into ${ws.baseBranch} in ${ws.repoPath}.`, url: null };
+  }
+  const cfg = await resolveRunRepoConfig(mission.taskId);
+  const token = cfg ? await resolveGitHubToken(cfg.owner, cfg.repo) : null;
+  if (!cfg || !token) throw new ValidationError('The GitHub connection for this project is gone. Reconnect it, then accept again.');
+  const sandbox = await WorktreeSandbox.create({ repoPath: ws.repoPath, ref: mission.branch });
+  try {
+    const provider = createGitHubProvider({ push: (input) => sandbox.pushBranch(input), token, owner: cfg.owner, repo: cfg.repo });
+    const pr = await provider.openPullRequest({ branch: mission.branch, base: cfg.baseBranch, title: mission.title, body: mission.body });
+    return { message: `Opened a pull request for ${cfg.owner}/${cfg.repo}.`, url: pr.url };
+  } finally {
+    await sandbox.dispose();
+  }
+}
+
+/** Remove the branch of a mission nobody wants. The commits stay in git until it cleans up. */
+export async function dropBranch(ws: MissionWorkspace, branch: string): Promise<void> {
+  await git(ws.repoPath, ['update-ref', '-d', `refs/heads/${branch}`]).catch(() => undefined);
+}

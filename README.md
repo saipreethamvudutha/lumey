@@ -172,7 +172,7 @@ clean.** `npm run lint` passes with **0 errors and 568 style warnings** (mostly
 `npm run lint:strict` (zero-warning gate) does **not** pass yet — driving that
 warning count to zero is tracked, not claimed. Zero dead exports.
 
-**All six phases of the [enterprise plan](docs/planning/ENTERPRISE-PLAN.md)
+**All six phases of the enterprise plan
 are complete** — Glass Cockpit (live trace + controls), Human-in-the-Loop, SDLC
 graph, Governance, Fleet & Model Routing, and Packaging — plus the durable run
 queue, run resume, and the Lumey brand revamp. The full, dated build log is

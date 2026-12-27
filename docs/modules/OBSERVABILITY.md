@@ -63,9 +63,8 @@ with a duration.
 ```
 
 IDs (runId, taskId, worker) ride as span **attributes** — exactly the values
-banned from metric labels. `observability/context.ts` provides `runLogger()`
-child loggers that stamp `runId` (+ `traceId` when tracing) into pino lines
-for cross-correlation.
+banned from metric labels. Log lines carry `runId`, so
+a trace and its logs can be matched on it.
 
 ## The summary API + Observability page
 

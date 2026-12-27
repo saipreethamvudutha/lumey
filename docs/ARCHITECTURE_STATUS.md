@@ -49,7 +49,7 @@ limiter lands (see ⚪ below).
 The ⚪ scale + isolation items above (cluster-wide limiter, reserved slots /
 weighted fair-share, and the sandbox hardening steps) are designed, scoped, and
 effort-estimated with build triggers in the
-[Scale & isolation roadmap](planning/SCALE_AND_ISOLATION_ROADMAP.md).
+Scale & isolation roadmap.
 
 ## How to read this
 

@@ -216,6 +216,11 @@ model User {
   answeredClarifications  RunClarificationRequest[] @relation("ClarificationAnsweredBy")
   decidedApprovals        RunApprovalRequest[]      @relation("ApprovalDecidedBy")
   agentPolicy             AgentPolicy?              @relation("AgentPolicyOwner")
+  agentProfile            AgentProfile?
+  teamMemberships         AgentTeamMember[]
+  missionSteps            MissionStep[]
+  createdMissions         Mission[]
+  accessTokens            ApiAccessToken[]
   uploadedDocuments       ProjectDocument[]         @relation("ProjectDocumentUploader")
   taskSubscriptions       TaskSubscription[]
   sentNudges              TaskNudge[]               @relation("TaskNudgeSender")
@@ -231,7 +236,7 @@ model User {
 
   // ─── Agent platform ───
   // For HUMAN users (the vast majority) all agent-* fields stay null/default.
-  // For AGENT users (e.g. Manjari): role still drives RBAC; agentRole is a
+  // For AGENT users (e.g. Byte): role still drives RBAC; agentRole is a
   // free-text label ("autonomous-engineer", "autonomous-pm", ...) that
   // appears in admin UI but has no permission consequence.
   // agentSystemPromptPath records where the agent's CLAUDE.md / skills
@@ -332,6 +337,7 @@ model Project {
   documents              ProjectDocument[]
   products               Product[]
   agentRuns              AgentRun[]
+  missions               Mission[]
 
   // ─── Tenancy (PR1) ───
   organizationId String
@@ -456,7 +462,7 @@ model ProjectGitHubIntegration {
 //     traverse the API server — keeps Railway's request size limits out
 //     of the picture and lets 50MB+ uploads work cleanly.
 //
-//   - Agents (Manjari & co.): get a list of available documents through
+//   - Agents (Byte & co.): get a list of available documents through
 //     the knowledge-pack endpoint (metadata only — title, description,
 //     category, sizeBytes — no content). On a hit, they fetch via a
 //     presigned GET URL through the agent-only download endpoint. The
@@ -635,6 +641,8 @@ model Task {
   autonomyGrants   AutonomyGrant[]
 
   @@unique([projectId, taskNumber])
+  missions Mission[]
+
   @@index([projectId, status])
   @@index([assigneeId])
   // "What am I accountable for" (driver dashboard) scoped to a project.
@@ -1353,6 +1361,14 @@ model AgentRun {
   // failures/refusals never touch it (only a real task-create bumps it).
   agentTasksFiled Int      @default(0)
 
+  // What the agent is doing this moment: "thinking" or "tool:<name>". Written by the
+  // runtime as it happens; the character on screen shows this and nothing else.
+  activity      String?
+  activityAt    DateTime?
+  // Set when the run is one step of a team mission.
+  missionStepId String?
+  missionStep   MissionStep? @relation(fields: [missionStepId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1383,6 +1399,7 @@ model AgentRun {
   @@index([taskId])
   @@index([agentId])
   @@index([status])
+  @@index([missionStepId])
   // The worker's claim scan: oldest QUEUED run with a free/expired lease.
   @@index([status, leaseExpiresAt])
   @@index([status, priority, createdAt])
@@ -1816,6 +1833,12 @@ model Organization {
   idps            IdentityProvider[]
   routePolicies   ModelRoutePolicy[]
   modelRequests   ModelRequestLog[]
+  agentProfiles   AgentProfile[]
+  agentTeams      AgentTeam[]
+  missions        Mission[]
+  mcpServers      McpServer[]
+  mcpToolCalls    McpToolCall[]
+  accessTokens    ApiAccessToken[]
 
   @@map("organizations")
 }
@@ -2022,4 +2045,271 @@ model ModelRequestLog {
   @@index([organizationId, createdAt])
   @@index([runId])
   @@map("model_request_logs")
+}
+
+// ─── The team: who the agents are, and the missions they work on together ───
+
+// An agent's character. Limits (tools, tokens, model) stay in AgentPolicy.
+model AgentProfile {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String   @unique
+  slug           String // stable within the organization, e.g. "byte"
+  character      String // which drawing to use
+  color          String // "#rrggbb"
+  title          String // "Software engineer"
+  tagline        String   @default("")
+  personality    String   @default("") @db.Text // added to the agent's instructions
+  // What the agent is for. Decides who gets which kind of step.
+  specialty      AgentSpecialty @default(ENGINEERING)
+  skills         String[] @default([])
+  // MCP servers this agent may use. Empty means none.
+  mcpServerIds   String[] @default([])
+  builtIn        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, slug])
+  @@map("agent_profiles")
+}
+
+enum AgentSpecialty {
+  COORDINATION
+  ENGINEERING
+  DEBUGGING
+  DESIGN
+  RESEARCH
+  SECURITY
+  INFRASTRUCTURE
+  INTEGRATION
+  TESTING
+  KNOWLEDGE
+}
+
+model AgentTeam {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  description    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      AgentTeamMember[]
+  missions     Mission[]
+
+  @@unique([organizationId, name])
+  @@map("agent_teams")
+}
+
+model AgentTeamMember {
+  teamId  String
+  agentId String
+  isLead  Boolean @default(false)
+
+  team  AgentTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent User      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, agentId])
+  @@map("agent_team_members")
+}
+
+enum MissionStatus {
+  PLANNING
+  PLAN_READY // waiting for a person to accept the plan
+  RUNNING
+  PAUSED
+  BLOCKED // needs a person; `blockedReason` says why
+  AWAITING_REVIEW // everything is done and checked; a person decides
+  COMPLETED
+  CANCELLED
+}
+
+enum MissionStepKind {
+  PLAN
+  WORK
+  FIX // added when checks or a reviewer found a problem
+  REVIEW
+}
+
+enum MissionStepStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+}
+
+model Mission {
+  id             String        @id @default(uuid())
+  organizationId String
+  projectId      String
+  taskId         String
+  teamId         String?
+  createdById    String
+  status         MissionStatus @default(PLANNING)
+  goal           String        @db.Text
+  // The people on this mission, fixed at the start: { agentId, isLead }[]
+  crew           Json
+  approvePlan    Boolean       @default(false)
+  // Where the work lives: { repoPath, baseBranch, baseSha, managed }
+  workspace      Json?
+  branch         String?
+  // The platform's own test run: { command, passed, exitCode, output, sha, at }
+  checks         Json?
+  blockedReason  String?       @db.Text
+  summary        String?       @db.Text
+  resultUrl      String?
+  // Limits. Reaching one stops the mission and asks a person.
+  maxTokens      Int           @default(600000)
+  maxRuns        Int           @default(16)
+  maxMinutes     Int           @default(60)
+  planTokens     Int           @default(0)
+  fixRounds      Int           @default(0)
+  startedAt      DateTime?
+  endedAt        DateTime?
+  // Which server is moving this mission forward right now.
+  leaseOwner     String?
+  leaseUntil     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task         Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  team         AgentTeam?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdBy    User           @relation(fields: [createdById], references: [id])
+  steps        MissionStep[]
+  events       MissionEvent[]
+
+  @@index([organizationId, createdAt])
+  @@index([status])
+  @@map("missions")
+}
+
+model MissionStep {
+  id         String            @id @default(uuid())
+  missionId  String
+  position   Int
+  key        String // short name other steps refer to
+  kind       MissionStepKind   @default(WORK)
+  title      String
+  brief      String            @db.Text
+  agentId    String
+  dependsOn  String[]          @default([]) // step keys
+  files      String[]          @default([]) // files the plan expects it to change
+  status     MissionStepStatus @default(PENDING)
+  attempts   Int               @default(0)
+  // What came out: { report, changedFiles, sha, unfinished, verdict, issues }
+  result     Json?
+  error      String?           @db.Text
+  startedAt  DateTime?
+  endedAt    DateTime?
+  createdAt  DateTime          @default(now())
+
+  mission Mission    @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  agent   User       @relation(fields: [agentId], references: [id])
+  runs    AgentRun[]
+
+  @@unique([missionId, key])
+  @@index([agentId])
+  @@map("mission_steps")
+}
+
+// The mission's story, as it happened. Append-only.
+model MissionEvent {
+  id        String   @id @default(uuid())
+  missionId String
+  agentId   String?
+  type      String
+  message   String   @db.Text
+  data      Json?
+  at        DateTime @default(now())
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, at])
+  @@map("mission_events")
+}
+
+// ─── MCP: tools from outside, and outside clients using Lumey ───
+
+enum McpTransport {
+  STDIO // a program on this machine
+  HTTP // Streamable HTTP
+}
+
+model McpServer {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  slug           String // used in tool names: mcp__<slug>__<tool>
+  description    String       @default("")
+  transport      McpTransport
+  command        String?
+  args           String[]     @default([])
+  url            String?
+  // Environment variables (STDIO) or request headers (HTTP), encrypted. Never returned.
+  sealedSecrets  String?      @db.Text
+  secretNames    String[]     @default([])
+  enabled        Boolean      @default(true)
+  // Last known tools: { name, description, inputSchema, enabled, needsApproval, readOnly }[]
+  tools          Json         @default("[]")
+  status         String       @default("unknown") // connected | error | unknown
+  statusDetail   String?      @db.Text
+  latencyMs      Int?
+  checkedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calls        McpToolCall[]
+
+  @@unique([organizationId, slug])
+  @@map("mcp_servers")
+}
+
+model McpToolCall {
+  id             String   @id @default(uuid())
+  organizationId String
+  serverId       String
+  runId          String?
+  agentId        String?
+  tool           String
+  arguments      String   @db.Text // secrets hidden, shortened
+  ok             Boolean
+  result         String   @db.Text // secrets hidden, shortened
+  durationMs     Int
+  at             DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  server       McpServer    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, at])
+  @@index([serverId, at])
+  @@map("mcp_tool_calls")
+}
+
+// A key for an outside program, such as an MCP client. Only its hash is stored.
+model ApiAccessToken {
+  id             String    @id @default(uuid())
+  organizationId String
+  userId         String // acts as this person, never with more than their rights
+  name           String
+  tokenHash      String    @unique
+  prefix         String // shown in the list so people can tell keys apart
+  scopes         String[]
+  expiresAt      DateTime?
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("api_access_tokens")
 }

@@ -142,7 +142,7 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
       orderBy: { requestedAt: 'asc' },
     }),
     prisma.agentRun.findMany({
-      where: { status: RunStatus.AWAITING_REVIEW, ...reviewScope },
+      where: { status: RunStatus.AWAITING_REVIEW, missionStepId: null, ...reviewScope },
       select: {
         id: true, taskId: true, summary: true, endedAt: true, updatedAt: true,
         task: { select: { taskNumber: true, title: true, priority: true, projectId: true, project: { select: { name: true, slug: true } } } },

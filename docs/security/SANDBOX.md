@@ -206,4 +206,4 @@ microVM/gVisor runtime and per-run network policy at the infrastructure layer.
 Each of these hardening steps — live Docker-daemon validation in CI, a
 per-destination egress allowlist, and a stronger (microVM/gVisor) runtime — is
 designed, scoped, and effort-estimated (with its build *trigger*) in the
-[Scale & isolation roadmap](../planning/SCALE_AND_ISOLATION_ROADMAP.md).
+Scale & isolation roadmap.

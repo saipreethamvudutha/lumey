@@ -426,10 +426,9 @@ export async function resolveRunnerAgentId(taskId: string): Promise<string | nul
   if (task.assignee && task.assignee.userType === UserType.AGENT && task.assignee.agentActive) {
     return task.assignee.id;
   }
-  const agent = await prisma.user.findFirst({
-    where: { userType: UserType.AGENT, agentActive: true, isActive: true, organizationId: task.project.organizationId },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true },
-  });
+  const able = { userType: UserType.AGENT, agentActive: true, isActive: true, organizationId: task.project.organizationId };
+  const pick = (where: object) => prisma.user.findFirst({ where: { ...able, ...where }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+  // Nobody chosen: an engineer, because most agents on the team are not allowed to write code.
+  const agent = (await pick({ agentProfile: { specialty: 'ENGINEERING' } })) ?? (await pick({}));
   return agent?.id ?? null;
 }

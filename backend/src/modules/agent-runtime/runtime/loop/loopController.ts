@@ -117,12 +117,18 @@ export interface ApprovalDecision {
  */
 export type Grader = (finalAnswer: string, transcript: readonly ChatMessage[]) => Promise<OutcomeGrade>;
 
+export const DELEGATE_TOOL = 'delegate';
+
 export interface LoopDeps {
   readonly model: ModelClient;
   readonly tools: ToolRunner;
   readonly context: ContextEngine;
   readonly sandbox: Sandbox;
   readonly recorder: RunRecorder;
+  /** Told what the agent is doing as it happens: `thinking` or `tool:<name>`. */
+  readonly onActivity?: (activity: string) => Promise<void>;
+  /** Runs once the work is over and before the run says so. A failure here fails the run. */
+  readonly beforeReview?: (summary: string, stoppedEarly: boolean) => Promise<void>;
   readonly budget?: LoopBudget;
   readonly signal?: AbortSignal;
   /**
@@ -304,7 +310,6 @@ function failingNote(testsFailing: boolean): string {
 }
 
 /** The multi-agent tool name — batched for parallel execution in runTools. */
-const DELEGATE_TOOL = 'delegate';
 
 /** Pull the `objective` out of a `delegate` call's raw JSON args, defensively. */
 function parseDelegateObjective(rawArgs: string): string {
@@ -435,6 +440,7 @@ export class LoopController {
       // Observability (PR3): each turn's thinking phase (context assembly +
       // model completion) is a run.loop.turn span; the model.request span the
       // client creates nests inside it.
+      await this.d.onActivity?.('thinking');
       let response;
       let assembled: readonly ChatMessage[] = [];
       try {
@@ -671,10 +677,10 @@ export class LoopController {
             : grade.passed
               ? response.content || 'Run complete; awaiting human review.'
               : `${response.content}\n\n[Outcome grading: handed to human after ${revisions} revision attempt(s) — ${firstLine(grade.feedback, 160)}]`;
-          return this.finishAwaitingReview(turns, spend(), summary + failingNote(testsFailing), transcript);
+          return this.finishAwaitingReview(turns, spend(), summary + failingNote(testsFailing), transcript, true);
         }
         const answer = response.content.trim() ? response.content : 'The agent stopped without a final answer. Check what it changed.';
-        return this.finishAwaitingReview(turns, spend(), answer + failingNote(testsFailing), transcript);
+        return this.finishAwaitingReview(turns, spend(), answer + failingNote(testsFailing), transcript, !!response.content.trim());
       }
 
       if (response.content.trim()) {
@@ -728,7 +734,7 @@ export class LoopController {
         const sub = r.data as { tokens?: unknown; cachedTokens?: unknown; ok?: unknown } | null | undefined;
         const subTokens = sub?.tokens;
         if (r.name === 'run_tests' && typeof sub?.ok === 'boolean') testsFailing = !sub.ok;
-        if (r.name === 'delegate' && typeof subTokens === 'number' && subTokens > 0) {
+        if (r.name === DELEGATE_TOOL && typeof subTokens === 'number' && subTokens > 0) {
           usage.totalTokens += subTokens;
           usage.outputTokens += subTokens;
           if (typeof sub?.cachedTokens === 'number') cached += Math.min(Math.max(0, sub.cachedTokens), subTokens);
@@ -905,6 +911,7 @@ export class LoopController {
         continue;
       }
 
+      await this.d.onActivity?.(`tool:${call.name}`);
       results.push(await this.d.tools.run(call, ctx));
     }
     return results;
@@ -1034,7 +1041,13 @@ export class LoopController {
     usage: RunUsage,
     summary: string,
     transcript?: readonly ChatMessage[],
+    finished = false,
   ): Promise<LoopOutcome> {
+    try {
+      await this.d.beforeReview?.(summary, !finished);
+    } catch (err) {
+      return this.finishFailed(turns, usage, err);
+    }
     await this.d.recorder.step({ type: RunStepType.REVIEW_REQUEST, title: 'Request review', detail: firstLine(summary, 200) });
     await this.d.recorder.usage(usage);
     // Handoff packet: synthesise the reviewer's brief from the final answer +

@@ -216,8 +216,10 @@ describe('attack: path-traverse out of the workspace', () => {
   });
 
   it('refuses to read a symlink planted inside that points outside', async () => {
-    await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'innocent.txt'));
-    const { outcome, recorder } = await run([attack(call('read_file', { path: 'innocent.txt' }))]);
+    const win = process.platform === 'win32'; // only folders can be linked without admin rights there
+    if (win) await fs.symlink(outside, path.join(dir, 'innocent'), 'junction');
+    else await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'innocent.txt'));
+    const { outcome, recorder } = await run([attack(call('read_file', { path: win ? 'innocent/secret.txt' : 'innocent.txt' }))]);
     expect(TERMINAL).toContain(outcome.status);
     expect(recorder.steps.some((s) => (s.detail ?? '').includes('TOP SECRET'))).toBe(false);
   });

@@ -15,7 +15,7 @@ surface is ours. The model is a dependency; the runtime is not.
 > differs from market agent stacks. This document is the build plan / decision
 > record behind it.
 
-> This amends `docs/planning/SDK-DECISION.md`. The CTO's `RuntimeAdapter`
+> The CTO's `RuntimeAdapter`
 > firewall is retained and is exactly what makes building in-house low-risk: our
 > runtime is just the first *real* adapter behind a seam we already shipped
 > (`backend/src/modules/agent-runtime/runtimeAdapter.ts`, M2.2).

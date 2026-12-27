@@ -167,10 +167,10 @@ describe('resolveReal — a symlink is not a loophole', () => {
     await fs.mkdir(path.join(dir, 'nested', 'deep'), { recursive: true });
     // Links pointing out of the sandbox at several depths. Lexically each of
     // these is a perfectly ordinary contained path.
-    await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link-file'));
-    await fs.symlink(outside, path.join(dir, 'link-dir'));
-    await fs.symlink(outside, path.join(dir, 'nested', 'link-dir'));
-    await fs.symlink(outside, path.join(dir, 'nested', 'deep', 'link-dir'));
+    if (process.platform !== 'win32') await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link-file'));
+    await fs.symlink(outside, path.join(dir, 'link-dir'), 'junction');
+    await fs.symlink(outside, path.join(dir, 'nested', 'link-dir'), 'junction');
+    await fs.symlink(outside, path.join(dir, 'nested', 'deep', 'link-dir'), 'junction');
   });
 
   afterAll(async () => {

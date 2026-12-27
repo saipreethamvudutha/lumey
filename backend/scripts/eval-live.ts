@@ -2,7 +2,7 @@
  * Live-model quality eval — `npm run eval:live`.
  *
  * Phase 0 of the hardening programme
- * ([docs/planning/HARDENING-PROGRAMME.md](../../docs/planning/HARDENING-PROGRAMME.md)).
+ * Results are kept in docs/evals.
  * The scripted suite (`eval-runtime.ts`) proves the RUNTIME works. This proves
  * — or fails to prove — that the AGENT is good, which is a different question
  * and the one we could not previously answer.

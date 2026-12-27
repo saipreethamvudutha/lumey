@@ -9,8 +9,6 @@ import { referenceGitProvider } from '../git/referenceProvider';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ToolContext } from './types';
 
-const NODE = process.execPath;
-
 /** The identity a run commits under — see GitAuthor in finalize.ts. */
 const AGENT = { name: 'Lumey Agent', email: 'agent@lumey.local' } as const;
 
@@ -36,17 +34,26 @@ describe('run_tests', () => {
 
   it('reports PASS for a zero-exit command', async () => {
     const tool = createRunTestsTool();
-    const out = await tool.handler({ command: `${NODE} -e "process.exit(0)"` }, ctx);
+    const out = await tool.handler({ command: 'node -e "process.exit(0)"' }, ctx);
     expect(out.content).toContain('PASS');
     expect((out.data as { ok: boolean }).ok).toBe(true);
   });
 
   it('reports FAIL for a non-zero exit', async () => {
     const tool = createRunTestsTool();
-    const out = await tool.handler({ command: `${NODE} -e "process.exit(1)"` }, ctx);
+    const out = await tool.handler({ command: 'node -e "process.exit(1)"' }, ctx);
     expect(out.content).toContain('FAIL');
     expect((out.data as { ok: boolean }).ok).toBe(false);
   });
+
+  it('runs the project\'s own `npm test`, the default command, on every platform', async () => {
+    const write = (test: string) => ctx.sandbox.writeFile('package.json', JSON.stringify({ name: 'x', scripts: { test } }));
+    await write('node -e "console.log(6*7)"');
+    const pass = await createRunTestsTool().handler({}, ctx);
+    expect(pass.content).toMatch(/^PASS[\s\S]*42/);
+    await write('node -e "process.exit(3)"');
+    expect((await createRunTestsTool().handler({}, ctx)).content).toMatch(/^FAIL/);
+  }, 60_000);
 
   it('blocks a command that violates the guardrail', async () => {
     const tool = createRunTestsTool();

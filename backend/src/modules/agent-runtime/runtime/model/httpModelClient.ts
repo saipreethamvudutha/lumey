@@ -214,6 +214,7 @@ function buildBody(cfg: HttpModelClientConfig, req: CompletionRequest, stream: b
   if (req.temperature !== undefined) body.temperature = req.temperature;
   if (req.maxTokens !== undefined) body.max_tokens = req.maxTokens;
   if (req.stop?.length) body.stop = req.stop;
+  if (req.responseSchema) body.response_format = { type: 'json_schema', json_schema: { name: 'reply', schema: req.responseSchema } };
   if (stream) body.stream_options = { include_usage: true };
   return JSON.stringify(body);
 }

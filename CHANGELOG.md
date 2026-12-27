@@ -132,7 +132,7 @@ TypeScript *and* generated Python, with a drift guard.
 
 ## Enterprise hardening — Phase 1 (Glass Cockpit)
 
-Plan: [`docs/planning/ENTERPRISE-PLAN.md`](docs/planning/ENTERPRISE-PLAN.md).
+
 
 - **P1.1 — SSE live run trace** ✅ — runs are no longer a polled black box. A
   **single-use, ~30s, run-scoped stream ticket** (minted over the Bearer-authed
@@ -160,8 +160,7 @@ Plan: [`docs/planning/ENTERPRISE-PLAN.md`](docs/planning/ENTERPRISE-PLAN.md).
 
 ## Enterprise hardening — Phase 2 (Human-in-the-Loop)
 
-Plan: [`docs/planning/ENTERPRISE-PLAN.md`](docs/planning/ENTERPRISE-PLAN.md) ·
-module guide: [`docs/modules/HUMAN-IN-THE-LOOP.md`](docs/modules/HUMAN-IN-THE-LOOP.md).
+Module guide: [`docs/modules/HUMAN-IN-THE-LOOP.md`](docs/modules/HUMAN-IN-THE-LOOP.md).
 
 - **P2.1 — clarification round-trip** ✅ — the first *two-way* collaboration: the
   agent can **ask a human a question mid-run and continue with the answer**. A new

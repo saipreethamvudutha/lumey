@@ -11,6 +11,7 @@ import modelRoutes from './models.routes';
 import fleetRoutes from './fleet.routes';
 import gatewayRoutes from './gateway.routes';
 import type { RunTransitionedEvent } from './events';
+import prisma from '../../config/database';
 import { isTerminal } from '../../lib/runLifecycle';
 import { issueRunReceipt } from '../../services/runReceipt.service';
 import { advanceTaskForRun } from '../../services/task.service';
@@ -38,7 +39,9 @@ export const agentRuntimeModule: ModuleManifest = {
       // Human↔agent claim lock: move the task's board column to follow its run
       // (RUNNING → In Progress, AWAITING_REVIEW → In Review) so a human never
       // silently grabs a task an agent is already working. Best-effort.
-      await advanceTaskForRun(event.taskId, event.to).catch(() => undefined);
+      // A mission moves its own task: one finished step is not a finished task.
+      const run = await prisma.agentRun.findUnique({ where: { id: event.runId }, select: { missionStepId: true } });
+      if (!run?.missionStepId) await advanceTaskForRun(event.taskId, event.to).catch(() => undefined);
     });
   },
 };

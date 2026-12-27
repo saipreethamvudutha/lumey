@@ -99,6 +99,17 @@ describe('edit_file', () => {
     expect(await ctx.sandbox.readFile('f.ts')).toBe('a = 1; b = 1; c = 9;');
   });
 
+  it('inserts `$&` and `$1` as they are', async () => {
+    await editFileTool.handler({ path: 'f.ts', find: 'c = 2', replace: "c = '$& $1'" }, ctx);
+    expect(await ctx.sandbox.readFile('f.ts')).toBe("a = 1; b = 1; c = '$& $1';");
+  });
+
+  it('matches across lines in a Windows file and keeps its line endings', async () => {
+    await ctx.sandbox.writeFile('w.ts', 'one\r\ntwo\r\nthree\r\n');
+    await editFileTool.handler({ path: 'w.ts', find: 'one\ntwo', replace: '1\n2' }, ctx);
+    expect(await ctx.sandbox.readFile('w.ts')).toBe('1\r\n2\r\nthree\r\n');
+  });
+
   it('throws when the substring is missing', async () => {
     await expect(editFileTool.handler({ path: 'f.ts', find: 'zzz', replace: 'x' }, ctx)).rejects.toThrow(/not found/);
   });

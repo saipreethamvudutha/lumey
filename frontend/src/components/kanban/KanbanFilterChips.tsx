@@ -23,7 +23,7 @@ export interface KanbanFilters {
    */
   assigneeId?: string | null;
   /**
-   * Show only tasks assigned to AGENT users (e.g. Manjari). Useful
+   * Show only tasks assigned to AGENT users (e.g. Byte). Useful
    * for "what's the agent runtime doing right now?" queries. Hidden
    * from the chip row when the viewer is a CLIENT (clients don't see
    * agent activity by design — product owner 2026-05-22 policy).
@@ -246,7 +246,7 @@ export function KanbanFilterChips({ filters, onChange, counts, projectId, client
         />
       )}
       {/* "Agents only" chip — hidden for CLIENT users by policy.
-          Shows tasks assigned to any AGENT (e.g. Manjari). Useful
+          Shows tasks assigned to any AGENT (e.g. Byte). Useful
           for triaging "what is the agent runtime working on?". */}
       {canSeeAgents && (
         <Chip

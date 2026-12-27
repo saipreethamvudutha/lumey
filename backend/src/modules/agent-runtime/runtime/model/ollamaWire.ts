@@ -42,6 +42,7 @@ export function ollamaBody(model: string, req: CompletionRequest, limits: ModelL
     ...(req.tools?.length && req.toolChoice !== 'none'
       ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) }
       : {}),
+    ...(req.responseSchema ? { format: req.responseSchema } : {}),
     options: {
       ...(limits ? { num_ctx: limits.contextWindow } : {}),
       ...(reply ? { num_predict: reply } : {}),

@@ -214,7 +214,7 @@ export async function createTask(
       include: {
         // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true, role: true } },
@@ -843,7 +843,7 @@ export async function nudgeTask(
       assigneeId: true,
       // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
       project: { select: { name: true } },
@@ -1021,7 +1021,7 @@ export async function moveTask(
 
     // 2026-05-22 product owner policy: include userType so the FE can mask agent
     // identities for CLIENT viewers (show "Internal team" instead of e.g.
-    // Manjari). Backwards-compat — additive field.
+    // Byte). Backwards-compat — additive field.
     const moveInclude = {
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
@@ -1219,7 +1219,7 @@ export async function requestReview(
       include: {
         // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
@@ -1357,7 +1357,7 @@ export async function decideReview(
       include: {
         // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
@@ -1473,7 +1473,7 @@ async function updateChecklistField(
       include: {
         // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
@@ -1544,7 +1544,7 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
       project: { select: { id: true, name: true, slug: true } },
       // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
       creator: { select: { id: true, name: true } },

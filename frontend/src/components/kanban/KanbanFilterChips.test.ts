@@ -173,7 +173,7 @@ describe('applyKanbanFilters — agents-only (product owner 2026-05-22)', () => 
       id: 't-agent',
       assigneeId,
       assignee: assigneeId
-        ? { id: assigneeId, name: 'Manjari', userType }
+        ? { id: assigneeId, name: 'Byte', userType }
         : null,
       priority: 'P2',
       isBlocked: false,
@@ -183,7 +183,7 @@ describe('applyKanbanFilters — agents-only (product owner 2026-05-22)', () => 
 
   it('keeps tasks assigned to an AGENT when agentsOnly=true', () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, agentsOnly: true };
-    expect(applyKanbanFilters(makeAgentTask('manjari-id', 'AGENT'), filters, ME)).toBe(true);
+    expect(applyKanbanFilters(makeAgentTask('byte-id', 'AGENT'), filters, ME)).toBe(true);
   });
 
   it('hides HUMAN-assigned tasks when agentsOnly=true', () => {
@@ -206,7 +206,7 @@ describe('applyKanbanFilters — agents-only (product owner 2026-05-22)', () => 
 
   it('still hides DONE when agentsOnly is active (assignee-axis carve-out)', () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, agentsOnly: true };
-    const doneAgentTask = { ...makeAgentTask('manjari-id', 'AGENT'), status: 'DONE' };
+    const doneAgentTask = { ...makeAgentTask('byte-id', 'AGENT'), status: 'DONE' };
     expect(applyKanbanFilters(doneAgentTask, filters, ME)).toBe(false);
   });
 });

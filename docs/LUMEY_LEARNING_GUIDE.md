@@ -982,7 +982,6 @@ flowchart TB
 |---|---|
 | `observability/metrics.ts` | Prometheus `lumey_*` counters/histograms + `/metrics`. |
 | `observability/tracing.ts` | OpenTelemetry spans over OTLP. |
-| `observability/context.ts` | Trace-context propagation helpers. |
 | `integrations/oidc.ts` | OIDC discovery + ID-token validation via JWKS. |
 | `integrations/s3.ts` | Object storage (uploads, exports). |
 | `lib/secretBox.ts` | **AES-256-GCM envelope encryption** for credentials at rest. |
