@@ -14,7 +14,8 @@ LUMEY_EMAIL=you@example.com LUMEY_PASSWORD=... node docs/scripts/record-demo.mjs
 
 It needs `npm ci` to have run, and Edge or Chrome (`LUMEY_BROWSER=chrome`). It creates one
 MCP connection, one team and one project, and leaves them there. Use a workspace without
-private data. If the mission does not reach your review, the script says so and writes no
+private data: the mission page shows the folder of the project, so set `LUMEY_DATA_DIR` to one
+without your name before you start Lumey. If the mission does not reach your review, the script says so and writes no
 video: run it again or use a larger model.
 
 `LUMEY_WEB` sets the address, `LUMEY_GOAL` the goal, and `LUMEY_MODEL` a downloaded model to

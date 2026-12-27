@@ -312,7 +312,7 @@ Tests with a scripted model prove the machinery, not that a model does good work
 your own model on small goals, graded by checks the agents never see, start Lumey and run:
 
 ```bash
-LUMEY_EMAIL=you@example.com LUMEY_PASSWORD=... node scripts/mission-benchmark.mjs 2
+LUMEY_EMAIL=you@example.com LUMEY_PASSWORD=... node scripts/mission-benchmark.mjs 3
 ```
 
 Our results are in [local model performance](architecture/local-model-performance.md).

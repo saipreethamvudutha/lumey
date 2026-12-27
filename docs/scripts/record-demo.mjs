@@ -24,12 +24,20 @@ if (!env.LUMEY_EMAIL || !env.LUMEY_PASSWORD) { console.error('Set LUMEY_EMAIL an
 const browser = await chromium.launch({ channel: env.LUMEY_BROWSER ?? 'msedge' });
 const page = await (await browser.newContext({ viewport: SIZE })).newPage();
 
+// The browser may drop the last picture of a quick change and send no other until the page
+// changes again. One dot of one pixel that keeps changing makes sure the next picture comes.
+await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  const dot = document.body.appendChild(document.createElement('i'));
+  Object.assign(dot.style, { position: 'fixed', right: '0', bottom: '0', width: '1px', height: '1px', background: '#111827', zIndex: '9999', pointerEvents: 'none' });
+  let on = false; setInterval(() => { on = !on; dot.style.opacity = on ? '1' : '.5'; }, 100);
+}));
+
 // 1. Film. The browser sends a picture whenever the page changes.
 const frames = [];
 const scenes = [];
 const cdp = await page.context().newCDPSession(page);
 cdp.on('Page.screencastFrame', (f) => {
-  frames.push({ at: Date.now(), data: f.data });
+  frames.push({ at: f.metadata.timestamp ? f.metadata.timestamp * 1000 : Date.now(), data: f.data }); // when it was drawn, not when it arrived
   cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
 });
 const scene = (caption, { fast = false } = {}) => scenes.push({ at: Date.now(), caption, fast });
@@ -41,7 +49,7 @@ const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
 
 await page.goto(`${WEB}/login`);
 await page.getByRole('button', { name: 'Sign In' }).waitFor();
-await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: SIZE.width, maxHeight: SIZE.height, everyNthFrame: 2 });
+await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: SIZE.width, maxHeight: SIZE.height });
 scene('Lumey: an AI engineering team that lives on your computer');
 await hold(4_000);
 await page.fill('input[type=email]', env.LUMEY_EMAIL);
@@ -171,7 +179,7 @@ const video = await studio.evaluate(async ({ cuts, times }) => {
   const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()); let s = '';
   for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return btoa(s);
-}, { cuts, times: frames.map((f) => f.at) });
+}, { cuts, times: frames.sort((a, b) => a.at - b.at).map((f) => f.at) });
 writeFileSync(OUT, Buffer.from(video, 'base64'));
 console.log(`Saved ${OUT}`);
 await browser.close();

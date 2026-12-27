@@ -46,6 +46,8 @@ and one that can write it.
 
 ## What happens in a mission
 
+![A finished mission: the team, the steps and the test result](modules/images/mission.png)
+
 1. **Plan.** The lead proposes steps. Code checks the plan: known agents, no circles, a sensible size. You can ask to approve it first.
 2. **Work.** A step is not done while a file it was asked to create is missing. Tests wait for the code they test. Steps that do not depend on each other can run at the same time. Each one is a normal run in its own git worktree.
 3. **Merge.** Finished steps are merged into the mission's branch. If two steps clash, the later one starts again on the new version.
