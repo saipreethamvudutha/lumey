@@ -23,8 +23,8 @@ test.describe('Smoke — Login', () => {
     await page.getByPlaceholder('you@lumey.in').fill('admin@example.com');
     await page.getByPlaceholder('Enter your password').fill('Admin@1234');
     await page.getByRole('button', { name: /sign in/i }).click();
-    // SUPER_ADMIN lands on the admin /dashboard
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 8_000 });
+    // SUPER_ADMIN lands on the agent team
+    await expect(page).toHaveURL(/\/crew/, { timeout: 8_000 });
   });
 });
 

@@ -633,6 +633,23 @@ describe('LoopController clarification (ask_human)', () => {
     expect(recorder.steps.some((s) => s.title === 'Human answered')).toBe(true);
   });
 
+  it('sends back a question asked before anything was tried, then lets one through', async () => {
+    const asked: string[] = [];
+    const run = async (turns: ConstructorParameters<typeof ScriptedModel>[0]) => {
+      const askTools = new ToolRunner([...defaultTools(), askHumanTool]);
+      return new LoopController({
+        model: new ScriptedModel(turns), tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
+        sandbox, recorder: new FakeRecorder(), tryBeforeAsking: true, clarify: async (q) => { asked.push(q); return 'Yes.'; },
+      }).run();
+    };
+    await run([callTool('q1', 'ask_human', '{"question":"Should I start?"}'), callTool('l1', 'list_dir', '{"path":"."}'), callTool('q2', 'ask_human', '{"question":"Tabs or spaces?"}'), say('Done.')]);
+    expect(asked).toEqual(['Tabs or spaces?']);
+    // An agent that only ever asks still reaches a person: it is not refused forever.
+    asked.length = 0;
+    await run([callTool('q1', 'ask_human', '{"question":"One?"}'), callTool('q2', 'ask_human', '{"question":"Two?"}'), callTool('q3', 'ask_human', '{"question":"Three?"}'), say('Done.')]);
+    expect(asked).toEqual(['Three?']);
+  });
+
   it('finishes CANCELLED if the run is cancelled while awaiting input', async () => {
     const model = new ScriptedModel([
       callTool('q1', 'ask_human', '{"question":"Proceed?"}'),

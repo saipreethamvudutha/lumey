@@ -1,5 +1,10 @@
 import type { Config } from 'tailwindcss';
 
+/** A CSS-variable colour that also works with an opacity, as in `border-accent/30`. */
+const tinted = (name: string) =>
+  (({ opacityValue }: { opacityValue?: string }) =>
+    !opacityValue || opacityValue.startsWith('var(') ? `var(${name})` : `color-mix(in srgb, var(${name}) calc(${opacityValue} * 100%), transparent)`) as unknown as string;
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
@@ -49,9 +54,9 @@ export default {
           strong:  'var(--border-strong)',
         },
         accent: {
-          DEFAULT: 'var(--accent-primary)',
-          strong:  'var(--accent-primary-strong)',
-          soft:    'var(--accent-soft)',
+          DEFAULT: tinted('--accent-primary'),
+          strong:  tinted('--accent-primary-strong'),
+          soft:    tinted('--accent-soft'),
         },
         signal:  '#f59e0b', // amber — attention/approval, not an everyday accent
 
@@ -77,12 +82,13 @@ export default {
         info:    { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' },
       },
 
+      // Fonts already on the computer: loading the app contacts nobody else.
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
         // Editorial display — used sparingly for hero/marketing headlines (login,
         // empty states). Falls back to a serif so it degrades gracefully.
-        display: ['"Instrument Serif"', 'Georgia', 'Times New Roman', 'serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        display: ['Georgia', 'Times New Roman', 'serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', '"Cascadia Mono"', 'Consolas', 'Menlo', 'monospace'],
       },
       fontSize: {
         // +1px per tier compared to the original ladder. Team feedback #2:

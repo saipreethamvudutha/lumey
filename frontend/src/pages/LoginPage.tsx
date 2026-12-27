@@ -1,3 +1,4 @@
+import { Lumey } from '@/components/crew/Lumey';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu, KeyRound } from 'lucide-react';
@@ -65,13 +66,16 @@ export function LoginPage() {
         <LumeyLockup markSize={34} />
 
         <div className="max-w-md">
+          <div className="mb-6 flex gap-1" aria-hidden>
+            {[['bloop', '#5b8def'], ['byte', '#8b5cf6'], ['glitch', '#f28c28'], ['bonk', '#e0565b'], ['dotty', '#d9a92f']].map(([c, color]) => <Lumey key={c} character={c} color={color} name={c} size={84} decorative />)}
+          </div>
           <h2 className="font-display text-[46px] leading-[1.05] text-content">
-            AI operations.<br />Autonomous delivery.<br />
-            <span className="text-accent">Sovereign by design.</span>
+            Your own engineering team,<br />
+            <span className="text-accent">on your own computer.</span>
           </h2>
           <p className="mt-5 text-[15px] leading-relaxed text-content-secondary">
-            Plan, build, verify, and ship with governed AI agents — on your models,
-            in your workspaces, under your approvals.
+            Give the team a goal. They plan it, build it, test it and review each
+            other&apos;s work. Nothing is kept until you accept it.
           </p>
           <ul className="mt-8 space-y-3">
             {[

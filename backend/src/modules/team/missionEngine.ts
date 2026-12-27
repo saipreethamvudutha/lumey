@@ -16,7 +16,7 @@ import { advanceTaskForRun } from '../../services/task.service';
 import { cancelRun, pauseRun, resumeRun } from '../agent-runtime/runOrchestrator';
 import { extractJson, fixer, normalisePlan, reviewers, type CrewMember } from './plan';
 import { missionTokens, type StepResult } from './missionRun';
-import { branchSha, mergeStep, missionBranch, prepareWorkspace, runChecks, type Checks, type MissionWorkspace } from './missionWorkspace';
+import { branchSha, failureReasons, mergeStep, missionBranch, prepareWorkspace, runChecks, type Checks, type MissionWorkspace } from './missionWorkspace';
 
 const LEASE_MS = 60_000;
 const TICK_MS = 1_500;
@@ -237,7 +237,8 @@ async function step(m: Full, signal: AbortSignal): Promise<boolean> {
     return true;
   }
   if (checks.passed === false) {
-    const brief = `The project's tests fail. Find the cause and fix it. Fix the code when the code is wrong; change a test only when the test itself contradicts the goal.\n\nCommand: ${checks.command}\nOutput:\n${checks.output.slice(-3_000)}`;
+    const reasons = failureReasons(checks.output);
+    const brief = `The project's tests fail. Find the cause and fix it. Fix the code when the code is wrong; change a test only when the test itself contradicts the goal.\n\nCommand: ${checks.command}\n${reasons.length ? `What it says:\n${reasons.map((r) => `- ${r}`).join('\n')}\n\n` : ''}Output:\n${checks.output.slice(-2_500)}`;
     if (await addFix(m, 'Make the tests pass', brief)) return true;
     return block(m, `The tests still fail after ${m.fixRounds} round${m.fixRounds === 1 ? '' : 's'} of fixes.`);
   }

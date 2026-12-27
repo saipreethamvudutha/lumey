@@ -110,6 +110,8 @@ function toolWords(tool: string): string {
   return mcp ? `Using ${mcp[2]} from ${mcp[1]}` : `Using ${tool}`;
 }
 
+const JUST_NOW_MS = 4_000;
+
 /** Pure: what one agent is doing, from its own run rows. Nothing here is guessed or timed for show. */
 export function deriveActivity(input: {
   enabled: boolean;
@@ -136,7 +138,9 @@ export function deriveActivity(input: {
 
   const running = pick([RunStatus.RUNNING]);
   if (running) {
-    const tool = running.activity?.startsWith('tool:') ? running.activity.slice(5) : undefined;
+    // `after:` is a tool that just finished; it stays in view for a moment, then the agent is thinking again.
+    const recent = !!running.activityAt && now - running.activityAt.getTime() < JUST_NOW_MS;
+    const tool = /^tool:/.test(running.activity ?? '') || (recent && /^after:/.test(running.activity ?? '')) ? running.activity!.replace(/^\w+:/, '') : undefined;
     const b = base(running, running.activityAt ?? running.startedAt);
     if (running.missionStep?.kind === 'REVIEW') return { ...b, state: 'reviewing', headline: `Reviewing: ${about(running)}` };
     if (tool) return { ...b, state: 'working', headline: toolWords(tool), tool, detail: about(running) };

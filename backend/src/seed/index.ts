@@ -115,7 +115,7 @@ async function main() {
   await seedReferenceData();
 
   // Demo data only runs when we're NOT in production (or override is set).
-  if (!isProd || override) {
+  if (process.env.LOAD_SEED_DATA !== 'false' && (!isProd || override)) {
     await seedDemoData();
   }
 

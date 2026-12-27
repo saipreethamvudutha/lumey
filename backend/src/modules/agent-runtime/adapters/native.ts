@@ -67,6 +67,7 @@ import type { ModelClient, ChatMessage } from '../runtime/model/types';
 import type { Sandbox } from '../runtime/sandbox/sandbox';
 import { repoAwareSandbox, resolveGitAuthor, resolveGitProviderAndBase } from '../runtime/workspace/runWorkspace';
 import { executeOneShot, loadMissionWork, openMissionSandbox, saveMissionWork, type MissionWork } from '../../team/missionRun';
+import { testsAgree } from '../../team/missionWorkspace';
 import { mcpToolsForAgent } from '../../mcp/tools';
 
 export interface NativeAdapterDeps {
@@ -93,9 +94,9 @@ export interface NativeAdapterDeps {
 }
 
 /** Publish what the agent is doing this moment. Best effort: a lost update costs one frame of animation. */
-async function setActivity(runId: string, activity: string | null): Promise<void> {
+async function setActivity(runId: string, activity: string | null, model?: string): Promise<void> {
   try {
-    await prisma.agentRun.updateMany({ where: { id: runId }, data: { activity, activityAt: activity ? new Date() : null } });
+    await prisma.agentRun.updateMany({ where: { id: runId }, data: { activity, activityAt: activity ? new Date() : null, ...(model ? { model } : {}) } });
   } catch {
     // Only a display value.
   }
@@ -864,6 +865,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // publisher coalesces slices (150ms) and is closed in the finally so
         // the tail always flushes. Kill switch: LUMEY_STREAM_ASSISTANT=false.
         deltas = streamingEnabled() ? deltaPublisher(ctx.runId) : null;
+        let lastTool: string | null = null;
         const loop = new LoopController({
           model,
           tools,
@@ -871,6 +873,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           sandbox,
           recorder: serviceRecorder(ctx.runId),
           // The step's changes are committed before the run is declared finished.
+          tryBeforeAsking: !!work,
           beforeReview: work ? async (summary, stoppedEarly) => saveMissionWork(work!, ctx, sandbox!, summary, stoppedEarly) : undefined,
           onAssistantDelta: deltas?.onDelta,
           // Per-run ceilings (the circuit breaker) come from policy, falling back
@@ -923,10 +926,16 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
               }
             : undefined,
           // Outcomes: grade the result vs acceptance criteria and revise on fail.
-          grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined, redact) : undefined,
+          // Work with tests is done when they pass, not when the agent says so.
+          ...(work ? { grader: () => testsAgree(sandbox!, controller.signal, work!.kind !== 'FIX'), graderName: 'Tests', maxRevisions: 3 } : { grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined, redact) : undefined }),
           // Handoff packet: on reaching review, synthesise + persist the reviewer's
           // structured brief (what changed / unsure / needs / next action).
-          onActivity: (activity) => setActivity(ctx.runId, activity),
+          onActivity: (activity) => {
+            // Most tools finish in milliseconds. Remember the last one, so people can see it happened.
+            const last = lastTool;
+            lastTool = activity.startsWith('tool:') ? activity.slice(5) : null;
+            return setActivity(ctx.runId, last && !lastTool ? `after:${last}` : activity, model.model);
+          },
           // A mission writes its own report, so a step does not spend a model call on one.
           handoff: work ? undefined : async (finalAnswer, transcript) => {
             const packet = await synthesizeHandoff(model)(finalAnswer, transcript);

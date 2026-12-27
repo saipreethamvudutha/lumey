@@ -81,7 +81,9 @@ export default defineConfig({
         // default behaviour).
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            // What agents are doing is never served from cache: an old answer
+            // would show work that is not happening.
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !/^\/api\/v1\/(crew|missions|mcp|models)\b/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'lumey-api-cache',
@@ -129,11 +131,15 @@ export default defineConfig({
     port: 5174,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
+      '/mcp': {
+        target: 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
       '/uploads': {
-        target: 'http://localhost:3000',
+        target: 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
     },

@@ -32,6 +32,10 @@ const envSchema = z.object({
   // on getRefreshCookieOptions() for why 30 days vs the old 7.
   JWT_REFRESH_EXPIRY: z.string().default('30d'),
   PORT: z.coerce.number().default(3000),
+  /** Address to listen on. Unset: every address in production (containers need it), this computer only otherwise. */
+  HOST: z.string().min(1).optional(),
+  /** Folder with the built web app. Set: this server also serves the pages, so one program is the whole product. */
+  LUMEY_WEB_DIR: z.string().min(1).optional(),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   // Structured-logger verbosity (pino). Defaults to info in prod, debug
   // in dev (resolved in lib/logger.ts when unset).

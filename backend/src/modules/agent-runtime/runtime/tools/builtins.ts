@@ -117,7 +117,8 @@ export const editFileTool: ToolDefinition<{ path: string; find: string; replace:
       replace = crlf(replace);
     }
     const count = original.split(find).length - 1;
-    if (count === 0) throw new Error(`substring not found in ${p}`);
+    // Showing the text saves the turn a small model would spend guessing again.
+    if (count === 0) throw new Error(`substring not found in ${p}. ${original.length <= 4_000 ? `The file says exactly:\n${original}` : 'Read the file first, then copy the text exactly.'}`);
     if (count > 1 && !replaceAll) throw new Error(`substring is not unique in ${p} (${count} matches); set replaceAll to replace all`);
     const updated = replaceAll ? original.split(find).join(replace) : original.replace(find, () => replace); // a function, so `$&` in code stays as written
     await sandbox.writeFile(p, updated);

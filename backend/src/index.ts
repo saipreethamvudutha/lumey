@@ -108,7 +108,7 @@ if (env.BACKEND_PUBLIC_URL) cspConnectSrc.push(env.BACKEND_PUBLIC_URL);
 app.use(helmet({
   crossOriginResourcePolicy: false,
   hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
-  contentSecurityPolicy: env.NODE_ENV === 'production' ? {
+  contentSecurityPolicy: env.NODE_ENV === 'production' || env.LUMEY_WEB_DIR ? {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
@@ -119,6 +119,8 @@ app.use(helmet({
       connectSrc: cspConnectSrc,
       frameAncestors: ["'none'"],
       formAction: ["'self'"],
+      // On this computer the pages come over plain http.
+      ...(env.LUMEY_WEB_DIR ? { upgradeInsecureRequests: null } : {}),
     },
   } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
@@ -270,6 +272,22 @@ app.use('/api/v1', currentSprintRoutes);
 app.use('/api/v1', todayRoutes);
 app.use('/api/v1', auditRoutes);
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'No such address in the API' } });
+});
+
+// The web app itself, when this server is the whole product. Unknown pages get the app,
+// which has its own "not found".
+if (env.LUMEY_WEB_DIR) {
+  const web = path.resolve(env.LUMEY_WEB_DIR);
+  app.use('/assets', express.static(path.join(web, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => { res.sendStatus(404); });
+  app.use(express.static(web, { index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+  app.get(/^\/(?!api\/|mcp|uploads\/|scim\/|metrics)/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(web, 'index.html'));
+  });
+}
+
 // Error handler (must be last)
 app.use(errorHandler);
 
@@ -391,8 +409,9 @@ async function bootstrap() {
     if (warmed) logger.info({ model: process.env.LUMEY_LOCAL_MODEL }, 'local model warmed');
   });
 
-  server = app.listen(env.PORT, () => {
-    logger.info({ port: env.PORT, env: env.NODE_ENV }, 'server listening');
+  const host = env.HOST ?? (env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
+  server = app.listen(env.PORT, host, () => {
+    logger.info({ host, port: env.PORT, env: env.NODE_ENV }, 'server listening');
   });
 
   process.on('SIGTERM', () => void shutdown('SIGTERM'));

@@ -58,7 +58,7 @@ export function CardRunButton({ task }: { task: any }) {
           aria-label={reason ?? undefined}
           className={cn(
             'absolute top-1.5 right-1.5 z-20 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5',
-            'text-[10px] font-medium border border-border-subtle',
+            'text-[10px] font-medium border border-line',
             'bg-surface-muted text-content-secondary',
             // Same hover-reveal as the Run button, so an unrunnable card is no
             // noisier at rest than a runnable one.

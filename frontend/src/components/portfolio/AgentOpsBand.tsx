@@ -61,7 +61,7 @@ export function AgentOpsBand() {
                   <span className={cn(
                     'flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
                     item.kind === 'approval'
-                      ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                       : 'bg-accent-soft text-accent',
                   )}>
                     {item.kind === 'approval' ? <ShieldCheck size={13} /> : <MessageCircleQuestion size={13} />}

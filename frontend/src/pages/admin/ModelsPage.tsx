@@ -4,6 +4,7 @@ import {
   Cpu, Server, Cloud, CheckCircle2, CircleDashed, KeyRound, Star, ShieldAlert, Wifi, XCircle,
   ArrowRight, ShieldCheck, Coins, Sparkles, Route, ChevronsRight, TriangleAlert,
 } from 'lucide-react';
+import { LocalModelSetup } from '@/components/crew/LocalModelSetup';
 import { Button } from '@/components/ui';
 import { listModelProviders, checkProvider, type ModelProvider, type ModelProviderKind, type ModelReadiness, type ProviderHealth } from '@/api/models';
 import { getApiFallback, setApiFallback, type ApiFallbackMode } from '@/api/gateway';
@@ -36,6 +37,8 @@ export function ModelsPage() {
           </div>
         </div>
       </header>
+
+      <div className="mb-5"><LocalModelSetup /></div>
 
       {/* Sovereign-first routing chain */}
       <RoutingChain providers={providers} loading={isLoading} />
@@ -130,7 +133,7 @@ function RoutingChain({ providers, loading }: { providers?: ModelProvider[]; loa
 
 function PostureChip({ icon: Icon, children, tone }: { icon: typeof ShieldCheck; children: React.ReactNode; tone: 'sovereign' | 'neutral' | 'quality' }) {
   const cls = {
-    sovereign: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-400',
+    sovereign: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',
     neutral: 'bg-surface-muted text-content-secondary',
     quality: 'bg-accent-soft text-accent',
   }[tone];
@@ -167,7 +170,7 @@ function ProviderCard({ provider }: { provider: ModelProvider }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[14.5px] font-semibold text-content">{provider.label}</span>
             {provider.isDefault && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-signal/12 px-1.5 py-0.5 text-[10px] font-medium text-signal">
+              <span className="inline-flex items-center gap-1 rounded-full bg-signal/10 px-1.5 py-0.5 text-[10px] font-medium text-signal">
                 <Star size={10} className="fill-signal" /> default route
               </span>
             )}

@@ -137,6 +137,23 @@ describe('a mission', () => {
     expect(m.steps.find((s) => s.kind === 'REVIEW' && s.agent.name === 'Glitch')?.status).toBe('SKIPPED');
   });
 
+  it('tells a fixer who stops too early what still fails, in the same run', async () => {
+    let told = '';
+    answer = (q) => {
+      if (isPlan(q) || isReview(q)) return goodTeam(q);
+      if (who(q) !== 'Glitch') return q.toolResults.length ? 'Done.' : who(q) === 'Byte' ? write('sum.js', 'exports.sum = (a, b) => a - b;\n') : write('sum.test.js', SUM_TEST);
+      const said = JSON.stringify(q.messages);
+      if (q.toolResults.length) return 'Now it is fixed.';
+      if (!said.includes('still fails')) return 'It is fixed.';
+      told = said;
+      return write('sum.js', SUM);
+    };
+    const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    const m = await until(id, 'AWAITING_REVIEW');
+    expect(told).toContain('AssertionError');
+    expect(m.steps.filter((s) => s.kind === 'FIX').map((s) => s.runs.length)).toEqual([1]);
+  });
+
   it('stops and asks after two rounds of fixes that do not work', async () => {
     let n = 0;
     answer = (q) => {

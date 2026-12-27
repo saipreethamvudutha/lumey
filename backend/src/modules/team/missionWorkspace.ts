@@ -127,6 +127,18 @@ export async function diffText(ws: MissionWorkspace, to: string, maxChars: numbe
   return stdout.length > maxChars ? { text: stdout.slice(0, maxChars), cut: true } : { text: stdout, cut: false };
 }
 
+/** What these files say on a branch, for a teammate who has to build on them. Bounded: a brief must fit a small model. */
+export async function fileContents(ws: MissionWorkspace, ref: string, files: readonly string[], room = 9_000): Promise<string> {
+  const parts: string[] = [];
+  for (const file of new Set(files)) {
+    const { exitCode, stdout } = await git(ws.repoPath, ['show', `${ref}:${file}`], [0, 128]);
+    if (exitCode !== 0 || stdout.includes('\0') || stdout.length > 4_000 || stdout.length > room) continue;
+    room -= stdout.length;
+    parts.push(`--- ${file}\n${stdout.trimEnd()}`);
+  }
+  return parts.join('\n\n');
+}
+
 export async function listFiles(ws: MissionWorkspace, ref: string, max = 120): Promise<{ files: string[]; total: number }> {
   const all = (await git(ws.repoPath, ['ls-tree', '-r', '-z', '--name-only', ref])).stdout.split('\0').filter(Boolean);
   return { files: all.slice(0, max), total: all.length };
@@ -172,17 +184,52 @@ export async function findTestCommand(files: readonly string[], read: (file: str
 
 const OUTPUT_TAIL = 6_000;
 
+/** Run the project's own tests in an open workspace. Null when it has none. */
+async function runTests(sandbox: Sandbox, files: string[], signal?: AbortSignal): Promise<Pick<Checks, 'command' | 'passed' | 'exitCode' | 'output'> | null> {
+  const command = await findTestCommand(files, (f) => sandbox.readFile(f));
+  if (!command) return null;
+  const r = await sandbox.exec('bash', ['-c', command], { timeoutMs: 300_000, maxOutputBytes: 400_000, signal });
+  const output = [r.stdout, r.stderr, r.timedOut ? 'Stopped after 5 minutes.' : ''].filter(Boolean).join('\n').trim();
+  return { command, passed: r.exitCode === 0 && !r.timedOut, exitCode: r.exitCode, output: output.length > OUTPUT_TAIL ? `…${output.slice(-OUTPUT_TAIL)}` : output };
+}
+
+const isTestFile = (f: string) => /(?:^|\/)(?:[^/]+[._](?:test|spec)\.\w+|test_[^/]+\.py|tests?\/[^/]+)$/.test(f);
+
+/** The lines that say what went wrong, once each. Long stack traces hide the cause from small models. */
+export function failureReasons(output: string): string[] {
+  const said = output.split('\n').map((l) => l.trim()).filter((l) => l.length < 300 && /(^|\b)\w*(Error|Exception)\b|^(expected|actual|assert|error|FAILED)\b|^[+-] (expected|actual)|did you mean/i.test(l) && !/^at |\($/.test(l));
+  return [...new Set(said)].slice(0, 8);
+}
+
+/**
+ * Whether work that was asked to make the tests pass really does. The agent's word is not
+ * enough: the tests run in its own workspace, and what they say goes back to it.
+ */
+export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwnTests = false): Promise<{ passed: boolean; inconclusive?: boolean; feedback: string }> {
+  if (onlyOwnTests) {
+    // Someone building one part answers for the tests they wrote, not for parts that are still to come.
+    const changed = await sandbox.exec('git', ['status', '--porcelain', '-uall']);
+    if (!changed.stdout.split('\n').some((l) => isTestFile(l.slice(3)))) return { passed: true, feedback: 'No tests were changed in this step.' };
+  }
+  const listed = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);
+  const t = await runTests(sandbox, listed.stdout.split('\n').filter(Boolean), signal);
+  if (!t) return { passed: true, feedback: 'The project has no tests.' };
+  if (t.passed) return { passed: true, feedback: `${t.command} passed.` };
+  const reasons = failureReasons(t.output);
+  return {
+    passed: false,
+    feedback: [`I ran \`${t.command}\` and it still fails.`, ...(reasons.length ? ['What it says:', ...reasons.map((r) => `- ${r}`)] : []), '', 'End of the output:', t.output.slice(-1_500), '', 'Read the file it names, change it with your tools, and do not stop before the cause is gone.'].join('\n'),
+  };
+}
+
 /** Run the tests in a clean copy of the mission branch. The platform does this, not an agent. */
 export async function runChecks(ws: MissionWorkspace, taskId: string, branch: string, signal?: AbortSignal): Promise<Checks> {
   const sha = await branchSha(ws, branch);
   const { files } = await listFiles(ws, sha, 20_000);
   const sandbox = await openSandbox(ws, taskId, { ref: sha });
   try {
-    const command = await findTestCommand(files, (f) => sandbox.readFile(f));
-    if (!command) return { command: null, passed: null, exitCode: null, output: 'The project has no tests to run.', sha, at: new Date().toISOString() };
-    const r = await sandbox.exec('bash', ['-c', command], { timeoutMs: 300_000, maxOutputBytes: 400_000, signal });
-    const output = [r.stdout, r.stderr, r.timedOut ? 'Stopped after 5 minutes.' : ''].filter(Boolean).join('\n').trim();
-    return { command, passed: r.exitCode === 0 && !r.timedOut, exitCode: r.exitCode, output: output.length > OUTPUT_TAIL ? `…${output.slice(-OUTPUT_TAIL)}` : output, sha, at: new Date().toISOString() };
+    const result = await runTests(sandbox, files, signal) ?? { command: null, passed: null, exitCode: null, output: 'The project has no tests to run.' };
+    return { ...result, sha, at: new Date().toISOString() };
   } finally {
     await sandbox.dispose();
   }

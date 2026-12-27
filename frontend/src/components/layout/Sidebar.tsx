@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, LogOut, ChevronLeft, ChevronRight, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, LogOut, ChevronLeft, ChevronRight, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge, Plug } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrganization } from '@/hooks/useOrganization';
 import { useUIStore } from '@/stores/uiStore';
@@ -11,7 +11,7 @@ import { ROLE_LABELS } from '@lumey/shared';
 import { UserRole } from '@lumey/shared';
 
 const iconMap: Record<string, React.ComponentType<any>> = {
-  LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge,
+  LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge, Plug,
 };
 
 export function Sidebar() {

@@ -119,6 +119,15 @@ export type Grader = (finalAnswer: string, transcript: readonly ChatMessage[]) =
 
 export const DELEGATE_TOOL = 'delegate';
 
+const ASKED_TOO_SOON =
+  'Not sent. You have not tried anything yet, and you already have permission to do this work. Follow the instructions, decide small things yourself, and use your tools now. If you are still blocked after trying, ask again.';
+
+/** No tool has been used yet, and the agent has been told so fewer than twice. */
+function askedTooSoon(transcript: readonly ChatMessage[]): boolean {
+  const results = transcript.filter((m) => m.role === 'tool');
+  return results.length < 2 && results.every((m) => m.content === ASKED_TOO_SOON);
+}
+
 export interface LoopDeps {
   readonly model: ModelClient;
   readonly tools: ToolRunner;
@@ -129,6 +138,11 @@ export interface LoopDeps {
   readonly onActivity?: (activity: string) => Promise<void>;
   /** Runs once the work is over and before the run says so. A failure here fails the run. */
   readonly beforeReview?: (summary: string, stoppedEarly: boolean) => Promise<void>;
+  /**
+   * Send back a question asked before anything was tried. Small models like to open with
+   * "should I start?", and in a team that parks everyone behind it on a person.
+   */
+  readonly tryBeforeAsking?: boolean;
   readonly budget?: LoopBudget;
   readonly signal?: AbortSignal;
   /**
@@ -173,6 +187,8 @@ export interface LoopDeps {
   readonly isToolAllowed?: (toolName: string) => boolean;
   /** When set, grade the final result and revise on failure (Outcomes). */
   readonly grader?: Grader;
+  /** What the grader is, for the record. */
+  readonly graderName?: string;
   /**
    * When set, synthesise + persist a structured handoff packet (what changed /
    * unsure / needs / next action) as the run reaches AWAITING_REVIEW — the brief
@@ -650,7 +666,7 @@ export class LoopController {
           const verdict = grade.inconclusive ? 'not graded' : grade.passed ? 'pass' : 'revise';
           await this.d.recorder.step({
             type: RunStepType.TEST,
-            title: `Self-grade vs acceptance criteria: ${verdict}`,
+            title: `${this.d.graderName ?? 'Self-grade vs acceptance criteria'}: ${verdict}`,
             detail: firstLine(grade.feedback, 200),
           });
           // An inconclusive grade never drives a revision: there is no verdict to
@@ -694,6 +710,11 @@ export class LoopController {
       // hallucinated call (it falls through to runTools, which refuses it).
       const askAllowed = this.d.isToolAllowed ? this.d.isToolAllowed(ASK_HUMAN_TOOL) : true;
       const askCall = this.d.clarify && askAllowed ? response.toolCalls.find((c) => c.name === ASK_HUMAN_TOOL) : undefined;
+      if (askCall && this.d.tryBeforeAsking && askedTooSoon(transcript)) {
+        await this.d.recorder.step({ type: RunStepType.TOOL_CALL, title: 'Question sent back: nothing tried yet', detail: firstLine(parseAskQuestion(askCall.arguments), 200) });
+        for (const call of response.toolCalls) transcript.push({ role: 'tool', content: call === askCall ? ASKED_TOO_SOON : CLARIFICATION_DEFERRAL, toolCallId: call.id, name: call.name });
+        continue;
+      }
       if (askCall) {
         const cancelled = await this.handleClarification(response.toolCalls, askCall, transcript, turns, spend());
         if (cancelled) return cancelled;
