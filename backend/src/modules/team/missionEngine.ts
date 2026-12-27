@@ -16,7 +16,7 @@ import { advanceTaskForRun } from '../../services/task.service';
 import { cancelRun, pauseRun, resumeRun } from '../agent-runtime/runOrchestrator';
 import { extractJson, fixer, normalisePlan, reviewers, type CrewMember } from './plan';
 import { missionTokens, type StepResult } from './missionRun';
-import { branchSha, failureReasons, mergeStep, missionBranch, prepareWorkspace, runChecks, type Checks, type MissionWorkspace } from './missionWorkspace';
+import { branchSha, failureReasons, listFiles, mergeStep, missingFiles, missionBranch, prepareWorkspace, runChecks, type Checks, type MissionWorkspace } from './missionWorkspace';
 
 const LEASE_MS = 60_000;
 const TICK_MS = 1_500;
@@ -158,6 +158,9 @@ async function acceptWork(m: Full, step: Step, r: StepResult): Promise<boolean> 
   const who = nameOf(m, step.agentId);
   if (!r.sha) {
     if (r.unfinished) return retry(m, step, 'It stopped before changing anything.');
+    const { files } = await listFiles(m.workspace as unknown as MissionWorkspace, m.branch!, 20_000);
+    const missing = missingFiles(step.files, files);
+    if (missing.length) return retry(m, step, `It said it was done, but ${missing.join(', ')} does not exist.`);
     await finish(step, MissionStepStatus.DONE);
     await note(m.id, 'finished', `${who} finished "${step.title}" without changing any files.`, step.agentId);
     return true;

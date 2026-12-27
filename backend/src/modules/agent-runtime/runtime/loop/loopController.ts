@@ -132,6 +132,14 @@ function askedTooSoon(transcript: readonly ChatMessage[], canWrite: boolean): bo
   return !tried && results.filter((m) => m.content === ASKED_TOO_SOON).length < 2;
 }
 
+/** What a person already answered to this very question in this run. */
+function earlierAnswer(transcript: readonly ChatMessage[], ask: ModelToolCall): string | undefined {
+  const words = (args: string) => parseAskQuestion(args).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const now = words(ask.arguments);
+  const ids = new Set(transcript.flatMap((m) => m.toolCalls ?? []).filter((c) => c.id !== ask.id && c.name === ASK_HUMAN_TOOL && words(c.arguments) === now).map((c) => c.id));
+  return transcript.find((m) => m.role === 'tool' && !!m.toolCallId && ids.has(m.toolCallId) && m.content !== ASKED_TOO_SOON && m.content !== CLARIFICATION_DEFERRAL && !m.content.startsWith('You already asked this.'))?.content;
+}
+
 export interface LoopDeps {
   readonly model: ModelClient;
   readonly tools: ToolRunner;
@@ -742,6 +750,12 @@ export class LoopController {
       if (askCall && this.d.tryBeforeAsking && askedTooSoon(transcript, this.canWrite())) {
         await this.d.recorder.step({ type: RunStepType.TOOL_CALL, title: 'Question sent back: work not started yet', detail: firstLine(parseAskQuestion(askCall.arguments), 200) });
         for (const call of response.toolCalls) transcript.push({ role: 'tool', content: call === askCall ? ASKED_TOO_SOON : CLARIFICATION_DEFERRAL, toolCallId: call.id, name: call.name });
+        continue;
+      }
+      const before = askCall && earlierAnswer(transcript, askCall);
+      if (before) {
+        await this.d.recorder.step({ type: RunStepType.TOOL_CALL, title: 'Same question again: the earlier answer was repeated', detail: firstLine(before, 200) });
+        for (const call of response.toolCalls) transcript.push({ role: 'tool', content: call === askCall ? `You already asked this. The answer was: ${before}\nAct on it now.` : CLARIFICATION_DEFERRAL, toolCallId: call.id, name: call.name });
         continue;
       }
       if (askCall) {

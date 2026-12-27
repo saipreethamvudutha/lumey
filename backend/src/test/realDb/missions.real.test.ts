@@ -122,6 +122,27 @@ describe('a mission', () => {
     expect(await prisma.agentMemory.count({ where: { projectId } })).toBe(1);
   });
 
+  it('sends someone back who stops before writing their file', async () => {
+    let stopped = false;
+    answer = (q) => {
+      if (who(q) === 'Byte' && !isPlan(q) && !isReview(q) && !stopped) { stopped = true; return 'The work is complete.'; }
+      return goodTeam(q);
+    };
+    const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    const m = await until(id, 'AWAITING_REVIEW');
+    expect(m.steps.find((s) => s.key === 's1')!.runs).toHaveLength(1);
+    expect(git(m, 'log', '--format=%s', m.branch!, '--', 'sum.js')).toContain('Write sum');
+  });
+
+  it('never counts a step as done when its file was never written', async () => {
+    answer = (q) => (who(q) === 'Byte' && !isPlan(q) && !isReview(q) ? 'The work is complete.' : goodTeam(q));
+    const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    const m = await until(id, 'BLOCKED');
+    expect(m.blockedReason).toContain('sum.js does not exist');
+    expect(m.steps.find((s) => s.key === 's1')).toMatchObject({ status: 'FAILED', attempts: 3 });
+    expect(m.steps.find((s) => s.key === 's2')!.runs).toHaveLength(0);
+  });
+
   it('sends failing tests to someone who fixes them, and does not take their word for it', async () => {
     answer = (q) => {
       if (isPlan(q) || isReview(q)) return goodTeam(q);

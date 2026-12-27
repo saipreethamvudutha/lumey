@@ -5,6 +5,7 @@
  * commits into one mission branch without checking anything out, so two steps can never
  * overwrite each other's files: git either merges them or names the files that clash.
  */
+import { isTestFile } from './plan';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -193,7 +194,6 @@ async function runTests(sandbox: Sandbox, files: string[], signal?: AbortSignal)
   return { command, passed: r.exitCode === 0 && !r.timedOut, exitCode: r.exitCode, output: output.length > OUTPUT_TAIL ? `…${output.slice(-OUTPUT_TAIL)}` : output };
 }
 
-const isTestFile = (f: string) => /(?:^|\/)(?:[^/]+[._](?:test|spec)\.\w+|test_[^/]+\.py|tests?\/[^/]+)$/.test(f);
 
 /** The lines that say what went wrong, once each. Long stack traces hide the cause from small models. */
 export function failureReasons(output: string): string[] {
@@ -201,14 +201,26 @@ export function failureReasons(output: string): string[] {
   return [...new Set(said)].slice(0, 8);
 }
 
+/** Planned files that are not there. Someone who changed nothing and left these missing has not done their part. */
+export const missingFiles = (planned: readonly string[], present: readonly string[]): string[] => {
+  const there = new Set(present);
+  // Plans also name folders and patterns, which cannot be checked by name.
+  return planned.filter((f) => /\.\w+$/.test(f) && !f.includes('*') && !there.has(f));
+};
+
 /**
  * Whether work that was asked to make the tests pass really does. The agent's word is not
  * enough: the tests run in its own workspace, and what they say goes back to it.
  */
-export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwnTests = false): Promise<{ passed: boolean; inconclusive?: boolean; feedback: string }> {
+export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwnTests = false, planned: readonly string[] = []): Promise<{ passed: boolean; inconclusive?: boolean; feedback: string }> {
   if (onlyOwnTests) {
     // Someone building one part answers for the tests they wrote, not for parts that are still to come.
     const changed = await sandbox.exec('git', ['status', '--porcelain', '-uall']);
+    if (planned.length && !changed.stdout.trim()) {
+      const present = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);
+      const missing = missingFiles(planned, present.stdout.split('\n'));
+      if (missing.length) return { passed: false, feedback: `Nothing has been written yet, and ${missing.join(', ')} does not exist. Creating it is your part. Write it now with write_file.` };
+    }
     if (!changed.stdout.split('\n').some((l) => isTestFile(l.slice(3)))) return { passed: true, feedback: 'No tests were changed in this step.' };
   }
   const listed = await sandbox.exec('git', ['ls-files', '-co', '--exclude-standard']);

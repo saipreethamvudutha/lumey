@@ -650,6 +650,17 @@ describe('LoopController clarification (ask_human)', () => {
     expect(asked).toEqual(['Three?']);
   });
 
+  it('repeats an earlier answer instead of asking a person the same thing twice', async () => {
+    const asked: string[] = [];
+    const tools = new ToolRunner([...defaultTools(), askHumanTool]);
+    await new LoopController({
+      model: new ScriptedModel([callTool('q1', 'ask_human', '{"question":"Tabs or spaces?"}'), callTool('q2', 'ask_human', '{"question":"tabs, or spaces"}'), callTool('q3', 'ask_human', '{"question":"Which port?"}'), say('Done.')]),
+      tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }),
+      sandbox, recorder: new FakeRecorder(), clarify: async (q) => { asked.push(q); return 'Spaces.'; },
+    }).run();
+    expect(asked).toEqual(['Tabs or spaces?', 'Which port?']);
+  });
+
   it('takes a file the agent only showed, through write_file and its rules', async () => {
     const shown = say('Here is the fix:\n```js\nexport const a = 2;\n```');
     const start = (allowed: boolean) => {

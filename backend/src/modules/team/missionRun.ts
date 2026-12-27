@@ -35,6 +35,8 @@ export interface MissionWork {
   readonly missionId: string;
   readonly stepId: string;
   readonly kind: MissionStepKind;
+  /** Files the plan expects from this step. */
+  readonly files: string[];
   readonly task: RunContext['task'];
   readonly autonomyMode: AutonomyMode;
   readonly remainingTokens: number;
@@ -112,6 +114,7 @@ export async function loadMissionWork(runId: string): Promise<MissionWork | null
     missionId: mission.id,
     stepId: step.id,
     kind: step.kind,
+    files: step.files,
     task: { title: step.title, description, acceptanceCriteria: null },
     // Nothing leaves the workspace during a mission: the platform commits, and a person delivers.
     autonomyMode: readOnly ? AutonomyMode.SUGGEST : AutonomyMode.DRAFT,

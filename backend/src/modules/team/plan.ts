@@ -35,6 +35,8 @@ export interface Plan {
 
 export const MAX_STEPS = 6;
 
+export const isTestFile = (f: string): boolean => /(?:^|\/)(?:[^/]+[._](?:test|spec)\.\w+|test_[^/]+\.py|tests?\/[^/]+)$/.test(f);
+
 /** Members who can be given work: everyone who may write, and the lead only when nobody else can. */
 export function workers(crew: readonly CrewMember[]): CrewMember[] {
   const others = crew.filter((c) => c.canWrite && !c.isLead);
@@ -178,12 +180,16 @@ export function normalisePlan(raw: unknown, goal: string, crew: readonly CrewMem
       }
     }
   }
-  // Tests are written against finished code.
-  const testing = new Set(crew.filter((c) => c.specialty === 'TESTING').map((c) => c.agentId));
-  const first = linked.findIndex((s) => !testing.has(s.agentId));
-  linked.forEach((s, i) => {
-    if (first >= 0 && i > first && testing.has(s.agentId) && !s.dependsOn.length) s.dependsOn.push(linked[first].key);
-  });
+  // Tests are written against finished code, whoever writes them. Without it the author
+  // cannot run them, and small models then invent the missing file.
+  const testers = new Set(crew.filter((c) => c.specialty === 'TESTING').map((c) => c.agentId));
+  const testing = linked.map((s) => (s.files.length ? s.files.some(isTestFile) : testers.has(s.agentId)));
+  for (let i = 1; i < linked.length; i++) {
+    if (!testing[i]) continue;
+    for (let j = 0; j < i; j++) {
+      if (!testing[j] && !reaches(linked, i, linked[j].key)) linked[i].dependsOn.push(linked[j].key);
+    }
+  }
   return { steps: linked, notes };
 }
 

@@ -927,7 +927,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
             : undefined,
           // Outcomes: grade the result vs acceptance criteria and revise on fail.
           // Work with tests is done when they pass, not when the agent says so.
-          ...(work ? { grader: () => testsAgree(sandbox!, controller.signal, work!.kind !== 'FIX'), graderName: 'Tests', maxRevisions: 3 } : { grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined, redact) : undefined }),
+          ...(work ? { grader: () => testsAgree(sandbox!, controller.signal, work!.kind !== 'FIX', work!.files), graderName: 'Tests', maxRevisions: 3 } : { grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined, redact) : undefined }),
           // Handoff packet: on reaching review, synthesise + persist the reviewer's
           // structured brief (what changed / unsure / needs / next action).
           onActivity: (activity) => {
