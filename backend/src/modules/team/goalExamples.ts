@@ -60,7 +60,9 @@ async function load(sandbox: Sandbox, files: string[], checks: Example[], signal
   }
 }
 
-const ANY = { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'object', additionalProperties: { anyOf: [{ type: 'number' }, { type: 'string' }] } }, { type: 'array', items: { anyOf: [{ type: 'number' }, { type: 'string' }] } }] };
+const VALUE = [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }];
+const LIST = { type: 'array', items: { anyOf: VALUE } };
+const ANY = { anyOf: [...VALUE, { type: 'object', additionalProperties: { anyOf: [...VALUE, LIST] } }, { type: 'array', items: { anyOf: [...VALUE, LIST, { type: 'object', additionalProperties: { anyOf: VALUE } }] } }] };
 const EXAMPLES_SCHEMA = {
   type: 'object', required: ['checks'],
   properties: { checks: { type: 'array', minItems: 3, maxItems: 5, items: { type: 'object', required: ['setup', 'call', 'gives'], properties: { setup: { type: 'string' }, call: { type: 'string' }, gives: ANY } } } },
@@ -123,5 +125,5 @@ export async function goalExamples(o: {
   }
   // An example that was itself judged wrong proves nothing either way, so it does not count.
   const ran = out.filter((r) => r.state === 'same').length + wrong.length;
-  return ran ? { ran, wrong, sure: wrong.length >= 2 || wrong.length * 2 > ran } : null;
+  return ran ? { ran, wrong, sure: wrong.length >= 2 } : null;
 }

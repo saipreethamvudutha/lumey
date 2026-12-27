@@ -49,12 +49,12 @@ describe('goalExamples', () => {
     expect(found).toEqual({ ran: 1, wrong: [], sure: false });
   });
 
-  it('is sure only when several examples, or most of them, disagree', async () => {
+  it('is sure only when several examples disagree', async () => {
     const files = { 'a.mjs': 'export const id = (n) => n;' };
     const same = [ex('id(1)', 1), ex('id(2)', 2)];
     expect((await check(files, [...same, ex('id(3)', 1)])).found).toEqual({ ran: 3, wrong: ['id(3) gives 3, but the goal says 1'], sure: false });
     expect((await check(files, [...same, ex('id(3)', 1), ex('id(4)', 1)])).found).toMatchObject({ ran: 4, sure: true });
-    expect((await check(files, [ex('id(3)', 1)])).found).toMatchObject({ ran: 1, sure: true });
+    expect((await check(files, [ex('id(3)', 1)])).found).toMatchObject({ ran: 1, sure: false });
     expect((await check(files, [...same, ex('id(3)', 1)], 'B')).found).toEqual({ ran: 2, wrong: [], sure: false });
   });
 

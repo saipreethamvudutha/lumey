@@ -21,10 +21,11 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 
 - **The Lumeys** — ten agents with their own look, role, tools and limits, and a workspace that shows what each one is really doing. Make your own agents and teams. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md).
 - **Missions** — give a team a goal: plan, parallel work in separate git worktrees, tests run by Lumey, fixes, independent review, your decision. Limits for tokens, runs and time. A mission survives a restart.
+- **Proof, not promises** — a step is not done while its file is missing or cannot be read, and finished code is run against examples made from the goal alone, because tests can agree with the bug they should catch.
 - **MCP both ways** — connect MCP servers for your agents, or let another AI client hand work to your team. See [`docs/MCP.md`](docs/MCP.md).
 - **Local models** — hardware detection, suggestions that fit, download with one click, Ollama's own protocol, warm-up, and a paid API only when you allow it.
 - **Install** — `npm run setup`, `npm start` and `npm run doctor`.
-- **Help for small models** — code that was shown but not written is asked for as a file, whole files are asked for when small edits keep failing, questions asked before any work go back, and new JavaScript projects get one code style.
+- **Help for small models** — code that was shown but not written is asked for as a file, whole files are asked for when small edits keep failing, questions asked before any work go back, a question asked twice gets its earlier answer, a model stuck repeating itself is asked to go on differently, exact import fixes are named, and new JavaScript projects get one code style.
 - **Removed** — the simulated runtime, the simulated pull requests and the reference agent. Lumey now says when no model or repository is connected.
 - **Fixed on Windows** — two path bugs, and git is tried again when Windows was too short of memory to start it.
 - **Private by default** — the server answers only this computer unless you set `HOST` or run in production, and no page loads fonts or scripts from other sites.

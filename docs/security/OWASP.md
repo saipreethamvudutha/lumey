@@ -130,7 +130,9 @@ follow the same trust rules, and their tools use the same checks
 In a mission, agents never talk to each other directly. Code hands each one a brief with
 the others' reports and files, marked as data. Every step works in its own worktree, and
 only code merges them. Lumey runs the tests itself, the reviewer is someone who wrote
-none of the work, and a missing verdict is never an approval (`modules/team/`).
+none of the work, and a missing verdict is never an approval (`modules/team/`). Because
+tests can agree with a bug, a reviewer also works out examples from the goal without seeing
+the code, and Lumey runs them (`modules/team/goalExamples.ts`).
 
 **Tests.** `test/realDb/missions.real.test.ts`, on a real database and real git.
 
@@ -159,7 +161,8 @@ agent is told to check before repeating it.
 
 **What Lumey does.** The reviewer sees the actual steps and changes, not just the
 agent's summary. The automatic grader is also shown the changed files, because an
-agent's account of its own work is not evidence.
+agent's account of its own work is not evidence. A mission's summary says which tests and
+examples ran, and says NOT TESTED or NOT REVIEWED when that is the case.
 
 **Still open.** Approval fatigue is a human problem. Keep approvals few.
 
