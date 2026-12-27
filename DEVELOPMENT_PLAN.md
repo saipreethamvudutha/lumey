@@ -70,6 +70,21 @@ Status: `[x]` done with evidence, `[~]` partly, `[ ]` open.
 - [x] **Demo recorded from the real app.** `docs/scripts/record-demo.mjs`.
 - [ ] **Owner approves the license, the push and the release.**
 
+## Last full check
+
+27 December 2026, on the code of this branch. Every test run passed.
+
+| | Windows | Linux (WSL) |
+|---|---|---|
+| Backend unit | 2,112 passed, 13 skipped | 2,125 passed |
+| Real PostgreSQL | 111 | 111 |
+| Frontend | 193 | not run |
+| SDK | 39 | not run |
+| Browser | not run | 18 |
+
+The 13 skipped tests need Linux, where they ran. Typecheck passes, lint has no errors, and
+`npm audit --omit=dev` finds nothing.
+
 ## Known limitations
 
 The list for users is in `docs/releases/v1.0.0.md`. For developers also:

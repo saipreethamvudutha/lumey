@@ -450,7 +450,7 @@ npm run dev:frontend           # Terminal 2
 > ⚠️ **DEV / SEED ONLY.** These credentials populate the local seed only.
 > They are documented in this file and therefore considered compromised.
 > **Rotate the super-admin password before any real user logs in** —
-> see [`docs/ADMIN_PLAYBOOK.md` §3d](docs/ADMIN_PLAYBOOK.md) and the
+> see [`docs/ADMIN_PLAYBOOK.md` §3d](../ADMIN_PLAYBOOK.md) and the
 > `backend/scripts/reset-admin-password.ts` rotation utility.
 
 | Role | Email | Password |
@@ -474,7 +474,7 @@ npm run dev:frontend           # Terminal 2
 ## Commit History
 
 Early platform history (from the pre-Lumey codebase); the live, dated build log
-is [`CHANGELOG.md`](CHANGELOG.md).
+is [`CHANGELOG.md`](../../CHANGELOG.md).
 
 | Commit | Description |
 |--------|-------------|
