@@ -17,7 +17,19 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 
 ---
 
-## Unreleased — agent hardening and open-source preparation
+## 1.0.0 (not released yet) — a team that lives on your computer
+
+- **The Lumeys** — ten agents with their own look, role, tools and limits, and a workspace that shows what each one is really doing. Make your own agents and teams. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md).
+- **Missions** — give a team a goal: plan, parallel work in separate git worktrees, tests run by Lumey, fixes, independent review, your decision. Limits for tokens, runs and time. A mission survives a restart.
+- **MCP both ways** — connect MCP servers for your agents, or let another AI client hand work to your team. See [`docs/MCP.md`](docs/MCP.md).
+- **Local models** — hardware detection, suggestions that fit, download with one click, Ollama's own protocol, warm-up, and a paid API only when you allow it.
+- **Install** — `npm run setup`, `npm start` and `npm run doctor`.
+- **Help for small models** — code that was shown but not written is asked for as a file, whole files are asked for when small edits keep failing, questions asked before any work go back, and new JavaScript projects get one code style.
+- **Removed** — the simulated runtime, the simulated pull requests and the reference agent. Lumey now says when no model or repository is connected.
+- **Fixed on Windows** — two path bugs, and git is tried again when Windows was too short of memory to start it.
+- **Private by default** — the server answers only this computer unless you set `HOST` or run in production, and no page loads fonts or scripts from other sites.
+
+## Agent hardening and open-source preparation
 
 - **OWASP review** — each agentic and LLM risk, its control, test and open gap: [`docs/security/OWASP.md`](docs/security/OWASP.md).
 - **Prompt injection** — untrusted text never gets the system role and is fenced; suspicious tool output is flagged; GitHub feedback counts only from people with write access.

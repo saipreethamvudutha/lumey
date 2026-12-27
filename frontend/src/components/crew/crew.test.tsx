@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AgentState, Mission } from '@/api/crew';
 import { Lumey, STATE_LABEL } from './Lumey';
-import { linksFor, placesFor } from './MissionStage';
+import { hereIn, linksFor, placesFor } from './MissionStage';
 import { splitDiff } from './DiffView';
 
 const CHARACTERS = ['bloop', 'byte', 'glitch', 'mochi', 'quark', 'bonk', 'zip', 'pip', 'dotty', 'miso'];
@@ -39,6 +39,12 @@ describe('lines between agents', () => {
   });
   it('never connect an agent to itself', () => {
     expect(linksFor(mission(step('a', 'lead', 'DONE', 'AWAITING_REVIEW'), step('b', 'lead', 'RUNNING', 'RUNNING', ['a'])), 'lead')).toEqual([]);
+  });
+  it('shows work for another mission as nothing happening here', () => {
+    const agent = (state: string, missionId: string) => ({ activity: { state, missionId, headline: 'Writing a file', since: null, with: [] } }) as never;
+    expect(hereIn('m1', agent('working', 'm1')).activity.headline).toBe('Writing a file');
+    expect(hereIn('m1', agent('working', 'm2')).activity).toMatchObject({ state: 'idle', headline: 'Busy with other work' });
+    expect(hereIn('m1', agent('blocked', 'm2')).activity).toMatchObject({ state: 'idle', headline: 'Ready' });
   });
   it('have a place for everyone', () => {
     const p = placesFor(['a', 'b', 'c'], 'b');

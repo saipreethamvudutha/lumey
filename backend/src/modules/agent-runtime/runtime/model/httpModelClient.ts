@@ -27,6 +27,7 @@ import {
   ModelTimeoutError,
   ModelTransportError,
   ModelUnavailableError,
+  saysBadToolCall,
   ModelBudgetError,
   ModelContextOverflowError,
   saysContextOverflow,
@@ -397,7 +398,7 @@ export class HttpModelClient implements ModelClient {
     });
     if (this.cfg.wire === 'ollama') {
       const r = parseOllamaReply(json);
-      if (r.error) throw new ModelProtocolError(r.error);
+      if (r.error) throw saysBadToolCall(r.error) ? new ModelRequestError(500, r.error) : new ModelProtocolError(r.error);
       if (!r.done) throw new ModelProtocolError('Ollama ended the reply early');
       return {
         content: r.content,
@@ -526,7 +527,7 @@ export class HttpModelClient implements ModelClient {
       return null;
     }
     const r = parseOllamaReply(raw);
-    if (r.error) throw new ModelProtocolError(r.error);
+    if (r.error) throw saysBadToolCall(r.error) ? new ModelRequestError(500, r.error) : new ModelProtocolError(r.error);
     const toolCallDeltas = r.toolCalls.map((c) => ({ index: calls.seen++, id: c.id, name: c.name, argumentsDelta: c.arguments }));
     return {
       delta: r.content,
@@ -686,8 +687,10 @@ export class HttpModelClient implements ModelClient {
   private async classifyError(res: Response): Promise<never> {
     if (res.status === 401 || res.status === 403) throw new ModelAuthError(res.status);
     if (res.status === 429) throw new ModelRateLimitError(res.status, parseRetryAfterMs(res.headers));
-    if (res.status >= 500) throw new ModelUnavailableError(res.status);
     const text = await res.text().catch(() => '');
+    // Not an outage: the same prompt would fail the same way, and the agent can correct it.
+    if (res.status >= 500 && saysBadToolCall(text)) throw new ModelRequestError(res.status, text);
+    if (res.status >= 500) throw new ModelUnavailableError(res.status, text);
     if (saysContextOverflow(res.status, text)) throw new ModelContextOverflowError(res.status, text);
     throw new ModelRequestError(res.status, text);
   }

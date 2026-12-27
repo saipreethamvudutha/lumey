@@ -41,6 +41,9 @@ limiter lands (see ⚪ below).
 | **Sandbox — worktree (trusted)** ([SANDBOX](security/SANDBOX.md)) | 🟢 | Path containment, shell-free bounded exec, minimal env. The right boundary for vetted repos + models. |
 | **Sandbox — container (untrusted)** | 🟠 | Opt-in `LUMEY_SANDBOX_MODE=container`, fail-closed. Docker-CLI based; command construction unit-tested, but a gVisor/Kata/microVM runtime and per-destination egress policy are not yet first-class. |
 | **Observability** ([OBSERVABILITY](modules/OBSERVABILITY.md)) | 🟡 | Prometheus + OTLP + in-product KPIs + live concurrency snapshot. Summary percentiles are in-process nearest-rank (seam to swap for SQL `percentile_cont` at scale). |
+| **Missions and teams** ([guide](AGENTS_GUIDE.md)) | 🟡 | A state machine in Postgres decides order, merges, tests, budgets and completion; tested with restarts, conflicts and exhausted budgets on a real database. Results depend on the model: small local models often end as Blocked on goals that span several files. |
+| **MCP client and server** ([guide](MCP.md)) | 🟡 | Official SDK, tested against real servers and a real client. Sign-in by header only, no OAuth. An address is checked before connecting, so a hostile DNS server could still change it in between. |
+| **One-computer install** (`npm run setup`) | 🟠 | Tested on Windows 11 with Podman. Linux and macOS use the same script but have not had a full install test. |
 | **Multi-agent delegation** | 🟠 | Hub-and-spoke `delegate`, depth-1, bounded fanout (concurrency + total caps). Deeper trees / cross-run agent graphs are not built. |
 | **Cluster-wide provider limiter** | ⚪ | The fix for the single-node caveat above (shared limiter in Postgres/Redis). |
 | **Reserved slots / weighted fair-share** | ⚪ | Today fairness is least-loaded-first (equal weight). Guaranteed per-project minimums / priority weights are deferred. |

@@ -24,7 +24,16 @@ export function linksFor(mission: Pick<Mission, 'steps' | 'status'>, lead: strin
   return [...links.values()];
 }
 
-export function MissionStage({ mission, agents, onOpen }: { mission: Mission; agents: Agent[]; onOpen: (id: string) => void }) {
+/** An agent as this mission sees it. Work it does for another mission is named as such, never shown as progress here. */
+export function hereIn(missionId: string, agent: Agent): Agent {
+  const { state, missionId: at } = agent.activity;
+  if (state === 'idle' || state === 'sleeping' || at === missionId) return agent;
+  const over = state === 'completed' || state === 'failed' || state === 'blocked';
+  return { ...agent, activity: { state: 'idle', headline: over ? 'Ready' : 'Busy with other work', since: null, with: [] } };
+}
+
+export function MissionStage({ mission, agents: everyone, onOpen }: { mission: Mission; agents: Agent[]; onOpen: (id: string) => void }) {
+  const agents = everyone.map((a) => hereIn(mission.id, a));
   const lead = mission.crew.find((c) => c.isLead)?.agentId ?? mission.crew[0].agentId;
   const places = useMemo(() => placesFor(mission.crew.map((c) => c.agentId), lead), [mission.crew, lead]);
   const colour = (id: string) => agents.find((a) => a.id === id)?.color ?? '#8391a7';

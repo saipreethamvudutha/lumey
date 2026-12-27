@@ -48,6 +48,8 @@ export interface ModelLimits {
   readonly replyTokens: number;
   /** The largest window the model supports, when that is more than is in use. */
   readonly modelMax?: number;
+  /** Used when a request names none and the model's own settings name none either. */
+  readonly temperature?: number;
 }
 
 /**

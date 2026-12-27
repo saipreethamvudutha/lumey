@@ -79,9 +79,9 @@ export function LoginPage() {
           </p>
           <ul className="mt-8 space-y-3">
             {[
-              { icon: ShieldCheck, text: 'Human approvals, tamper-evident receipts, and full audit trails' },
-              { icon: GitBranch, text: 'GitHub & SDLC transparency — every commit, PR, and check' },
-              { icon: Cpu, text: 'Local, self-hosted, or frontier models — routed sovereign-first' },
+              { icon: ShieldCheck, text: 'You approve what matters, and every action is recorded' },
+              { icon: GitBranch, text: 'Real git: see every commit, test result and review' },
+              { icon: Cpu, text: 'Runs on models on this computer. Paid ones only if you connect them' },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-3 text-[13.5px] text-content-secondary">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
@@ -165,7 +165,7 @@ export function LoginPage() {
               type="email"
               value={email}
               onChange={setEmail}
-              placeholder="you@lumey.in"
+              placeholder="you@example.com"
               autoComplete="email"
               required
             />

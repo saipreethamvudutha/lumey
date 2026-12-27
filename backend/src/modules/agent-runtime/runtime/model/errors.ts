@@ -141,8 +141,8 @@ function parseDuration(raw: string | null): number | undefined {
 
 /** 5xx — backend down/overloaded. Retried with back-off. */
 export class ModelUnavailableError extends ModelError {
-  constructor(status: number) {
-    super(`model backend unavailable (${status})`, { retryable: true, status });
+  constructor(status: number, body?: string) {
+    super(`model backend unavailable (${status})${body?.trim() ? `: ${truncate(body)}` : ''}`, { retryable: true, status });
   }
 }
 
@@ -224,10 +224,20 @@ export class ModelProtocolError extends ModelError {
  * direction — a false positive here would retry a request that is genuinely
  * our fault, forever.
  */
+/**
+ * A model server that could not read the tool call its own model wrote. Ollama reports
+ * this as a 500, as if it were down, and does so for about one call in ten with a small model.
+ */
+export function saysBadToolCall(body: string): boolean {
+  return /(error|failed|unable|invalid)[^\n]{0,40}pars[^\n]{0,40}tool[ _-]?call|invalid tool[ _-]?call/i.test(body);
+}
+
 export function isMalformedToolCallRejection(err: unknown): boolean {
   if (!(err instanceof ModelError)) return false;
-  if (err.status === undefined || err.status < 400 || err.status >= 500) return false;
+  if (err.status === undefined || err.status < 400) return false;
   const m = err.message.toLowerCase();
+  if (saysBadToolCall(m)) return true;
+  if (err.status >= 500) return false;
   return (
     m.includes('tool call validation failed') ||
     m.includes('tool_use_failed') ||
