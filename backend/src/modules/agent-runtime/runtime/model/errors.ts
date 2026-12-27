@@ -157,6 +157,18 @@ export class ModelRequestError extends ModelError {
 }
 
 /**
+ * The model kept writing the same thing until its server stopped it. The server is fine, and
+ * the same prompt would most likely end the same way, so the loop changes something first.
+ */
+export class ModelRepeatingError extends ModelError {
+  constructor(status: number, body?: string) {
+    super(`the model got stuck repeating itself${body ? `: ${truncate(body)}` : ''}`, { retryable: false, status });
+  }
+}
+
+export const saysRepeating = (body: string): boolean => /repeat limit reached/i.test(body);
+
+/**
  * The prompt is longer than the model's window. Sending it again cannot help, but a
  * shorter prompt can, so the loop compacts and tries once more.
  */
@@ -224,10 +236,7 @@ export class ModelProtocolError extends ModelError {
  * direction — a false positive here would retry a request that is genuinely
  * our fault, forever.
  */
-/**
- * A model server that could not read the tool call its own model wrote. Ollama reports
- * this as a 500, as if it were down, and does so for about one call in ten with a small model.
- */
+/** A model server that could not read the tool call its own model wrote. Some report this as a 500, as if they were down. */
 export function saysBadToolCall(body: string): boolean {
   return /(error|failed|unable|invalid)[^\n]{0,40}pars[^\n]{0,40}tool[ _-]?call|invalid tool[ _-]?call/i.test(body);
 }

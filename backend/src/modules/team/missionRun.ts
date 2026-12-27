@@ -13,6 +13,7 @@ import type { SecretRedactor } from '../agent-runtime/runtime/security/secretRed
 import type { Sandbox } from '../agent-runtime/runtime/sandbox/sandbox';
 import type { ModelClient } from '../agent-runtime/runtime/model/types';
 import { REVIEW_SCHEMA, parseVerdict, planSchema, workers, type CrewMember } from './plan';
+import { goalExamples, type GoalExamples } from './goalExamples';
 import { branchSha, changedFiles, diffText, fileContents, listFiles, openSandbox, type Checks, type MissionWorkspace } from './missionWorkspace';
 
 /** Kept on the step once its run is over. `runId` ties it to the run that produced it. */
@@ -29,6 +30,8 @@ export interface StepResult {
   verdict?: 'approve' | 'request_changes' | 'none';
   issues?: string[];
   reviewedSha?: string;
+  /** Examples worked out from the goal alone and run by the platform. */
+  examples?: GoalExamples;
 }
 
 export interface MissionWork {
@@ -47,6 +50,8 @@ export interface MissionWork {
   readonly goal: string;
   readonly checks: Checks | null;
   readonly projectId: string;
+  /** This reviewer also checks the code against examples made from the goal. */
+  readonly withExamples: boolean;
   /** Planning and reviewing are one structured answer, not a loop with tools. */
   readonly oneShot: boolean;
 }
@@ -126,6 +131,7 @@ export async function loadMissionWork(runId: string): Promise<MissionWork | null
     goal: mission.goal,
     checks: mission.checks as unknown as Checks | null,
     projectId: mission.projectId,
+    withExamples: step.kind === MissionStepKind.REVIEW && step.agentId === mission.steps.find((s) => s.kind === MissionStepKind.REVIEW && s.status !== 'SKIPPED')?.agentId,
     oneShot: step.kind === MissionStepKind.PLAN || step.kind === MissionStepKind.REVIEW,
   };
 }
@@ -226,6 +232,23 @@ async function reviewMessages(work: MissionWork, model: ModelClient, reviewer: C
   ];
 }
 
+async function checkExamples(runId: string, work: MissionWork, model: ModelClient, sha: string, signal: AbortSignal, redact: SecretRedactor): Promise<GoalExamples | null> {
+  const files = (await changedFiles(work.workspace, sha)).map((f) => f.path);
+  const sandbox = await openSandbox(work.workspace, work.taskId, { ref: sha });
+  try {
+    const found = await goalExamples({
+      goal: work.goal, files, sandbox, model, signal,
+      onUsage: (u) => recordUsage(runId, { inputTokens: u.promptTokens, outputTokens: u.completionTokens, totalTokens: u.totalTokens }).then(() => undefined),
+    });
+    if (!found) return null;
+    const clean = { ...found, wrong: found.wrong.map((w) => redact(w).text) };
+    await appendStep(runId, { type: 'TOOL_CALL', title: `Examples from the goal: ${clean.ran - clean.wrong.length} of ${clean.ran} agree`, detail: clean.wrong.join('\n') });
+    return clean;
+  } finally {
+    await sandbox.dispose();
+  }
+}
+
 /** Plan or review: one question, one structured answer. */
 export async function executeOneShot(runId: string, work: MissionWork, model: ModelClient, signal: AbortSignal, redact: SecretRedactor): Promise<void> {
   const planning = work.kind === MissionStepKind.PLAN;
@@ -234,6 +257,16 @@ export async function executeOneShot(runId: string, work: MissionWork, model: Mo
   const sha = await branchSha(work.workspace, work.branch);
   const step = await prisma.missionStep.findUniqueOrThrow({ where: { id: work.stepId }, select: { agentId: true } });
   const reviewer = work.crew.find((c) => c.agentId === step.agentId);
+  const examples = work.withExamples ? await checkExamples(runId, work, model, sha, signal, redact) : null;
+  if (examples?.sure) {
+    // Running the code settles it. An opinion on top would not change that.
+    const issues = examples.wrong.map((w) => `${w}. Fix the code, and correct any test that expects the old result.`);
+    const report = `The tests pass, but ${examples.wrong.length} of ${examples.ran} examples worked out from the goal give something else.`;
+    await appendStep(runId, { type: 'REVIEW_REQUEST', title: 'Asked for changes', detail: [report, ...issues.map((i) => `- ${i}`)].join('\n') });
+    await keep(work.stepId, { runId, verdict: 'request_changes', report, issues, reviewedSha: sha, examples });
+    await transitionRun(runId, RunStatus.AWAITING_REVIEW, { summary: report });
+    return;
+  }
   const messages = planning ? await planMessages(work) : await reviewMessages(work, model, reviewer, sha, redact);
   const reply = await model.complete({ messages, responseSchema: planning ? planSchema(work.crew) : REVIEW_SCHEMA, temperature: 0, maxTokens: 2_500, signal });
   await recordUsage(runId, { inputTokens: reply.usage.promptTokens, outputTokens: reply.usage.completionTokens, totalTokens: reply.usage.totalTokens });
@@ -246,6 +279,6 @@ export async function executeOneShot(runId: string, work: MissionWork, model: Mo
   }
   const v = parseVerdict(text);
   await appendStep(runId, { type: 'REVIEW_REQUEST', title: v.verdict === 'approve' ? 'Approved' : v.verdict === 'request_changes' ? 'Asked for changes' : 'Gave no verdict', detail: [v.summary, ...v.issues.map((i) => `- ${i}`)].join('\n') });
-  await keep(work.stepId, { runId, verdict: v.verdict, report: v.summary, issues: v.issues, reviewedSha: sha });
+  await keep(work.stepId, { runId, verdict: v.verdict, report: v.summary, issues: v.issues, reviewedSha: sha, ...(examples ? { examples } : {}) });
   await transitionRun(runId, RunStatus.AWAITING_REVIEW, { summary: v.summary || 'Reviewed.' });
 }

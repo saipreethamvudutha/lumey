@@ -28,6 +28,8 @@ let projectId: string;
 
 const isPlan = (q: Asked) => q.system.includes('You coordinate a small team');
 const isReview = (q: Asked) => q.system.includes('reviewing work done by your teammates');
+const isExamples = (q: Asked) => q.system.includes('from its goal alone');
+const isJudge = (q: Asked) => q.system.includes('Two programs were written');
 const who = (q: Asked) => /Who you are: (\w+)/.exec(q.system)?.[1] ?? '';
 const write = (file: string, content: string): Said => ({ call: 'write_file', args: { path: file, content } });
 const plan = (...steps: object[]) => JSON.stringify({ steps });
@@ -46,6 +48,17 @@ function goodTeam(q: Asked): Said {
   return who(q) === 'Byte' ? write('sum.js', SUM) : write('sum.test.js', SUM_TEST);
 }
 
+/** Everything about examples is answered here, so other tests need not know they exist. */
+const EXAMPLES = JSON.stringify({ checks: [[1, 1, 2], [2, 3, 5], [0, 4, 4]].map(([a, b, gives]) => ({ setup: "const { sum } = require('./sum');", call: `sum(${a}, ${b})`, gives })) });
+let examples = EXAMPLES;
+let fooled = false;
+/** Knows how to add, unless fooled: then it sides with whatever is not the sum. */
+const judge = (q: Asked) => {
+  const [, a, b] = /sum\((\d+), (\d+)\)/.exec(q.task) ?? [];
+  const right = q.task.includes(`\nA: ${Number(a) + Number(b)}\n`) ? 'A' : 'B';
+  return fooled ? (right === 'A' ? 'B' : 'A') : right;
+};
+
 async function until(id: string, ...states: MissionStatus[]) {
   for (const end = Date.now() + 60_000; Date.now() < end; ) {
     const m = await prisma.mission.findUniqueOrThrow({ where: { id }, include: { steps: { orderBy: { position: 'asc' }, include: { agent: { select: { name: true } }, runs: true } }, events: { orderBy: { at: 'asc' } } } });
@@ -61,7 +74,7 @@ const git = (m: { workspace: unknown }, ...args: string[]) => execFileSync('git'
 beforeAll(async () => {
   await prepareSchema();
   home = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-missions-'));
-  model = await startScriptedModel((q) => answer(q));
+  model = await startScriptedModel((q) => (isExamples(q) ? examples : isJudge(q) ? `{"why":"","answer":"${judge(q)}"}` : answer(q)));
   Object.assign(process.env, { LUMEY_DATA_DIR: home, LUMEY_LOCAL_MODEL: 'scripted', LUMEY_LOCAL_MODEL_URL: model.url });
   delete process.env.LUMEY_RUN_REPO_PATH;
 });
@@ -69,6 +82,8 @@ beforeEach(async () => {
   await resetDb();
   model.asked.length = 0;
   answer = goodTeam;
+  examples = EXAMPLES;
+  fooled = false;
   const organizationId = await ensureTestOrg();
   await ensureLumeys(organizationId);
   const user = await prisma.user.create({ data: { email: 'pm@example.com', name: 'PM', passwordHash: 'x', role: 'SUPER_ADMIN', organizationId } });
@@ -120,6 +135,35 @@ describe('a mission', () => {
     expect(await fs.readFile(path.join((m.workspace as unknown as MissionWorkspace).repoPath, 'sum.js'), 'utf8')).toBe(SUM);
     expect((await prisma.task.findUniqueOrThrow({ where: { id: m.taskId } })).status).toBe('DONE');
     expect(await prisma.agentMemory.count({ where: { projectId } })).toBe(1);
+  });
+
+  it('catches a bug that the tests agree with, by running examples made from the goal alone', async () => {
+    const wrongTest = SUM_TEST.replace('5)', '6)');
+    answer = (q) => {
+      if (isPlan(q) || isReview(q)) return goodTeam(q);
+      if (q.task.includes('Reviewers asked')) return [write('sum.js', SUM), write('sum.test.js', SUM_TEST), 'Fixed.'][q.toolResults.length] ?? 'Fixed.';
+      if (q.toolResults.length) return 'Done.';
+      return who(q) === 'Byte' ? write('sum.js', 'exports.sum = (a, b) => a * b;\n') : write('sum.test.js', wrongTest);
+    };
+    const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    const m = await until(id, 'AWAITING_REVIEW');
+    expect(model.asked.find(isExamples)!.task).not.toContain('a * b'); // it never saw the code
+    expect(model.asked.some((q) => q.task.includes('sum(1, 1) gives 1, but the goal says 2'))).toBe(true);
+    expect(git(m, 'show', `${m.branch}:sum.js`)).toBe(SUM);
+    expect(m.summary).toContain('3 of 3 examples made from the goal agree.');
+  });
+
+  it('shows a single odd example to the person instead of changing the code for it', async () => {
+    examples = EXAMPLES.replace('"gives":5', '"gives":7');
+    const goal = 'Add a sum function with tests';
+    const ruledOut = await until((await missions.startMission(viewer, { projectId, goal })).id, 'AWAITING_REVIEW');
+    expect(ruledOut.summary).toContain('2 of 2 examples made from the goal agree.');
+
+    fooled = true;
+    const m = await until((await missions.startMission(viewer, { projectId, goal })).id, 'AWAITING_REVIEW');
+    expect(m.steps.filter((s) => s.kind === 'FIX')).toHaveLength(0);
+    expect(m.summary).toContain('2 of 3 examples made from the goal agree. PLEASE CHECK:');
+    expect(m.summary).toContain('gives 5, but the goal says 7');
   });
 
   it('sends someone back who stops before writing their file', async () => {

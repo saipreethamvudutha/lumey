@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { ModelRepeatingError } from '../model/errors';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -648,6 +649,22 @@ describe('LoopController clarification (ask_human)', () => {
     asked.length = 0;
     await run([callTool('q1', 'ask_human', '{"question":"One?"}'), callTool('q2', 'ask_human', '{"question":"Two?"}'), callTool('q3', 'ask_human', '{"question":"Three?"}'), say('Done.')]);
     expect(asked).toEqual(['Three?']);
+  });
+
+  it.each([[1, 'AWAITING_REVIEW', 2], [9, 'FAILED', 3]])('goes on differently when the model gets stuck repeating itself (%i times)', async (times, status, calls) => {
+    const asked: CompletionRequest[] = [];
+    const model: ModelClient = {
+      model: 'mock',
+      async complete(q) { asked.push({ ...q, messages: [...q.messages] }); if (asked.length <= times) throw new ModelRepeatingError(500); return say('Done.'); },
+      // eslint-disable-next-line require-yield
+      async *stream() { throw new Error('not used'); },
+    };
+    const tools = new ToolRunner(defaultTools());
+    const out = await new LoopController({ model, tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }), sandbox, recorder: new FakeRecorder() }).run();
+    expect([out.status, asked.length]).toEqual([status, calls]);
+    expect(asked[0].temperature).toBeUndefined();
+    expect(asked[1].temperature).toBe(0.7);
+    expect(asked[1].messages.at(-1)!.content).toContain('repeated the same text');
   });
 
   it('repeats an earlier answer instead of asking a person the same thing twice', async () => {

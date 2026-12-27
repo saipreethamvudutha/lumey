@@ -283,6 +283,10 @@ async function conclude(m: Full, reviews: Step[], checks: Checks, sha: string): 
   const lines = [
     sha === ws.baseSha ? 'No files were changed.' : null,
     checks.command === null ? 'NOT TESTED: the project has no tests.' : `The tests pass (${checks.command}).`,
+    ...reviews.flatMap((s) => {
+      const e = result(s).examples;
+      return e ? [`${e.ran - e.wrong.length} of ${e.ran} examples made from the goal agree.${e.wrong.length ? ` PLEASE CHECK: ${e.wrong.join('; ')}.` : ''}`] : [];
+    }),
     yes.length ? `Approved by ${yes.join(' and ')}.` : null,
     no.length ? `NOT RESOLVED: ${no.join(' and ')} still asked for changes.` : null,
     none.length ? `NOT REVIEWED: ${none.join(' and ')} gave no verdict.` : null,

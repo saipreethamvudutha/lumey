@@ -25,7 +25,7 @@ import type { ToolResult } from '../tools/types';
 import type { ContextEngine } from '../context/contextEngine';
 import { estimateMessagesTokens } from '../context/tokens';
 import { streamComplete } from '../model/streamComplete';
-import { isMalformedToolCallRejection, ModelAuthError, ModelBudgetError, ModelContextOverflowError } from '../model/errors';
+import { isMalformedToolCallRejection, ModelAuthError, ModelBudgetError, ModelContextOverflowError, ModelRepeatingError } from '../model/errors';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
@@ -290,6 +290,9 @@ const MAX_LENGTH_NUDGES = 2;
  * enough for a transient slip and short of a pattern.
  */
 const MAX_TOOL_CALL_REPAIRS = 2;
+const MAX_UNSTICKS = 2;
+/** More variety for the one reply after a model got stuck repeating itself. */
+const UNSTICK_TEMPERATURE = 0.7;
 /** Identical consecutive tool-call batches: warn after the 3rd, stop after the 5th. */
 const REPEAT_WARN_AT = 2;
 const REPEAT_STOP_AT = 4;
@@ -433,6 +436,8 @@ export class LoopController {
     let lengthNudges = 0;
     let emptyNudges = 0;
     let toolRepairs = 0;
+    let unsticks = 0;
+    let stuck = false;
     let lastCallSignature = '';
     let repeatCount = 0;
     let overflows = 0;
@@ -485,13 +490,15 @@ export class LoopController {
       await this.d.onActivity?.('thinking');
       const askingForFile = wantFile;
       wantFile = false;
+      const unstick = stuck;
+      stuck = false;
       let response;
       let assembled: readonly ChatMessage[] = [];
       try {
         response = await withSpan('run.loop.turn', { 'lumey.turn': turns }, async () => {
           assembled = await this.d.context.assemble(transcript);
           if (askingForFile) return asFileWrite(await this.d.model.complete({ messages: assembled, responseSchema: FILE_SCHEMA, temperature: 0, signal: this.d.signal }), turns);
-          const turnReq = { messages: assembled, tools: this.d.tools.list(), signal: this.d.signal };
+          const turnReq = { messages: assembled, tools: this.d.tools.list(), signal: this.d.signal, ...(unstick ? { temperature: UNSTICK_TEMPERATURE } : {}) };
           // Streaming is an experience upgrade with a buffered-fallback inside
           // streamComplete — the loop's semantics don't change either way.
           return this.d.onAssistantDelta
@@ -531,6 +538,15 @@ export class LoopController {
          * be inventing a number, and an under-count we can explain beats a
          * fabricated one.
          */
+        if (e instanceof ModelRepeatingError && unsticks < MAX_UNSTICKS) {
+          unsticks++;
+          stuck = true;
+          await this.d.recorder.step({ type: RunStepType.PLAN, title: `The model got stuck repeating itself — asking it to go on differently (${unsticks}/${MAX_UNSTICKS})` });
+          transcript.push({ role: 'user', content: 'Your last reply was stopped because it repeated the same text over and over. Do not write it again. Make one tool call that moves the work on, and keep it short.' });
+          await this.persist(transcript, turns, revisions, spend());
+          continue;
+        }
+
         if (isMalformedToolCallRejection(e) && toolRepairs < MAX_TOOL_CALL_REPAIRS) {
           toolRepairs++;
           const detail = e instanceof Error ? firstLine(e.message, 300) : String(e);

@@ -4,7 +4,7 @@ import { HttpModelClient } from './httpModelClient';
 import { describeModelRuntime, limitsForWindow, resetModelRuntimeCache } from './modelRuntime';
 import { checkReadiness } from './modelReadiness';
 import { streamComplete } from './streamComplete';
-import { isMalformedToolCallRejection, ModelContextOverflowError } from './errors';
+import { isMalformedToolCallRejection, ModelRepeatingError, ModelContextOverflowError } from './errors';
 import type { CompletionRequest } from './types';
 
 type Routes = Record<string, unknown>;
@@ -136,6 +136,12 @@ describe('HttpModelClient speaking to Ollama', () => {
     const limits = { contextWindow: 8, promptTokens: 6, replyTokens: 2, temperature: 0.2 };
     const sent = (temperature?: number) => JSON.parse(ollamaBody('m', { messages: [], ...(temperature === undefined ? {} : { temperature }) }, limits, false)).options.temperature;
     expect([sent(), sent(0)]).toEqual([0.2, 0]);
+  });
+
+  it('knows a model stuck on repeat from a server that is down', async () => {
+    const f = server({ '/api/chat': new Response('{"error":"prediction aborted, token repeat limit reached"}', { status: 500 }) });
+    await expect(make(f).complete(req)).rejects.toBeInstanceOf(ModelRepeatingError);
+    expect(f.calls).toHaveLength(1);
   });
 
   it('gives an unreadable tool call to the agent instead of calling the server down', async () => {
