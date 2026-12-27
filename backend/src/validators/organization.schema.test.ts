@@ -33,7 +33,7 @@ describe('updateOrganizationSchema — maxConcurrentRuns', () => {
   });
 
   it('name-only and settings-only bodies still pass (unchanged behavior)', () => {
-    expect(parse({ name: 'Exargen' }).success).toBe(true);
+    expect(parse({ name: 'Acme' }).success).toBe(true);
     expect(parse({ settings: { a: 1 } }).success).toBe(true);
   });
 });

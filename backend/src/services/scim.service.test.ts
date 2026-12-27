@@ -14,7 +14,7 @@ import { scimCreateUser, scimListUsers, scimReplaceUser, scimPatchUser } from '.
 
 const ROW = {
   id: 'u1',
-  email: 'dir@exargen.in',
+  email: 'dir@example.com',
   name: 'Directory User',
   isActive: true,
   createdAt: new Date('2026-07-01T00:00:00Z'),
@@ -30,26 +30,26 @@ describe('scimCreateUser', () => {
     prismaMock.user.findUnique.mockResolvedValue(null as never);
     prismaMock.user.create.mockResolvedValue(ROW as never);
 
-    const scim = await scimCreateUser({ userName: 'Dir@Exargen.IN', displayName: 'Directory User' });
+    const scim = await scimCreateUser({ userName: 'Dir@Example.COM', displayName: 'Directory User' });
 
     expect(prismaMock.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          email: 'dir@exargen.in',
+          email: 'dir@example.com',
           organizationId: 'org-default',
           passwordHash: '$2b$12$unusable',
         }),
       }),
     );
     expect(scim.schemas).toEqual(['urn:ietf:params:scim:schemas:core:2.0:User']);
-    expect(scim.userName).toBe('dir@exargen.in');
+    expect(scim.userName).toBe('dir@example.com');
     expect(scim.active).toBe(true);
     expect(logActivitySpy).toHaveBeenCalledWith(expect.objectContaining({ action: 'scim_user_provisioned' }));
   });
 
   it('409s a duplicate userName and rejects a non-email userName', async () => {
     prismaMock.user.findUnique.mockResolvedValue(ROW as never);
-    await expect(scimCreateUser({ userName: 'dir@exargen.in' })).rejects.toThrow(/already exists/);
+    await expect(scimCreateUser({ userName: 'dir@example.com' })).rejects.toThrow(/already exists/);
     await expect(scimCreateUser({ userName: 'not-an-email' })).rejects.toThrow(/must be an email/);
   });
 });
@@ -57,9 +57,9 @@ describe('scimCreateUser', () => {
 describe('scimListUsers', () => {
   it('supports the one filter IdPs send: userName eq', async () => {
     prismaMock.user.findMany.mockResolvedValue([ROW] as never);
-    const out = await scimListUsers('userName eq "Dir@Exargen.IN"');
+    const out = await scimListUsers('userName eq "Dir@Example.COM"');
     expect(prismaMock.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { email: 'dir@exargen.in' } }),
+      expect.objectContaining({ where: { email: 'dir@example.com' } }),
     );
     expect(out.totalResults).toBe(1);
   });

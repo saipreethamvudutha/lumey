@@ -32,7 +32,7 @@ afterAll(async () => {
   await disconnectTestPrisma();
 });
 
-async function seedUser(email = 'pref@exargen.in') {
+async function seedUser(email = 'pref@example.com') {
   const passwordHash = await hashPassword('Pwd!12345');
   return prisma.user.create({
     data: { email, name: 'Pref', passwordHash, role: 'ENGINEER', organizationId: await ensureTestOrg() },

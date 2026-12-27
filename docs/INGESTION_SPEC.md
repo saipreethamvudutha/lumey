@@ -75,7 +75,7 @@ Inside a task block, before any sections, you can declare key/value tags. **One 
 | `**Priority:**` | `P0` / `P1` / `P2` / `P3` | `task.priority` | `**Priority:** P0` |
 | `**Points:**` | integer 1..100 | `task.storyPoints` | `**Points:** 5` |
 | `**Type:**` | `FEATURE` / `BUG` / `CHORE` / `SPIKE` | `task.taskType` | `**Type:** SPIKE` |
-| `**Assignee:**` | display name OR email | `task.assigneeId` | `**Assignee:** Karthik S` |
+| `**Assignee:**` | display name OR email | `task.assigneeId` | `**Assignee:** Kim S` |
 | `**Due:**` | `YYYY-MM-DD` | `task.dueDate` | `**Due:** 2026-05-30` |
 | `**Labels:**` | comma-separated | `task.labels` | `**Labels:** auth, p0` |
 | `**Milestone:**` | milestone title | `task.milestoneId` | `**Milestone:** Public Beta` |
@@ -111,7 +111,7 @@ Same `- [ ]` bullet syntax as AC. Maps to `task.subtasks`.
 ## 5. Full example
 
 ```markdown
-# Project: Furix AI Launch
+# Project: Aurora AI Launch
 > Internal launch plan for the Firecracker-backed agent runtime.
 
 ## Milestone: Runtime GA (2026-06-09)
@@ -128,7 +128,7 @@ Same `- [ ]` bullet syntax as AC. Maps to `task.subtasks`.
 **Priority:** P0
 **Points:** 5
 **Type:** FEATURE
-**Assignee:** Ravi Kumar
+**Assignee:** Riley K
 **Milestone:** Runtime GA
 
 **Description:**
@@ -156,7 +156,7 @@ boot latency below 500ms.
 #### Task: Add streaming response support to /chat endpoint
 **Priority:** P1
 **Points:** 5
-**Assignee:** Karthik S
+**Assignee:** Kim S
 
 ## Epic: Observability
 > Wire up tracing + metrics across the agent and inference pipelines.
@@ -164,7 +164,7 @@ boot latency below 500ms.
 #### Task: Add OpenTelemetry exporter for agent runtime
 **Priority:** P2
 **Points:** 3
-**Assignee:** Priya M
+**Assignee:** Pat M
 ```
 
 ---
@@ -182,7 +182,7 @@ This means: paste your plan, hit Import, fix things in the UI. If you ever overh
 
 ## 7. What's deliberately NOT supported (yet)
 
-- **Cross-epic task references** (`#### Task: FURIX-7 (related)`). Out of v1.
+- **Cross-epic task references** (`#### Task: AURORA-7 (related)`). Out of v1.
 - **Milestone status / client-visibility control from markdown.** New milestones are created `UPCOMING` and client-visible (the schema defaults); adjust on the Milestones page. (Declaring milestones + linking tasks IS supported — see §2.)
 - **Custom fields.** Use the inline editor; the schema for the per-project custom-field map is too dynamic to fit cleanly into markdown without a brittle convention.
 - **Per-task client visibility.** Defaults to `false`. Toggle in the detail page.

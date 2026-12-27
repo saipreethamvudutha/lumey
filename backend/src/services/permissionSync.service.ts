@@ -1,5 +1,5 @@
 import { UserRole } from '@prisma/client';
-import { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, type PermissionKey } from '@exargen/shared';
+import { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, type PermissionKey } from '@lumey/shared';
 import prisma from '../config/database';
 import { invalidateCache } from './rbac.service';
 

@@ -16,7 +16,7 @@ import { hashPassword } from '../src/utils/password';
  *      admin to log in. `reset-admin-password.ts` only ROTATES an
  *      existing user; it can't create one.
  *   2. Onboarding the founder onto a workspace that was seeded with
- *      generic test users (`admin@exargen.in` etc.) so you don't
+ *      generic test users (`admin@example.com` etc.) so you don't
  *      perpetuate the documented seed credentials in production.
  *   3. Rotating the founder's own password without going through the
  *      web UI (e.g. they got locked out and you have shell access).
@@ -36,7 +36,7 @@ import { hashPassword } from '../src/utils/password';
  *
  * Run from inside the backend workspace, OR from a Railway shell:
  *   railway shell --service <backend-service>
- *   cd backend && npx tsx scripts/bootstrap-super-admin.ts pankaj@exargen.in "Pankaj Founder"
+ *   cd backend && npx tsx scripts/bootstrap-super-admin.ts you@example.com "Your Name"
  */
 
 function generatePassword(): string {
@@ -73,8 +73,8 @@ async function main() {
 
   if (!email || !name) {
     console.error('Usage: npx tsx scripts/bootstrap-super-admin.ts <email> <name> [password]');
-    console.error('  email     login email (e.g. pankaj@exargen.in)');
-    console.error('  name      display name in quotes (e.g. "Pankaj Founder")');
+    console.error('  email     login email (e.g. you@example.com)');
+    console.error('  name      display name in quotes (e.g. "Your Name")');
     console.error('  password  optional; one is generated if omitted');
     process.exit(2);
   }

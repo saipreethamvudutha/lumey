@@ -188,38 +188,38 @@ describe('login()', () => {
   //
   // The User.email column is `String @unique` and Postgres compares are
   // case-sensitive. Before normalization, a user registered as
-  // `john@exargen.in` got "Invalid email or password" when they typed
-  // `John@Exargen.in`. We now lowercase the email at the service
+  // `john@example.com` got "Invalid email or password" when they typed
+  // `John@Example.com`. We now lowercase the email at the service
   // boundary so findUnique always sees the canonical form. These tests
   // pin the regression at the auth-service entrypoint — the Zod
   // validator level is covered by validators/auth.schema in a separate
   // integration pass.
   describe('email normalization', () => {
     it('finds a user when the caller passes a mixed-case email', async () => {
-      const user = makeUser({ email: 'john@exargen.in', failedLoginCount: 0 });
+      const user = makeUser({ email: 'john@example.com', failedLoginCount: 0 });
       prismaMock.user.findUnique.mockResolvedValue(user);
       mockedComparePassword.mockResolvedValue(true);
 
-      await expect(login('John@Exargen.IN', 'correct')).resolves.toMatchObject({
-        user: expect.objectContaining({ email: 'john@exargen.in' }),
+      await expect(login('John@Example.COM', 'correct')).resolves.toMatchObject({
+        user: expect.objectContaining({ email: 'john@example.com' }),
       });
 
       // The Prisma lookup MUST receive the lowercased email — otherwise
       // Postgres misses the row. Assert the exact `where` shape.
       expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
-        where: { email: 'john@exargen.in' },
+        where: { email: 'john@example.com' },
       });
     });
 
     it('trims surrounding whitespace before lookup', async () => {
-      const user = makeUser({ email: 'jane@exargen.in', failedLoginCount: 0 });
+      const user = makeUser({ email: 'jane@example.com', failedLoginCount: 0 });
       prismaMock.user.findUnique.mockResolvedValue(user);
       mockedComparePassword.mockResolvedValue(true);
 
-      await login('  jane@exargen.in  ', 'correct');
+      await login('  jane@example.com  ', 'correct');
 
       expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
-        where: { email: 'jane@exargen.in' },
+        where: { email: 'jane@example.com' },
       });
     });
   });
@@ -227,11 +227,11 @@ describe('login()', () => {
 
   describe('tenant context (PR1)', () => {
     it('embeds the org claim in the access token and stamps the refresh-token row', async () => {
-      const user = makeUser({ email: 'org@exargen.in', organizationId: 'org-42' });
+      const user = makeUser({ email: 'org@example.com', organizationId: 'org-42' });
       prismaMock.user.findUnique.mockResolvedValue(user);
       mockedComparePassword.mockResolvedValue(true);
 
-      await login('org@exargen.in', 'correct');
+      await login('org@example.com', 'correct');
 
       expect(generateAccessToken).toHaveBeenCalledWith(
         expect.objectContaining({ userId: user.id, org: 'org-42' }),

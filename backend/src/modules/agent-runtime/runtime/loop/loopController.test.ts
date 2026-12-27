@@ -7,7 +7,7 @@ import { RunStatus, RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder, type LoopSnapshot } from './loopController';
 import { PauseController } from './pauseController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import { askHumanTool } from '../tools/askHuman';
@@ -95,7 +95,7 @@ afterEach(async () => {
 });
 
 function engine(over = {}) {
-  return new ContextEngine(buildSystemPrompt(CTX, tools.list()), over);
+  return new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], ...over });
 }
 
 // ── the end-to-end test ──────────────────────────────────────────────────────
@@ -511,7 +511,7 @@ describe('LoopController — full agent flow over a real git worktree', () => {
         say('Implemented, committed, and opened a PR; please review.'),
       ]);
       const recorder = new FakeRecorder();
-      const ctxEngine = new ContextEngine(buildSystemPrompt(CTX, runTools.list()));
+      const ctxEngine = new ContextEngine(buildSystemPrompt(runTools.list()), { preamble: [buildTaskMessage(CTX)] });
 
       const outcome = await new LoopController({ model, tools: runTools, context: ctxEngine, sandbox: sb, recorder }).run();
 
@@ -615,7 +615,7 @@ describe('LoopController clarification (ask_human)', () => {
     };
 
     const outcome = await new LoopController({
-      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(CTX, askTools.list())),
+      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
       sandbox, recorder, clarify,
     }).run();
 
@@ -643,7 +643,7 @@ describe('LoopController clarification (ask_human)', () => {
     const clarify = async (): Promise<string | null> => null; // simulates abort-while-waiting
 
     const outcome = await new LoopController({
-      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(CTX, askTools.list())),
+      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
       sandbox, recorder, clarify,
     }).run();
 
@@ -889,7 +889,7 @@ describe('parallel delegation', () => {
     const loop = new LoopController({
       model,
       tools: toolsWithDelegate,
-      context: new ContextEngine(buildSystemPrompt(CTX, toolsWithDelegate.list())),
+      context: new ContextEngine(buildSystemPrompt(toolsWithDelegate.list()), { preamble: [buildTaskMessage(CTX)] }),
       sandbox,
       recorder,
     });

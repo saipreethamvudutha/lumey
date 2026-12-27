@@ -194,7 +194,7 @@ export function useKanbanKeyboard({
         return;
       }
 
-      // 1-5 → jump focus to that column (Pankaj 2026-05-21 feedback).
+      // 1-5 → jump focus to that column (product owner 2026-05-21 feedback).
       // Repurposed digits — overloads with the priority shortcut above,
       // but only fires when NO task is focused. Predictable: digits-while-
       // focused = set priority, digits-while-unfocused = navigate.

@@ -6,8 +6,8 @@
 # has to provide binaries.
 #
 # Build:
-#   docker build -t lumey-sandbox:node20 docker/sandbox
-FROM node:20-bookworm-slim
+#   docker build -t lumey-sandbox:node24 docker/sandbox
+FROM node:24-bookworm-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates ripgrep \

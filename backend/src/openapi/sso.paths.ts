@@ -10,15 +10,15 @@ const IdpSchema = z
   .object({
     id: z.string().uuid(),
     type: z.enum(['OIDC', 'SAML']),
-    name: z.string().openapi({ example: 'Exargen Keycloak' }),
-    issuer: z.string().nullable().openapi({ example: 'https://keycloak.exargen.in/realms/exargen' }),
+    name: z.string().openapi({ example: 'Acme Keycloak' }),
+    issuer: z.string().nullable().openapi({ example: 'https://keycloak.example.com/realms/acme' }),
     discoveryUrl: z.string().nullable(),
     clientId: z.string().nullable(),
     clientSecretRef: z.string().nullable().openapi({
       description: 'The NAME of the backend env var holding the client secret — never the secret itself.',
       example: 'KEYCLOAK_CLIENT_SECRET',
     }),
-    domains: z.array(z.string()).openapi({ example: ['exargen.in'] }),
+    domains: z.array(z.string()).openapi({ example: ['example.com'] }),
     jitProvisioning: z.boolean(),
     roleMapping: z.record(z.unknown()).openapi({
       description: 'JIT role mapping: { "default": ROLE, "groups": { "idp-group": ROLE } }. SUPER_ADMIN can never be minted.',

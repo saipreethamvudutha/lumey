@@ -6,7 +6,7 @@ import { sanitizePlainText } from '../utils/sanitize';
 
 /**
  * Per-project custom field system. Each project can define a small set of
- * fields (CVE ID for Furix, KYC Status for RozCar, Tithi for ManaCalendar),
+ * fields (CVE ID for Aurora, KYC Status for DriveShare, Tithi for DayPlanner),
  * and tasks store the values as a JSON map on `Task.customFields` keyed by
  * `definition.key`.
  *

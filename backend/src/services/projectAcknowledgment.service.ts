@@ -9,7 +9,7 @@ import { checkPermission } from './rbac.service';
 // edits to this text don't retroactively change what users agreed to —
 // preserves the legal audit chain.
 export const CONFIDENTIALITY_TEXT = [
-  'You are about to access confidential and proprietary information belonging to Exargen and its clients.',
+  'You are about to access confidential and proprietary information belonging to the organization that runs this workspace ("the Organization") and its clients.',
   '',
   'By proceeding, you acknowledge and agree:',
   '',
@@ -17,9 +17,9 @@ export const CONFIDENTIALITY_TEXT = [
   '',
   '2. You will NOT disclose, copy, reproduce, share, transmit, store, or use any project information for any purpose other than your authorized work on this project.',
   '',
-  '3. You will NOT remove project information to personal devices, personal cloud storage, or any system not explicitly authorized by Exargen.',
+  '3. You will NOT remove project information to personal devices, personal cloud storage, or any system not explicitly authorized by the Organization.',
   '',
-  '4. Your obligations of confidentiality survive your employment, engagement, or working relationship with Exargen, and continue indefinitely.',
+  '4. Your obligations of confidentiality survive your employment, engagement, or working relationship with the Organization, and continue indefinitely.',
   '',
   '5. Violation of these obligations may result in disciplinary action, termination, civil liability, and/or criminal prosecution under applicable trade-secret and intellectual-property law.',
   '',

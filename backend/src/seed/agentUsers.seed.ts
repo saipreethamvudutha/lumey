@@ -4,7 +4,7 @@ import { getDefaultOrganizationId } from '../services/organization.service';
 import { hashPassword } from '../utils/password';
 
 // First-instance seed for the agent platform: provisions Manjari as a
-// regular User row marked `userType=AGENT`, scoped to the ManaCalendar
+// regular User row marked `userType=AGENT`, scoped to the DayPlanner
 // project as an Engineer. Idempotent — re-running on a DB where Manjari
 // already exists is a no-op (we never overwrite her password or her
 // identity, only ensure the row + project membership are present).
@@ -14,8 +14,8 @@ import { hashPassword } from '../utils/password';
 // reads the same value from a mounted secret and uses /auth/login on
 // startup.
 
-const MANJARI_EMAIL = 'manjari@exargen.in';
-const MANACALENDAR_SLUG = 'manacalendar';
+const MANJARI_EMAIL = 'manjari@example.com';
+const DAYPLANNER_SLUG = 'dayplanner';
 
 export async function seedAgentUsers() {
   const password = process.env.MANJARI_PASSWORD;
@@ -31,8 +31,7 @@ export async function seedAgentUsers() {
     select: { id: true, userType: true, agentRole: true },
   });
 
-  // Per docs/agent-platform/03-skill-architecture-and-framing.md §2:
-  // we don't anchor Manjari with a hierarchy label like "junior-coder".
+  // We don't anchor Manjari with a hierarchy label like "junior-coder".
   // `agentRole` is metadata only (admin UI, not LLM context); it describes
   // function + mode without ranking. Future agent kinds follow the same
   // pattern: 'autonomous-pm', 'autonomous-qa', etc.
@@ -66,7 +65,7 @@ export async function seedAgentUsers() {
         company: null,
         userType: 'AGENT',
         agentRole: AGENT_ROLE_LABEL,
-        agentSystemPromptPath: '~/exargen/manjari',
+        agentSystemPromptPath: '~/lumey/manjari',
         agentBudgetMonthlyUsdCents: 50_000, // $500/mo default; tunable from admin UI
         agentActive: true,
       },
@@ -75,15 +74,15 @@ export async function seedAgentUsers() {
     console.log(`  ✔ Created Manjari (id=${manjari.id}) as agent user.`);
   }
 
-  // Ensure project membership in ManaCalendar as ENGINEER. If the project
+  // Ensure project membership in DayPlanner as ENGINEER. If the project
   // doesn't exist yet (e.g. fresh DB before projects seed), log + return —
   // re-running the seed after projects are in place picks it up.
   const project = await prisma.project.findUnique({
-    where: { slug: MANACALENDAR_SLUG },
+    where: { slug: DAYPLANNER_SLUG },
     select: { id: true, name: true },
   });
   if (!project) {
-    console.log(`  ⚠ ManaCalendar project (slug="${MANACALENDAR_SLUG}") not found yet — skipping membership. Re-run the seed after projects are present.`);
+    console.log(`  ⚠ DayPlanner project (slug="${DAYPLANNER_SLUG}") not found yet — skipping membership. Re-run the seed after projects are present.`);
     return;
   }
 

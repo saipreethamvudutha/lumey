@@ -13,7 +13,7 @@ pay for — exactly what you need.
 
 > Status: **Planning / Phase 0**. This document is the canonical architecture and
 > roadmap. It supersedes Command Center v1.0, which is feature-heavy and customised
-> to Exargen. Lumey is a fresh, lean, modular, sellable rebuild.
+> to one company. Lumey is a fresh, lean, modular, sellable rebuild.
 
 ---
 
@@ -34,7 +34,7 @@ steer, and trust** — assembled from modules the customer chooses:
    model routing keep cost low and predictable.
 6. **Local model deployment** — run agents on on-prem models; human corrections
    become training data that makes those models better. The core differentiator.
-7. **Lean, modular & sellable** — strip the Exargen-specific bloat; ship a focused,
+7. **Lean, modular & sellable** — strip the company-specific bloat; ship a focused,
    stable, **plug-and-play** platform.
 
 ---

@@ -1,3 +1,6 @@
+import { promises as fs } from 'fs';
+import os from 'os';
+import path from 'path';
 import { describe, it, expect, vi } from 'vitest';
 import {
   buildDockerRunArgs,
@@ -124,6 +127,20 @@ describe('gitMountsForWorkspace', () => {
     await expect(gitMountsForWorkspace(base)).resolves.toEqual([{ hostPath: '/repo/.git' }]);
   });
 
+  it('layers config and hooks back read-only over the writable git dir', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-mounts-'));
+    await fs.writeFile(path.join(dir, 'config'), '');
+    const base = fakeBase({
+      exec: vi.fn(async () => ({ stdout: `${dir}\n`, stderr: '', exitCode: 0, timedOut: false, truncated: false })),
+    });
+    await expect(gitMountsForWorkspace(base)).resolves.toEqual([
+      { hostPath: dir },
+      { hostPath: path.join(dir, 'config'), readOnly: true },
+      { hostPath: path.join(dir, 'hooks'), readOnly: true }, // created when absent
+    ]);
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
   it('returns nothing for a non-git workspace (plain temp dir)', async () => {
     const base = fakeBase({
       exec: vi.fn(async () => ({ stdout: '', stderr: 'not a git repository', exitCode: 128, timedOut: false, truncated: false })),
@@ -159,6 +176,23 @@ describe('containerConfigFromEnv', () => {
       LUMEY_SANDBOX_WRITABLE_ROOT: 'true',
     });
     expect(cfg).toMatchObject({ network: 'bridge', memory: '4g', pidsLimit: 1024, readOnly: false });
+  });
+});
+
+describe('ContainerSandbox stops the container, not just the docker client', () => {
+  const ran = (timedOut: boolean): ExecResult => ({ stdout: '', stderr: '', exitCode: null, timedOut, truncated: false });
+  const nameOf = (args: string[]) => args[args.indexOf('--name') + 1];
+
+  it('kills the named container after a timeout', async () => {
+    const exec = vi.fn(async (_c: string, args: string[]) => ran(args[0] === 'run'));
+    await new ContainerSandbox(fakeBase({ exec }), CFG).exec('sleep', ['99']);
+    expect(exec.mock.calls[1]?.[1]).toEqual(['kill', nameOf(exec.mock.calls[0][1])]);
+  });
+
+  it('kills it when the run is aborted', async () => {
+    const exec = vi.fn(async (_c: string, _a: string[]) => ran(false));
+    await new ContainerSandbox(fakeBase({ exec }), CFG).exec('sleep', ['99'], { signal: AbortSignal.abort() });
+    expect(exec.mock.calls[1]?.[1][0]).toBe('kill');
   });
 });
 

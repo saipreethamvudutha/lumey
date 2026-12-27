@@ -7,7 +7,8 @@
  *      │          │  ├────► AWAITING_REVIEW ─► RUNNING | SUCCEEDED
  *      │          │  ├────► AWAITING_INPUT  ─► RUNNING
  *      │          │  └────► BLOCKED         ─► RUNNING
- *      │          └──► FAILED
+ *      │          ├──► FAILED
+ *      │          └──► QUEUED           (interrupted by a shutdown or crash: another worker resumes it)
  *      └──► FAILED                          (setup failed before the run started)
  *   (any non-terminal) ──► CANCELLED
  *
@@ -29,6 +30,7 @@ const TERMINAL: ReadonlySet<RunStatus> = new Set([
 const LEGAL: Readonly<Record<RunStatus, readonly RunStatus[]>> = {
   [RunStatus.QUEUED]: [RunStatus.RUNNING, RunStatus.FAILED, RunStatus.CANCELLED],
   [RunStatus.RUNNING]: [
+    RunStatus.QUEUED,
     RunStatus.PAUSED,
     RunStatus.AWAITING_REVIEW,
     RunStatus.AWAITING_INPUT,

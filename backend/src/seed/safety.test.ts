@@ -99,19 +99,19 @@ describe('isProductionEnvironment — defense-in-depth DATABASE_URL sniff', () =
   });
 
   it('does NOT flag localhost URLs (regular dev)', () => {
-    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/exargen';
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/acme';
 
     expect(isProductionEnvironment().isProd).toBe(false);
   });
 
   it('does NOT flag the test DB on port 55432 (integration tests)', () => {
-    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:55432/exargen_test';
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@localhost:55432/lumey_dev_test';
 
     expect(isProductionEnvironment().isProd).toBe(false);
   });
 
   it('does NOT flag 127.0.0.1 or docker-compose hosts', () => {
-    process.env.DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:5432/exargen';
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:5432/acme';
 
     expect(isProductionEnvironment().isProd).toBe(false);
   });

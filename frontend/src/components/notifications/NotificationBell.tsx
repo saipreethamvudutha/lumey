@@ -16,6 +16,7 @@ import { formatRelative } from '@/lib/formatters';
 const TYPE_ICONS: Record<string, string> = {
   task_assigned: '📋',
   blocker_alert: '🚨',
+  agent_honeypot: '🪤',
   milestone_due: '💎',
   eod_reminder: '⏰',
   leave_request: '✈️',

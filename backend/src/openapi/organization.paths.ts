@@ -10,8 +10,8 @@ import { registry, ErrorResponse, successEnvelope } from './registry';
 const OrganizationSchema = z
   .object({
     id: z.string().uuid(),
-    name: z.string().openapi({ example: 'Exargen' }),
-    slug: z.string().openapi({ example: 'exargen' }),
+    name: z.string().openapi({ example: 'Acme' }),
+    slug: z.string().openapi({ example: 'acme' }),
     status: z.enum(['ACTIVE', 'SUSPENDED']),
     settings: z.record(z.unknown()),
     createdAt: z.string().datetime(),

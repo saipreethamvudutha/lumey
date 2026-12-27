@@ -10,7 +10,7 @@ import { viewerCanSeeAgents } from '../lib/agentVisibility';
 /**
  * Super-admin armor.
  *
- * Pankaj (the founder) is the canonical SUPER_ADMIN and the sole approver
+ * The founder is the canonical SUPER_ADMIN and the sole approver
  * for company-wide actions like leave. The role is the bedrock of the
  * permission system — every other role ladders down from it. So we
  * harden it against:
@@ -149,7 +149,7 @@ export async function getUser(userId: string) {
 export async function createUser(data: any, actingUserId: string) {
   // Normalize email at the service boundary too — defense-in-depth on top of
   // the createUserSchema's `.transform(normalizeEmail)`. Without this, a
-  // programmatic caller passing `{ email: 'John@Exargen.in' }` could create
+  // programmatic caller passing `{ email: 'John@Example.com' }` could create
   // a row that the case-insensitive duplicate check below would correctly
   // reject — but the row write itself would still go in as mixed-case,
   // re-introducing the prod login bug for that user. See utils/email.ts.

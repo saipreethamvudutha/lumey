@@ -42,7 +42,7 @@ export function useKanbanViewPrefs(projectId: string) {
     try { window.localStorage.setItem(viewKey, view); } catch { /* private mode etc. */ }
   }, [view, viewKey]);
 
-  // ─── Collapsed columns (2026-05-21 Pankaj feedback) ─────────────────
+  // ─── Collapsed columns (2026-05-21 product owner feedback) ─────────────────
   //
   // Per-project Set of collapsed column ids. Persisted in localStorage so
   // a user who folds Done + Backlog once doesn't have to re-fold on

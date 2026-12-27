@@ -9,7 +9,7 @@
  *
  *   node ../docs/scripts/capture-screenshots.mjs
  *
- * Login uses the seed admin (admin@exargen.in / Admin@1234). Re-run any time the
+ * Login uses the seed admin (admin@example.com / Admin@1234). Re-run any time the
  * UI changes to refresh the doc images.
  */
 import { chromium } from '@playwright/test';
@@ -19,7 +19,7 @@ import path from 'node:path';
 const BASE = process.env.LUMEY_WEB ?? 'http://localhost:5180';
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../modules/images');
 
-// The BountiPOS "Sales analytics dashboard" task the demo fixtures hang off.
+// The CornerPOS "Sales analytics dashboard" task the demo fixtures hang off.
 const DEMO_TASK = '/projects/940702ce-8ecd-4c06-a6cc-e9d5e45a3481/tasks/5e06b6b2-f05c-4d17-b164-42004369abed';
 
 async function main() {
@@ -29,7 +29,7 @@ async function main() {
 
   // ── sign in ──
   await page.goto(`${BASE}/login`);
-  await page.fill('input[type="email"]', 'admin@exargen.in');
+  await page.fill('input[type="email"]', 'admin@example.com');
   await page.fill('input[type="password"]', 'Admin@1234');
   await page.click('button[type="submit"]');
   await page.waitForURL('**/dashboard', { timeout: 20_000 });

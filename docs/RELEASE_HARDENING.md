@@ -42,7 +42,7 @@ in our CI before a customer ever sees it.
 
 ```bash
 # 1. Download an artifact from the GitHub Release, then:
-gh attestation verify lumey-backend-v1.2.3.tar.gz --repo Exargen-AI/lumey
+gh attestation verify lumey-backend-v1.2.3.tar.gz --repo saipreethamvudutha/lumey
 ```
 
 A successful verification proves, cryptographically:
@@ -53,8 +53,8 @@ A successful verification proves, cryptographically:
   not a fork), on GitHub-hosted infrastructure.
 
 Offline / air-gapped verification: download the attestation bundle with
-`gh attestation download <file> --repo Exargen-AI/lumey` and verify with
-`gh attestation verify <file> --bundle <bundle> --repo Exargen-AI/lumey`.
+`gh attestation download <file> --repo saipreethamvudutha/lumey` and verify with
+`gh attestation verify <file> --bundle <bundle> --repo saipreethamvudutha/lumey`.
 
 To cross-reference the dependency inventory, open the release's
 `lumey-<tag>.sbom.cdx.json` in any CycloneDX tool (e.g. `cyclonedx validate`,

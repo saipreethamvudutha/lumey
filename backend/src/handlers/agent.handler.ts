@@ -2,13 +2,15 @@ import type { Request, Response, NextFunction } from 'express';
 import * as service from '../services/agent.service';
 import { getKnowledgePackForAgent } from '../services/agentKnowledgePack.service';
 import { getNextTaskForAgent } from '../services/agentNextTask.service';
-import { resolveEffectivePolicy, upsertAgentPolicy, listAgentPolicyVersions } from '../services/agentPolicy.service';
+import { assertAgentInOrg, resolveEffectivePolicy, upsertAgentPolicy, listAgentPolicyVersions } from '../services/agentPolicy.service';
+import { stopAgentRuns } from '../modules/agent-runtime/runOrchestrator';
 import { logActivity } from '../services/activity.service';
 
 // GET /api/v1/agents/:id/policy — the agent's effective governance policy
 // (kill-switch, tool allowlist, per-run ceilings, model). Always fully defaulted.
 export async function getAgentPolicyHandler(req: Request, res: Response, next: NextFunction) {
   try {
+    await assertAgentInOrg(req.params.id, req.user!.organizationId);
     const policy = await resolveEffectivePolicy(req.params.id);
     res.json({ success: true, data: policy });
   } catch (err) {
@@ -22,7 +24,10 @@ export async function getAgentPolicyHandler(req: Request, res: Response, next: N
 // mirrored to the activity feed.
 export async function updateAgentPolicyHandler(req: Request, res: Response, next: NextFunction) {
   try {
+    await assertAgentInOrg(req.params.id, req.user!.organizationId);
     const policy = await upsertAgentPolicy(req.params.id, req.body ?? {}, req.user!.id);
+    // The kill switch means now, not "after the current runs finish".
+    if (!policy.enabled) await stopAgentRuns(req.params.id);
     await logActivity({
       userId: req.user!.id,
       action: 'updated_agent_policy',
@@ -40,6 +45,7 @@ export async function updateAgentPolicyHandler(req: Request, res: Response, next
 // history, newest first ([] when the agent has never had a policy).
 export async function getAgentPolicyVersionsHandler(req: Request, res: Response, next: NextFunction) {
   try {
+    await assertAgentInOrg(req.params.id, req.user!.organizationId);
     const versions = await listAgentPolicyVersions(req.params.id);
     res.json({ success: true, data: versions });
   } catch (err) {

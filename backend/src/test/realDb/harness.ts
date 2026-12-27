@@ -25,7 +25,7 @@
  * How it works:
  *
  *   - `getTestPrisma()` returns a singleton PrismaClient pointed at
- *     `DATABASE_URL_TEST` (default `postgresql://postgres:postgres@localhost:55432/exargen_cc_test`).
+ *     `DATABASE_URL_TEST` (default `postgresql://postgres:postgres@localhost:55432/lumey_test`).
  *   - `prepareSchema()` runs `prisma migrate deploy` once per test-process
  *     so every test file sees the latest schema. Idempotent; no-op when
  *     migrations are already applied.
@@ -50,7 +50,7 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 
 const DEFAULT_URL =
-  'postgresql://postgres:postgres@localhost:55432/exargen_cc_test';
+  'postgresql://postgres:postgres@localhost:55432/lumey_test';
 
 let _client: PrismaClient | null = null;
 let _schemaReady = false;

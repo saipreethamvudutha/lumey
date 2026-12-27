@@ -28,10 +28,9 @@ export default defineConfig({
       includeAssets: [
         'favicon.svg',
         'apple-touch-icon.png',
-        'logo.jpeg',
       ],
       manifest: {
-        name: 'Lumey by Exargen',
+        name: 'Lumey',
         short_name: 'Lumey',
         description: 'AI operations. Autonomous delivery. Sovereign by design.',
         // Match the iOS / Android theme-color metas in index.html so the
@@ -85,7 +84,7 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'exargen-api-cache',
+              cacheName: 'lumey-api-cache',
               networkTimeoutSeconds: 5,
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
               cacheableResponse: { statuses: [0, 200] },
@@ -99,7 +98,7 @@ export default defineConfig({
             urlPattern: /^https:\/\/.*\.amazonaws\.com\//,
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'exargen-s3-cache',
+              cacheName: 'lumey-s3-cache',
               expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 7 },
               cacheableResponse: { statuses: [0, 200] },
             },

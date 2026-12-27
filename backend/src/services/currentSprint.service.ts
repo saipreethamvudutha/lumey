@@ -3,7 +3,7 @@ import type {
   CurrentSprintResponse,
   CurrentSprintSnapshot,
   SprintPace,
-} from '@exargen/shared';
+} from '@lumey/shared';
 import prisma from '../config/database';
 import { NotFoundError } from '../utils/errors';
 import { canViewProjectInternal } from './rbac.service';

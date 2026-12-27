@@ -13,13 +13,14 @@
  *   SURVIVES:  PAUSED · AWAITING_INPUT w/ pending clarification · AWAITING_INPUT
  *              w/ pending approval · RUNNING under a LIVE lease (another replica)
  *              · QUEUED (expired lease cleared, left claimable)
- *   FAILS:     RUNNING w/ expired lease · AWAITING_INPUT w/ NO pending row
+ *   CONTINUES: RUNNING w/ expired lease and a saved transcript (back to QUEUED)
+ *   FAILS:     RUNNING w/ expired lease and no transcript · AWAITING_INPUT w/ NO pending row
  *              (invisible dead-end) · QUEUED crash-looper (attempts >= MAX)
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { RunStatus } from '@prisma/client';
 import { getTestPrisma, prepareSchema, resetDb, disconnectTestPrisma, ensureTestOrg } from './harness';
-import { recoverInterruptedRuns, MAX_RUN_ATTEMPTS } from '../../modules/agent-runtime/runQueue.service';
+import { claimNextRun, recoverInterruptedRuns, renewLease, runStopReason, MAX_RUN_ATTEMPTS } from '../../modules/agent-runtime/runQueue.service';
 
 const prisma = getTestPrisma();
 
@@ -111,6 +112,51 @@ describe('recoverInterruptedRuns — restart survival contract', () => {
     // The reaper reports what it did.
     expect(result.failed).toBe(3);
     expect(result.requeued).toBe(1);
+  });
+
+  it('re-queues a dead server\'s run to continue from its transcript, closing the call it died in', async () => {
+    const ctx = await boot();
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    const messages = [
+      { role: 'user', content: 'Begin.' },
+      { role: 'assistant', content: '', toolCalls: [{ id: 'c1', name: 'bash', arguments: '{}' }] },
+    ];
+    const interrupted = await run(ctx, RunStatus.RUNNING, { lease: past, attempts: 1 });
+    const looping = await run(ctx, RunStatus.RUNNING, { lease: past, attempts: MAX_RUN_ATTEMPTS });
+    for (const r of [interrupted, looping]) await prisma.runTranscript.create({ data: { runId: r.id, messages, turns: 1, revisions: 0 } });
+
+    // Two servers may sweep at the same moment.
+    await Promise.all([recoverInterruptedRuns(now), recoverInterruptedRuns(now)]);
+
+    expect(await statusOf(interrupted.id)).toBe(RunStatus.QUEUED);
+    expect(await statusOf(looping.id)).toBe(RunStatus.FAILED); // it has crashed too often
+    const saved = (await prisma.runTranscript.findUnique({ where: { runId: interrupted.id } }))!.messages as { role: string; toolCallId?: string }[];
+    expect(saved.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'user']);
+    expect(saved[2].toolCallId).toBe('c1');
+    // The old server, if it is somehow alive, can no longer renew.
+    expect(await renewLease(interrupted.id, 'dead-worker', 60_000)).toBe(false);
+    expect((await claimNextRun('survivor', { leaseMs: 60_000 }))?.runId).toBe(interrupted.id);
+  });
+
+  it('leaves a park in progress alone: AWAITING_INPUT is written just before its question', async () => {
+    const ctx = await boot();
+    const parking = await run(ctx, RunStatus.AWAITING_INPUT, { lease: new Date(Date.now() + 60_000) });
+    await recoverInterruptedRuns();
+    expect(await statusOf(parking.id)).toBe(RunStatus.AWAITING_INPUT);
+  });
+
+  it('runStopReason sees every way of stopping an agent', async () => {
+    const ctx = await boot();
+    const r = await run(ctx, RunStatus.RUNNING, { lease: new Date(Date.now() + 60_000) });
+    expect(await runStopReason(r.id)).toBeNull();
+    await prisma.agentPolicy.create({ data: { userId: ctx.agentId, enabled: false } });
+    expect(await runStopReason(r.id)).toBe('agent-disabled');
+    await prisma.agentPolicy.update({ where: { userId: ctx.agentId }, data: { enabled: true } });
+    await prisma.user.update({ where: { id: ctx.agentId }, data: { isActive: false } });
+    expect(await runStopReason(r.id)).toBe('agent-disabled');
+    await prisma.agentRun.update({ where: { id: r.id }, data: { status: RunStatus.CANCELLED } });
+    expect(await runStopReason(r.id)).toBe('ended');
   });
 
   it('cancels the open questions of a failed (dead-lease) RUNNING run so nothing dangles in an inbox', async () => {

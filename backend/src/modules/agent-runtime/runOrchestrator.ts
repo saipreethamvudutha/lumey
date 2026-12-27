@@ -5,6 +5,7 @@
  * runtime-neutral; the adapter does the real work behind the seam.
  */
 import prisma from '../../config/database';
+import { logger } from '../../lib/logger';
 import { recordHitlWait, recordDispatchRefused } from '../../observability/metrics';
 import { ApprovalStatus, ClarificationStatus, RunStatus, UserType } from '@prisma/client';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
@@ -37,11 +38,14 @@ async function assertNotLiveElsewhere(runId: string): Promise<void> {
   }
 }
 
-/** Drop a stale lease so a worker can claim the re-enqueued run immediately. */
+/**
+ * Drop a stale lease so a worker can claim the re-enqueued run immediately. A human
+ * moved the run on, so the crash-loop count starts again too.
+ */
 async function clearLease(runId: string): Promise<void> {
   await prisma.agentRun.update({
     where: { id: runId },
-    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null, attempts: 0 },
   });
 }
 
@@ -105,19 +109,20 @@ export async function startRun(input: {
   // Runs are agent-driven by definition — refuse to start one "as" a human.
   const agent = await prisma.user.findUnique({
     where: { id: input.agentId },
-    select: { userType: true },
+    select: { userType: true, organizationId: true, isActive: true, agentActive: true },
   });
-  if (!agent) throw new NotFoundError('Agent');
+  // Another tenant's agent gets the same answer as one that does not exist.
+  if (!agent || agent.organizationId !== task.project.organizationId) throw new NotFoundError('Agent');
   if (agent.userType !== UserType.AGENT) {
     recordDispatchRefused('not_agent');
     throw new ValidationError('Runs can only be started for agent users');
   }
 
-  // Governance kill-switch: a disabled agent may not start runs.
+  // Kill switches: a deactivated account, or an agent disabled by its policy.
   const policy = await resolveEffectivePolicy(input.agentId);
-  if (!policy.enabled) {
+  if (!agent.isActive || !agent.agentActive || !policy.enabled) {
     recordDispatchRefused('agent_disabled');
-    throw new ValidationError('This agent is disabled by its policy and cannot start runs.');
+    throw new ValidationError('This agent is disabled and cannot start runs.');
   }
 
   // Resolve the runtime up front so an unknown adapter fails before we create a
@@ -153,6 +158,29 @@ export async function cancelRun(runId: string) {
   if (isTerminal(run.status)) return null; // already done
   await getAdapter(run.adapterId).cancel(runId);
   return null;
+}
+
+/**
+ * Stop everything an agent is doing: the other half of the kill switch. Runs in
+ * this process are aborted; runs held by another server are marked CANCELLED, and
+ * that server's heartbeat stops them (see runWorker). One stubborn run must not
+ * shield the rest, so failures are logged and the loop carries on.
+ */
+export async function stopAgentRuns(agentId: string): Promise<number> {
+  const live = await prisma.agentRun.findMany({
+    where: { agentId, status: { notIn: [RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED, RunStatus.AWAITING_REVIEW] } },
+    select: { id: true },
+  });
+  let stopped = 0;
+  for (const { id } of live) {
+    try {
+      await cancelRun(id);
+      stopped++;
+    } catch (err) {
+      logger.error({ err, runId: id, agentId }, '[agent-runtime] could not stop a run of a disabled agent');
+    }
+  }
+  return stopped;
 }
 
 /**
@@ -376,19 +404,23 @@ export async function decideApproval(input: { approvalId: string; approved: bool
 
 /**
  * Resolve the agent to run a task as. For now (single-agent dev), default to
- * the task's agent assignee if it is one, else the first active agent user.
- * Returns null when the deployment has no agents.
+ * the task's agent assignee if it is one, else the first active agent user in the
+ * task's own organization. Returns null when that organization has no agents.
  */
 export async function resolveRunnerAgentId(taskId: string): Promise<string | null> {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { assignee: { select: { id: true, userType: true, agentActive: true } } },
+    select: {
+      assignee: { select: { id: true, userType: true, agentActive: true } },
+      project: { select: { organizationId: true } },
+    },
   });
-  if (task?.assignee && task.assignee.userType === UserType.AGENT && task.assignee.agentActive) {
+  if (!task) return null;
+  if (task.assignee && task.assignee.userType === UserType.AGENT && task.assignee.agentActive) {
     return task.assignee.id;
   }
   const agent = await prisma.user.findFirst({
-    where: { userType: UserType.AGENT, agentActive: true, isActive: true },
+    where: { userType: UserType.AGENT, agentActive: true, isActive: true, organizationId: task.project.organizationId },
     orderBy: { createdAt: 'asc' },
     select: { id: true },
   });

@@ -1,4 +1,6 @@
-# Lumey by Exargen
+# Lumey
+
+**Created by [Sai Preetham Vudutha](https://github.com/saipreethamvudutha).**
 
 **An enterprise agent runtime and control plane.** Humans and AI agents work from
 one kanban-native surface: an agent picks up a task, works in an isolated git
@@ -131,7 +133,7 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Seeded admin: `admin@exargen.in` / `Admin@1234` — **rotate before any real user
+Seeded admin: `admin@example.com` / `Admin@1234` — **rotate before any real user
 logs in** (see [docs/ADMIN_PLAYBOOK.md](docs/ADMIN_PLAYBOOK.md)).
 
 ### Connect your models
@@ -195,7 +197,21 @@ gates every PR with gitleaks, CodeQL, `npm audit`, and a CycloneDX SBOM;
 Dependabot keeps dependencies fresh weekly. Version-tagged releases are signed
 with keyless Sigstore attestations and re-verified by CI — see
 [`docs/RELEASE_HARDENING.md`](docs/RELEASE_HARDENING.md). The full model +
-disclosure policy is in [`SECURITY.md`](SECURITY.md).
+disclosure policy is in [`SECURITY.md`](SECURITY.md), and
+[`docs/security/OWASP.md`](docs/security/OWASP.md) goes through the OWASP agent and
+LLM risks one by one, including what is still open.
 
 Deploying? See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (Railway + Vercel) and the
 admin runbook [`docs/ADMIN_PLAYBOOK.md`](docs/ADMIN_PLAYBOOK.md).
+
+---
+
+## Contributing and credits
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Lumey was created and is maintained by
+[Sai Preetham Vudutha](https://github.com/saipreethamvudutha).
+
+## License
+
+Copyright 2026 Sai Preetham Vudutha. Licensed under the [Apache License 2.0](LICENSE).
+If you redistribute Lumey, keep the [NOTICE](NOTICE) file with it.

@@ -13,7 +13,7 @@ import prisma from '../config/database';
 // Each entry seeds 8–10 tasks for the active sprint + a few completed-in-past
 // tasks to feed the velocity sparkline.
 const TASK_TEMPLATES: Record<string, string[]> = {
-  'furix-ai': [
+  'aurora-ai': [
     'Postgres replication lag exceeds 30s on primary failover',
     'CVE-2026-1872 — patch JWT signing library to v9.x',
     'Vector store: switch from in-memory to pgvector for >1M embeddings',
@@ -25,17 +25,17 @@ const TASK_TEMPLATES: Record<string, string[]> = {
     'Audit log: PII scrubbing leaves email patterns in error stacks',
     'Long-context attention OOMs on prompts >128k tokens',
   ],
-  'clawmates-adk': [
+  'beacon-adk': [
     'Tool-use loop deadlocks when nested agents share the same memory key',
     'Plugin hot-reload corrupts in-flight requests',
     'Add typed schema for agent <-> tool message contracts',
     'Memory checkpoint serialization is 4x slower than spec',
-    'CLI: `clawmates init` fails on Windows path with spaces',
+    'CLI: `beacon init` fails on Windows path with spaces',
     'OpenTelemetry traces missing parent spans across worker boundaries',
     'Retry policy back-off math is incorrect for jitter > 1s',
     'Document the eval harness for new contributors',
   ],
-  'rozcar': [
+  'driveshare': [
     'KYC webhook timing out on Surepass for non-Aadhaar drivers',
     'Booking conflict detection misses 30-min overlap on long routes',
     'Driver onboarding: license OCR rejects valid Maharashtra commercial format',
@@ -46,7 +46,7 @@ const TASK_TEMPLATES: Record<string, string[]> = {
     'Driver earnings dashboard shows 0 after Sunday 11:59 IST rollover',
     'Ride-share matching: greedy algorithm picks worse routes 22% of time',
   ],
-  'manacalendar': [
+  'dayplanner': [
     'Tithi calculation off by one for Krishna Paksha in March 2026',
     'Samvatsaram label missing for Plava year users',
     'Festival reminder: Janmashtami fires 24h late in PST timezone',
@@ -55,7 +55,7 @@ const TASK_TEMPLATES: Record<string, string[]> = {
     'iOS widget battery drain — cache panchang per day not per minute',
     'Lunar phase animation flickers on Pixel 7 Pro',
   ],
-  'dhandhaphone': [
+  'fieldphone': [
     'IVR Hindi prompts: TTS pronunciation of brand name "Reliance" is wrong',
     'Voice queue: dropped calls during festival load (>5x baseline)',
     'Number masking: outbound caller-ID shows real number on landlines',
@@ -63,21 +63,21 @@ const TASK_TEMPLATES: Record<string, string[]> = {
     'Whatsapp Business API rate-limit handling: retry storm on 429',
     'Recording transcript: Tamil mixed-script breaks segmentation',
   ],
-  'neerati': [
+  'loommarket': [
     'Water-quality sensor calibration drifts after 30 days in field',
     'LoRaWAN gateway: packet loss spikes when battery drops below 20%',
     'Dashboard: turbidity alerts firing on cleaning-cycle false positives',
     'Mobile app: offline-first sync conflicts on overlapping reading windows',
     'Add multi-tenant isolation for utility-board deployments',
   ],
-  'hpcl-analytics': [
+  'fuel-analytics': [
     'Vehicle telemetry ingestion: 500 trucks lag 8h due to S3 throttling',
     'Fuel theft detection: high false-positive on highway downhill stretches',
     'Driver scorecard: harsh-braking threshold needs vehicle-class tuning',
     'Geofence breach alerts double-fire when GPS accuracy <50m',
     'Compliance export: PDF rendering OOMs for fleets >200 vehicles',
   ],
-  'bountipos': [
+  'cornerpos': [
     'GST invoice: HSN code lookup fails for cross-state inter-state mix',
     'Receipt printer: thermal head overheats under sustained 120 receipts/hr',
     'UPI reconciliation: NPCI batch file format change broke parser',

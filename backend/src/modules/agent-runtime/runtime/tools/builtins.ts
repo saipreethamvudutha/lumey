@@ -17,6 +17,7 @@ import {
   DEFAULT_ALLOWED_BINARIES,
   checkCommand,
 } from './guardrails';
+import { SandboxPathError } from '../sandbox/sandbox';
 import type { ToolContext, ToolDefinition, ToolOutput } from './types';
 
 const MAX_READ_CHARS = 100_000;
@@ -153,11 +154,17 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
       throw new Error(`invalid regex: ${e instanceof Error ? e.message : String(e)}`);
     }
     const root = sandbox.resolve(p ?? '.');
+    // Listing through the sandbox applies its symlink check to the start path,
+    // which the direct walk below would otherwise follow out of the workspace.
+    await sandbox.list(p ?? '.').catch((e) => {
+      if (e instanceof SandboxPathError) throw e;
+    });
+    const hidden = new Set(sandbox.hiddenFiles?.map((f) => path.join(sandbox.root, f)));
     const matches: string[] = [];
     const deadline = Date.now() + GREP_MAX_MS;
     let timedOut = false;
     await walk(root, async (file) => {
-      if (matches.length >= GREP_MAX_MATCHES || timedOut || signal?.aborted) return;
+      if (matches.length >= GREP_MAX_MATCHES || timedOut || signal?.aborted || hidden.has(file)) return;
       if (Date.now() > deadline) {
         timedOut = true;
         return;

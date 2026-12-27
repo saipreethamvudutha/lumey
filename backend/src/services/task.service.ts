@@ -212,7 +212,7 @@ export async function createTask(
         sortOrder: (maxOrder._max.sortOrder || 0) + 1,
       },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
@@ -841,7 +841,7 @@ export async function nudgeTask(
       projectId: true,
       title: true,
       assigneeId: true,
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
@@ -1019,7 +1019,7 @@ export async function moveTask(
       enforceDoneGate({ acceptanceCriteria: fresh?.acceptanceCriteria }, newStatus);
     }
 
-    // 2026-05-22 Pankaj policy: include userType so the FE can mask agent
+    // 2026-05-22 product owner policy: include userType so the FE can mask agent
     // identities for CLIENT viewers (show "Internal team" instead of e.g.
     // Manjari). Backwards-compat — additive field.
     const moveInclude = {
@@ -1217,7 +1217,7 @@ export async function requestReview(
         ...(nextSortOrder !== undefined && { sortOrder: nextSortOrder }),
       },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
@@ -1355,7 +1355,7 @@ export async function decideReview(
         reviewRequestedById: null,
       },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
@@ -1471,7 +1471,7 @@ async function updateChecklistField(
       where: { id: taskId },
       data: { [field]: items },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
@@ -1542,7 +1542,7 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
     where,
     include: {
       project: { select: { id: true, name: true, slug: true } },
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
       // instead of e.g. Manjari). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },

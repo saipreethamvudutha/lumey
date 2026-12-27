@@ -32,7 +32,7 @@ interface UnifiedTaskCardProps {
    *   - `dense`:   single-line row (~32px tall) — status dot, ID,
    *     title, priority pill, assignee avatar. Designed for
    *     dashboards-of-tasks where you want to see 25+ items per
-   *     column without scrolling. Pankaj 2026-05-22 ask: "make
+   *     column without scrolling. product owner 2026-05-22 ask: "make
    *     compact actually compact".
    *
    * The board-level toggle picks per-user; ignored on `list` and `compact` variants.
@@ -49,7 +49,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
   const projectSlug = task.project?.slug || '';
   const taskId = task.taskNumber > 0 ? `${projectSlug.toUpperCase()}-${task.taskNumber}` : null;
   const done = isDone || task.status === 'DONE';
-  // 2026-05-22 Pankaj policy: mask agent identities for CLIENT viewers.
+  // 2026-05-22 product owner policy: mask agent identities for CLIENT viewers.
   // `viewerRole` is read once at the top; the helper handles the
   // "Internal team" substitution. Every assignee-rendering branch
   // below uses `displayedAssignee` instead of `task.assignee`.
@@ -131,31 +131,31 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
     );
   }
 
-  // ─── Dense: single-line row (Pankaj 2026-05-22) ───
+  // ─── Dense: single-line row (product owner 2026-05-22) ───
   //
   // ~36px tall, one row per task. Status dot · ID · title · assignee
   // name + avatar · priority pill. Designed for boards where you want
   // 25+ tasks visible without scrolling.
   //
-  // 2026-05-22 polish (Pankaj follow-up): title bumped to text-[13px]
+  // 2026-05-22 polish (product owner follow-up): title bumped to text-[13px]
   // and the assignee NAME is shown next to the avatar (not just the
   // initial letter) so you can see WHO has the task at a glance, not
   // just the color of an avatar circle. The whole row reads:
   //
-  //   ● FURIX-AI-25  vector.dev C3 development         Pankaj Kumar ⓟ  [P0]
+  //   ● AURORA-AI-25  vector.dev C3 development         Alex Kumar ⓟ  [P0]
   //
   // On narrow widths the name truncates first; the title still wraps
   // visible because it's the flex-1 element.
   if (cardStyle === 'dense' && variant === 'kanban') {
     const denseTint = STICKY_TINT[task.status] ?? STICKY_TINT.BACKLOG;
-    // Pankaj 2026-05-22 bug: dense rows were overflowing the column on
+    // product owner 2026-05-22 bug: dense rows were overflowing the column on
     // narrow widths (min-w-[176px]). The full slug-prefixed task ID +
     // assignee name were too wide together → row clipped to the right
     // of the column → cards looked truncated on the LEFT edge of the
-    // visible area (e.g. "FURIX-AI-1" displayed as "N-1").
+    // visible area (e.g. "AURORA-AI-1" displayed as "N-1").
     //
     // Fix: use a SHORT id format in dense mode (#25 instead of
-    // FURIX-AI-25), make assignee name responsive (hidden on narrow
+    // AURORA-AI-25), make assignee name responsive (hidden on narrow
     // columns, visible on wide ones), and add `overflow-hidden` to
     // the row container so any residual overflow clips cleanly
     // INSIDE the card rather than leaking out across columns.
@@ -180,7 +180,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
         {/* Status dot — the one consistent left-anchor */}
         <span className={cn('w-2 h-2 rounded-full shrink-0', denseTint.dot)} aria-hidden />
 
-        {/* Short ID: #25 instead of FURIX-AI-25. The full id is on the
+        {/* Short ID: #25 instead of AURORA-AI-25. The full id is on the
             row tooltip if anyone needs it. Tiny + tabular-nums so
             column alignment stays readable across rows. */}
         {shortId && (
@@ -291,7 +291,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
   return (
     <div
       className={cn(
-        // 2026-05-22 sticky tightening (Pankaj): the sticky was carrying
+        // 2026-05-22 sticky tightening (product owner): the sticky was carrying
         // p-3 (12px each side) which made each card noticeably bulkier
         // than compact. New treatment: px-3 py-2.5 keeps the horizontal
         // breathing room (titles read better with space on the sides)
@@ -343,7 +343,7 @@ export function UnifiedTaskCard({ task, variant = 'kanban', cardStyle = 'compact
             className={cn('absolute -top-1 -left-1 w-2 h-2 rounded-full', tint!.dot)}
             aria-hidden
           />
-          {/* Folded corner — Pankaj 2026-05-22: "the fold in the corner
+          {/* Folded corner — product owner 2026-05-22: "the fold in the corner
               is less". Two-layer fold so it reads as a peeled-up edge,
               not just a darker triangle:
                 1. Underneath:  a slightly darker triangle in the

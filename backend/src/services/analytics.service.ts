@@ -60,9 +60,9 @@ export async function getPhaseDistribution() {
 }
 
 export async function getTeamUtilization() {
-  // 2026-05-22 Pankaj bug: the previous role filter was
+  // 2026-05-22 bug: the previous role filter was
   // `['ENGINEER', 'PRODUCT_MANAGER']` only — which EXCLUDED admins
-  // who also do task work (e.g. Pankaj as SUPER_ADMIN, Preetham as
+  // who also do task work (e.g. a founder as SUPER_ADMIN, a lead as
   // SUPER_ADMIN). The team-utilization board is meant to surface
   // everyone who has active task workload, regardless of platform
   // role. The right filter is "every HUMAN user who isn't a client"

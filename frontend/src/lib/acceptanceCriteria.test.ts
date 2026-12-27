@@ -1,7 +1,7 @@
 /**
  * 2026-05-23 — pins the Done-gate visibility helper. The kanban card
  * uses this to surface "AC 1/3" before the user drags, so they don't
- * walk into a silent failure (the symptom Pankaj reported in the
+ * walk into a silent failure (the symptom product owner reported in the
  * screenshot that prompted this work).
  *
  * Critical because:
@@ -84,7 +84,7 @@ describe('getAcceptanceCriterionStatus', () => {
     expect(status.blocksDoneFromHere).toBe(true);
   });
 
-  it('marks blocksDoneFromHere when task is IN_REVIEW with unchecked AC (Pankaj\'s exact screenshot case)', () => {
+  it('marks blocksDoneFromHere when task is IN_REVIEW with unchecked AC (the reporter\'s exact screenshot case)', () => {
     const status = getAcceptanceCriterionStatus({
       status: 'IN_REVIEW',
       acceptanceCriteria: [

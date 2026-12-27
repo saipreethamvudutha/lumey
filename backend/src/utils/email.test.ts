@@ -10,7 +10,7 @@ import { normalizeEmail } from './email';
  */
 describe('normalizeEmail', () => {
   it('lowercases ASCII emails', () => {
-    expect(normalizeEmail('John@Exargen.in')).toBe('john@exargen.in');
+    expect(normalizeEmail('John@Example.com')).toBe('john@example.com');
     expect(normalizeEmail('JANE.DOE@EXAMPLE.COM')).toBe('jane.doe@example.com');
   });
 
@@ -20,7 +20,7 @@ describe('normalizeEmail', () => {
   });
 
   it('combines trim + lowercase', () => {
-    expect(normalizeEmail('   John@Exargen.IN   ')).toBe('john@exargen.in');
+    expect(normalizeEmail('   John@Example.COM   ')).toBe('john@example.com');
   });
 
   it('is idempotent', () => {

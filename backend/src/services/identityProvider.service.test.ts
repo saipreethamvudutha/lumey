@@ -17,14 +17,14 @@ describe('createIdentityProvider', () => {
       name: 'Keycloak',
       issuer: 'https://idp.example',
       clientId: 'lumey',
-      domains: ['Exargen.IN', 'exargen.in', ' partner.dev '],
+      domains: ['Example.COM', 'example.com', ' partner.dev '],
     });
 
     expect(prismaMock.identityProvider.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           organizationId: 'org-1',
-          domains: ['exargen.in', 'partner.dev'],
+          domains: ['example.com', 'partner.dev'],
         }),
       }),
     );
@@ -40,7 +40,7 @@ describe('createIdentityProvider', () => {
   it('rejects email-ish or URL-ish domain entries', async () => {
     await expect(
       createIdentityProvider('org-1', {
-        name: 'K', issuer: 'https://x', clientId: 'c', domains: ['user@exargen.in'],
+        name: 'K', issuer: 'https://x', clientId: 'c', domains: ['user@example.com'],
       }),
     ).rejects.toThrow(/bare hostnames/);
   });
@@ -77,11 +77,11 @@ describe('updateIdentityProvider', () => {
     } as never);
     prismaMock.identityProvider.update.mockResolvedValue({ id: 'idp-1' } as never);
 
-    await updateIdentityProvider('org-1', 'idp-1', { isEnabled: false, domains: ['EXARGEN.IN'] });
+    await updateIdentityProvider('org-1', 'idp-1', { isEnabled: false, domains: ['EXAMPLE.COM'] });
 
     expect(prismaMock.identityProvider.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ isEnabled: false, domains: ['exargen.in'] }),
+        data: expect.objectContaining({ isEnabled: false, domains: ['example.com'] }),
       }),
     );
   });

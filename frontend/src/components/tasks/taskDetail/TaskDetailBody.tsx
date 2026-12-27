@@ -612,7 +612,7 @@ export function TaskDetailBody({
       )}
 
       {/* Per-product custom fields — schema-flexible domain data
-          (Furix CVE/CVSS, RozCar KYC, ManaCalendar Tithi, …). */}
+          (Aurora CVE/CVSS, DriveShare KYC, DayPlanner Tithi, …). */}
       <TaskCustomFieldsSection
         taskId={taskId}
         projectId={projectId}

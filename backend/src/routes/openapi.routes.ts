@@ -50,7 +50,7 @@ const docsHtml = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Lumey by Exargen — API Docs</title>
+  <title>Lumey — API Docs</title>
   <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
   <style>
     body { margin: 0; background: #fafbfc; }
@@ -68,7 +68,7 @@ const docsHtml = `<!doctype html>
 </head>
 <body>
   <div class="swagger-banner">
-    <h1>Lumey by Exargen API</h1>
+    <h1>Lumey API</h1>
     <p>
       Layer 2 (agent control plane) is fully documented. Layer 1 endpoints are
       progressively being registered. Machine-readable spec at <code>/api/v1/openapi.json</code>.

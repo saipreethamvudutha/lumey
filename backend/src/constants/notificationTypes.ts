@@ -76,6 +76,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeMeta[] = [
 
   // ── Blockers ─────────────────────────────────────────────────────
   { type: 'blocker_alert', label: 'Blocker flagged', description: 'When a task you care about gets flagged as blocked.', category: 'blockers' },
+  { type: 'agent_honeypot', label: 'Suspicious agent activity', description: 'When an agent touches something it should not. Alerts serious enough to stop a run are always sent.', category: 'blockers' },
 
   // ── Project membership ───────────────────────────────────────────
   { type: 'project_member_added', label: 'Added to a project', description: 'When you are added to a project.', category: 'project_membership' },

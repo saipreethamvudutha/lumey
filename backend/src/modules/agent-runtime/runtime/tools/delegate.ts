@@ -26,6 +26,7 @@ import { LoopController, type LoopBudget } from '../loop/loopController';
 import { InMemoryRecorder } from '../loop/inMemoryRecorder';
 import { ContextEngine } from '../context/contextEngine';
 import type { ModelClient } from '../model/types';
+import { UNTRUSTED_CONTENT_RULES } from '../security/untrustedContent';
 import type { ToolRunner } from './toolRunner';
 import type { ModelTool, ToolContext, ToolDefinition, ToolOutput } from './types';
 
@@ -54,6 +55,7 @@ function buildSubAgentPrompt(objective: string, tools: readonly ModelTool[]): st
     '- Stay inside the workspace; make the smallest change that meets the objective.',
     '- Read before you edit; prefer reporting findings over sweeping changes.',
     '- When the objective is met, stop and summarize your result for the lead agent.',
+    ...UNTRUSTED_CONTENT_RULES,
   ].join('\n');
 }
 

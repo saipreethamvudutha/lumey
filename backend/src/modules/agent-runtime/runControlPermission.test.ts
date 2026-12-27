@@ -16,7 +16,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { UserRole, DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '@exargen/shared';
+import { UserRole, DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '@lumey/shared';
 
 describe('run.control — default role policy', () => {
   it('CLIENT never holds run.control (clients cannot command agents)', () => {

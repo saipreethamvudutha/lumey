@@ -46,7 +46,8 @@ Organization (slug-unique, ACTIVE/SUSPENDED, settings Json)
 ## Migration & backfill
 
 `backend/prisma/migrations/20260704100000_add_organization_tenancy` creates the
-four tables, inserts the default org (**slug `exargen`**, idempotent), adds
+four tables, inserts the default org (idempotent; its slug is
+`default` since `20261227090000_neutral_default_organization`), adds
 `organizationId` to the six core tables nullable → backfills via joins →
 tightens to `NOT NULL` + FK + index. Existing deployments upgrade with zero
 manual steps and zero broken logins. The realDb test harness runs this

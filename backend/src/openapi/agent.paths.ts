@@ -132,7 +132,7 @@ registry.registerPath({
       in: 'path',
       required: true,
       schema: { type: 'string' },
-      description: 'The project slug (e.g. `exargen-com`)',
+      description: 'The project slug (e.g. `lumey-com`)',
     },
   ],
   responses: {

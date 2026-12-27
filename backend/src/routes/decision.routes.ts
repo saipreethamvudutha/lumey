@@ -13,7 +13,7 @@ const router = Router();
 // 2026-06-02: decisions are part of the "full internal project" view. Gate
 // the read on per-project internal access (staff, legacy global client
 // flag, or a per-project full-access CLIENT member) rather than the global
-// `decision.view` permission — so a Furix client granted full access to
+// `decision.view` permission — so a Aurora client granted full access to
 // their project sees its decisions, while a base client still gets 403.
 // `decision.view` is kept as a fallback for any role that holds it.
 router.get('/projects/:id/decisions', authenticate, projectAccess, requireProjectInternalAccess('decision.view'), decisionHandler.listDecisionsHandler);

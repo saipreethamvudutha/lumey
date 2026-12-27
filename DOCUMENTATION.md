@@ -1,8 +1,8 @@
-# Lumey by Exargen — Product Documentation
+# Lumey — Product Documentation
 
 ## Overview
 
-Lumey by Exargen is an enterprise-grade internal project management and productivity platform built for tracking development progress across multiple projects. It replaces daily standup meetings, status update calls, and scattered communication tools with a single unified platform.
+Lumey is an enterprise-grade internal project management and productivity platform built for tracking development progress across multiple projects. It replaces daily standup meetings, status update calls, and scattered communication tools with a single unified platform.
 
 **Tech Stack:** React 18 + Vite + Tailwind CSS (frontend) | Express + Prisma + PostgreSQL (backend) | TypeScript throughout
 
@@ -415,9 +415,9 @@ UserRole, ProjectCategory, ProjectPhase, HealthStatus, TaskStatus, TaskPriority,
 ### Quick Start
 ```bash
 # 1. Start PostgreSQL
-docker run -d --name exargen-db \
+docker run -d --name lumey-db \
   -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=exargen_cc \
+  -e POSTGRES_DB=lumey \
   -p 5434:5432 \
   postgres:16
 
@@ -452,13 +452,13 @@ npm run dev:frontend           # Terminal 2
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | admin@exargen.in | Admin@1234 |
-| Admin | anil@exargen.in | Admin@1234 |
-| Product Manager | ravi@exargen.in | Admin@1234 |
-| Engineer | karthik@exargen.in | Admin@1234 |
-| Engineer | priya@exargen.in | Admin@1234 |
-| Engineer | suresh@exargen.in | Admin@1234 |
-| Client | pm@hpcl.co.in | Admin@1234 |
+| Super Admin | admin@example.com | Admin@1234 |
+| Admin | ari@example.com | Admin@1234 |
+| Product Manager | riley@example.com | Admin@1234 |
+| Engineer | kim@example.com | Admin@1234 |
+| Engineer | pat@example.com | Admin@1234 |
+| Engineer | sam@example.com | Admin@1234 |
+| Client | client@example.org | Admin@1234 |
 
 ### Keyboard Shortcuts
 | Shortcut | Action |
@@ -479,7 +479,6 @@ is [`CHANGELOG.md`](CHANGELOG.md).
 | `005e28a` | Sprint/Epic system — schema, backend APIs, human-readable task IDs |
 | `f315eeb` | Dark mode + PM portfolio dashboard |
 | `244ff4f` | V3 — dark-theme UI overhaul with split-view dashboard |
-| `b8b3b95` | Use original Exargen logo (JPEG) |
 | `80bf0a0` | V2 features — timesheet approval, resource allocation, @mentions |
 | `5c017c5` | V1 — complete feature build with enterprise security |
 

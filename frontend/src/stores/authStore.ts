@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { queryClient } from '@/lib/queryClient';
-import type { User } from '@exargen/shared';
+import type { User } from '@lumey/shared';
 
 interface AuthState {
   user: User | null;
@@ -20,7 +20,7 @@ interface AuthState {
 // access token no longer touches localStorage. Falls back to no-op in older
 // browsers / SSR.
 const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window
-  ? new BroadcastChannel('exargen-auth')
+  ? new BroadcastChannel('lumey-auth')
   : null;
 
 export const useAuthStore = create<AuthState>((set) => ({

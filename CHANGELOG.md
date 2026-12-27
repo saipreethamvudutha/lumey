@@ -1,4 +1,4 @@
-# Changelog — Lumey by Exargen
+# Changelog — Lumey
 
 An enterprise-grade, modular, **agentic** software-engineering platform: AI agents
 pick up kanban tasks, write & test code, open PRs, and tag humans for review —
@@ -6,7 +6,7 @@ with an in-house runtime and SDK built **from scratch, no external agent SDK**.
 
 This log is the single source of truth for *what we've built and why*. Milestones
 ship incrementally — each one tested, documented, committed, and (from M2.9 on)
-pushed to `Exargen-AI/lumey`. Per-module detail lives in
+pushed to `saipreethamvudutha/lumey`. Per-module detail lives in
 [`docs/modules/`](docs/modules/); the build plan + decision record is
 [`docs/architecture/in-house-sdk-and-runtime.md`](docs/architecture/in-house-sdk-and-runtime.md);
 illustrated guides:
@@ -14,6 +14,21 @@ illustrated guides:
 [SDK](docs/architecture/lumey-sdk-guide.md).
 
 Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
+
+---
+
+## Unreleased — agent hardening and open-source preparation
+
+- **OWASP review** — each agentic and LLM risk, its control, test and open gap: [`docs/security/OWASP.md`](docs/security/OWASP.md).
+- **Prompt injection** — untrusted text never gets the system role and is fenced; suspicious tool output is flagged; GitHub feedback counts only from people with write access.
+- **Secrets** — the server's own secrets and common key formats are removed from tool output.
+- **Command check** — every command on a line is checked, not only the first.
+- **Identity** — agents cannot approve, answer or change limits; runs and policies cannot cross organizations; disabling an agent stops its running work.
+- **Durability** — a run whose server stops or crashes continues from its transcript on another server.
+- **Honeypots and host git isolation** — see [`docs/security/SANDBOX.md`](docs/security/SANDBOX.md).
+- **Deployment** — Node 24; the image gains git and a health check and loses build tools; security updates for dependencies.
+- **License** — Apache-2.0, with a [`NOTICE`](NOTICE) crediting the creator. Packages are now `@lumey/*`, the default organization's slug is `default` (migrated in place), and the log field `service` is `lumey-api`.
+- Removed internal documents; demo data now uses invented people, customers and projects. The demo admin is `admin@example.com`.
 
 ---
 
@@ -27,7 +42,7 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
   agent **Definition-of-Ready** gate; **mixed assignment** (human / named agent /
   agent pool, atomic claim).
 - Lean-down to the agentic core ✅ `82c9e21`, `fe9bbe7` — removed
-  Exargen-specific features; zero dead code.
+  company-specific features; zero dead code.
 
 ## Part A — the Agent Runtime (in-house, behind a seam)
 
@@ -503,7 +518,7 @@ own, no human dispatch.
 
 ## Product — Lumey brand & UI revamp
 
-The platform grew up: "Command Center / Obsidian" became **Lumey by Exargen**, and
+The platform grew up: "Command Center / Obsidian" became **Lumey**, and
 the interface was re-cut around a cobalt identity and a first-class light theme.
 
 - **Brand foundation** ✅ `927d2d0` — a **semantic dual-theme token system**
@@ -514,7 +529,7 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
   palette re-cut to a cool navy (`#0b1220` canvas). Instrument Serif display +
   JetBrains Mono. **Light is now the default** theme.
 - **Brand identity** ✅ — `LumeyMark` (L folded-ribbon + spark), `LumeyWordmark`,
-  `LumeyLockup` ("by Exargen" endorsement) + favicon; wired into the sidebar,
+  `LumeyLockup` + favicon; wired into the sidebar,
   a split brand login, and the app shell.
 - **Control plane** ✅ `764d061` — platform-grade **Models & Routing** page (routing
   chain, posture chips, connectivity test) + an **AI Gateway** ops view at
@@ -541,8 +556,8 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
   `GET /fleet/activity` time-series.
 - **Global create** ✅ `b4b10ab` — a cobalt "+ New ▾" in the top bar (context-aware
   New task + New project), completing the shell's platform affordances.
-- Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey by
-  Exargen"; redundancy sweep left zero dead brand code.
+- Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey";
+  redundancy sweep left zero dead brand code.
 
 The revamp plan's **Definition of Done is met**: flagship identity, excellent
 light + dark themes with shared tokens, agentic execution visible on the board,
@@ -558,7 +573,7 @@ Lumey moved from implicit single-tenant assumptions to an explicit tenant model
   `IdentityProvider` + `AuthIdentity` (the PR2 OIDC/SAML shape, dormant);
   `organizationId` on users/projects/agent_runs/refresh_tokens/activities/
   idempotency_keys. Migration `20260704100000_add_organization_tenancy`
-  backfills every existing row into the default **exargen** org (nullable →
+  backfills every existing row into the default **acme** org (nullable →
   join-backfill → NOT NULL) — zero manual steps, zero broken logins; exercised
   by the realDb harness on every integration run.
 - **Auth** — the access token carries an `org` claim; `req.user.organizationId`
@@ -750,7 +765,7 @@ Dark mode is now DESIGNED, not patched.
 
 The user's pinned end goal: make Lumey look like the three reference images.
 
-- **The L mark, rebuilt** — per the brand board's construction: Exargen's
+- **The L mark, rebuilt** — per the brand board's construction: the earlier
   ribbon DNA shaped into a freestanding L (cobalt gradient + fold sheen), the
   **lens** (luminous node holding a four-point star) in its crook, and the
   floating spark. No badge square; one silhouette, both themes.

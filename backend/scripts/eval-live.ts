@@ -50,7 +50,7 @@ import {
   type RunUsage,
 } from '../src/modules/agent-runtime/runtime/loop/loopController';
 import { ContextEngine } from '../src/modules/agent-runtime/runtime/context/contextEngine';
-import { buildSystemPrompt } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
 import { ToolRunner } from '../src/modules/agent-runtime/runtime/tools/toolRunner';
 import { defaultTools } from '../src/modules/agent-runtime/runtime/tools/builtins';
 import { askHumanTool } from '../src/modules/agent-runtime/runtime/tools/askHuman';
@@ -203,7 +203,7 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
     const loop = new LoopController({
       model,
       tools,
-      context: new ContextEngine(buildSystemPrompt(ctx, tools.list())),
+      context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(ctx)] }),
       sandbox,
       recorder,
       // Production grading path, independent judge model.

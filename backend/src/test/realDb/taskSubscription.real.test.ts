@@ -47,10 +47,10 @@ async function bootstrap() {
   // longer-lived creator and a set of transient subscribers.
   const hash = await hashPassword('Pwd!12345');
   const creator = await prisma.user.create({
-    data: { email: 'creator@exargen.in', name: 'Creator', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
+    data: { email: 'creator@example.com', name: 'Creator', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
   });
   const subscriber = await prisma.user.create({
-    data: { email: 'sub@exargen.in', name: 'Sub', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
+    data: { email: 'sub@example.com', name: 'Sub', passwordHash: hash, role: 'ENGINEER', organizationId: await ensureTestOrg() },
   });
   const project = await prisma.project.create({
     data: {

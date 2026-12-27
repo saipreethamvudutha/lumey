@@ -108,7 +108,7 @@ People miscount this as "two SDKs." It's not:
             ┌─────────────── ONE contract (zod schemas + operations) ───────────────┐
             │                                                                        │
    TypeScript client  ◄──── validated against it          Python client  ◄──── generated from it
-   (@exargen/sdk)                                          (lumey_sdk)
+   (@lumey/sdk)                                          (lumey_sdk)
 ```
 
 Two *languages*, one *SDK*. (Think "the AWS SDK" — it exists for JS, Python, Go,

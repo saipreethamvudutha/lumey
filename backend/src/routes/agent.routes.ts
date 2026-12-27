@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate';
 import { authorize } from '../middleware/authorize';
+import { requireHuman } from '../middleware/requireHuman';
 import * as handler from '../handlers/agent.handler';
 
 const router = Router();
@@ -25,7 +26,7 @@ router.get('/agents/me/next-task', authenticate, handler.nextTaskHandler);
 // Governance policy for a specific agent. Read needs user.view; write (admin)
 // needs user.edit — agents are managed like users.
 router.get('/agents/:id/policy', authenticate, authorize('user.view'), handler.getAgentPolicyHandler);
-router.put('/agents/:id/policy', authenticate, authorize('user.edit'), handler.updateAgentPolicyHandler);
+router.put('/agents/:id/policy', authenticate, authorize('user.edit'), requireHuman, handler.updateAgentPolicyHandler);
 // Change history (PR4): reading who-changed-what is a governance read — same
 // gate as reading the policy itself.
 router.get('/agents/:id/policy/versions', authenticate, authorize('user.view'), handler.getAgentPolicyVersionsHandler);

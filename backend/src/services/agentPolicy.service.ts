@@ -13,7 +13,7 @@ import { Prisma, UserType } from '@prisma/client';
 import { NotFoundError, ValidationError } from '../utils/errors';
 
 export interface EffectivePolicy {
-  /** False = kill-switch: the agent may not start runs. */
+  /** False = kill-switch: the agent may not start runs, and its live runs are stopped. */
   readonly enabled: boolean;
   /** If set, the ONLY tools the agent may use; null = all tools. */
   readonly allowedTools: string[] | null;
@@ -38,6 +38,16 @@ const UNRESTRICTED: EffectivePolicy = {
   subAgentMaxSteps: null,
   model: null,
 };
+
+/**
+ * Throw NotFound unless the agent belongs to this organization. The API calls it
+ * before reading or writing a policy, so one tenant's admin cannot see, loosen or
+ * switch off another tenant's agent, or tell that it exists.
+ */
+export async function assertAgentInOrg(agentId: string, organizationId: string): Promise<void> {
+  const agent = await prisma.user.findFirst({ where: { id: agentId, organizationId }, select: { id: true } });
+  if (!agent) throw new NotFoundError('Agent');
+}
 
 /** The agent's effective policy, fully defaulted (unrestricted when no row). */
 export async function resolveEffectivePolicy(agentId: string): Promise<EffectivePolicy> {
@@ -135,6 +145,8 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
           allowedTools: Array.isArray(policy.allowedTools) ? policy.allowedTools : null,
           maxRunTokens: policy.maxRunTokens,
           maxRunSteps: policy.maxRunSteps,
+          subAgentMaxTokens: policy.subAgentMaxTokens,
+          subAgentMaxSteps: policy.subAgentMaxSteps,
           model: policy.model,
         } as Prisma.InputJsonValue,
         changedById: changedById ?? null,
