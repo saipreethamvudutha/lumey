@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Byte: Waiting" viewBox="-8 -10 142 132" width="568" height="528" class="lm shrink-0" data-state="waiting"><title>Byte: Waiting</title><style>
+/* Movement for the Lumeys. Only transform and opacity, so the browser can do it without
+   repainting, and nothing here runs in JavaScript. */
+.lm { overflow: visible; }
+.lm * { transform-box: fill-box; transform-origin: center; }
+.lm-body { transform-box: view-box; transform-origin: 60px 108px; animation: lm-breathe 4s ease-in-out infinite; }
+.lm-eyes { animation: lm-blink 5.2s infinite; }
+.lm[data-floats] .lm-body { animation: lm-float 4.5s ease-in-out infinite; }
+
+.lm[data-state='thinking'] .lm-body { animation: lm-tilt 3.2s ease-in-out infinite; }
+.lm[data-state='thinking'] .lm-eyes { animation: lm-look 3.2s ease-in-out infinite; }
+.lm[data-state='thinking'] .lm-light { animation: lm-pulse 1s ease-in-out infinite; }
+.lm-dots circle { animation: lm-pulse 1.4s ease-in-out infinite; }
+.lm-dots circle:nth-child(2) { animation-delay: .2s; }
+.lm-dots circle:nth-child(3) { animation-delay: .4s; }
+
+.lm[data-state='working'] .lm-body { animation: lm-bob .9s ease-in-out infinite; }
+.lm[data-state='working'] .lm-eyes { animation: none; transform: translate(2.5px, 1.5px); }
+.lm[data-state='working'] .lm-arm-r { animation: lm-tap .45s ease-in-out infinite alternate; }
+.lm[data-state='working'] .lm-arm-l { animation: lm-tap .45s ease-in-out -.45s infinite alternate; }
+.lm-tool { animation: lm-tool .9s ease-in-out infinite; }
+.lm-gear { animation: lm-spin 3s linear infinite; }
+.lm-keys, .lm-ticks { animation: lm-pulse .7s steps(3) infinite; }
+.lm-flow { animation: lm-flow .6s linear infinite; }
+.lm-bubble { animation: lm-rise 1.2s ease-in infinite; }
+.lm-bug { animation: lm-scurry 1.6s ease-in-out infinite; }
+.lm-page { transform-origin: left center !important; animation: lm-page 1.8s ease-in-out infinite; }
+.lm-d1 { animation-delay: .15s !important; }
+.lm-d2 { animation-delay: .3s !important; }
+
+.lm[data-state='reviewing'] .lm-eyes { animation: lm-read 2.6s ease-in-out infinite; }
+.lm-scan { animation: lm-scan 2.6s ease-in-out infinite; }
+.lm[data-state='collaborating'] .lm-body { animation: lm-tilt 2.4s ease-in-out infinite; }
+.lm-talk circle { animation: lm-pulse 1.2s ease-in-out infinite; }
+.lm-talk circle:nth-child(2) { animation-delay: .15s; }
+.lm-talk circle:nth-child(3) { animation-delay: .3s; }
+
+.lm[data-state='blocked'] .lm-body { animation: lm-tilt 4s ease-in-out infinite; }
+.lm-ask { animation: lm-hop 1.8s ease-in-out infinite; }
+.lm[data-state='completed'] .lm-body { animation: lm-jump 1s cubic-bezier(.3, 0, .4, 1) 3; }
+.lm[data-state='completed'] .lm-shadow { animation: lm-shrink 1s cubic-bezier(.3, 0, .4, 1) 3; }
+.lm-sparks path { animation: lm-pulse 1.2s ease-in-out infinite; }
+.lm-sparks path:nth-child(2) { animation-delay: .3s; }
+.lm-sparks path:nth-child(3) { animation-delay: .6s; }
+.lm[data-state='failed'] .lm-body { animation: lm-breathe 5s ease-in-out infinite; }
+.lm-drop { animation: lm-fall 2.4s ease-in infinite; }
+.lm[data-state='sleeping'] .lm-body { animation: lm-sleep 6s ease-in-out infinite; opacity: .82; }
+.lm-zzz path { animation: lm-zzz 4s ease-in-out infinite; }
+.lm-zzz path:nth-child(2) { animation-delay: .8s; }
+.lm[data-state='sleeping'] .lm-steam, .lm[data-state='sleeping'] .lm-wind { opacity: .25; }
+
+/* Small habits that belong to a body, not to a state. */
+.lm-tail { transform-origin: left center !important; animation: lm-tail 3s ease-in-out infinite; }
+.lm-steam { animation: lm-steam 3.6s ease-in-out infinite; }
+.lm[data-state='working'] .lm-slip { animation: lm-slip 1.4s steps(2) infinite; }
+.lm[data-state='working'] .lm-wind { animation: lm-wind .5s linear infinite; }
+.lm[data-state='working'] .lm-electron, .lm[data-state='thinking'] .lm-electron { animation: lm-orbit 1.8s ease-in-out infinite alternate; }
+
+@keyframes lm-breathe { 50% { transform: scale(1.015, .985); } }
+@keyframes lm-sleep { 50% { transform: scale(1.03, .96); } }
+@keyframes lm-float { 50% { transform: translateY(-5px); } }
+@keyframes lm-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes lm-tilt { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg); } }
+@keyframes lm-look { 0%, 100% { transform: translate(-3px, -2.5px); } 50% { transform: translate(4px, -3px); } }
+@keyframes lm-read { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+@keyframes lm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes lm-bob { 50% { transform: translateY(1.5px) scale(1.01, .985); } }
+@keyframes lm-tap { to { transform: translateY(4px); } }
+@keyframes lm-tool { 50% { transform: translateY(-3px) rotate(-5deg); } }
+@keyframes lm-spin { to { transform: rotate(360deg); } }
+@keyframes lm-flow { to { stroke-dashoffset: -6; } }
+@keyframes lm-rise { to { transform: translateY(-14px); opacity: 0; } }
+@keyframes lm-scurry { 0%, 100% { transform: translate(-3px, 2px); } 50% { transform: translate(3px, -2px) rotate(40deg); } }
+@keyframes lm-page { 0%, 30% { transform: scaleX(1); } 70%, 100% { transform: scaleX(-1); } }
+@keyframes lm-scan { 0%, 100% { transform: translate(-8px, 0); } 50% { transform: translate(6px, -6px); } }
+@keyframes lm-hop { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(-5px); } }
+@keyframes lm-jump { 0%, 100% { transform: translateY(0) scale(1.05, .94); } 45% { transform: translateY(-17px) scale(.97, 1.04); } }
+@keyframes lm-shrink { 45% { transform: scale(.7); } }
+@keyframes lm-fall { 0% { transform: translateY(-3px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(18px); opacity: 0; } }
+@keyframes lm-zzz { 0% { transform: translateY(4px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translate(4px, -8px); opacity: 0; } }
+@keyframes lm-tail { 50% { transform: rotate(8deg); } }
+@keyframes lm-steam { 50% { transform: translateY(-3px); opacity: .6; } }
+@keyframes lm-slip { 50% { transform: translateX(5px); } }
+@keyframes lm-wind { 0% { transform: translateX(8px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateX(-8px); opacity: 0; } }
+@keyframes lm-orbit { from { transform: translate(-34px, -5px); } to { transform: translate(34px, -5px); } }
+
+/* Signals travelling between agents that are working together. */
+.lm-wire { stroke-dasharray: 2 10; stroke-linecap: round; animation: lm-wire 1.1s linear infinite; }
+@keyframes lm-wire { to { stroke-dashoffset: -24; } }
+
+.lm-still, .lm-still *, .lm-still .lm-body { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .lm, .lm *, .lm-wire { animation: none !important; }
+}
+</style><defs><clipPath id="face-byte-waiting"><rect x="32" y="44" width="56" height="30" rx="9"></rect></clipPath></defs><ellipse class="lm-shadow" cx="60" cy="112" rx="34" ry="5" fill="#0b1220" opacity=".16"></ellipse><g class="lm-body"><path class="lm-tail" d="M93 92c14 0 6-12 12-15-6-3 2-15-10-15" stroke="rgb(100 66 177)" stroke-width="5" stroke-linecap="round" fill="none"></path><path d="M43 33 29 20 43 8" stroke="#8b5cf6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M77 33 91 20 77 8" stroke="#8b5cf6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><rect x="34" y="96" width="16" height="12" rx="5" fill="rgb(100 66 177)"></rect><rect x="70" y="96" width="16" height="12" rx="5" fill="rgb(100 66 177)"></rect><rect x="22" y="30" width="76" height="72" rx="17" fill="#8b5cf6"></rect><path d="M32 38h26" stroke="rgb(191 165 250)" stroke-width="5" stroke-linecap="round"></path><rect x="32" y="44" width="56" height="30" rx="9" fill="#161d33"></rect><g clip-path="url(#face-byte-waiting)"><g class="lm-eyes" fill="#f4f8ff"><ellipse cx="47" cy="57.5" rx="4.2" ry="5.2"></ellipse><ellipse cx="73" cy="57.5" rx="4.2" ry="5.2"></ellipse></g><path class="lm-mouth" stroke="#f4f8ff" stroke-width="2.4" stroke-linecap="round" fill="none" d="M56 66q4 4 8 0"></path></g><path d="M48 84l-6 5 6 5M72 84l6 5-6 5M63 82l-6 14" stroke="rgb(191 165 250)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><g class="lm-arm-l"><rect x="12" y="70" width="13" height="18" rx="6.5" fill="rgb(100 66 177)"></rect></g><g class="lm-arm-r"><rect x="95" y="70" width="13" height="18" rx="6.5" fill="rgb(100 66 177)"></rect></g></g><g class="lm-wait" transform="translate(110 18)"><circle r="11" fill="none" stroke="#8391a7" stroke-width="3.500"></circle><path d="M0-6v6l4 3" stroke="#8391a7" stroke-width="3" stroke-linecap="round" fill="none"></path></g></svg>

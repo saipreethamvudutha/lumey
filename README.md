@@ -10,7 +10,7 @@ accept it. It runs on local models: no account, no subscription, no paid API.
 
 ![Your team at work](docs/modules/images/crew.png)
 
-- **Meet the Lumeys.** Bloop coordinates, Byte writes code, Glitch hunts bugs, Dotty tests, Bonk guards, and five more. What they do on screen is what they are really doing. Change them or make your own.
+- **Meet the Lumeys.** Bloop coordinates, Byte writes code, Glitch hunts bugs, Dotty tests, Bonk guards, and five more. What they do on screen is what they are really doing. Change them or make your own. [See them all](docs/brand/lumeys/README.md).
 - **Real work in real git.** Every step runs in its own copy of the project. Lumey runs the tests itself, so an agent cannot talk its way to "done".
 - **Local first.** Ollama, llama.cpp, MLX, vLLM or any OpenAI-compatible server. Lumey looks at your hardware and suggests a model that fits. A paid API is used only if you connect one and allow it.
 - **MCP both ways.** Agents can use the MCP servers you connect. Other AI clients can hand work to your team.
