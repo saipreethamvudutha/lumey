@@ -21,22 +21,29 @@ video: run it again or use a larger model.
 `LUMEY_WEB` sets the address, `LUMEY_GOAL` the goal, and `LUMEY_MODEL` a downloaded model to
 choose on screen.
 
-## Storyboard and script
+## Turn the recording into the film
 
-| Time | On screen | Say |
-|---|---|---|
-| 0:00 | Sign-in page | Lumey is an AI engineering team that lives on your computer. |
-| 0:04 | Your team | Meet the Lumeys. What they do on screen is what they are really doing. Right now nobody has work, so they rest. |
-| 0:10 | Models | Lumey looks at your hardware and suggests local models that fit. No account and no paid API. |
-| 0:18 | Connections: add the house-rules server | Connect any MCP server. Agents cannot use it until you allow them, and every call asks first. |
-| 0:30 | New team | Pick who works together. |
-| 0:38 | Goal, new project, Start | Give them a real goal. |
-| 0:48 | The mission, played faster | Bloop plans. Byte writes the code in a separate copy of the project. Dotty writes tests. Lumey runs them itself, and Glitch fixes what fails. |
-| 1:20 | Result, tests, review | A reviewer who wrote none of it checks the code against examples made from the goal alone. |
-| 1:32 | Accept | Nothing reaches your main branch until you accept it. |
-| 1:38 | Observability | Speed, tokens and failures are measured. |
-| 1:45 | An agent's settings | Every agent has its own tools and limits. Code enforces them. |
-| 1:50 | Closing caption | Open source. Local first. Your team, on your computer. |
+The film adds title cards, a narrator, music and subtitles to the recording. The story is in
+[`film.json`](film.json): what is said, and which seconds of the recording are shown. Those
+seconds belong to one recording, so set them again after you film a new one. A scene that
+plays faster than life says so on screen.
 
-The times move with the speed of your model. The captions in the video carry the story
-without a voice.
+1. **Voice.** In any folder outside the repository, run `npm i kokoro-js` and download
+   [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0) into
+   `model/`: the three JSON files and `onnx/model.onnx` (325 MB). Then, in that folder:
+
+   ```bash
+   node <repo>/docs/scripts/demo-voice.mjs voice
+   ```
+
+   The speech is made on your computer. `LUMEY_VOICE` picks another voice.
+
+2. **Film.**
+
+   ```bash
+   node docs/scripts/make-demo-film.mjs lumey-demo.webm <folder>/voice lumey-demo.mp4
+   ```
+
+The music is computed by the script, so there is no recording to license. The numbers on the
+"Does it work?" card come from [local model performance](../architecture/local-model-performance.md):
+change them if you measure again.
