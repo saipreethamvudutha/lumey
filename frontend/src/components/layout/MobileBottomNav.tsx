@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
-import { UserRole } from '@exargen/shared';
+import { UserRole } from '@lumey/shared';
 import { MobileMoreSheet, type MoreSheetItem } from './MobileMoreSheet';
 import { cn } from '@/lib/cn';
 

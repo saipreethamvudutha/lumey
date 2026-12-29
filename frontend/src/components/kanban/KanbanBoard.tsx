@@ -144,7 +144,7 @@ export function KanbanBoard({ projectId, onTaskClick, readOnly = false, clientCr
   // Filters run CLIENT-SIDE over the pages that have been loaded so far. On a
   // paginated board that means a filter would only match the first page(s) —
   // e.g. "assigned to Preetham" silently misses his tasks that live on a
-  // not-yet-loaded page (the exact bug Pankaj hit). So whenever a filter is
+  // not-yet-loaded page (the exact bug product owner hit). So whenever a filter is
   // active and there's another page, pull the rest in until the whole project
   // is loaded — then the client-side filter sees every matching task. With no
   // filter we leave pagination alone (light initial load via "Load more").

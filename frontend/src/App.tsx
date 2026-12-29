@@ -68,6 +68,12 @@ import { TaskDetailPage } from '@/pages/TaskDetailPage';
 import { CreateTaskPage } from '@/pages/CreateTaskPage';
 import { AccountPage } from '@/pages/AccountPage';
 import { TodayPage } from '@/pages/TodayPage';
+import { CrewPage } from '@/pages/CrewPage';
+import { AwayPage } from '@/pages/AwayPage';
+import { MovesPage } from '@/pages/MovesPage';
+import { MyAgentsPage } from '@/pages/MyAgentsPage';
+import { MissionPage } from '@/pages/MissionPage';
+import { ConnectionsPage } from '@/pages/ConnectionsPage';
 import { ProjectIngestPage } from '@/pages/ProjectIngestPage';
 
 export function App() {
@@ -145,6 +151,12 @@ export function App() {
       <Route element={<ProtectedRoute permissions={['task.view_internal']} />}>
         <Route element={<AppShell />}>
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/crew" element={<CrewPage />} />
+          <Route path="/my-agents" element={<MyAgentsPage />} />
+          <Route path="/away" element={<AwayPage />} />
+          <Route path="/moves" element={<MovesPage />} />
+          <Route path="/missions/:id" element={<MissionPage />} />
+          <Route path="/connections" element={<ConnectionsPage />} />
           {/* "Today" — daily wrap-up of what shipped, with the comments
               people posted on those tasks. Visible to every internal role;
               clients get their own scoped view inside the client routes. */}

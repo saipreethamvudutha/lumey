@@ -126,6 +126,31 @@ export function recordSandboxCommand(outcome: 'ok' | 'error'): void {
   sandboxCommandsTotal.inc({ outcome });
 }
 
+const honeypotFindingsTotal = new Counter({
+  name: 'lumey_honeypot_findings_total',
+  help: 'Agent honeypot findings by rule and severity (at most one per rule per run).',
+  labelNames: ['rule', 'severity'] as const, // severity: critical | warning
+  registers: [metricsRegistry],
+});
+
+export function recordHoneypotFinding(rule: string, severity: 'critical' | 'warning'): void {
+  honeypotFindingsTotal.inc({ rule, severity });
+}
+
+const outputFindingsTotal = new Counter({
+  name: 'lumey_agent_output_findings_total',
+  help: 'Tool results in which a secret was hidden or a likely prompt injection was seen, by kind.',
+  labelNames: ['kind'] as const, // secret | injection
+  registers: [metricsRegistry],
+});
+
+// Start both at 0, or an alert on the increase misses the first finding.
+for (const kind of ['secret', 'injection']) outputFindingsTotal.inc({ kind }, 0);
+
+export function recordOutputFinding(kind: 'secret' | 'injection'): void {
+  outputFindingsTotal.inc({ kind });
+}
+
 // ─── Dispatch guardrails ────────────────────────────────────────────────────
 
 const dispatchRefusedTotal = new Counter({
@@ -143,7 +168,7 @@ const dispatchRefusedTotal = new Counter({
  * — how often agents are being pointed at under-specified work — so the readiness
  * gate is observable, not silent.
  */
-export function recordDispatchRefused(reason: 'not_ready' | 'agent_disabled' | 'not_agent'): void {
+export function recordDispatchRefused(reason: 'not_ready' | 'agent_disabled' | 'not_agent' | 'not_autonomous' | 'daily_limit'): void {
   dispatchRefusedTotal.inc({ reason });
 }
 

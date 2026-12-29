@@ -28,8 +28,8 @@ import { transitionRun } from '../../services/agentRun.service';
 import { getAdapter } from './adapterRegistry';
 import type { RunTransitionedEvent } from './events';
 import { dispatchRun } from './runExecutor';
-import { claimNextRun, renewLease, releaseRun, type ClaimedRun } from './runQueue.service';
-import type { RunContext } from './runtimeAdapter';
+import { claimNextRun, renewLease, releaseRun, runStopReason, type ClaimedRun } from './runQueue.service';
+import type { RunContext, RuntimeAdapter } from './runtimeAdapter';
 
 export interface WorkerPoolOptions {
   /** Max runs executing at once (one per worker loop). */
@@ -40,6 +40,35 @@ export interface WorkerPoolOptions {
   leaseMs: number;
   /** Label prefix for worker ids (default "worker"). */
   workerIdPrefix?: string;
+}
+
+/** A run whose loop lives in this process. */
+interface ActiveRun {
+  readonly workerId: string;
+  readonly adapter: RuntimeAdapter;
+  readonly settled: Promise<void>;
+  readonly stopHeartbeat: () => void;
+  readonly state: { parked: boolean };
+}
+const active = new Map<string, ActiveRun>();
+
+/**
+ * Hand this process's runs over before it exits. A working run is interrupted and
+ * re-queued. A run waiting for a human is already saved, so only its lease is
+ * dropped, which lets another server act as soon as the human replies.
+ */
+async function handOverActiveRuns(): Promise<void> {
+  await Promise.allSettled(
+    [...active].map(async ([runId, run]) => {
+      if (run.state.parked) {
+        run.stopHeartbeat();
+        await releaseRun(runId, run.workerId);
+        return;
+      }
+      await run.adapter.interrupt?.(runId, 'requeue');
+      await run.settled;
+    }),
+  );
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -61,6 +90,16 @@ export async function executeClaimed(workerId: string, claimed: ClaimedRun, leas
     return;
   }
 
+  // The agent may have been switched off while this run waited in the queue.
+  const blocked = await runStopReason(claimed.runId).catch(() => null);
+  if (blocked) {
+    if (blocked === 'agent-disabled') {
+      await transitionRun(claimed.runId, RunStatus.CANCELLED, { summary: 'Not started: the agent is disabled.' }).catch(() => undefined);
+    }
+    await releaseRun(claimed.runId, workerId).catch(() => undefined);
+    return;
+  }
+
   const ctx: RunContext = {
     runId: claimed.runId,
     taskId: claimed.taskId,
@@ -70,23 +109,44 @@ export async function executeClaimed(workerId: string, claimed: ClaimedRun, leas
   };
 
   // Heartbeat: keep this worker's lease ahead of expiry while the run executes.
-  const heartbeat = setInterval(() => {
-    void renewLease(claimed.runId, workerId, leaseMs).then((held) => {
-      if (!held) logger.warn({ runId: claimed.runId, workerId }, '[run-worker] lost lease while executing (reclaimed elsewhere?)');
-    }).catch(() => undefined);
-  }, Math.max(1000, Math.floor(leaseMs / 2)));
+  // Losing the lease means another worker may start the same run, so this one must
+  // stop: two loops would push to the same branch. Not being able to reach the
+  // database for a whole lease counts as losing it.
+  let lastHeld = Date.now();
+  const abandon = (why: string) => {
+    clearInterval(heartbeat);
+    logger.warn({ runId: claimed.runId, workerId, why }, '[run-worker] lease lost — abandoning the run here');
+    void adapter.interrupt?.(claimed.runId, 'abandon').catch(() => undefined);
+  };
+  const beat = async () => {
+    try {
+      if (!(await renewLease(claimed.runId, workerId, leaseMs))) return abandon('claimed elsewhere');
+      lastHeld = Date.now();
+      const stop = await runStopReason(claimed.runId);
+      if (!stop) return;
+      clearInterval(heartbeat);
+      logger.warn({ runId: claimed.runId, workerId, stop }, '[run-worker] stopping a run');
+      await adapter.cancel(claimed.runId);
+    } catch {
+      if (Date.now() - lastHeld >= leaseMs) abandon('could not renew the lease');
+    }
+  };
+  const heartbeat = setInterval(() => void beat(), Math.max(1000, Math.floor(leaseMs / 2)));
 
   // Free the WORKER SLOT the moment the run parks for a human: a run awaiting
   // a clarification answer or un-pause can sit for hours, and with a fixed
   // pool two parked runs would otherwise starve every QUEUED run behind them.
   // Subscribe BEFORE dispatch starts so even an instant park can't be missed.
   let slotFreed!: () => void;
+  const state = { parked: false };
   const slotFree = new Promise<void>((resolve) => {
     slotFreed = resolve;
   });
   const unsub = bus.subscribe<RunTransitionedEvent>('run.transitioned', (e) => {
     if (e.runId !== claimed.runId) return;
-    if (e.to === RunStatus.AWAITING_INPUT || e.to === RunStatus.PAUSED) slotFreed();
+    const parked = e.to === RunStatus.AWAITING_INPUT || e.to === RunStatus.PAUSED;
+    state.parked = parked;
+    if (parked) slotFreed();
   });
 
   // The dispatch owns the heartbeat + lease for the run's whole IN-PROCESS
@@ -95,23 +155,24 @@ export async function executeClaimed(workerId: string, claimed: ClaimedRun, leas
   // recovery/durable paths can trust it. (A fast-path resume continues on
   // this background dispatch — a deliberate, bounded concurrency overshoot
   // in exchange for no starvation.)
-  const dispatched = dispatchRun(adapter, ctx)
+  const settled = dispatchRun(adapter, ctx)
     .catch(() => undefined) // dispatchRun isolates run errors; a bad run must not kill its worker
-    .finally(() => {
+    .finally(async () => {
       clearInterval(heartbeat);
       unsub();
+      active.delete(claimed.runId);
+      await releaseRun(claimed.runId, workerId).catch(() => undefined);
       slotFreed();
-      void releaseRun(claimed.runId, workerId).catch(() => undefined);
     });
-  void dispatched; // lifetime handled by the finally above
+  active.set(claimed.runId, { workerId, adapter, settled, stopHeartbeat: () => clearInterval(heartbeat), state });
 
   await slotFree;
 }
 
 /**
  * A pool of workers draining the durable run queue. `start()` spawns
- * `concurrency` independent loops; `stop()` lets each finish its current run and
- * then exit (graceful drain). Idempotent start/stop.
+ * `concurrency` independent loops; `stop()` hands their runs back to the queue for
+ * another server to continue, then exits. Idempotent start/stop.
  */
 export class RunWorkerPool {
   private running = false;
@@ -125,10 +186,11 @@ export class RunWorkerPool {
     logger.info({ concurrency: opts.concurrency, leaseMs: opts.leaseMs }, '[run-worker] pool started');
   }
 
-  /** Stop claiming new work and wait for in-flight runs to finish. */
+  /** Stop claiming new work, hand over in-flight runs, and wait for the loops to end. */
   async stop(): Promise<void> {
     if (!this.running) return;
     this.running = false;
+    await handOverActiveRuns();
     await Promise.allSettled(this.loops);
     this.loops = [];
     logger.info('[run-worker] pool stopped');

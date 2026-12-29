@@ -1,5 +1,5 @@
 import { Pencil, TrendingUp } from 'lucide-react';
-import type { StoryUpdateData } from '@exargen/shared';
+import type { StoryUpdateData } from '@lumey/shared';
 import { cn } from '@/lib/cn';
 import { formatRelative } from '@/lib/formatters';
 

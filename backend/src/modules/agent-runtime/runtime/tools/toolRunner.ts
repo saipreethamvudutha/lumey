@@ -13,20 +13,26 @@
 import { toModelTool } from './schema';
 import { recordToolCall } from '../../../../observability/metrics';
 import { withSpan } from '../../../../observability/tracing';
+import { containsRedaction } from '../security/secretRedactor';
+import type { OutputGuard } from '../security/outputGuard';
 import type { ModelTool, ToolCall, ToolContext, ToolDefinition, ToolResult } from './types';
 
 function describeError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function formatZodIssues(error: { issues: { path: (string | number)[]; message: string }[] }): string {
-  return error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+function formatZodIssues(error: { issues: { path: PropertyKey[]; message: string }[] }): string {
+  return error.issues.map((i) => `${i.path.map(String).join('.') || '(root)'}: ${i.message}`).join('; ');
 }
+
+/** Tools that can put their arguments into a file. */
+const FILE_WRITERS: ReadonlySet<string> = new Set(['write_file', 'edit_file', 'bash']);
 
 export class ToolRunner {
   private readonly byName: Map<string, ToolDefinition>;
 
-  constructor(tools: ToolDefinition[]) {
+  /** `guard` screens every result (secrets, injection) before the model sees it. */
+  constructor(tools: ToolDefinition[], private readonly guard?: OutputGuard) {
     this.byName = new Map();
     for (const tool of tools) {
       if (this.byName.has(tool.name)) throw new Error(`ToolRunner: duplicate tool name "${tool.name}"`);
@@ -52,7 +58,7 @@ export class ToolRunner {
         callId: call.id,
         name: call.name,
         ok,
-        content,
+        content: this.guard ? this.guard(call.name, content) : content,
         data,
         durationMs: Date.now() - start,
       };
@@ -73,6 +79,12 @@ export class ToolRunner {
     const validated = tool.schema.safeParse(parsed);
     if (!validated.success) {
       return result(false, `invalid arguments: ${formatZodIssues(validated.error)}`);
+    }
+
+    // The model only ever sees a hidden secret as a placeholder. Writing that back
+    // would replace the real value in the file, so refuse and say why.
+    if (this.guard && FILE_WRITERS.has(call.name) && containsRedaction(call.arguments)) {
+      return result(false, 'refused: the arguments contain a [lumey-redacted:...] placeholder, which would overwrite the real value. Use edit_file on the lines around it instead.');
     }
 
     try {

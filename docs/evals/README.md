@@ -180,7 +180,7 @@ npx tsx scripts/eval/store-check.ts
 
 ## Where this sits
 
-Phase 0 of the [hardening programme](../planning/HARDENING-PROGRAMME.md) —
+Phase 0 of the hardening programme —
 nothing after it is measurable without a baseline. Phase 1 (prompt caching) is
 measured as cost-per-completed-task **against this suite**.
 

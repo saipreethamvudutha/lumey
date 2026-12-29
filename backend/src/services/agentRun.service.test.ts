@@ -31,7 +31,7 @@ describe('createRun', () => {
     const run = await createRun({ taskId: 't1', agentId: 'a1' });
 
     expect(prismaMock.agentRun.create).toHaveBeenCalledWith({
-      data: { taskId: 't1', agentId: 'a1', organizationId: 'org-1', adapterId: 'reference', model: null, priority: 0 },
+      data: { taskId: 't1', agentId: 'a1', organizationId: 'org-1', adapterId: 'native', model: null, priority: 0, missionStepId: null, requestedById: null, autonomous: false },
     });
     expect(prismaMock.runEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ runId: 'r1', seq: 1, type: 'run.created' }),

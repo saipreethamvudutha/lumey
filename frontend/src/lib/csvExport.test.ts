@@ -27,7 +27,7 @@ describe('csvCell — formula-injection guard', () => {
   });
 
   it('does NOT prefix a value that merely CONTAINS = / + / - / @ (only the first char matters)', () => {
-    expect(csvCell('priya@exargen.in')).toBe('priya@exargen.in');
+    expect(csvCell('pat@example.com')).toBe('pat@example.com');
     expect(csvCell('1+1')).toBe('1+1');
     expect(csvCell('foo=bar')).toBe('foo=bar');
   });
@@ -35,7 +35,7 @@ describe('csvCell — formula-injection guard', () => {
 
 describe('csvCell — RFC 4180 quoting', () => {
   it('wraps cells containing a comma in quotes', () => {
-    expect(csvCell('Priya, M')).toBe('"Priya, M"');
+    expect(csvCell('Pat, M')).toBe('"Pat, M"');
   });
 
   it('wraps cells containing a literal double-quote in quotes and doubles the quote', () => {
@@ -47,7 +47,7 @@ describe('csvCell — RFC 4180 quoting', () => {
   });
 
   it('leaves plain ascii alone', () => {
-    expect(csvCell('Priya')).toBe('Priya');
+    expect(csvCell('Pat')).toBe('Pat');
     expect(csvCell('')).toBe('');
     expect(csvCell('user-1')).toBe('user-1');
   });
@@ -55,8 +55,8 @@ describe('csvCell — RFC 4180 quoting', () => {
 
 describe('csvRow', () => {
   it('joins cells with commas, escaping each', () => {
-    expect(csvRow(['Priya', 'priya@exargen.in', '80'])).toBe(
-      'Priya,priya@exargen.in,80',
+    expect(csvRow(['Pat', 'pat@example.com', '80'])).toBe(
+      'Pat,pat@example.com,80',
     );
   });
 

@@ -27,7 +27,7 @@ import path from 'path';
 import { RunStatus, RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder } from './loopController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import {
@@ -142,7 +142,7 @@ async function runWithFault(failAtTurn: number, makeError: () => Error) {
   const outcome = await new LoopController({
     model,
     tools,
-    context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 60_000 }),
+    context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], maxTokens: 60_000 }),
     sandbox,
     recorder,
     budget: { maxSteps: 10, maxTokens: 1_000_000 },
@@ -242,7 +242,7 @@ describe('a transient fault that clears does not corrupt the run', () => {
     const outcome = await new LoopController({
       model,
       tools,
-      context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 60_000 }),
+      context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], maxTokens: 60_000 }),
       sandbox,
       recorder,
       budget: { maxSteps: 10, maxTokens: 1_000_000 },
@@ -267,7 +267,7 @@ describe('the harness genuinely injects and genuinely progresses', () => {
     const outcome = await new LoopController({
       model,
       tools,
-      context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 60_000 }),
+      context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], maxTokens: 60_000 }),
       sandbox,
       recorder,
       budget: { maxSteps: 10, maxTokens: 1_000_000 },
@@ -329,7 +329,7 @@ describe('a provider-rejected tool call is repaired, not fatal', () => {
     const outcome = await new LoopController({
       model,
       tools,
-      context: new ContextEngine(buildSystemPrompt(CTX, tools.list()), { maxTokens: 60_000 }),
+      context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], maxTokens: 60_000 }),
       sandbox,
       recorder,
       budget: { maxSteps: 12, maxTokens: 1_000_000 },

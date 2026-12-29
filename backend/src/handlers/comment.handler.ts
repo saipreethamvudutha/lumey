@@ -1,5 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import * as commentService from '../services/comment.service';
+import { agentsAddressed, sendToAgents } from '../modules/agent-runtime/agentMessages';
+
+/** Post a comment, and hand it to the agents it speaks to. */
+async function post(req: Request, projectId: string, { toAgentIds, ...body }: Record<string, any>) {
+  const agents = body.taskId && body.kind !== 'story_update' ? await agentsAddressed(req.user!, body.content ?? '', toAgentIds) : [];
+  const comment = await commentService.createComment(projectId, body, req.user!.id, { toAgents: agents.length > 0 });
+  if (agents.length) await sendToAgents(req.user!, { taskId: body.taskId, commentId: comment.id, html: comment.content }, agents);
+  return comment;
+}
 
 export async function listProjectCommentsHandler(req: Request, res: Response, next: NextFunction) {
   try {
@@ -24,7 +33,7 @@ export async function listTaskCommentsHandler(req: Request, res: Response, next:
 
 export async function createProjectCommentHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const comment = await commentService.createComment(req.params.id, req.body, req.user!.id);
+    const comment = await post(req, req.params.id, req.body);
     res.status(201).json({ success: true, data: comment });
   } catch (err) { next(err); }
 }
@@ -34,7 +43,7 @@ export async function createTaskCommentHandler(req: Request, res: Response, next
     // Get the task to find projectId
     const task = await (await import('../config/database')).default.task.findUnique({ where: { id: req.params.id } });
     if (!task) { res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Task not found' } }); return; }
-    const comment = await commentService.createComment(task.projectId, { ...req.body, taskId: req.params.id }, req.user!.id);
+    const comment = await post(req, task.projectId, { ...req.body, taskId: req.params.id });
     res.status(201).json({ success: true, data: comment });
   } catch (err) { next(err); }
 }

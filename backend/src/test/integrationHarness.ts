@@ -91,7 +91,7 @@ export function createTestApp(routerMounts: Array<[string, Router]>) {
 export function fakeUser(overrides: Partial<User> = {}): User {
   return {
     id: overrides.id ?? 'user-1',
-    email: overrides.email ?? 'user1@exargen.in',
+    email: overrides.email ?? 'user1@example.com',
     name: overrides.name ?? 'User One',
     passwordHash: 'fake',
     role: overrides.role ?? 'ENGINEER',

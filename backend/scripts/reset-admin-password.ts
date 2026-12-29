@@ -53,7 +53,7 @@ function generatePassword(): string {
 }
 
 async function main() {
-  const email = process.argv[2] || 'admin@exargen.in';
+  const email = process.argv[2] || 'admin@example.com';
   const password = generatePassword();
   const passwordHash = await hashPassword(password);
 

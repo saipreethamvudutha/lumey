@@ -36,7 +36,7 @@ async function appendEvent(runId: string, type: string, payload: Record<string, 
 }
 
 /** Create a QUEUED run for a task. */
-export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null; priority?: number }) {
+export async function createRun(input: { taskId: string; agentId: string; adapterId?: string; model?: string | null; priority?: number; missionStepId?: string; requestedById?: string | null; autonomous?: boolean }) {
   // Tenancy (PR1): the run inherits its org from the task's project at
   // enqueue time — denormalized so fleet/gateway/audit rollups scope by org
   // without joins. A run for a nonexistent task was always an FK error; now
@@ -54,9 +54,12 @@ export async function createRun(input: { taskId: string; agentId: string; adapte
       // Denormalized alongside organizationId so the fair-share claim query can
       // scope per-project without joining tasks on the hot path.
       projectId: task.projectId,
-      adapterId: input.adapterId ?? 'reference',
+      adapterId: input.adapterId ?? 'native',
       model: input.model ?? null,
       priority: input.priority ?? 0,
+      missionStepId: input.missionStepId ?? null,
+      requestedById: input.requestedById ?? null,
+      autonomous: input.autonomous ?? false,
       // Snapshot the task's autonomy at dispatch, so changing the task later
       // never retroactively loosens a run already in flight.
       autonomyMode: task.autonomyMode,
@@ -90,6 +93,8 @@ export async function transitionRun(
   const data: Prisma.AgentRunUpdateInput = { status: to };
   if (to === RunStatus.RUNNING && !run.startedAt) data.startedAt = now;
   if (isTerminal(to)) data.endedAt = now;
+  if (to === RunStatus.RUNNING || to === RunStatus.QUEUED) data.workEndedAt = null;
+  else if ((isTerminal(to) || to === RunStatus.AWAITING_REVIEW) && !run.workEndedAt) data.workEndedAt = now;
   if (opts.error !== undefined) data.error = opts.error;
   if (opts.summary !== undefined) data.summary = opts.summary;
 
@@ -120,7 +125,7 @@ export async function transitionRun(
 /** Record a step (defaults to RUNNING) with the next per-run step sequence. */
 export async function appendStep(
   runId: string,
-  input: { type: RunStepType; title: string; detail?: string },
+  input: { type: RunStepType; title: string; detail?: string; tool?: string; ok?: boolean; durationMs?: number },
 ) {
   const exists = await prisma.agentRun.findUnique({ where: { id: runId }, select: { id: true } });
   if (!exists) throw new NotFoundError('Run');
@@ -138,6 +143,7 @@ export async function appendStep(
         type: input.type,
         title: input.title,
         detail: input.detail ?? null,
+        ...(input.tool ? { tool: input.tool.slice(0, 200), ok: input.ok ?? null, durationMs: input.durationMs ?? null } : {}),
       },
     });
   });

@@ -66,8 +66,8 @@ export const completeSprintSchema = z.object({
       actionItems: z.string().max(5000).optional(),
     }).optional(),
     carryOver: z.enum(['all', 'none', 'selected']).optional(),
-    carryOverTaskIds: z.array(z.string().uuid()).max(500).optional(),
-    carryOverToSprintId: z.string().uuid().nullable().optional(),
+    carryOverTaskIds: z.array(z.guid()).max(500).optional(),
+    carryOverToSprintId: z.guid().nullable().optional(),
   }).strict(),
 });
 
@@ -90,6 +90,6 @@ export const updateEpicSchema = z.object({
 
 export const assignTaskToSprintSchema = z.object({
   body: z.object({
-    sprintId: z.string().uuid().nullable(),
+    sprintId: z.guid().nullable(),
   }),
 });

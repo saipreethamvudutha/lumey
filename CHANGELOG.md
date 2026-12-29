@@ -1,4 +1,4 @@
-# Changelog — Lumey by Exargen
+# Changelog — Lumey
 
 An enterprise-grade, modular, **agentic** software-engineering platform: AI agents
 pick up kanban tasks, write & test code, open PRs, and tag humans for review —
@@ -6,7 +6,7 @@ with an in-house runtime and SDK built **from scratch, no external agent SDK**.
 
 This log is the single source of truth for *what we've built and why*. Milestones
 ship incrementally — each one tested, documented, committed, and (from M2.9 on)
-pushed to `Exargen-AI/lumey`. Per-module detail lives in
+pushed to `saipreethamvudutha/lumey`. Per-module detail lives in
 [`docs/modules/`](docs/modules/); the build plan + decision record is
 [`docs/architecture/in-house-sdk-and-runtime.md`](docs/architecture/in-house-sdk-and-runtime.md);
 illustrated guides:
@@ -14,6 +14,49 @@ illustrated guides:
 [SDK](docs/architecture/lumey-sdk-guide.md).
 
 Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
+
+---
+
+## 1.0.0 (not released yet) — a team that lives on your computer
+
+- **The Lumeys** — ten agents with their own look, role, tools and limits, and a workspace that shows what each one is really doing. Make your own agents and teams. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md).
+- **People oversee agents** — every agent can have an overseer, who picks its model and skills, decides whether it may move cards, and hears when it needs someone. *My agents* shows theirs; *While you were away* shows everything agents did since you last looked, straight from the record.
+- **Talk to agents while they work** — write to an agent on its card with @ and its name, or from a mission. It reads you before its next step, answers on the card, and changes course. Finished work can be sent back the same way. A message never approves anything and never widens what an agent may do.
+- **Take over and hand back** — stop the agents, finish the hard part yourself in your editor or the browser, and hand it back. They carry on from your changes. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md#take-over-and-hand-back).
+- **Comments on lines** — say what to change on the line itself, and see which of those lines the next round changed.
+- **Agents that learn** — corrections become drafts of skills. The overseer approves each one.
+- **Email and Slack** — an agent that waits reaches you outside Lumey, and an action can be allowed or refused from Slack. See [`docs/modules/ALERTS.md`](docs/modules/ALERTS.md).
+- **Several paid providers, budgets and rate limits** — more than one provider side by side; caps on money, tokens and requests for a project, team, person or agent; and who used what. See [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md#several-providers-at-a-time).
+- **Unfinished work survives** — on a server without a git identity, an interrupted run lost its uncommitted changes. It no longer does.
+- **No silent model changes** — where you choose a model, Lumey tells you when a gateway rule will use another one.
+- **Every card move is recorded** — who or which agent, from where, to where, when, why, and which run. The record cannot be edited. Agents move cards only while a person allows it, and never to Done.
+- **Skills by anyone on the staff** — write a skill, give it to agents, keep every version. A skill guides an agent and never widens what it may do.
+- **Agent observability** — how each agent's runs end, which tools fail it, which model suits it, and what to change, with the counts behind each piece of advice.
+- **Organizations kept apart** — user administration and portfolio numbers no longer reach across organizations.
+- **Missions** — give a team a goal: plan, parallel work in separate git worktrees, tests run by Lumey, fixes, independent review, your decision. Limits for tokens, runs and time. A mission survives a restart.
+- **Proof, not promises** — a step is not done while its file is missing or cannot be read, and finished code is run against examples made from the goal alone, because tests can agree with the bug they should catch. An agent that says it changed something when no file changed is asked again, and if nothing changes, you are told.
+- **MCP both ways** — connect MCP servers for your agents, or let another AI client hand work to your team. See [`docs/MCP.md`](docs/MCP.md).
+- **Local models** — hardware detection, suggestions that fit, download with one click, Ollama's own protocol, warm-up, and a paid API only when you allow it.
+- **Install** — `npm run setup`, `npm start` and `npm run doctor`.
+- **Help for small models** — code that was shown but not written is asked for as a file, whole files are asked for when small edits keep failing, questions asked before any work go back, a question asked twice gets its earlier answer, a model stuck repeating itself is asked to go on differently, exact import fixes are named, and new JavaScript projects get one code style.
+- **Removed** — the simulated runtime, the simulated pull requests and the reference agent. Lumey now says when no model or repository is connected.
+- **Late messages are acted on** — a message that reached an agent as it finished stayed unread. The agent now goes back for it, or you are told that it came too late.
+- **Missions that start together** — two of them in a new project no longer trip over creating its repository.
+- **Fixed on Windows** — two path bugs, and git is tried again when Windows was too short of memory to start it.
+- **Private by default** — the server answers only this computer unless you set `HOST` or run in production, and no page loads fonts or scripts from other sites.
+
+## Agent hardening and open-source preparation
+
+- **OWASP review** — each agentic and LLM risk, its control, test and open gap: [`docs/security/OWASP.md`](docs/security/OWASP.md).
+- **Prompt injection** — untrusted text never gets the system role and is fenced; suspicious tool output is flagged; GitHub feedback counts only from people with write access.
+- **Secrets** — the server's own secrets and common key formats are removed from tool output.
+- **Command check** — every command on a line is checked, not only the first.
+- **Identity** — agents cannot approve, answer or change limits; runs and policies cannot cross organizations; disabling an agent stops its running work.
+- **Durability** — a run whose server stops or crashes continues from its transcript on another server.
+- **Honeypots and host git isolation** — see [`docs/security/SANDBOX.md`](docs/security/SANDBOX.md).
+- **Deployment** — Node 24; the image gains git and a health check and loses build tools; dependency security updates, including zod 4 and React Router 7 (`npm audit` is clean); `LUMEY_API_RATE_LIMIT` adjusts the API rate limit.
+- **License** — Apache-2.0, with a [`NOTICE`](NOTICE) crediting the creator. Packages are now `@lumey/*`, the default organization's slug is `default` (migrated in place), and the log field `service` is `lumey-api`.
+- Removed internal documents; demo data now uses invented people, customers and projects. The demo admin is `admin@example.com`.
 
 ---
 
@@ -27,7 +70,7 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
   agent **Definition-of-Ready** gate; **mixed assignment** (human / named agent /
   agent pool, atomic claim).
 - Lean-down to the agentic core ✅ `82c9e21`, `fe9bbe7` — removed
-  Exargen-specific features; zero dead code.
+  company-specific features; zero dead code.
 
 ## Part A — the Agent Runtime (in-house, behind a seam)
 
@@ -117,7 +160,7 @@ TypeScript *and* generated Python, with a drift guard.
 
 ## Enterprise hardening — Phase 1 (Glass Cockpit)
 
-Plan: [`docs/planning/ENTERPRISE-PLAN.md`](docs/planning/ENTERPRISE-PLAN.md).
+
 
 - **P1.1 — SSE live run trace** ✅ — runs are no longer a polled black box. A
   **single-use, ~30s, run-scoped stream ticket** (minted over the Bearer-authed
@@ -145,8 +188,7 @@ Plan: [`docs/planning/ENTERPRISE-PLAN.md`](docs/planning/ENTERPRISE-PLAN.md).
 
 ## Enterprise hardening — Phase 2 (Human-in-the-Loop)
 
-Plan: [`docs/planning/ENTERPRISE-PLAN.md`](docs/planning/ENTERPRISE-PLAN.md) ·
-module guide: [`docs/modules/HUMAN-IN-THE-LOOP.md`](docs/modules/HUMAN-IN-THE-LOOP.md).
+Module guide: [`docs/modules/HUMAN-IN-THE-LOOP.md`](docs/modules/HUMAN-IN-THE-LOOP.md).
 
 - **P2.1 — clarification round-trip** ✅ — the first *two-way* collaboration: the
   agent can **ask a human a question mid-run and continue with the answer**. A new
@@ -503,7 +545,7 @@ own, no human dispatch.
 
 ## Product — Lumey brand & UI revamp
 
-The platform grew up: "Command Center / Obsidian" became **Lumey by Exargen**, and
+The platform grew up: "Command Center / Obsidian" became **Lumey**, and
 the interface was re-cut around a cobalt identity and a first-class light theme.
 
 - **Brand foundation** ✅ `927d2d0` — a **semantic dual-theme token system**
@@ -514,7 +556,7 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
   palette re-cut to a cool navy (`#0b1220` canvas). Instrument Serif display +
   JetBrains Mono. **Light is now the default** theme.
 - **Brand identity** ✅ — `LumeyMark` (L folded-ribbon + spark), `LumeyWordmark`,
-  `LumeyLockup` ("by Exargen" endorsement) + favicon; wired into the sidebar,
+  `LumeyLockup` + favicon; wired into the sidebar,
   a split brand login, and the app shell.
 - **Control plane** ✅ `764d061` — platform-grade **Models & Routing** page (routing
   chain, posture chips, connectivity test) + an **AI Gateway** ops view at
@@ -541,8 +583,8 @@ the interface was re-cut around a cobalt identity and a first-class light theme.
   `GET /fleet/activity` time-series.
 - **Global create** ✅ `b4b10ab` — a cobalt "+ New ▾" in the top bar (context-aware
   New task + New project), completing the shell's platform affordances.
-- Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey by
-  Exargen"; redundancy sweep left zero dead brand code.
+- Naming cleanup across README / PRODUCT / DOCUMENTATION / OpenAPI → "Lumey";
+  redundancy sweep left zero dead brand code.
 
 The revamp plan's **Definition of Done is met**: flagship identity, excellent
 light + dark themes with shared tokens, agentic execution visible on the board,
@@ -558,7 +600,7 @@ Lumey moved from implicit single-tenant assumptions to an explicit tenant model
   `IdentityProvider` + `AuthIdentity` (the PR2 OIDC/SAML shape, dormant);
   `organizationId` on users/projects/agent_runs/refresh_tokens/activities/
   idempotency_keys. Migration `20260704100000_add_organization_tenancy`
-  backfills every existing row into the default **exargen** org (nullable →
+  backfills every existing row into the default **acme** org (nullable →
   join-backfill → NOT NULL) — zero manual steps, zero broken logins; exercised
   by the realDb harness on every integration run.
 - **Auth** — the access token carries an `org` claim; `req.user.organizationId`
@@ -750,7 +792,7 @@ Dark mode is now DESIGNED, not patched.
 
 The user's pinned end goal: make Lumey look like the three reference images.
 
-- **The L mark, rebuilt** — per the brand board's construction: Exargen's
+- **The L mark, rebuilt** — per the brand board's construction: the earlier
   ribbon DNA shaped into a freestanding L (cobalt gradient + fold sheen), the
   **lens** (luminous node holding a four-point star) in its crook, and the
   floating spark. No badge square; one silhouette, both themes.

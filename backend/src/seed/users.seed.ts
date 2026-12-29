@@ -4,14 +4,14 @@ import { hashPassword } from '../utils/password';
 import { getDefaultOrganizationId } from '../services/organization.service';
 
 const SEED_USERS = [
-  { name: 'Exargen', email: 'admin@exargen.in', role: UserRole.SUPER_ADMIN, company: null },
-  { name: 'Anil K', email: 'anil@exargen.in', role: UserRole.ADMIN, company: null },
-  { name: 'Ravi Kumar', email: 'ravi@exargen.in', role: UserRole.PRODUCT_MANAGER, company: null },
-  { name: 'Karthik S', email: 'karthik@exargen.in', role: UserRole.ENGINEER, company: null },
-  { name: 'Priya M', email: 'priya@exargen.in', role: UserRole.ENGINEER, company: null },
-  { name: 'Suresh R', email: 'suresh@exargen.in', role: UserRole.ENGINEER, company: null },
-  { name: 'HPCL PM', email: 'pm@hpcl.co.in', role: UserRole.CLIENT, company: 'HPCL' },
-  { name: 'VC Partner', email: 'investor@fund.in', role: UserRole.CLIENT, company: 'Venture Fund' },
+  { name: 'Admin', email: 'admin@example.com', role: UserRole.SUPER_ADMIN, company: null },
+  { name: 'Ari K', email: 'ari@example.com', role: UserRole.ADMIN, company: null },
+  { name: 'Riley K', email: 'riley@example.com', role: UserRole.PRODUCT_MANAGER, company: null },
+  { name: 'Kim S', email: 'kim@example.com', role: UserRole.ENGINEER, company: null },
+  { name: 'Pat M', email: 'pat@example.com', role: UserRole.ENGINEER, company: null },
+  { name: 'Sam R', email: 'sam@example.com', role: UserRole.ENGINEER, company: null },
+  { name: 'Client PM', email: 'client@example.org', role: UserRole.CLIENT, company: 'Acme Fuel' },
+  { name: 'VC Partner', email: 'investor@example.org', role: UserRole.CLIENT, company: 'Venture Fund' },
 ];
 
 export async function seedUsers(): Promise<Map<string, string>> {

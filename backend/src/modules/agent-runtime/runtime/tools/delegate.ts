@@ -22,10 +22,12 @@
  * opt-in and bounded on every axis.
  */
 import { z } from 'zod';
-import { LoopController, type LoopBudget } from '../loop/loopController';
+import { DELEGATE_TOOL, LoopController, type LoopBudget } from '../loop/loopController';
 import { InMemoryRecorder } from '../loop/inMemoryRecorder';
-import { ContextEngine } from '../context/contextEngine';
+import { ContextEngine, budgetFor } from '../context/contextEngine';
+import { estimateToolTokens } from '../context/tokens';
 import type { ModelClient } from '../model/types';
+import { UNTRUSTED_CONTENT_RULES } from '../security/untrustedContent';
 import type { ToolRunner } from './toolRunner';
 import type { ModelTool, ToolContext, ToolDefinition, ToolOutput } from './types';
 
@@ -54,6 +56,7 @@ function buildSubAgentPrompt(objective: string, tools: readonly ModelTool[]): st
     '- Stay inside the workspace; make the smallest change that meets the objective.',
     '- Read before you edit; prefer reporting findings over sweeping changes.',
     '- When the objective is met, stop and summarize your result for the lead agent.',
+    ...UNTRUSTED_CONTENT_RULES,
   ].join('\n');
 }
 
@@ -93,7 +96,7 @@ export function createDelegateTool(opts: DelegateOptions): ToolDefinition<{ obje
   };
 
   return {
-    name: 'delegate',
+    name: DELEGATE_TOOL,
     description:
       'Delegate a single, separable sub-objective to a sub-agent that works in the same workspace and reports back (e.g. "investigate how auth is wired", "add unit tests for module X"). Use for work that is genuinely independent; it costs an extra agent loop.',
     mutates: true,
@@ -113,13 +116,16 @@ export function createDelegateTool(opts: DelegateOptions): ToolDefinition<{ obje
       await acquireSlot();
       try {
         const tools = opts.makeSubTools();
-        const context = new ContextEngine(buildSubAgentPrompt(objective, tools.list()));
+        const context = new ContextEngine(buildSubAgentPrompt(objective, tools.list()), {
+          ...budgetFor(opts.model.limits),
+          overheadTokens: estimateToolTokens(tools.list()),
+        });
         const recorder = new InMemoryRecorder();
         const loop = new LoopController({ model: opts.model, tools, context, sandbox, recorder, budget, signal });
         const outcome = await loop.run();
         return {
           content: `Sub-agent (${outcome.status}, ${outcome.turns} turn(s)) for "${objective}":\n${outcome.summary ?? '(no summary)'}`,
-          data: { status: outcome.status, turns: outcome.turns, steps: recorder.steps.length, tokens: outcome.tokensUsed },
+          data: { status: outcome.status, turns: outcome.turns, steps: recorder.steps.length, tokens: outcome.tokensUsed, cachedTokens: outcome.cachedTokens ?? 0 },
         };
       } finally {
         releaseSlot();

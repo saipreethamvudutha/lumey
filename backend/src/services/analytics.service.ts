@@ -2,11 +2,11 @@ import { TaskStatus, HealthStatus } from '@prisma/client';
 import prisma from '../config/database';
 import { toDateOnlyString } from '../utils/date';
 
-export async function getPortfolioMetrics() {
+export async function getPortfolioMetrics(organizationId: string) {
   const [totalActiveTasks, blockedProjects, totalProjects] = await Promise.all([
-    prisma.task.count({ where: { status: { not: TaskStatus.DONE } } }),
-    prisma.project.count({ where: { healthStatus: HealthStatus.RED } }),
-    prisma.project.count(),
+    prisma.task.count({ where: { project: { organizationId }, status: { not: TaskStatus.DONE } } }),
+    prisma.project.count({ where: { organizationId, healthStatus: HealthStatus.RED } }),
+    prisma.project.count({ where: { organizationId } }),
   ]);
 
   const now = new Date();
@@ -14,13 +14,13 @@ export async function getPortfolioMetrics() {
   const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
   const [thisWeek, lastWeek] = await Promise.all([
-    prisma.task.count({ where: { status: TaskStatus.DONE, updatedAt: { gte: oneWeekAgo } } }),
-    prisma.task.count({ where: { status: TaskStatus.DONE, updatedAt: { gte: twoWeeksAgo, lt: oneWeekAgo } } }),
+    prisma.task.count({ where: { project: { organizationId }, status: TaskStatus.DONE, updatedAt: { gte: oneWeekAgo } } }),
+    prisma.task.count({ where: { project: { organizationId }, status: TaskStatus.DONE, updatedAt: { gte: twoWeeksAgo, lt: oneWeekAgo } } }),
   ]);
 
   // Team utilization
   const engineers = await prisma.user.findMany({
-    where: { role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
+    where: { organizationId, role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
     select: {
       id: true,
       assignedTasks: { where: { status: { not: TaskStatus.DONE } }, select: { id: true } },
@@ -45,8 +45,8 @@ export async function getPortfolioMetrics() {
   };
 }
 
-export async function getHealthOverview() {
-  const counts = await prisma.project.groupBy({ by: ['healthStatus'], _count: true });
+export async function getHealthOverview(organizationId: string) {
+  const counts = await prisma.project.groupBy({ where: { organizationId }, by: ['healthStatus'], _count: true });
   return {
     GREEN: counts.find((c) => c.healthStatus === 'GREEN')?._count || 0,
     YELLOW: counts.find((c) => c.healthStatus === 'YELLOW')?._count || 0,
@@ -54,15 +54,15 @@ export async function getHealthOverview() {
   };
 }
 
-export async function getPhaseDistribution() {
-  const counts = await prisma.project.groupBy({ by: ['phase'], _count: true });
+export async function getPhaseDistribution(organizationId: string) {
+  const counts = await prisma.project.groupBy({ where: { organizationId }, by: ['phase'], _count: true });
   return counts.map((c) => ({ phase: c.phase, count: c._count }));
 }
 
-export async function getTeamUtilization() {
-  // 2026-05-22 Pankaj bug: the previous role filter was
+export async function getTeamUtilization(organizationId: string) {
+  // 2026-05-22 bug: the previous role filter was
   // `['ENGINEER', 'PRODUCT_MANAGER']` only — which EXCLUDED admins
-  // who also do task work (e.g. Pankaj as SUPER_ADMIN, Preetham as
+  // who also do task work (e.g. a founder as SUPER_ADMIN, a lead as
   // SUPER_ADMIN). The team-utilization board is meant to surface
   // everyone who has active task workload, regardless of platform
   // role. The right filter is "every HUMAN user who isn't a client"
@@ -70,7 +70,7 @@ export async function getTeamUtilization() {
   // dashboards, and CLIENT is the only role that shouldn't show on
   // the team board.
   const users = await prisma.user.findMany({
-    where: {
+    where: { organizationId,
       role: { in: ['ENGINEER', 'PRODUCT_MANAGER', 'ADMIN', 'SUPER_ADMIN'] },
       isActive: true,
       userType: 'HUMAN',
@@ -111,9 +111,9 @@ export async function getTeamUtilization() {
   });
 }
 
-export async function getBlockerAging() {
+export async function getBlockerAging(organizationId: string) {
   const blockedTasks = await prisma.task.findMany({
-    where: { isBlocked: true },
+    where: { project: { organizationId }, isBlocked: true },
     include: { project: { select: { id: true, name: true } } },
     orderBy: { updatedAt: 'asc' },
   });
@@ -129,13 +129,13 @@ export async function getBlockerAging() {
   }));
 }
 
-export async function getVelocityData(weeks: number = 8) {
+export async function getVelocityData(organizationId: string, weeks: number = 8) {
   const now = new Date();
 
   // Pre-fetch every project once instead of looking up the name for each
   // (week × project) pair. Was N+1 (8 weeks × ~10 projects = ~80 lookups);
   // now it's 1 fetch + 8 groupBys.
-  const projects = await prisma.project.findMany({ select: { id: true, name: true } });
+  const projects = await prisma.project.findMany({ where: { organizationId }, select: { id: true, name: true } });
   const projectNameById = new Map(projects.map((p) => [p.id, p.name]));
 
   // Was N+1 by week — `weeks` sequential groupBys (QA finding #25). Fan
@@ -151,7 +151,7 @@ export async function getVelocityData(weeks: number = 8) {
   const groupResults = await Promise.all(weekRanges.map((r) =>
     prisma.task.groupBy({
       by: ['projectId'],
-      where: { status: TaskStatus.DONE, updatedAt: { gte: r.start, lt: r.end } },
+      where: { project: { organizationId }, status: TaskStatus.DONE, updatedAt: { gte: r.start, lt: r.end } },
       _count: true,
     }),
   ));
@@ -189,7 +189,7 @@ export async function getProjectAnalytics(projectId: string) {
   return { tasksByStatus, overdueTasks };
 }
 
-export async function getPMDashboard() {
+export async function getPMDashboard(organizationId: string) {
   const now = new Date();
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
@@ -198,20 +198,20 @@ export async function getPMDashboard() {
     totalProjects, blockedTasks, healthCounts,
     activeEngineers, todayUpdates
   ] = await Promise.all([
-    prisma.project.count(),
+    prisma.project.count({ where: { organizationId } }),
     prisma.task.findMany({
-      where: { isBlocked: true },
+      where: { project: { organizationId }, isBlocked: true },
       include: { project: { select: { name: true } }, assignee: { select: { name: true } } },
       orderBy: { updatedAt: 'asc' },
       take: 10,
     }),
-    prisma.project.groupBy({ by: ['healthStatus'], _count: true }),
+    prisma.project.groupBy({ where: { organizationId }, by: ['healthStatus'], _count: true }),
     prisma.user.findMany({
-      where: { role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
+      where: { organizationId, role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
       select: { id: true, name: true, role: true },
     }),
     prisma.dailyUpdate.findMany({
-      where: { date: today },
+      where: { user: { organizationId }, date: today },
       select: { userId: true },
     }),
   ]);
@@ -230,13 +230,13 @@ export async function getPMDashboard() {
 
   // Projects at risk (YELLOW or RED)
   const atRiskProjects = await prisma.project.findMany({
-    where: { healthStatus: { in: ['YELLOW', 'RED'] } },
+    where: { organizationId, healthStatus: { in: ['YELLOW', 'RED'] } },
     select: { id: true, name: true, healthStatus: true, phase: true },
   });
 
   // Overdue tasks count
   const overdueTasks = await prisma.task.count({
-    where: { dueDate: { lt: now }, status: { not: 'DONE' } },
+    where: { project: { organizationId }, dueDate: { lt: now }, status: { not: 'DONE' } },
   });
 
   return {
@@ -257,7 +257,7 @@ export async function getPMDashboard() {
   };
 }
 
-export async function getTaskDistribution() {
+export async function getTaskDistribution(organizationId: string) {
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
@@ -265,23 +265,23 @@ export async function getTaskDistribution() {
     // Task type distribution (active tasks only)
     prisma.task.groupBy({
       by: ['taskType'],
-      where: { status: { not: TaskStatus.DONE } },
+      where: { project: { organizationId }, status: { not: TaskStatus.DONE } },
       _count: true,
     }),
     // Priority distribution (active tasks only)
     prisma.task.groupBy({
       by: ['priority'],
-      where: { status: { not: TaskStatus.DONE } },
+      where: { project: { organizationId }, status: { not: TaskStatus.DONE } },
       _count: true,
     }),
     // Project phase pipeline
-    prisma.project.groupBy({
+    prisma.project.groupBy({ where: { organizationId },
       by: ['phase'],
       _count: true,
     }),
     // Completion trend (last 30 days) — tasks that moved to DONE
     prisma.task.findMany({
-      where: { status: TaskStatus.DONE, updatedAt: { gte: thirtyDaysAgo } },
+      where: { project: { organizationId }, status: TaskStatus.DONE, updatedAt: { gte: thirtyDaysAgo } },
       select: { updatedAt: true },
     }),
   ]);
@@ -319,9 +319,10 @@ export async function getTaskDistribution() {
   return { byType: typeMap, byPriority: priorityMap, phasePipeline, completionTrend };
 }
 
-export async function getResourceAllocation() {
+/** Who works on what. People only: agents have their own page, with their overseers. */
+export async function getResourceAllocation(organizationId: string) {
   const users = await prisma.user.findMany({
-    where: { role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
+    where: { organizationId, userType: 'HUMAN', role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
     select: {
       id: true, name: true, role: true,
       assignedTasks: {
@@ -343,7 +344,6 @@ export async function getResourceAllocation() {
 
   return {
     users: users.map((u) => {
-      const totalHoursThisWeek = 0;
       const totalTasks = u.assignedTasks.length;
 
       // Per-project breakdown
@@ -353,7 +353,6 @@ export async function getResourceAllocation() {
           projectId: pid,
           projectName: pname,
           tasks: u.assignedTasks.filter((t) => t.projectId === pid).length,
-          hoursThisWeek: 0,
         }));
 
       return {
@@ -361,8 +360,6 @@ export async function getResourceAllocation() {
         userName: u.name,
         role: u.role,
         totalTasks,
-        totalHoursThisWeek,
-        capacityPct: 0,
         projects: projectAllocation,
       };
     }),
@@ -379,12 +376,12 @@ export async function getResourceAllocation() {
      4. getAttentionItems       — band 4 (auto-generated alerts to triage)
    ───────────────────────────────────────────────────────────────────────────── */
 
-export async function getProductHealthGrid() {
+export async function getProductHealthGrid(organizationId: string) {
   const now = new Date();
   const weeks = 8;
 
   // One trip for projects + their PM lead + active sprint task counts.
-  const projects = await prisma.project.findMany({
+  const projects = await prisma.project.findMany({ where: { organizationId },
     include: {
       members: {
         where: { role: 'PRODUCT_MANAGER' },
@@ -407,7 +404,7 @@ export async function getProductHealthGrid() {
   // Blocked count per project (1 query, grouped).
   const blockedGroups = await prisma.task.groupBy({
     by: ['projectId'],
-    where: { isBlocked: true, status: { not: TaskStatus.DONE } },
+    where: { project: { organizationId }, isBlocked: true, status: { not: TaskStatus.DONE } },
     _count: true,
   });
   const blockedByProject = new Map(blockedGroups.map((g) => [g.projectId, g._count]));
@@ -424,7 +421,7 @@ export async function getProductHealthGrid() {
     weekRanges.map(({ start, end }) =>
       prisma.task.groupBy({
         by: ['projectId'],
-        where: { status: TaskStatus.DONE, updatedAt: { gte: start, lt: end } },
+        where: { project: { organizationId }, status: TaskStatus.DONE, updatedAt: { gte: start, lt: end } },
         _count: true,
       })
     )
@@ -480,9 +477,9 @@ export async function getProductHealthGrid() {
   });
 }
 
-export async function getActiveSprintStream() {
+export async function getActiveSprintStream(organizationId: string) {
   const tasks = await prisma.task.findMany({
-    where: {
+    where: { project: { organizationId },
       sprint: { status: 'ACTIVE' },
       status: { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.IN_REVIEW] },
     },
@@ -509,9 +506,9 @@ export async function getActiveSprintStream() {
   }));
 }
 
-export async function getCapacitySnapshot() {
+export async function getCapacitySnapshot(organizationId: string) {
   const activeSprints = await prisma.sprint.findMany({
-    where: { status: 'ACTIVE' },
+    where: { project: { organizationId }, status: 'ACTIVE' },
     include: {
       project: { select: { id: true, name: true, category: true } },
       tasks: { select: { status: true, storyPoints: true } },
@@ -539,7 +536,7 @@ export async function getCapacitySnapshot() {
   return { perProject, totalPlanned, totalCompleted };
 }
 
-export async function getAttentionItems() {
+export async function getAttentionItems(organizationId: string) {
   const now = new Date();
   const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   // "Last workday" — the most recent Mon-Fri before today. On Monday this is
@@ -566,7 +563,7 @@ export async function getAttentionItems() {
     epiclessInActive,
   ] = await Promise.all([
     prisma.task.findMany({
-      where: { isBlocked: true, status: { not: TaskStatus.DONE }, updatedAt: { lt: threeDaysAgo } },
+      where: { project: { organizationId }, isBlocked: true, status: { not: TaskStatus.DONE }, updatedAt: { lt: threeDaysAgo } },
       include: {
         project: { select: { id: true, name: true, slug: true } },
         assignee: { select: { id: true, name: true } },
@@ -575,7 +572,7 @@ export async function getAttentionItems() {
       take: 10,
     }),
     prisma.task.findMany({
-      where: {
+      where: { project: { organizationId },
         sprint: { status: 'ACTIVE' },
         assigneeId: null,
         status: { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.IN_REVIEW] },
@@ -587,15 +584,15 @@ export async function getAttentionItems() {
       take: 10,
     }),
     prisma.user.findMany({
-      where: { role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
+      where: { organizationId, role: { in: ['ENGINEER', 'PRODUCT_MANAGER'] }, isActive: true },
       select: { id: true, name: true },
     }),
     prisma.dailyUpdate.findMany({
-      where: { date: yesterday },
+      where: { user: { organizationId }, date: yesterday },
       select: { userId: true },
     }),
     prisma.task.findMany({
-      where: {
+      where: { project: { organizationId },
         taskType: 'BUG',
         assigneeId: null,
         createdAt: { gte: oneDayAgo },
@@ -609,7 +606,7 @@ export async function getAttentionItems() {
       take: 10,
     }),
     prisma.task.findMany({
-      where: {
+      where: { project: { organizationId },
         sprint: { status: 'ACTIVE' },
         epicId: null,
         status: { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.IN_REVIEW] },

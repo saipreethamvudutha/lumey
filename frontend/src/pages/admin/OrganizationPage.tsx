@@ -3,7 +3,7 @@ import { Building2, Users, FolderKanban, Bot, Puzzle, Pencil, Check, X, Info } f
 import { useOrganization, useUpdateOrganization, useEntitlements, useSetEntitlement } from '@/hooks/useOrganization';
 import type { Organization } from '@/api/organization';
 import { useAuthStore } from '@/stores/authStore';
-import { UserRole } from '@exargen/shared';
+import { UserRole } from '@lumey/shared';
 import { Button } from '@/components/ui';
 import { formatDate } from '@/lib/formatters';
 import { cn } from '@/lib/cn';

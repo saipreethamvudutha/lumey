@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck, Users } from 'lucide-react';
 import { listProjectAcknowledgments } from '@/api/projectAcknowledgment';
-import { ROLE_LABELS } from '@exargen/shared';
+import { ROLE_LABELS } from '@lumey/shared';
 import { formatDate } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 

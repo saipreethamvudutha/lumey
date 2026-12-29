@@ -147,7 +147,7 @@ describe('getActivityFeed — task-targeted event visibility (existing fix)', ()
         targetType: 'task',
         targetId: 't-private',
         details: { title: 'Internal refactor — should not leak' },
-        user: { id: 'u1', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u1', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -176,7 +176,7 @@ describe('getActivityFeed — task-targeted event visibility (existing fix)', ()
         targetType: 'task',
         targetId: 't-public',
         details: { title: 'Public feature' },
-        user: { id: 'u1', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u1', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -278,7 +278,7 @@ describe('getActivityFeed — agent visibility filter', () => {
     prismaMock.taskStatusHistory.findMany.mockResolvedValue([
       {
         taskId: 't-2', changedAt: new Date('2026-05-15T10:00:00Z'),
-        user: { id: 'u1', name: 'Anil', role: 'ADMIN', userType: 'HUMAN' },
+        user: { id: 'u1', name: 'Ari', role: 'ADMIN', userType: 'HUMAN' },
         task: {
           id: 't-2', title: 'Human-closed', taskNumber: 6, clientVisible: true,
           status: 'DONE', project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
@@ -293,7 +293,7 @@ describe('getActivityFeed — agent visibility filter', () => {
       },
       {
         id: 'c-human', taskId: 't-2', content: 'Human note', createdAt: new Date('2026-05-15T10:31:00Z'),
-        author: { id: 'u1', name: 'Anil', role: 'ADMIN', userType: 'HUMAN' },
+        author: { id: 'u1', name: 'Ari', role: 'ADMIN', userType: 'HUMAN' },
       },
     ] as any);
 
@@ -312,7 +312,7 @@ describe('getActivityFeed — agent visibility filter', () => {
         id: 't-rev', title: 'In review by agent', taskNumber: 11, clientVisible: true,
         updatedAt: new Date('2026-05-15T09:00:00Z'), status: 'IN_REVIEW',
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
-        assignee: { id: 'u1', name: 'Anil', role: 'ADMIN', userType: 'HUMAN' },
+        assignee: { id: 'u1', name: 'Ari', role: 'ADMIN', userType: 'HUMAN' },
         reviewer: { id: 'agent-1', name: 'Codey', role: 'ENGINEER', userType: 'AGENT' },
       },
     ] as any);
@@ -349,7 +349,7 @@ describe('getActivityFeed — milestone-targeted event visibility (the bug)', ()
         targetId: 'm-internal',
         // This is the leaked-title field.
         details: { title: 'Q3 layoffs planning' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -378,7 +378,7 @@ describe('getActivityFeed — milestone-targeted event visibility (the bug)', ()
         targetType: 'milestone',
         targetId: 'm-public',
         details: { title: 'Beta launch' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -406,7 +406,7 @@ describe('getActivityFeed — milestone-targeted event visibility (the bug)', ()
         targetType: 'milestone',
         targetId: 'm-internal',
         details: { title: 'Internal-only milestone' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -435,7 +435,7 @@ describe('getActivityFeed — milestone-targeted event visibility (the bug)', ()
         targetType: 'milestone',
         targetId: 'm-gone',
         details: { title: 'Was Once A Milestone' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -467,7 +467,7 @@ describe('getActivityFeed — events without a per-entity visibility model', () 
         targetType: 'project',
         targetId: 'proj-1',
         details: { from: 'GREEN', to: 'YELLOW' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -540,7 +540,7 @@ describe('getActivityFeed — decision-targeted event visibility (the audit-bug)
         targetType: 'decision',
         targetId: 'dec-1',
         details: { title: 'Pivot away from AWS to GCP' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -562,14 +562,14 @@ describe('getActivityFeed — decision-targeted event visibility (the audit-bug)
         id: 'a-upd', action: 'updated_decision', createdAt: new Date('2026-05-15T10:00:00Z'),
         targetType: 'decision', targetId: 'dec-1',
         details: { title: 'Pivot away from AWS to GCP (rev 2)' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
       {
         id: 'a-del', action: 'deleted_decision', createdAt: new Date('2026-05-15T11:00:00Z'),
         targetType: 'decision', targetId: 'dec-2',
         details: { title: 'Defer Q3 launch' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -592,7 +592,7 @@ describe('getActivityFeed — decision-targeted event visibility (the audit-bug)
         targetType: 'decision',
         targetId: 'dec-1',
         details: { title: 'Internal-only decision' },
-        user: { id: 'u-admin', name: 'Anil', role: 'ADMIN' },
+        user: { id: 'u-admin', name: 'Ari', role: 'ADMIN' },
         project: { id: 'proj-1', name: 'Indigo', slug: 'indigo' },
       },
     ] as any);
@@ -649,7 +649,7 @@ describe('getActivityFeed — today.doneTasks hydration (hydrateTransitions)', (
         {
           taskId: 't1',
           changedAt: new Date('2026-05-15T15:00:00Z'),
-          user: { id: 'u1', name: 'Anil', role: 'ENGINEER' },
+          user: { id: 'u1', name: 'Ari', role: 'ENGINEER' },
           task: {
             id: 't1', title: 'Wire SSO', taskNumber: 42,
             taskType: 'FEATURE', priority: 'HIGH', storyPoints: 5,
@@ -664,7 +664,7 @@ describe('getActivityFeed — today.doneTasks hydration (hydrateTransitions)', (
         id: 'c1', taskId: 't1',
         content: 'Shipped after the rollback path passed prod-canary.',
         createdAt: new Date('2026-05-15T14:30:00Z'),
-        author: { id: 'u1', name: 'Anil', role: 'ENGINEER' },
+        author: { id: 'u1', name: 'Ari', role: 'ENGINEER' },
       },
     ] as any);
 
@@ -737,7 +737,7 @@ describe('getActivityFeed — today.doneTasks hydration (hydrateTransitions)', (
     prismaMock.taskStatusHistory.findMany.mockResolvedValueOnce([
       {
         taskId: 't1', changedAt: new Date('2026-05-15T15:00:00Z'),
-        user: { id: 'u1', name: 'Anil', role: 'ENGINEER' },
+        user: { id: 'u1', name: 'Ari', role: 'ENGINEER' },
         task: {
           id: 't1', title: 'Chatty task', taskNumber: 9,
           taskType: 'BUG', priority: 'HIGH', storyPoints: null,
@@ -752,7 +752,7 @@ describe('getActivityFeed — today.doneTasks hydration (hydrateTransitions)', (
         taskId: 't1',
         content: `Comment ${i}`,
         createdAt: new Date(`2026-05-15T1${i}:00:00Z`),
-        author: { id: 'u1', name: 'Anil', role: 'ENGINEER' },
+        author: { id: 'u1', name: 'Ari', role: 'ENGINEER' },
       })) as any,
     );
 

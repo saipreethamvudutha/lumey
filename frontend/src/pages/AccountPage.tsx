@@ -10,6 +10,7 @@ import {
 } from '@/hooks/useNotificationPreferences';
 import type { NotificationPreference, NotificationTypeMeta } from '@/api/notifications';
 import { ROLE_LABELS } from '@/lib/constants';
+import { AlertSettings } from '@/components/account/AlertSettings';
 import { cn } from '@/lib/cn';
 
 /**
@@ -43,6 +44,7 @@ export function AccountPage() {
       <ProfileCard user={user} />
       <IdentityCard user={user} />
       <SecurityCard onPasswordChanged={logout} />
+      <Card title="Email and Slack" icon={<Mail size={16} />}><AlertSettings /></Card>
       <NotificationPreferencesCard />
     </div>
   );

@@ -2,7 +2,7 @@
  * Live-model quality eval — `npm run eval:live`.
  *
  * Phase 0 of the hardening programme
- * ([docs/planning/HARDENING-PROGRAMME.md](../../docs/planning/HARDENING-PROGRAMME.md)).
+ * Results are kept in docs/evals.
  * The scripted suite (`eval-runtime.ts`) proves the RUNTIME works. This proves
  * — or fails to prove — that the AGENT is good, which is a different question
  * and the one we could not previously answer.
@@ -49,15 +49,16 @@ import {
   type RunRecorder,
   type RunUsage,
 } from '../src/modules/agent-runtime/runtime/loop/loopController';
-import { ContextEngine } from '../src/modules/agent-runtime/runtime/context/contextEngine';
-import { buildSystemPrompt } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
+import { ContextEngine, budgetFor } from '../src/modules/agent-runtime/runtime/context/contextEngine';
+import { estimateToolTokens } from '../src/modules/agent-runtime/runtime/context/tokens';
+import { buildSystemPrompt, buildTaskMessage } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
 import { ToolRunner } from '../src/modules/agent-runtime/runtime/tools/toolRunner';
 import { defaultTools } from '../src/modules/agent-runtime/runtime/tools/builtins';
 import { askHumanTool } from '../src/modules/agent-runtime/runtime/tools/askHuman';
 import { WorktreeSandbox } from '../src/modules/agent-runtime/runtime/sandbox/worktreeSandbox';
-import { buildClientForTarget } from '../src/modules/agent-runtime/runtime/model/factory';
+import { buildClientForTarget, connectModel } from '../src/modules/agent-runtime/runtime/model/factory';
 import { estimateCostUsdMicros } from '../src/modules/agent-runtime/runtime/model/modelPricing';
-import { modelGrader } from '../src/modules/agent-runtime/adapters/native';
+import { modelGrader, modelSummarizer } from '../src/modules/agent-runtime/adapters/native';
 import type { ModelClient } from '../src/modules/agent-runtime/runtime/model/types';
 import type { RunContext } from '../src/modules/agent-runtime/runtimeAdapter';
 import type { Sandbox } from '../src/modules/agent-runtime/runtime/sandbox/sandbox';
@@ -203,7 +204,12 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
     const loop = new LoopController({
       model,
       tools,
-      context: new ContextEngine(buildSystemPrompt(ctx, tools.list())),
+      context: new ContextEngine(buildSystemPrompt(tools.list()), {
+        preamble: [buildTaskMessage(ctx)],
+        ...budgetFor(model.limits),
+        overheadTokens: estimateToolTokens(tools.list()),
+        summarize: modelSummarizer(model),
+      }),
       sandbox,
       recorder,
       // Production grading path, independent judge model.
@@ -283,7 +289,7 @@ async function runLiveCase(c: LiveCase, model: ModelClient, judge: ModelClient |
       turns: recorder.steps.filter((s) => s.type === 'TOOL_CALL' || s.type === 'EDIT' || s.type === 'COMMAND').length,
       inputTokens: recorder.inputTokens,
       outputTokens: recorder.outputTokens,
-      costUsdMicros: estimateCostUsdMicros('FRONTIER', model.model, recorder.inputTokens, recorder.outputTokens),
+      costUsdMicros: estimateCostUsdMicros(TIER, model.model, recorder.inputTokens, recorder.outputTokens),
       wallMs: Date.now() - started,
     };
   } finally {
@@ -357,8 +363,11 @@ function scorecard(results: CaseResult[]): string {
 
 // ── entry point ─────────────────────────────────────────────────────────────
 
-function clientFor(model: string): ModelClient {
-  return buildClientForTarget('FRONTIER', model, process.env);
+/** `LUMEY_EVAL_TIER=LOCAL` measures the model agents run on here, connected the way a run connects it. */
+const TIER = process.env.LUMEY_EVAL_TIER?.trim().toUpperCase() === 'LOCAL' ? 'LOCAL' : 'FRONTIER';
+
+function clientFor(model: string): Promise<ModelClient> {
+  return connectModel(TIER, model, process.env);
 }
 
 /**
@@ -441,7 +450,7 @@ async function main() {
     process.exit(broken ? 1 : 0);
   }
 
-  const models = (process.env.LUMEY_EVAL_MODELS ?? process.env.LUMEY_FRONTIER_MODEL ?? '')
+  const models = (process.env.LUMEY_EVAL_MODELS ?? (TIER === 'LOCAL' ? process.env.LUMEY_LOCAL_MODEL : process.env.LUMEY_FRONTIER_MODEL) ?? '')
     .split(',').map((s) => s.trim()).filter(Boolean);
   if (models.length === 0) {
     console.error('No model configured. Set LUMEY_FRONTIER_MODEL or LUMEY_EVAL_MODELS.');
@@ -507,7 +516,7 @@ async function main() {
         // A judge that IS the model under test would grade its own work.
         const judge = judgeModel && judgeModel !== model ? judgeClientFor(judgeModel) : null;
         if (judgeModel && judgeModel === model) console.warn('\n    ⚠  judge == model under test; skipping judge for this case');
-        const r = await runLiveCase(c, clientFor(model), judge);
+        const r = await runLiveCase(c, await clientFor(model), judge);
         results.push(r);
         // Persist immediately, not at the end: a suite that dies to a rate
         // limit halfway through must keep the samples it already earned.
@@ -608,7 +617,7 @@ async function writeBaselineFromStore(): Promise<void> {
     if (unsampled.length) publishable = false;
   }
 
-  const out = path.join(__dirname, '..', '..', 'docs', 'evals', 'BASELINE.md');
+  const out = path.join(path.dirname(store.STORE_PATH), 'BASELINE.md');
   if (!publishable) {
     console.log(`\n(baseline incomplete — some cases have no samples at their current definition; not written)`);
     return;

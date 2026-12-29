@@ -33,6 +33,9 @@ import type { RouteDecisionRecord } from '../../../../services/gatewayAudit.serv
 import { listModelProviders, selectProvider, type ModelProvider, type ModelProviderKind } from './modelProviders';
 import { probeProviderCached } from './modelHealth';
 import { checkFrontierBudget } from '../../../../services/gatewayBudget.service';
+import { hostedSpendProblem } from '../../../../services/gatewayLimit.service';
+import { extraConnections, type ExtraConnection } from '../../../../services/modelProviderConfig.service';
+import { estimateCostUsdMicros } from './modelPricing';
 
 export interface RouteRequestContext {
   organizationId: string;
@@ -44,6 +47,11 @@ export interface RouteRequestContext {
   labels?: readonly string[] | null;
   /** The agent's preferred model (AgentPolicy.model) — the no-policy path. */
   preferredModel?: string | null;
+  /** The tier that model was chosen from. With it, any model of that tier can be named, not only the tier's default. */
+  preferredTier?: ModelProviderKind | null;
+  /** The person who asked for the work, and the agent team it belongs to. Limits count by them. */
+  requestedById?: string | null;
+  teamId?: string | null;
 }
 
 export interface MatchRules {
@@ -57,6 +65,8 @@ export interface MatchRules {
 export interface RouteTarget {
   kind: ModelProviderKind;
   model?: string;
+  /** One particular connection of the tier. Left out = the one that has the model, else the main one. */
+  connectionId?: string;
 }
 
 export interface FallbackRules {
@@ -89,6 +99,8 @@ export interface RouteResolution {
   kind: ModelProviderKind;
   /** Model override from the target, or null to use the tier's env model. */
   model: string | null;
+  /** Set when it is not the tier's main connection: its name, and the env that reaches it. */
+  connection?: { label: string; env: NodeJS.ProcessEnv };
   decision: RouteDecisionRecord;
 }
 
@@ -118,6 +130,56 @@ function isUsable(health: { status: string }): boolean {
   return health.status === 'healthy' || health.status === 'reachable';
 }
 
+/** One connection a request could go to. */
+interface Candidate {
+  readonly kind: ModelProviderKind;
+  readonly model: string | null;
+  /** How it is called in the record of the decision. */
+  readonly name: string;
+  readonly env: NodeJS.ProcessEnv;
+  /** Set for a connection that is not its tier's main one. */
+  readonly extra?: ExtraConnection;
+}
+
+const extraCandidate = (extra: ExtraConnection): Candidate => ({ kind: extra.kind, model: extra.model, name: `${extra.kind} (${extra.label})`, env: extra.env, extra });
+
+/**
+ * The connections that can serve a target, best first: the one it names, or the one that has the
+ * model it names, or the tier's main one. After it come connections a person marked as a backup.
+ */
+function candidatesFor(target: Partial<RouteTarget> & { kind: ModelProviderKind }, providers: readonly ModelProvider[], extras: readonly ExtraConnection[], env: NodeJS.ProcessEnv, backups: boolean): Candidate[] {
+  const main = providers.find((p) => p.kind === target.kind && p.configured);
+  const ofKind = extras.filter((e) => e.kind === target.kind);
+  let first: Candidate | undefined;
+  if (target.connectionId) {
+    const named = ofKind.find((e) => e.id === target.connectionId);
+    if (!named) return []; // it was removed; another company must not quietly take its place
+    first = { ...extraCandidate(named), model: target.model ?? named.model };
+  } else {
+    const owner = target.model && main?.model !== target.model ? ofKind.find((e) => e.model === target.model) : undefined;
+    if (owner) first = extraCandidate(owner);
+    else if (main) first = { kind: main.kind, model: target.model ?? main.model, name: main.kind, env };
+  }
+  if (!first) return [];
+  return [first, ...(backups ? ofKind.filter((e) => e.backup && e.id !== first.extra?.id).map(extraCandidate) : [])];
+}
+
+const resolved = (c: Candidate): Omit<RouteResolution, 'decision'> => ({ kind: c.kind, model: c.model, ...(c.extra ? { connection: { label: c.extra.label, env: c.env } } : {}) });
+
+/** May this request go to a hosted model now? Always yes for the organization's own. */
+export async function hostedGate(ctx: RouteRequestContext, c: { kind: ModelProviderKind; model: string | null; env: NodeJS.ProcessEnv }): Promise<{ allowed: boolean; reason: string | null }> {
+  if (c.kind !== 'FRONTIER') return { allowed: true, reason: null };
+  const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
+  if (!budget.allowed || !ctx.organizationId) return budget;
+  const problem = await hostedSpendProblem(ctx, estimateCostUsdMicros('FRONTIER', c.model ?? '', 1, 1, 0, c.env) !== null);
+  return { allowed: !problem, reason: problem };
+}
+
+/** The connection a rule's target names, with its own env; null when it names none that is connected. */
+export function connectionFor(target: RouteTarget, providers: readonly ModelProvider[], extras: readonly ExtraConnection[], env: NodeJS.ProcessEnv): Candidate | null {
+  return candidatesFor(target, providers, extras, env, false)[0] ?? null;
+}
+
 type PolicyRow = {
   id: string;
   name: string;
@@ -135,6 +197,7 @@ type PolicyRow = {
 async function resolveTargets(
   policy: PolicyRow,
   providers: readonly ModelProvider[],
+  extras: readonly ExtraConnection[],
   env: NodeJS.ProcessEnv,
   ctx?: RouteRequestContext,
 ): Promise<RouteResolution | null> {
@@ -143,53 +206,47 @@ async function resolveTargets(
   const probing = fallback.onUnreachable !== 'stay';
   const strict = fallback.strict === true;
   const tried: string[] = [];
-  const byKind = new Map(providers.map((p) => [p.kind, p]));
 
-  let firstChoice: { kind: ModelProviderKind; model: string | null } | null = null;
+  let firstChoice: Candidate | null = null;
   let firstChoiceBlocked = false;
 
   for (const target of targets) {
-    const provider = byKind.get(target.kind);
-    if (!provider?.configured) {
-      tried.push(`${target.kind}:unconfigured`);
+    const candidates = candidatesFor(target, providers, extras, env, !strict);
+    if (!candidates.length) {
+      tried.push(`${target.kind}:${target.connectionId ? 'connection-gone' : 'unconfigured'}`);
       continue;
     }
-    const model = target.model ?? provider.model;
-    const isFirst = firstChoice == null;
-    firstChoice ??= { kind: target.kind, model };
-    // Budget gate: the paid tier only proceeds inside its ceiling. A blocked
-    // target falls through exactly like an unreachable one — recorded, and the
-    // next (sovereign) target picks the request up.
-    if (target.kind === 'FRONTIER' && ctx) {
-      const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
-      if (!budget.allowed) {
-        tried.push('FRONTIER:budget-exceeded');
+    for (const c of candidates) {
+      const isFirst = firstChoice == null;
+      firstChoice ??= c;
+      // Budget gate: the paid tier only proceeds inside its ceiling. A blocked
+      // target falls through exactly like an unreachable one — recorded, and the
+      // next (sovereign) target picks the request up.
+      if (ctx && !(await hostedGate(ctx, c)).allowed) {
+        tried.push(`${c.name}:budget-exceeded`);
         if (isFirst) firstChoiceBlocked = true;
         continue;
       }
-    }
-    if (probing) {
-      const health = await probeProviderCached(target.kind, env);
-      if (!isUsable(health)) {
-        tried.push(`${target.kind}:${health.status}`);
-        continue;
+      if (probing) {
+        const health = await probeProviderCached(c.kind, c.env);
+        if (!isUsable(health)) {
+          tried.push(`${c.name}:${health.status}`);
+          continue;
+        }
       }
+      const fell = firstChoice !== c;
+      return {
+        ...resolved(c),
+        decision: {
+          source: 'route-policy',
+          reason: `policy "${policy.name}" (${describeRules(policy.matchRules as MatchRules)}) → ${c.name}${target.model ? `:${target.model}` : ''}`,
+          policyId: policy.id,
+          policyName: policy.name,
+          candidatesTried: tried,
+          fallback: fell ? { from: firstChoice.name, to: c.name, reason: tried[tried.length - 1] ?? 'unreachable' } : null,
+        },
+      };
     }
-    const fell = firstChoice.kind !== target.kind || firstChoice.model !== model;
-    return {
-      kind: target.kind,
-      model,
-      decision: {
-        source: 'route-policy',
-        reason: `policy "${policy.name}" (${describeRules(policy.matchRules as MatchRules)}) → ${target.kind}${target.model ? `:${target.model}` : ''}`,
-        policyId: policy.id,
-        policyName: policy.name,
-        candidatesTried: tried,
-        fallback: fell
-          ? { from: `${firstChoice.kind}`, to: target.kind, reason: tried[tried.length - 1] ?? 'unreachable' }
-          : null,
-      },
-    };
   }
 
   // Every target unconfigured/unreachable. If at least one was CONFIGURED,
@@ -200,11 +257,10 @@ async function resolveTargets(
   // provider switch — so it's allowed even under strict routing.
   if (firstChoice && !firstChoiceBlocked) {
     return {
-      kind: firstChoice.kind,
-      model: firstChoice.model,
+      ...resolved(firstChoice),
       decision: {
         source: 'route-policy',
-        reason: `policy "${policy.name}": no target reachable — using ${firstChoice.kind} anyway`,
+        reason: `policy "${policy.name}": no target reachable — using ${firstChoice.name} anyway`,
         policyId: policy.id,
         policyName: policy.name,
         candidatesTried: tried,
@@ -233,6 +289,7 @@ export async function resolveRoute(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<RouteResolution> {
   const providers = listModelProviders(env);
+  const extras = await extraConnections(ctx.organizationId, env);
 
   // 1. Org route policies, oldest first — first match wins.
   let policies: PolicyRow[] = [];
@@ -248,25 +305,33 @@ export async function resolveRoute(
 
   for (const policy of policies) {
     if (!matchesRules((policy.matchRules ?? {}) as MatchRules, ctx)) continue;
-    const resolved = await resolveTargets(policy, providers, env, ctx);
+    const resolved = await resolveTargets(policy, providers, extras, env, ctx);
     if (resolved) return resolved;
   }
 
   // 2. No policy matched — the pre-PR6 selection, now with an explain trail.
-  const provider = selectProvider(providers, ctx.preferredModel);
+  // A person picked this model from a tier that is still connected: use exactly that one.
+  const wanted = ctx.preferredModel ?? undefined;
+  const inTier = ctx.preferredTier && wanted ? candidatesFor({ kind: ctx.preferredTier, model: wanted }, providers, extras, env, true) : [];
+  const usual = selectProvider(providers, ctx.preferredModel);
+  const owner = wanted && usual?.model !== wanted ? extras.find((e) => e.model === wanted) : undefined;
+  const candidates = inTier.length ? inTier
+    : owner ? candidatesFor({ kind: owner.kind, connectionId: owner.id }, providers, extras, env, true)
+      : usual ? candidatesFor({ kind: usual.kind }, providers, extras, env, true) : [];
+  const provider = candidates[0];
   if (!provider) {
     throw new Error('native runtime: no model provider configured (set LUMEY_LOCAL_MODEL, LUMEY_SELFHOSTED_*, or LUMEY_FRONTIER_*)');
   }
   const viaPreference = Boolean(ctx.preferredModel && provider.model === ctx.preferredModel);
   const baseDecision: RouteDecisionRecord = viaPreference
-    ? { source: 'agent-policy', reason: `agent prefers ${ctx.preferredModel} → ${provider.kind}` }
-    : { source: 'default', reason: `no policy matched → default tier ${provider.kind} (sovereign-first order)` };
+    ? { source: 'agent-policy', reason: `agent prefers ${ctx.preferredModel} → ${provider.name}` }
+    : { source: 'default', reason: `${ctx.preferredModel ? `${ctx.preferredModel} is not connected; ` : ''}no policy matched → default tier ${provider.name} (sovereign-first order)` };
 
   // Budget gate on the default path: an over-budget FRONTIER choice falls to
   // the first sovereign tier (the product's whole promise); with no sovereign
   // tier configured the budget still binds — the request fails loudly.
   if (provider.kind === 'FRONTIER') {
-    const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
+    const budget = await hostedGate(ctx, provider);
     if (!budget.allowed) {
       const sovereign = providers.find((p) => p.configured && p.kind !== 'FRONTIER');
       if (!sovereign) {
@@ -286,26 +351,44 @@ export async function resolveRoute(
     }
   }
 
+  // A person marked another connection of this tier as a backup: ask first whether the choice answers.
+  if (candidates.length > 1) {
+    const tried: string[] = [];
+    for (const c of candidates) {
+      const health = await probeProviderCached(c.kind, c.env);
+      if (!isUsable(health)) { tried.push(`${c.name}:${health.status}`); continue; }
+      if (c === provider) return { ...resolved(c), decision: baseDecision };
+      if (!(await hostedGate(ctx, c)).allowed) { tried.push(`${c.name}:budget-exceeded`); continue; }
+      return {
+        ...resolved(c),
+        decision: {
+          ...baseDecision, source: 'fallback', reason: `${baseDecision.reason}; it did not answer → used the backup ${c.name}`,
+          candidatesTried: tried, fallback: { from: provider.name, to: c.name, reason: tried[0]?.split(':').pop() ?? 'unreachable' },
+        },
+      };
+    }
+  }
+
   // Opt-in health fallback (pre-PR6 LUMEY_MODEL_FALLBACK) — same walk as
   // before, but the fallback edge is now RECORDED in the decision trail.
   if (env.LUMEY_MODEL_FALLBACK === 'true') {
     const configured = providers.filter((p) => p.configured);
-    const ordered = [provider, ...configured.filter((p) => p.kind !== provider.kind)];
+    const ordered: Candidate[] = [provider, ...configured.filter((p) => p.kind !== provider.kind).map((p) => ({ kind: p.kind, model: p.model, name: p.kind, env }))];
     const tried: string[] = [];
     for (const candidate of ordered) {
       // The budget binds on EVERY path to the paid tier — including this
       // health-fallback walk (H1: previously it could fall onto an exhausted
       // frontier ceiling when the sovereign tier was down).
       if (candidate.kind === 'FRONTIER') {
-        const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId);
+        const budget = await hostedGate(ctx, candidate);
         if (!budget.allowed) {
           tried.push('FRONTIER:budget-exceeded');
           continue;
         }
       }
-      const health = await probeProviderCached(candidate.kind, env);
+      const health = await probeProviderCached(candidate.kind, candidate.env);
       if (isUsable(health)) {
-        if (candidate.kind === provider.kind) return { kind: provider.kind, model: provider.model, decision: baseDecision };
+        if (candidate === provider) return { ...resolved(provider), decision: baseDecision };
         return {
           kind: candidate.kind,
           model: candidate.model,
@@ -322,13 +405,12 @@ export async function resolveRoute(
     }
     // Nothing reachable — the primary, so the run fails with a clear model error.
     return {
-      kind: provider.kind,
-      model: provider.model,
+      ...resolved(provider),
       decision: { ...baseDecision, reason: `${baseDecision.reason}; no tier reachable — using ${provider.kind} anyway`, candidatesTried: tried },
     };
   }
 
-  return { kind: provider.kind, model: provider.model, decision: baseDecision };
+  return { ...resolved(provider), decision: baseDecision };
 }
 
 /**
@@ -343,17 +425,22 @@ export async function routeContextForRun(base: {
   agentId: string;
   projectId?: string | null;
   preferredModel?: string | null;
+  preferredTier?: ModelProviderKind | null;
 }): Promise<RouteRequestContext> {
   let organizationId = '';
   let taskType: string | null = null;
   let priority: string | null = null;
   let labels: string[] = [];
+  let requestedById: string | null = null;
+  let teamId: string | null = null;
   try {
     const [run, task] = await Promise.all([
-      prisma.agentRun.findUnique({ where: { id: base.runId }, select: { organizationId: true } }),
+      prisma.agentRun.findUnique({ where: { id: base.runId }, select: { organizationId: true, requestedById: true, missionStep: { select: { mission: { select: { teamId: true } } } } } }),
       prisma.task.findUnique({ where: { id: base.taskId }, select: { taskType: true, priority: true, labels: true, projectId: true } }),
     ]);
     organizationId = run?.organizationId ?? '';
+    requestedById = run?.requestedById ?? null;
+    teamId = run?.missionStep?.mission.teamId ?? null;
     taskType = task?.taskType ?? null;
     priority = task?.priority ?? null;
     labels = task?.labels ?? [];
@@ -370,5 +457,63 @@ export async function routeContextForRun(base: {
     priority,
     labels,
     preferredModel: base.preferredModel ?? null,
+    preferredTier: base.preferredTier ?? null,
+    requestedById,
+    teamId,
   };
+}
+
+export interface RouteRuleNotice {
+  readonly name: string;
+  /** The model the rule sends work to first. */
+  readonly tier: ModelProviderKind;
+  readonly model: string | null;
+  /** Null when it holds for all of this work; otherwise for which part of it. */
+  readonly onlyFor: string | null;
+}
+
+const RULE_WORDS: Record<keyof MatchRules, (v: string) => string> = {
+  taskType: (v) => `${v.toLowerCase()} cards`,
+  priority: (v) => `${v} cards`,
+  projectId: () => 'one project',
+  agentId: () => 'one agent',
+  labels: (v) => `cards labelled ${v}`,
+};
+
+/**
+ * Gateway rules that decide the model before anyone's own choice does. A person who picks a model
+ * is told, instead of finding out from the run. What is not known yet (the card, say) makes a rule
+ * a "may", not a "will". Uses the same order as {@link resolveRoute}: the first rule that fits wins.
+ */
+export async function rulesOverChoice(
+  organizationId: string,
+  known: { projectId?: string; agentIds?: readonly string[]; task?: { taskType: string; priority: string; labels: readonly string[] } | null },
+  env: NodeJS.ProcessEnv,
+): Promise<RouteRuleNotice[]> {
+  const policies = await prisma.modelRoutePolicy.findMany({ where: { organizationId, enabled: true }, orderBy: { createdAt: 'asc' } });
+  const providers = listModelProviders(env);
+  const extras = await extraConnections(organizationId, env);
+  const out: RouteRuleNotice[] = [];
+  for (const policy of policies) {
+    const rules = (policy.matchRules ?? {}) as MatchRules;
+    if (rules.projectId && known.projectId && rules.projectId !== known.projectId) continue;
+    if (rules.agentId && known.agentIds?.length && !known.agentIds.includes(rules.agentId)) continue;
+    if (known.task && !matchesRules({ taskType: rules.taskType, priority: rules.priority, labels: rules.labels }, { organizationId, ...known.task })) continue;
+    const targets = (Array.isArray(policy.orderedTargets) ? policy.orderedTargets : []) as unknown as RouteTarget[];
+    const target = targets.map((t) => connectionFor(t, providers, extras, env)).find((c) => c !== null);
+    if (!target) continue; // nothing it names is connected, so the choice stands
+    const open = (Object.keys(RULE_WORDS) as (keyof MatchRules)[]).filter((k) => {
+      const v = rules[k];
+      if (!v || (Array.isArray(v) && !v.length)) return false;
+      if (k === 'projectId') return !known.projectId;
+      if (k === 'agentId') return known.agentIds?.length !== 1;
+      return !known.task;
+    });
+    out.push({
+      name: policy.name, tier: target.kind, model: target.model,
+      onlyFor: open.length ? open.map((k) => RULE_WORDS[k]([rules[k]].flat().join(' or '))).join(', ') : null,
+    });
+    if (!open.length) break; // nothing after a rule that always fits is ever reached
+  }
+  return out;
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Gauge, CheckCircle2, Timer, Hourglass, Coins, ShieldQuestion, Cpu, ArrowRight, Activity as ActivityIcon, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useObservabilitySummary } from '@/hooks/useObservability';
+import { AgentInsights } from '@/components/oversight/AgentInsights';
 import { ConcurrencyPanel } from '@/components/observability/ConcurrencyPanel';
 import { useGatewaySummary } from '@/hooks/useGateway';
 import { fmtUsdMicros } from '@/api/gateway';
@@ -49,6 +50,8 @@ export function ObservabilityPage() {
         Runtime health over the last {days} days — the same signals exported to Prometheus
         (<span className="font-mono text-[11px]">/metrics</span>) and OTLP traces.
       </p>
+
+      <div className="mb-6"><AgentInsights days={days} /></div>
 
       {/* ── Live contention (real-time; independent of the window above) ── */}
       <ConcurrencyPanel />

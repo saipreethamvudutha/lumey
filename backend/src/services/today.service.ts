@@ -1,4 +1,5 @@
 import { UserRole } from '@prisma/client';
+import { commentsVisibleTo } from '../lib/agentVisibility';
 import prisma from '../config/database';
 import { checkPermission, canViewProjectInternal } from './rbac.service';
 
@@ -249,6 +250,7 @@ async function hydrateTransitions(
     where: {
       taskId: { in: taskIds },
       createdAt: { gte: commentWindow.gte, lt: commentWindow.lt },
+      ...(canSeeAgents ? {} : commentsVisibleTo(null)),
     },
     orderBy: { createdAt: 'asc' },
     include: { author: { select: { id: true, name: true, role: true, userType: true } } },

@@ -107,15 +107,12 @@ interface RuntimeAdapter {
 ```
 
 An adapter translates *its* runtime's native execution into *our* run model. No
-runtime-internal concept ever leaks above the line. We ship two:
+runtime-internal concept ever leaks above the line. We ship one:
 
-- **`reference`** — a deterministic simulator (no model, no sandbox). The
-  **default**, so the product demos with zero setup.
 - **`native`** — our real in-house runtime (this guide).
 
 **This is the key risk-reducer:** building our own loop is "write one more
-adapter," not "rewrite the platform." The simulator covers the UI the entire
-time the real runtime is being built.
+adapter," not "rewrite the platform."
 
 ## L3 · The four components
 

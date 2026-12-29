@@ -4,7 +4,9 @@
  * runtime adapter, which drives the lifecycle from there. Kept thin and
  * runtime-neutral; the adapter does the real work behind the seam.
  */
+import { dailyTokensLeft } from '../../services/dailyTokens';
 import prisma from '../../config/database';
+import { logger } from '../../lib/logger';
 import { recordHitlWait, recordDispatchRefused } from '../../observability/metrics';
 import { ApprovalStatus, ClarificationStatus, RunStatus, UserType } from '@prisma/client';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
@@ -20,6 +22,7 @@ import { getAdapter, DEFAULT_ADAPTER_ID } from './adapterRegistry';
 import { listModelProviders } from './runtime/model/modelProviders';
 import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
 import { isRunInflight } from './runExecutor';
+import { STEP_UP_ACTION } from './runtime/loop/loopController';
 
 /**
  * The durable paths below re-enqueue a run this process does not hold. If the
@@ -37,11 +40,14 @@ async function assertNotLiveElsewhere(runId: string): Promise<void> {
   }
 }
 
-/** Drop a stale lease so a worker can claim the re-enqueued run immediately. */
+/**
+ * Drop a stale lease so a worker can claim the re-enqueued run immediately. A human
+ * moved the run on, so the crash-loop count starts again too.
+ */
 async function clearLease(runId: string): Promise<void> {
   await prisma.agentRun.update({
     where: { id: runId },
-    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null, attempts: 0 },
   });
 }
 
@@ -59,19 +65,10 @@ function clarificationAlreadyFolded(messages: readonly { role: string; name?: st
   return false;
 }
 
-/**
- * Pick the default runtime for an org: `native` when it has any configured
- * model provider (env or DB-backed), else the `reference` simulator. This is
- * why "Run with agent" produces a real, live-transcript run the moment a model
- * is wired up — no adapter id needed from the caller.
- */
-async function defaultAdapterForOrg(organizationId: string): Promise<string> {
-  try {
-    const env = await envWithOrgProviders(organizationId);
-    const hasModel = listModelProviders(env).some((p) => p.configured);
-    return hasModel ? 'native' : DEFAULT_ADAPTER_ID;
-  } catch {
-    return DEFAULT_ADAPTER_ID; // never let provider resolution block a run
+/** Refuse work nobody can do. A run with no model would only fail later, out of sight. */
+export async function assertModelConnected(organizationId: string): Promise<void> {
+  if (!listModelProviders(await envWithOrgProviders(organizationId)).some((p) => p.configured)) {
+    throw new ConflictError('No model is connected yet. Choose one on the Models page, then try again.');
   }
 }
 
@@ -81,6 +78,10 @@ export async function startRun(input: {
   adapterId?: string;
   /** Queue priority: higher claims first (bounded -100..100; default 0). */
   priority?: number;
+  /** The person who asked for it. */
+  requestedById?: string;
+  /** The agent picked the card up by itself, which its policy must allow. */
+  autonomous?: boolean;
 }) {
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
@@ -105,28 +106,37 @@ export async function startRun(input: {
   // Runs are agent-driven by definition — refuse to start one "as" a human.
   const agent = await prisma.user.findUnique({
     where: { id: input.agentId },
-    select: { userType: true },
+    select: { userType: true, organizationId: true, isActive: true, agentActive: true },
   });
-  if (!agent) throw new NotFoundError('Agent');
+  // Another tenant's agent gets the same answer as one that does not exist.
+  if (!agent || agent.organizationId !== task.project.organizationId) throw new NotFoundError('Agent');
   if (agent.userType !== UserType.AGENT) {
     recordDispatchRefused('not_agent');
     throw new ValidationError('Runs can only be started for agent users');
   }
 
-  // Governance kill-switch: a disabled agent may not start runs.
+  // Kill switches: a deactivated account, or an agent disabled by its policy.
   const policy = await resolveEffectivePolicy(input.agentId);
-  if (!policy.enabled) {
+  if (!agent.isActive || !agent.agentActive || !policy.enabled) {
     recordDispatchRefused('agent_disabled');
-    throw new ValidationError('This agent is disabled by its policy and cannot start runs.');
+    throw new ValidationError('This agent is disabled and cannot start runs.');
+  }
+
+  if (input.autonomous && !policy.autonomous) {
+    recordDispatchRefused('not_autonomous');
+    throw new ValidationError('This agent is not allowed to start work by itself.');
+  }
+  // Checked again when a worker starts it: several can be waiting in line.
+  if ((await dailyTokensLeft(input.agentId, policy.maxDailyTokens)) <= 0) {
+    recordDispatchRefused('daily_limit');
+    throw new ValidationError(`This agent has used its ${policy.maxDailyTokens!.toLocaleString('en-US')} tokens for the last 24 hours.`);
   }
 
   // Resolve the runtime up front so an unknown adapter fails before we create a
-  // run that nothing will execute. Default: the REAL `native` runtime whenever
-  // a model is configured for this org (so "Run with agent" drives an actual
-  // model and produces a live transcript); fall back to the `reference`
-  // simulator only when no model is set up, so a zero-config demo still works.
-  const adapterId = input.adapterId ?? (await defaultAdapterForOrg(task.project.organizationId));
+  // run that nothing will execute. With no model connected, say so instead.
+  const adapterId = input.adapterId ?? DEFAULT_ADAPTER_ID;
   getAdapter(adapterId);
+  if (adapterId === DEFAULT_ADAPTER_ID) await assertModelConnected(task.project.organizationId);
 
   // Enqueue only: persist the run QUEUED and return immediately. A background
   // worker (see runWorker.ts) claims it from the durable queue and drives the
@@ -134,7 +144,7 @@ export async function startRun(input: {
   // starts is bounded by worker concurrency instead of stampeding the box. The
   // trace UI / SDK poll for progress exactly as before.
   const priority = Math.max(-100, Math.min(100, Math.trunc(input.priority ?? 0)));
-  const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId, priority });
+  const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId, priority, requestedById: input.requestedById, autonomous: input.autonomous });
   return run;
 }
 
@@ -153,6 +163,29 @@ export async function cancelRun(runId: string) {
   if (isTerminal(run.status)) return null; // already done
   await getAdapter(run.adapterId).cancel(runId);
   return null;
+}
+
+/**
+ * Stop everything an agent is doing: the other half of the kill switch. Runs in
+ * this process are aborted; runs held by another server are marked CANCELLED, and
+ * that server's heartbeat stops them (see runWorker). One stubborn run must not
+ * shield the rest, so failures are logged and the loop carries on.
+ */
+export async function stopAgentRuns(agentId: string): Promise<number> {
+  const live = await prisma.agentRun.findMany({
+    where: { agentId, status: { notIn: [RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED, RunStatus.AWAITING_REVIEW] } },
+    select: { id: true },
+  });
+  let stopped = 0;
+  for (const { id } of live) {
+    try {
+      await cancelRun(id);
+      stopped++;
+    } catch (err) {
+      logger.error({ err, runId: id, agentId }, '[agent-runtime] could not stop a run of a disabled agent');
+    }
+  }
+  return stopped;
 }
 
 /**
@@ -362,8 +395,14 @@ export async function decideApproval(input: { approvalId: string; approved: bool
   // results weren't persisted). Record the decision, then re-enqueue — the adapter
   // hands the verdict to the rehydrated loop, which runs (or refuses) the call.
   await assertNotLiveElsewhere(runId); // a current lease = a live loop on another server
-  const calls = pendingParkCalls((await getTranscript(runId))?.messages ?? []);
-  if (!calls || calls.length !== 1 || calls[0].name !== approval.action) {
+  const messages = (await getTranscript(runId))?.messages ?? [];
+  const calls = pendingParkCalls(messages);
+  // Moving to the API model is not a tool call: the run waits between turns, so its
+  // transcript has nothing open and the re-queued run just reads the decision.
+  const resumable = approval.action === STEP_UP_ACTION
+    ? messages.length > 0 && !calls
+    : calls?.length === 1 && calls[0].name === approval.action;
+  if (!resumable) {
     throw new ValidationError('This run cannot be resumed for approval after a restart (it did not pause on a single gated action). Cancel it to clear.');
   }
   const result = await recordApprovalDecision(input);
@@ -376,21 +415,24 @@ export async function decideApproval(input: { approvalId: string; approved: bool
 
 /**
  * Resolve the agent to run a task as. For now (single-agent dev), default to
- * the task's agent assignee if it is one, else the first active agent user.
- * Returns null when the deployment has no agents.
+ * the task's agent assignee if it is one, else the first active agent user in the
+ * task's own organization. Returns null when that organization has no agents.
  */
 export async function resolveRunnerAgentId(taskId: string): Promise<string | null> {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { assignee: { select: { id: true, userType: true, agentActive: true } } },
+    select: {
+      assignee: { select: { id: true, userType: true, agentActive: true } },
+      project: { select: { organizationId: true } },
+    },
   });
-  if (task?.assignee && task.assignee.userType === UserType.AGENT && task.assignee.agentActive) {
+  if (!task) return null;
+  if (task.assignee && task.assignee.userType === UserType.AGENT && task.assignee.agentActive) {
     return task.assignee.id;
   }
-  const agent = await prisma.user.findFirst({
-    where: { userType: UserType.AGENT, agentActive: true, isActive: true },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true },
-  });
+  const able = { userType: UserType.AGENT, agentActive: true, isActive: true, organizationId: task.project.organizationId };
+  const pick = (where: object) => prisma.user.findFirst({ where: { ...able, ...where }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+  // Nobody chosen: an engineer, because most agents on the team are not allowed to write code.
+  const agent = (await pick({ agentProfile: { specialty: 'ENGINEERING' } })) ?? (await pick({}));
   return agent?.id ?? null;
 }

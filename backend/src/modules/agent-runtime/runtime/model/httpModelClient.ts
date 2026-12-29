@@ -27,13 +27,23 @@ import {
   ModelTimeoutError,
   ModelTransportError,
   ModelUnavailableError,
+  ModelRepeatingError,
+  saysBadToolCall,
+  saysRepeating,
   ModelBudgetError,
+  ModelContextOverflowError,
+  saysContextOverflow,
 } from './errors';
+import { estimateMessagesTokens, estimateTokens, estimateToolTokens } from '../context/tokens';
+import { ollamaBody, parseOllamaReply } from './ollamaWire';
+import { ollamaRoot, type ModelWire } from './modelRuntime';
 import type {
   ChatMessage,
   CompletionRequest,
   FinishReason,
   ModelClient,
+  ModelLimits,
+  ModelReasoning,
   ModelResponse,
   ModelStreamChunk,
   ModelToolCall,
@@ -48,7 +58,14 @@ export interface HttpModelClientConfig {
   model: string;
   /** Bearer token. Omitted for most local servers; required by frontier gateways. */
   apiKey?: string;
-  /** Per-request deadline in ms. Default 60_000. */
+  /** Which API the server speaks. Default `openai`. See modelRuntime.ts. */
+  wire?: ModelWire;
+  /** What the server can hold, when known. */
+  limits?: ModelLimits | null;
+  /**
+   * Deadline in ms. Default 60_000. For a whole buffered reply, or, when streaming,
+   * for the longest silence: a slow model that keeps writing is not a stuck one.
+   */
   timeoutMs?: number;
   /** Retry attempts on retryable failures (total tries = maxRetries + 1). Default 2. */
   maxRetries?: number;
@@ -87,6 +104,8 @@ export interface HttpModelClientConfig {
    * Absent for probes/embeddings/tests — those never touch the database.
    */
   routeContext?: ModelRouteContext;
+  /** Price table (see modelPricing.ts) of this connection. Default: the deployment's. */
+  pricing?: string;
 }
 
 /** Who this client is serving + why routing chose this tier (PR6). */
@@ -95,8 +114,17 @@ export interface ModelRouteContext {
   runId?: string | null;
   /** Enables the per-agent ceiling on mid-run budget checks. */
   agentId?: string | null;
+  projectId?: string | null;
+  teamId?: string | null;
+  /** The person who asked for the work. */
+  requestedById?: string | null;
+  /** Name of the connection used, when its tier has several. */
+  connection?: string | null;
   decision: RouteDecisionRecord;
 }
+
+/** A stream may run this many deadlines in total, so a trickle cannot hold a run for ever. */
+const MAX_STREAM_DEADLINES = 10;
 
 const DEFAULTS = { timeoutMs: 60_000, maxRetries: 2, retryBaseMs: 250 } as const;
 /**
@@ -142,7 +170,7 @@ function mapFinishReason(raw: unknown): FinishReason {
 }
 
 /** Our neutral messages → OpenAI-compatible wire messages. */
-function toWireMessages(messages: readonly ChatMessage[], cacheSystemPrefix = false): unknown[] {
+function toWireMessages(messages: readonly ChatMessage[], cacheSystemPrefix = false, model = ''): unknown[] {
   return messages.map((m, i) => {
     // One explicit cache breakpoint, on the system prompt — the only slice
     // guaranteed byte-identical across every turn of a run (ContextEngine
@@ -163,6 +191,7 @@ function toWireMessages(messages: readonly ChatMessage[], cacheSystemPrefix = fa
       return {
         role: 'assistant',
         content: m.content || null,
+        ...(m.reasoning && m.reasoning.model === model ? { [m.reasoning.field]: m.reasoning.text } : {}),
         tool_calls: m.toolCalls.map((tc) => ({
           id: tc.id,
           type: 'function',
@@ -181,9 +210,10 @@ function toWireMessages(messages: readonly ChatMessage[], cacheSystemPrefix = fa
 }
 
 function buildBody(cfg: HttpModelClientConfig, req: CompletionRequest, stream: boolean): string {
+  if (cfg.wire === 'ollama') return ollamaBody(cfg.model, req, cfg.limits, stream);
   const body: Record<string, unknown> = {
     model: cfg.model,
-    messages: toWireMessages(req.messages, cfg.promptCache === 'anthropic'),
+    messages: toWireMessages(req.messages, cfg.promptCache === 'anthropic', cfg.model),
     stream,
   };
   if (req.tools?.length) {
@@ -196,6 +226,7 @@ function buildBody(cfg: HttpModelClientConfig, req: CompletionRequest, stream: b
   if (req.temperature !== undefined) body.temperature = req.temperature;
   if (req.maxTokens !== undefined) body.max_tokens = req.maxTokens;
   if (req.stop?.length) body.stop = req.stop;
+  if (req.responseSchema) body.response_format = { type: 'json_schema', json_schema: { name: 'reply', schema: req.responseSchema } };
   if (stream) body.stream_options = { include_usage: true };
   return JSON.stringify(body);
 }
@@ -216,6 +247,15 @@ function parseToolCalls(raw: unknown): ModelToolCall[] {
     });
   }
   return calls;
+}
+
+/** Reasoning text, under whichever name this server uses. */
+function parseReasoning(raw: Record<string, unknown> | undefined, model: string): ModelReasoning | undefined {
+  for (const field of ['reasoning_content', 'reasoning'] as const) {
+    const text = raw?.[field];
+    if (typeof text === 'string' && text) return { model, field, text };
+  }
+  return undefined;
 }
 
 /** A promise that rejects when the signal aborts (never resolves). */
@@ -243,8 +283,16 @@ function parseUsage(raw: unknown): TokenUsage {
   };
 }
 
+/** Errors that sound like an outage but are about what the model wrote. The agent can correct those. */
+function badReply(status: number, text: string): Error | undefined {
+  if (saysRepeating(text)) return new ModelRepeatingError(status, text);
+  return saysBadToolCall(text) ? new ModelRequestError(status, text) : undefined;
+}
+
 export class HttpModelClient implements ModelClient {
   readonly model: string;
+  readonly limits?: ModelLimits;
+  readonly providerKind?: string;
   private readonly cfg: Required<Pick<HttpModelClientConfig, 'timeoutMs' | 'maxRetries' | 'retryBaseMs'>> &
     HttpModelClientConfig;
   private readonly fetchImpl: typeof fetch;
@@ -255,6 +303,8 @@ export class HttpModelClient implements ModelClient {
     if (!config.model) throw new Error('HttpModelClient: model is required');
     this.cfg = { ...DEFAULTS, ...config };
     this.model = config.model;
+    this.limits = config.limits ?? undefined;
+    this.providerKind = config.providerKind;
     const f = config.fetchImpl ?? globalThis.fetch;
     if (!f) throw new Error('HttpModelClient: no fetch available; pass fetchImpl');
     this.fetchImpl = f;
@@ -266,35 +316,64 @@ export class HttpModelClient implements ModelClient {
     // as attributes) + latency/token metrics labeled by provider kind only.
     const kind = this.cfg.providerKind ?? 'unknown';
     const startedAt = Date.now();
-    // Mid-run budget gate: routing checks the ceiling at run START; a long
-    // run makes many completions, so the paid tier re-checks (throttled)
-    // before each one. Over budget → a typed, non-retryable error the loop
-    // surfaces as a clean run failure with the reason.
-    if (kind === 'FRONTIER' && this.cfg.routeContext) {
-      const status = await throttledBudgetCheck(this.cfg.routeContext.organizationId, this.cfg.routeContext.agentId ?? null);
-      if (!status.allowed) {
-        recordBudgetBlock();
-        throw new ModelBudgetError(status.reason ?? 'monthly ceiling reached');
-      }
-    }
+    await this.checkBudget();
     return withSpan('model.request', { 'lumey.provider_kind': kind, 'lumey.model': this.model }, async () => {
       try {
         const out = await this.completeInner(req);
-        recordModelRequest({
-          providerKind: kind,
-          outcome: 'ok',
-          durationSeconds: (Date.now() - startedAt) / 1000,
-          inputTokens: out.usage.promptTokens,
-          outputTokens: out.usage.completionTokens,
-        });
-        this.audit('ok', Date.now() - startedAt, out.usage.promptTokens, out.usage.completionTokens, out.usage.cachedInputTokens);
+        this.record('ok', startedAt, out.usage);
         return out;
       } catch (err) {
-        recordModelRequest({ providerKind: kind, outcome: 'error', durationSeconds: (Date.now() - startedAt) / 1000 });
-        this.audit('error', Date.now() - startedAt);
+        this.record('error', startedAt, req.signal?.aborted ? usedSoFar(req, '') : undefined);
         throw err;
       }
     });
+  }
+
+  /**
+   * Mid-run budget gate: routing checks the ceiling at run START; a long run
+   * makes many completions, so the paid tier re-checks (throttled) before each
+   * one. Over budget → a typed, non-retryable error the loop surfaces as a clean
+   * run failure with the reason.
+   */
+  private async checkBudget(): Promise<void> {
+    if (this.cfg.providerKind !== 'FRONTIER' || !this.cfg.routeContext) return;
+    const status = await throttledBudgetCheck(this.cfg.routeContext.organizationId, this.cfg.routeContext.agentId ?? null);
+    if (status.allowed) return;
+    recordBudgetBlock();
+    throw new ModelBudgetError(status.reason ?? 'monthly ceiling reached');
+  }
+
+  /** Metrics and the flight recorder, for a buffered and a streamed reply alike. */
+  private record(outcome: 'ok' | 'error', startedAt: number, usage?: TokenUsage): void {
+    const latencyMs = Date.now() - startedAt;
+    recordModelRequest({
+      providerKind: this.cfg.providerKind ?? 'unknown',
+      outcome,
+      durationSeconds: latencyMs / 1000,
+      ...(usage ? { inputTokens: usage.promptTokens, outputTokens: usage.completionTokens } : {}),
+    });
+    this.audit(outcome, latencyMs, usage?.promptTokens, usage?.completionTokens, usage?.cachedInputTokens);
+  }
+
+  /** Streaming is how agents run by default, so it gets the same budget gate and records. */
+  async *stream(req: CompletionRequest): AsyncIterable<ModelStreamChunk> {
+    await this.checkBudget();
+    const startedAt = Date.now();
+    let usage: TokenUsage | undefined;
+    let finished = false;
+    let heard: string | null = null;
+    try {
+      for await (const chunk of this.streamInner(req)) {
+        heard = (heard ?? '') + chunk.delta + (chunk.reasoningDelta ? JSON.stringify(chunk.reasoningDelta) : '') + (chunk.toolCallDeltas ? JSON.stringify(chunk.toolCallDeltas) : '');
+        if (chunk.usage) usage = chunk.usage;
+        yield chunk;
+      }
+      finished = true;
+    } finally {
+      // Cut off before the server said what it used. It is billed all the same, so count an estimate.
+      if (!finished && !usage && (heard !== null || req.signal?.aborted)) usage = usedSoFar(req, heard ?? '');
+      this.record(finished ? 'ok' : 'error', startedAt, usage);
+    }
   }
 
   /** Gateway flight recorder (PR6): fire-and-forget, only when a run context
@@ -321,8 +400,13 @@ export class HttpModelClient implements ModelClient {
       cachedInputTokens: cachedInputTokens ?? null,
       estimatedCostUsdMicros:
         inputTokens != null && outputTokens != null
-          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens, cachedInputTokens ?? 0)
+          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens, cachedInputTokens ?? 0, this.cfg.pricing ? { LUMEY_MODEL_PRICING: this.cfg.pricing } as NodeJS.ProcessEnv : undefined)
           : null,
+      agentId: ctx.agentId,
+      projectId: ctx.projectId,
+      teamId: ctx.teamId,
+      requestedById: ctx.requestedById,
+      connection: ctx.connection,
     });
   }
 
@@ -338,11 +422,26 @@ export class HttpModelClient implements ModelClient {
         throw new ModelProtocolError(`response was not JSON: ${e instanceof Error ? e.message : String(e)}`);
       }
     });
+    if (this.cfg.wire === 'ollama') {
+      const r = parseOllamaReply(json);
+      if (r.error) throw badReply(500, r.error) ?? new ModelProtocolError(r.error);
+      if (!r.done) throw new ModelProtocolError('Ollama ended the reply early');
+      return {
+        content: r.content,
+        toolCalls: r.toolCalls,
+        finishReason: r.toolCalls.length && r.finishReason === 'stop' ? 'tool_calls' : (r.finishReason ?? 'unknown'),
+        usage: r.usage ?? parseUsage(undefined),
+        model: r.model ?? this.model,
+        ...(r.reasoning ? { reasoning: { model: this.model, field: 'thinking' as const, text: r.reasoning } } : {}),
+      };
+    }
     const choice = (json as { choices?: unknown[] }).choices?.[0] as
       | { message?: { content?: unknown; tool_calls?: unknown }; finish_reason?: unknown }
       | undefined;
     if (!choice?.message) throw new ModelProtocolError('response had no choices[0].message');
+    const reasoning = parseReasoning(choice.message as Record<string, unknown>, this.model);
     return {
+      ...(reasoning ? { reasoning } : {}),
       content: typeof choice.message.content === 'string' ? choice.message.content : '',
       toolCalls: parseToolCalls(choice.message.tool_calls),
       finishReason: mapFinishReason(choice.finish_reason),
@@ -351,17 +450,23 @@ export class HttpModelClient implements ModelClient {
     };
   }
 
-  async *stream(req: CompletionRequest): AsyncIterable<ModelStreamChunk> {
+  private async *streamInner(req: CompletionRequest): AsyncIterable<ModelStreamChunk> {
     // Same arming rule as complete(): the deadline + caller-abort must cover
     // the whole SSE body, not just the headers. A generator can't run inside
     // attempt()'s consume callback, so arm an equivalent window here. No
     // retry once bytes have been yielded — a mid-stream failure surfaces.
     const controller = new AbortController();
     let timedOut = false;
-    const timer = setTimeout(() => {
+    const giveUp = () => {
       timedOut = true;
       controller.abort();
-    }, this.cfg.timeoutMs);
+    };
+    let timer = setTimeout(giveUp, this.cfg.timeoutMs);
+    const total = setTimeout(giveUp, this.cfg.timeoutMs * MAX_STREAM_DEADLINES);
+    const heard = () => {
+      clearTimeout(timer);
+      timer = setTimeout(giveUp, this.cfg.timeoutMs);
+    };
     const onCallerAbort = () => controller.abort();
     if (req.signal?.aborted) controller.abort();
     else req.signal?.addEventListener('abort', onCallerAbort, { once: true });
@@ -369,7 +474,7 @@ export class HttpModelClient implements ModelClient {
     try {
       let res: Response;
       try {
-        res = await this.fetchImpl(`${this.cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        res = await this.fetchImpl(this.endpoint(), {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -388,14 +493,21 @@ export class HttpModelClient implements ModelClient {
       if (!res.body) throw new ModelProtocolError('streaming response had no body');
 
       const decoder = new TextDecoder();
+      const calls = { seen: 0 };
       let buffer = '';
       try {
         for await (const bytes of res.body as AsyncIterable<Uint8Array>) {
+          heard();
           buffer += decoder.decode(bytes as Uint8Array, { stream: true });
           let nl: number;
           while ((nl = buffer.indexOf('\n')) >= 0) {
             const line = buffer.slice(0, nl).trim();
             buffer = buffer.slice(nl + 1);
+            if (this.cfg.wire === 'ollama') {
+              const chunk = this.parseOllamaLine(line, calls);
+              if (chunk) yield chunk;
+              continue;
+            }
             if (!line.startsWith('data:')) continue;
             const data = line.slice(5).trim();
             if (data === '[DONE]') return;
@@ -409,7 +521,10 @@ export class HttpModelClient implements ModelClient {
       }
       // A final data line without a trailing newline must not be dropped.
       const tail = buffer.trim();
-      if (tail.startsWith('data:')) {
+      if (this.cfg.wire === 'ollama') {
+        const chunk = this.parseOllamaLine(tail, calls);
+        if (chunk) yield chunk;
+      } else if (tail.startsWith('data:')) {
         const data = tail.slice(5).trim();
         if (data !== '[DONE]') {
           const chunk = this.parseStreamLine(data);
@@ -418,8 +533,35 @@ export class HttpModelClient implements ModelClient {
       }
     } finally {
       clearTimeout(timer);
+      clearTimeout(total);
       req.signal?.removeEventListener('abort', onCallerAbort);
     }
+  }
+
+  private endpoint(): string {
+    const base = this.cfg.baseUrl.replace(/\/$/, '');
+    return this.cfg.wire === 'ollama' ? `${ollamaRoot(base)}/api/chat` : `${base}/chat/completions`;
+  }
+
+  /** One line of Ollama's stream. Its tool calls arrive whole, so each gets the next index. */
+  private parseOllamaLine(line: string, calls: { seen: number }): ModelStreamChunk | null {
+    if (!line) return null;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(line);
+    } catch {
+      return null;
+    }
+    const r = parseOllamaReply(raw);
+    if (r.error) throw badReply(500, r.error) ?? new ModelProtocolError(r.error);
+    const toolCallDeltas = r.toolCalls.map((c) => ({ index: calls.seen++, id: c.id, name: c.name, argumentsDelta: c.arguments }));
+    return {
+      delta: r.content,
+      ...(r.reasoning ? { reasoningDelta: { model: this.model, field: 'thinking' as const, text: r.reasoning } } : {}),
+      ...(toolCallDeltas.length ? { toolCallDeltas } : {}),
+      ...(r.finishReason ? { finishReason: calls.seen && r.finishReason === 'stop' ? ('tool_calls' as const) : r.finishReason } : {}),
+      ...(r.usage ? { usage: r.usage } : {}),
+    };
   }
 
   private parseStreamLine(data: string): ModelStreamChunk | null {
@@ -467,9 +609,11 @@ export class HttpModelClient implements ModelClient {
         };
       })
       .filter((c): c is ModelToolCallDelta => c !== null);
-    if (!delta && !finishReason && !toolCallDeltas.length && !usage) return null;
+    const reasoningDelta = parseReasoning(choice.delta as Record<string, unknown> | undefined, this.model);
+    if (!delta && !finishReason && !toolCallDeltas.length && !usage && !reasoningDelta) return null;
     return {
       delta,
+      ...(reasoningDelta ? { reasoningDelta } : {}),
       ...(toolCallDeltas.length ? { toolCallDeltas } : {}),
       ...(finishReason ? { finishReason } : {}),
       ...(usage ? { usage } : {}),
@@ -530,7 +674,7 @@ export class HttpModelClient implements ModelClient {
     try {
       let res: Response;
       try {
-        res = await this.fetchImpl(`${this.cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        res = await this.fetchImpl(this.endpoint(), {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -569,8 +713,16 @@ export class HttpModelClient implements ModelClient {
   private async classifyError(res: Response): Promise<never> {
     if (res.status === 401 || res.status === 403) throw new ModelAuthError(res.status);
     if (res.status === 429) throw new ModelRateLimitError(res.status, parseRetryAfterMs(res.headers));
-    if (res.status >= 500) throw new ModelUnavailableError(res.status);
     const text = await res.text().catch(() => '');
+    if (res.status >= 500) throw badReply(res.status, text) ?? new ModelUnavailableError(res.status, text);
+    if (saysContextOverflow(res.status, text)) throw new ModelContextOverflowError(res.status, text);
     throw new ModelRequestError(res.status, text);
   }
+}
+
+/** What a request that was cut off has used, as far as can be told from here. */
+function usedSoFar(req: CompletionRequest, reply: string): TokenUsage {
+  const promptTokens = estimateMessagesTokens(req.messages) + estimateToolTokens(req.tools ?? []);
+  const completionTokens = estimateTokens(reply);
+  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens };
 }

@@ -15,6 +15,7 @@ import {
   ProviderUnavailableError,
   type GovernorConfig,
 } from './providerGovernor';
+import { ModelContextOverflowError } from './errors';
 import type { ModelClient } from './types';
 
 const cfg = (over: Partial<GovernorConfig> = {}): GovernorConfig => ({
@@ -214,5 +215,40 @@ describe('governModelClient', () => {
     await expect(client.complete({ messages: [] })).rejects.toThrow('boom');
     // One failure at threshold=1 opens the circuit → next admit fails fast.
     await expect(client.complete({ messages: [] })).rejects.toBeInstanceOf(ProviderUnavailableError);
+  });
+});
+
+describe('several agents on one model server', () => {
+  const clock = { t: 0 };
+  const at = (url: string) => ({ LUMEY_LOCAL_MODEL: 'm', LUMEY_LOCAL_MODEL_URL: url }) as NodeJS.ProcessEnv;
+
+  it('does not let one sick server block another', async () => {
+    const g = makeGovernor(cfg({ breakerThreshold: 1 }), clock);
+    (await g.acquire('LOCAL', at('http://a/v1'))).failure();
+    await expect(g.acquire('LOCAL', at('http://a/v1'))).rejects.toBeInstanceOf(ProviderUnavailableError);
+    await expect(g.acquire('LOCAL', at('http://b/v1'))).resolves.toBeDefined();
+  });
+
+  it('lets a cancelled run leave the queue at once', async () => {
+    const g = makeGovernor(cfg({ maxConcurrent: 1 }), clock);
+    const held = await g.acquire('LOCAL');
+    const ac = new AbortController();
+    const waiting = g.acquire('LOCAL', process.env, ac.signal);
+    ac.abort();
+    await expect(waiting).rejects.toThrow('aborted');
+    expect(g.snapshot()[0].queued).toBe(0);
+    held.success();
+    expect(g.snapshot()[0].inflight).toBe(0);
+  });
+
+  it('a cancelled run or a prompt that is too long does not count against the server', async () => {
+    const g = makeGovernor(cfg({ breakerThreshold: 1 }), clock);
+    const failing = (err: Error) => governModelClient({ model: 'm', complete: async () => { throw err; }, stream: async function* () { /* unused */ } }, 'LOCAL', {}, g);
+    const aborted = AbortSignal.abort();
+    await expect(failing(new Error('aborted')).complete({ messages: [], signal: aborted })).rejects.toThrow();
+    await expect(failing(new ModelContextOverflowError(400, 'too long')).complete({ messages: [] })).rejects.toThrow();
+    expect(g.snapshot()[0].circuit).toBe('closed');
+    await expect(failing(new Error('boom')).complete({ messages: [] })).rejects.toThrow();
+    expect(g.snapshot()[0].circuit).toBe('open');
   });
 });

@@ -53,3 +53,28 @@ groups:
         annotations:
           summary: "p95 {{ $labels.kind }} wait over 4h — runs are parked on humans"
           description: "The Approval Inbox is backing up; agents are blocked on decisions."
+
+  - name: lumey-agent-security
+    rules:
+      - alert: LumeyHoneypotTripped
+        # `unless … offset` catches the first-ever finding, which increase() misses
+        # because the series did not exist before it.
+        expr: |
+          increase(lumey_honeypot_findings_total{severity="critical"}[10m]) > 0
+          or (lumey_honeypot_findings_total{severity="critical"} > 0 unless lumey_honeypot_findings_total{severity="critical"} offset 10m)
+        labels: { severity: page }
+        annotations:
+          summary: "An agent tripped a honeypot ({{ $labels.rule }})"
+          description: "The run trace names what was touched. By default the run is stopped and its task blocked. Check the task text and repo for injected instructions before unblocking."
+      - alert: LumeyAgentOutputFinding
+        expr: sum(increase(lumey_agent_output_findings_total[1h])) by (kind) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "Agent tool output held a {{ $labels.kind }}"
+          description: "A secret was hidden from the agent, or text it read looks like an injected instruction. The run trace names the tool."
+      - alert: LumeyAgentOffLimits
+        expr: increase(lumey_honeypot_findings_total{rule=~"off-limits|symlink-escape"}[1h]) > 3
+        labels: { severity: warn }
+        annotations:
+          summary: "Agents keep trying to reach places outside their workspace"
+          description: "The calls were refused. Look for kind=security, event=honeypot_tripped in the logs."

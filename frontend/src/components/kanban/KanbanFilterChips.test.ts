@@ -9,7 +9,7 @@ import {
 } from './KanbanFilterChips';
 
 /**
- * 2026-05-21: Pankaj asked for a per-user assignee picker (replaces the
+ * 2026-05-21: product owner asked for a per-user assignee picker (replaces the
  * coarse "mine / unassigned / everyone" axis with a real filter). These
  * tests pin the new logic:
  *
@@ -74,7 +74,7 @@ describe('applyKanbanFilters — mine + unassigned (legacy axis)', () => {
   });
 });
 
-describe('applyKanbanFilters — assigneeId picker (Pankaj 2026-05-21)', () => {
+describe('applyKanbanFilters — assigneeId picker (product owner 2026-05-21)', () => {
   it('shows only the picked user when assigneeId is set', () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, assigneeId: VIJAY };
     expect(applyKanbanFilters(makeTask({ assigneeId: VIJAY }), filters, ME)).toBe(true);
@@ -124,7 +124,7 @@ describe('applyKanbanFilters — assigneeId picker (Pankaj 2026-05-21)', () => {
   });
 });
 
-describe('applyKanbanFilters — hide DONE when assignee filter active (Pankaj 2026-05-22 bug)', () => {
+describe('applyKanbanFilters — hide DONE when assignee filter active (product owner 2026-05-22 bug)', () => {
   it('hides DONE tasks when filtering Unassigned (the reported bug)', async () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, unassigned: true };
     // Unassigned + Done → hidden (was previously showing — the bug).
@@ -167,13 +167,13 @@ describe('applyKanbanFilters — priority OR within category', () => {
   });
 });
 
-describe('applyKanbanFilters — agents-only (Pankaj 2026-05-22)', () => {
+describe('applyKanbanFilters — agents-only (product owner 2026-05-22)', () => {
   function makeAgentTask(assigneeId: string | null, userType: 'AGENT' | 'HUMAN' | undefined = undefined): any {
     return {
       id: 't-agent',
       assigneeId,
       assignee: assigneeId
-        ? { id: assigneeId, name: 'Manjari', userType }
+        ? { id: assigneeId, name: 'Byte', userType }
         : null,
       priority: 'P2',
       isBlocked: false,
@@ -183,7 +183,7 @@ describe('applyKanbanFilters — agents-only (Pankaj 2026-05-22)', () => {
 
   it('keeps tasks assigned to an AGENT when agentsOnly=true', () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, agentsOnly: true };
-    expect(applyKanbanFilters(makeAgentTask('manjari-id', 'AGENT'), filters, ME)).toBe(true);
+    expect(applyKanbanFilters(makeAgentTask('byte-id', 'AGENT'), filters, ME)).toBe(true);
   });
 
   it('hides HUMAN-assigned tasks when agentsOnly=true', () => {
@@ -206,7 +206,7 @@ describe('applyKanbanFilters — agents-only (Pankaj 2026-05-22)', () => {
 
   it('still hides DONE when agentsOnly is active (assignee-axis carve-out)', () => {
     const filters: KanbanFilters = { ...EMPTY_FILTERS, agentsOnly: true };
-    const doneAgentTask = { ...makeAgentTask('manjari-id', 'AGENT'), status: 'DONE' };
+    const doneAgentTask = { ...makeAgentTask('byte-id', 'AGENT'), status: 'DONE' };
     expect(applyKanbanFilters(doneAgentTask, filters, ME)).toBe(false);
   });
 });

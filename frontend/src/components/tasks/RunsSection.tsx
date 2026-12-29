@@ -158,6 +158,9 @@ function ApprovalPanel({ taskId, runId }: { taskId: string; runId: string }) {
             Approval needed
           </p>
           <p className="mt-0.5 text-[12px] text-content">{pending.summary}</p>
+          {pending.detail && (
+            <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-[11.5px] text-content-secondary">{pending.detail}</p>
+          )}
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -348,9 +351,7 @@ function RunRow({
 
 /**
  * Agent runs for a task — dispatch an agent and watch its run trace (plan,
- * edits, tests, PR/review). Today the run executes via the reference runtime
- * (a deterministic simulator); the in-house runtime slots in behind the same
- * API as it lands.
+ * edits, tests, PR/review).
  */
 export function RunsSection({ taskId, task }: { taskId: string; task?: any }) {
   const { data: runs, isLoading } = useTaskRuns(taskId);

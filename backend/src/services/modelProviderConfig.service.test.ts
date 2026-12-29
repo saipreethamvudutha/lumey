@@ -62,11 +62,36 @@ describe('upsertProviderConfig', () => {
   });
 });
 
+describe('a saved key', () => {
+  const saved = { kind: 'FRONTIER', slot: 'FRONTIER', baseUrl: 'https://api.one.example/v1', apiKeySealed: 'v1:sealed' };
+
+  it('has to be entered again when the address changes', async () => {
+    prismaMock.modelProviderConfig.findUnique.mockResolvedValue(saved as never);
+    await expect(upsertProviderConfig('org1', 'FRONTIER', { baseUrl: 'https://api.two.example/v1', model: 'm' })).rejects.toThrow(/enter the API key again/);
+    // Nor may it travel in the open to the same server.
+    prismaMock.modelProviderConfig.findUnique.mockResolvedValue({ ...saved, kind: 'SELF_HOSTED', slot: 'SELF_HOSTED', baseUrl: 'https://gpu.example/v1' } as never);
+    await expect(upsertProviderConfig('org1', 'SELF_HOSTED', { baseUrl: 'http://gpu.example/v1', model: 'm' })).rejects.toThrow(/enter the API key again/);
+    expect(prismaMock.modelProviderConfig.upsert).not.toHaveBeenCalled();
+  });
+
+  it('stays when only the model changes', async () => {
+    prismaMock.modelProviderConfig.findUnique.mockResolvedValue(saved as never);
+    prismaMock.modelProviderConfig.upsert.mockResolvedValue({ ...saved, model: 'n' } as never);
+    await expect(upsertProviderConfig('org1', 'FRONTIER', { baseUrl: 'https://api.one.example/v2', model: 'n' })).resolves.toMatchObject({ hasApiKey: true });
+  });
+
+  it('is never sent to another connection\'s server', async () => {
+    prismaMock.modelProviderConfig.findMany.mockResolvedValue([{ kind: 'SELF_HOSTED', slot: 'SELF_HOSTED', baseUrl: 'http://mine:8000/v1', model: 'm', apiKeySealed: null }] as never);
+    const merged = await envWithOrgProviders('org1', { LUMEY_SELFHOSTED_URL: 'http://other:8000/v1', LUMEY_SELFHOSTED_API_KEY: 'theirs' } as never);
+    expect(merged.LUMEY_SELFHOSTED_API_KEY).toBeUndefined();
+  });
+});
+
 describe('envWithOrgProviders', () => {
   it('overlays enabled rows onto the canonical LUMEY_* keys with opened secrets', async () => {
     prismaMock.modelProviderConfig.findMany.mockResolvedValue([
-      { kind: 'LOCAL', baseUrl: 'http://gpu-box:11434/v1', model: 'qwen2.5-coder:32b', apiKeySealed: null, enabled: true },
-      { kind: 'FRONTIER', baseUrl: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-sonnet-4.6', apiKeySealed: sealSecret('sk-or-42'), enabled: true },
+      { kind: 'LOCAL', slot: 'LOCAL', baseUrl: 'http://gpu-box:11434/v1', model: 'qwen2.5-coder:32b', apiKeySealed: null, enabled: true },
+      { kind: 'FRONTIER', slot: 'FRONTIER', baseUrl: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-sonnet-4.6', apiKeySealed: sealSecret('sk-or-42'), enabled: true },
     ] as never);
     const merged = await envWithOrgProviders('org1', { LUMEY_LOCAL_MODEL: 'env-model' } as never);
     expect(merged.LUMEY_LOCAL_MODEL).toBe('qwen2.5-coder:32b'); // DB wins over env
@@ -84,7 +109,7 @@ describe('envWithOrgProviders', () => {
 
   it('a key that fails to open (rotated master) falls back to env for that tier instead of crashing', async () => {
     prismaMock.modelProviderConfig.findMany.mockResolvedValue([
-      { kind: 'FRONTIER', baseUrl: 'https://x/v1', model: 'm', apiKeySealed: 'v1:bad:bad:bad', enabled: true },
+      { kind: 'FRONTIER', slot: 'FRONTIER', baseUrl: 'https://x/v1', model: 'm', apiKeySealed: 'v1:bad:bad:bad', enabled: true },
     ] as never);
     const merged = await envWithOrgProviders('org1', { LUMEY_FRONTIER_API_KEY: 'env-key' } as never);
     expect(merged.LUMEY_FRONTIER_API_KEY).toBe('env-key');
@@ -94,14 +119,14 @@ describe('envWithOrgProviders', () => {
 describe('list/delete', () => {
   it('list maps rows to redacted views', async () => {
     prismaMock.modelProviderConfig.findMany.mockResolvedValue([
-      { kind: 'LOCAL', baseUrl: null, model: 'qwen', apiKeySealed: null, enabled: true, updatedAt: new Date() },
+      { kind: 'LOCAL', slot: 'LOCAL', baseUrl: null, model: 'qwen', apiKeySealed: null, enabled: true, updatedAt: new Date() },
     ] as never);
     const rows = await listProviderConfigs('org1');
     expect(rows[0]).toMatchObject({ kind: 'LOCAL', model: 'qwen', hasApiKey: false });
   });
 
   it('delete of a missing row is a clear 404', async () => {
-    prismaMock.modelProviderConfig.deleteMany.mockResolvedValue({ count: 0 } as never);
+    prismaMock.modelProviderConfig.findFirst.mockResolvedValue(null);
     await expect(deleteProviderConfig('org1', 'LOCAL')).rejects.toBeInstanceOf(NotFoundError);
   });
 });

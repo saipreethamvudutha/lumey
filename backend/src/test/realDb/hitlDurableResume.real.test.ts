@@ -16,6 +16,9 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { RunStatus } from '@prisma/client';
 import { getTestPrisma, prepareSchema, resetDb, disconnectTestPrisma, ensureTestOrg } from './harness';
 import { answerClarification, decideApproval } from '../../modules/agent-runtime/runOrchestrator';
+import { STEP_UP_ACTION } from '../../modules/agent-runtime/runtime/loop/loopController';
+import { latestDecision } from '../../services/runApproval.service';
+import { getTranscript, saveTranscript } from '../../services/runTranscript.service';
 import type { ChatMessage } from '../../modules/agent-runtime/runtime/model/types';
 
 const prisma = getTestPrisma();
@@ -45,7 +48,7 @@ async function parkedRun(ctx: { orgId: string; agentId: string; projectId: strin
   return prisma.agentRun.create({
     data: {
       taskId: task.id, agentId: ctx.agentId, organizationId: ctx.orgId, projectId: ctx.projectId,
-      status: RunStatus.AWAITING_INPUT, adapterId: 'reference', leaseExpiresAt: null, claimedBy: null,
+      status: RunStatus.AWAITING_INPUT, adapterId: 'native', leaseExpiresAt: null, claimedBy: null,
     },
   });
 }
@@ -155,5 +158,25 @@ describe('durable approval resume', () => {
     const apprAfter = await prisma.runApprovalRequest.findUnique({ where: { id: appr.id }, select: { status: true, reason: true } });
     expect(apprAfter!.status).toBe('REJECTED');
     expect(apprAfter!.reason).toBe('not yet');
+  });
+});
+
+describe('durable answer to "continue on the API model?"', () => {
+  it.each([true, false])('re-queues the run and remembers the answer (approved: %s)', async (approved) => {
+    const ctx = await boot();
+    const run = await parkedRun(ctx);
+    await storeTranscript(run.id, [{ role: 'user', content: 'go' }, { role: 'assistant', content: 'stuck' }]);
+    const ask = await prisma.runApprovalRequest.create({ data: { runId: run.id, action: STEP_UP_ACTION, summary: 'Continue?', status: 'PENDING' } });
+    expect(await latestDecision(run.id, STEP_UP_ACTION)).toBeNull();
+    await decideApproval({ approvalId: ask.id, approved, userId: ctx.agentId });
+    expect(await statusOf(run.id)).toBe(RunStatus.QUEUED);
+    expect(await latestDecision(run.id, STEP_UP_ACTION)).toBe(approved);
+  });
+
+  it('a stored transcript keeps its count of reused tokens', async () => {
+    const run = await parkedRun(await boot());
+    const usage = { inputTokens: 100, outputTokens: 5, totalTokens: 105, cachedInputTokens: 80 };
+    await saveTranscript(run.id, { messages: [{ role: 'user', content: 'go' }], turns: 1, revisions: 0, usage });
+    expect(await getTranscript(run.id)).toMatchObject(usage);
   });
 });

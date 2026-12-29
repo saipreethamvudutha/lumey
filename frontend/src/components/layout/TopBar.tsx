@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { Moon, Sun, Search, LogOut, UserCircle, ChevronDown, Radio, Plus, SquarePen, FolderPlus } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useFleetOverview } from '@/hooks/useFleet';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Tooltip, UserAvatar, useConfirm } from '@/components/ui';
-import { ROLE_LABELS, UserRole } from '@exargen/shared';
+import { ROLE_LABELS, UserRole } from '@lumey/shared';
 import { cn } from '@/lib/cn';
 import { Z } from '@/lib/zIndex';
 
@@ -26,7 +27,7 @@ function FleetStatusPill() {
         className={cn(
           'hidden sm:inline-flex items-center gap-1.5 h-8 rounded-md px-2.5 text-[12px] font-medium transition-colors',
           active > 0
-            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/12 dark:text-brand-300'
+            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300'
             : 'text-content-muted hover:bg-surface-muted dark:hover:bg-surface-muted',
         )}
         aria-label="Agent fleet status"
@@ -41,7 +42,7 @@ function FleetStatusPill() {
 export function TopBar() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const { logout } = useAuth();
   const { darkMode, toggleDarkMode } = useUIStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,8 +116,7 @@ export function TopBar() {
       cancelLabel: 'Stay signed in',
       tone: 'brand',
     })) {
-      clearAuth();
-      navigate('/login');
+      await logout(); // also ends the session on the server
     }
   };
 

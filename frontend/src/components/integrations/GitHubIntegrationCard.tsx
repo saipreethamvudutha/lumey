@@ -162,7 +162,7 @@ export function GitHubIntegrationCard({ projectId }: Props) {
           <div className="rounded-md bg-brand-50 dark:bg-brand-500/[0.06] border border-brand-200/60 dark:border-brand-500/20 p-3 text-[12.5px] text-content leading-relaxed">
             <p className="font-medium mb-1.5">How GitHub PR linking works</p>
             <p className="text-content-secondary">
-              Once connected, mention a task ID (e.g. <code className="text-[11px] bg-surface px-1 py-0.5 rounded border border-brand-200/40">FURIX-7</code>) in any PR title or body and it shows up on that task automatically. Use <code className="text-[11px] bg-surface px-1 py-0.5 rounded border border-brand-200/40">Closes FURIX-7</code> to auto-move the task to Done when the PR merges.
+              Once connected, mention a task ID (e.g. <code className="text-[11px] bg-surface px-1 py-0.5 rounded border border-brand-200/40">AURORA-7</code>) in any PR title or body and it shows up on that task automatically. Use <code className="text-[11px] bg-surface px-1 py-0.5 rounded border border-brand-200/40">Closes AURORA-7</code> to auto-move the task to Done when the PR merges.
             </p>
           </div>
 

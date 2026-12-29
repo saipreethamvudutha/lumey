@@ -17,7 +17,7 @@ interface FieldSpec {
 }
 
 const PER_PRODUCT: Record<string, FieldSpec[]> = {
-  'furix-ai': [
+  'aurora-ai': [
     { name: 'CVE ID',           key: 'cve_id',   fieldType: CustomFieldType.TEXT,
       hint: 'e.g. CVE-2026-1872' },
     { name: 'CVSS Score',       key: 'cvss',     fieldType: CustomFieldType.NUMBER,
@@ -35,7 +35,7 @@ const PER_PRODUCT: Record<string, FieldSpec[]> = {
       },
     },
   ],
-  'rozcar': [
+  'driveshare': [
     { name: 'KYC Status',  key: 'kyc_status',  fieldType: CustomFieldType.SELECT,
       config: {
         options: [
@@ -49,13 +49,13 @@ const PER_PRODUCT: Record<string, FieldSpec[]> = {
     { name: 'Affected Route', key: 'route',      fieldType: CustomFieldType.TEXT,
       hint: 'e.g. Mumbai → Pune' },
   ],
-  'manacalendar': [
+  'dayplanner': [
     { name: 'Tithi',         key: 'tithi',         fieldType: CustomFieldType.TEXT,
       hint: 'e.g. Krishna Paksha Trayodashi' },
     { name: 'Samvatsaram',   key: 'samvatsaram',   fieldType: CustomFieldType.TEXT,
       hint: 'e.g. Plava' },
   ],
-  'dhandhaphone': [
+  'fieldphone': [
     { name: 'Affected Locale', key: 'locale', fieldType: CustomFieldType.SELECT,
       config: {
         options: [
@@ -68,7 +68,7 @@ const PER_PRODUCT: Record<string, FieldSpec[]> = {
       },
     },
   ],
-  'hpcl-analytics': [
+  'fuel-analytics': [
     { name: 'Vehicle Class', key: 'vehicle_class', fieldType: CustomFieldType.SELECT,
       config: {
         options: [
@@ -80,7 +80,7 @@ const PER_PRODUCT: Record<string, FieldSpec[]> = {
       },
     },
   ],
-  'bountipos': [
+  'cornerpos': [
     { name: 'GST Type', key: 'gst_type', fieldType: CustomFieldType.SELECT,
       config: {
         options: [

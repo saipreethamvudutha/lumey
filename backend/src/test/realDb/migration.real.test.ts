@@ -57,7 +57,7 @@ describe('migrations', () => {
     await prisma.user.create({
       data: {
                 organizationId: await ensureTestOrg(),
-        email: 'canon@exargen.in',
+        email: 'canon@example.com',
         name: 'Canon',
         passwordHash: 'fake',
         role: 'ENGINEER',

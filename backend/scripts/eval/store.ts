@@ -33,7 +33,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import type { LiveCase } from './cases';
 
-export const STORE_PATH = path.join(__dirname, '..', '..', '..', 'docs', 'evals', 'results.jsonl');
+/** `LUMEY_EVAL_STORE` keeps an experiment out of the published results. */
+export const STORE_PATH = process.env.LUMEY_EVAL_STORE || path.join(__dirname, '..', '..', '..', 'docs', 'evals', 'results.jsonl');
 
 export interface ResultRecord {
   readonly ts: string;

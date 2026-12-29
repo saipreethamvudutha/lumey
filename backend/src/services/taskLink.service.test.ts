@@ -126,7 +126,7 @@ describe('deleteTaskLink — membership gate (cross-project IDOR fix)', () => {
 
   it('SKIPS the membership check for SUPER_ADMIN (project.view_all bypass)', async () => {
     // Super-admins are by-design org-wide in the single-tenant
-    // Exargen deployment model — `project.view_all` short-circuits
+    // Acme deployment model — `project.view_all` short-circuits
     // the membership lookup so they don't have to be explicit members
     // of every project to administer it.
     checkPermissionSpy.mockImplementation((_role, key: string) => {

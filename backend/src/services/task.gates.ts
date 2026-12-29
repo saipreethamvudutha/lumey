@@ -49,7 +49,7 @@ export function assertLegalTransition(from: TaskStatus, to: TaskStatus): void {
 
 // Statuses that mean active, owned work. A task can't be "in progress",
 // "in review", or "done" with nobody assigned — that's how work silently
-// stalls (Pankaj 2026-06-02: tasks slid into In Progress with no owner).
+// stalls (product owner 2026-06-02: tasks slid into In Progress with no owner).
 // BACKLOG and TODO stay assignable-later so triage isn't blocked.
 const ASSIGNEE_REQUIRED_STATUSES: ReadonlySet<TaskStatus> = new Set([
   TaskStatus.IN_PROGRESS,
@@ -87,7 +87,7 @@ export function assertAssigneeForActiveStatus(
 // unchecked. Applied wherever a task can land in DONE — both `moveTask`
 // (kanban drag) and `updateTask` (form save) need this to stay closed.
 //
-// 2026-05-23 — Pankaj reported the error said WHAT (count) but not WHICH
+// 2026-05-23 — product owner reported the error said WHAT (count) but not WHICH
 // (text). He had to dig through the modal to find the unchecked items.
 // The error message now names them inline — quoted, truncated to keep
 // the toast readable, with overflow count if there are many. So the

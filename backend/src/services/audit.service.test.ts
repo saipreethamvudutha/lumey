@@ -19,12 +19,12 @@ beforeEach(() => {
 describe('getAuditRows', () => {
   it('maps activity rows to a flat audit shape', async () => {
     prismaMock.activity.findMany.mockResolvedValue([
-      { createdAt: new Date('2026-06-28T10:00:00Z'), actorType: 'AGENT', action: 'moved_task', targetType: 'task', targetId: 't1', user: { name: 'Lumey Agent' }, project: { name: 'BountiPOS' } },
+      { createdAt: new Date('2026-06-28T10:00:00Z'), actorType: 'AGENT', action: 'moved_task', targetType: 'task', targetId: 't1', user: { name: 'Lumey Agent' }, project: { name: 'CornerPOS' } },
     ] as never);
     const rows = await getAuditRows({ id: 'admin', role: UserRole.SUPER_ADMIN, canViewAgents: true });
     expect(rows[0]).toEqual({
       timestamp: '2026-06-28T10:00:00.000Z', actorType: 'AGENT', actor: 'Lumey Agent',
-      action: 'moved_task', targetType: 'task', targetId: 't1', project: 'BountiPOS',
+      action: 'moved_task', targetType: 'task', targetId: 't1', project: 'CornerPOS',
     });
   });
 
@@ -47,7 +47,7 @@ describe('getAuditRows', () => {
 });
 
 describe('toCsv', () => {
-  const base: AuditRow = { timestamp: '2026-06-28T10:00:00.000Z', actorType: UserType.HUMAN, actor: 'Anil', action: 'logged_in', targetType: '', targetId: '', project: '' };
+  const base: AuditRow = { timestamp: '2026-06-28T10:00:00.000Z', actorType: UserType.HUMAN, actor: 'Ari', action: 'logged_in', targetType: '', targetId: '', project: '' };
 
   it('writes a header + RFC-4180-quoted rows', () => {
     const csv = toCsv([{ ...base, actor: 'Doe, Jane', action: 'said "hi"' }]);

@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
+import { useUIStore } from './stores/uiStore';
 import { initErrorReporting } from './lib/errorReporter';
 import './index.css';
 
@@ -26,18 +27,13 @@ if (typeof window !== 'undefined') {
 
 // Apply the theme class synchronously, before first render — prevents a
 // flash on /login (which renders outside AppShell, where the reactive
-// useEffect lives). Default: light — Lumey's primary identity. Dark is a
-// fully-supported opt-in that persists once chosen.
-(() => {
-  const stored = localStorage.getItem('darkMode');
-  const isDark = stored !== null ? stored === 'true' : false;
-  document.documentElement.classList.toggle('dark', isDark);
-})();
+// useEffect lives). The store decides the default, so there is one answer.
+document.documentElement.classList.toggle('dark', useUIStore.getState().darkMode);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <BrowserRouter>
         <App />
       </BrowserRouter>
     </QueryClientProvider>

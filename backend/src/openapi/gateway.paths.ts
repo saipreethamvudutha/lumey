@@ -10,13 +10,13 @@ const TargetSchema = z.object({
 
 const RoutePolicySchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     name: z.string(),
     enabled: z.boolean(),
-    matchRules: z.record(z.unknown()).openapi({ description: 'taskType / priority / projectId / agentId / labels — AND-ed; labels match on any overlap.' }),
+    matchRules: z.record(z.string(), z.unknown()).openapi({ description: 'taskType / priority / projectId / agentId / labels — AND-ed; labels match on any overlap.' }),
     orderedTargets: z.array(TargetSchema),
-    fallbackRules: z.record(z.unknown()),
-    budgetRules: z.record(z.unknown()).openapi({ description: 'monthlyUsdMicros / perAgentMonthlyUsdMicros — frontier spend ceilings, most restrictive wins.' }),
+    fallbackRules: z.record(z.string(), z.unknown()),
+    budgetRules: z.record(z.string(), z.unknown()).openapi({ description: 'monthlyUsdMicros / perAgentMonthlyUsdMicros — frontier spend ceilings, most restrictive wins.' }),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -35,7 +35,7 @@ const RouteDecisionSchema = z
 
 const RequestLogRowSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     runId: z.string().nullable(),
     providerKind: z.string(),
     model: z.string(),
@@ -107,6 +107,27 @@ registry.registerPath({
   tags: ['Gateway'],
   summary: 'Create a route policy (SUPER_ADMIN, audited)',
   responses: { 201: { description: 'The created policy', content: { 'application/json': { schema: successEnvelope(RoutePolicySchema) } } } },
+});
+
+const ApiFallbackSchema = z
+  .object({ mode: z.enum(['off', 'ask', 'auto']).openapi({ description: 'off: a stuck run comes back to a person. ask: a person approves each move to the hosted model. auto: it moves by itself.' }) })
+  .openapi('ApiFallback');
+
+registry.registerPath({
+  method: 'get',
+  path: '/gateway/api-fallback',
+  tags: ['Gateway'],
+  summary: 'Whether a stuck local run may continue on the hosted API model',
+  responses: { 200: { description: 'The current mode', content: { 'application/json': { schema: successEnvelope(ApiFallbackSchema) } } } },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/gateway/api-fallback',
+  tags: ['Gateway'],
+  summary: 'Set whether a stuck local run may use the hosted API model (SUPER_ADMIN, audited)',
+  request: { body: { content: { 'application/json': { schema: ApiFallbackSchema } } } },
+  responses: { 200: { description: 'The new mode', content: { 'application/json': { schema: successEnvelope(ApiFallbackSchema) } } } },
 });
 
 registry.registerPath({

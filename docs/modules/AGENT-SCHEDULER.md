@@ -7,9 +7,14 @@ every task that is ready and assigned to an agent, so work starts without a huma
 clicking **Run with agent**. Assign a ready task to an agent → a run begins on its
 own.
 
-**Opt-in.** Off unless `LUMEY_SCHEDULER_ENABLED=true`. The default behaviour is
-unchanged (humans dispatch); turning on autonomous dispatch is a deliberate
-deployment choice.
+**Opt-in, agent by agent.** The sweep runs, but it only considers agents a super
+admin has allowed to start work by themselves ("May start work by itself"), and
+none are at first. `LUMEY_SCHEDULER_ENABLED=false` turns the sweep off for the
+whole server.
+
+**Bounded.** An agent gets two tries at a card. After that it waits until a person
+starts a run or moves the card. A run someone cancelled is not started again, and an
+agent over its daily token limit starts nothing new.
 
 ---
 
@@ -40,7 +45,7 @@ first on graceful shutdown.
 
 | Var | Default | Meaning |
 | --- | --- | --- |
-| `LUMEY_SCHEDULER_ENABLED` | `false` | Master switch for autonomous dispatch. |
+| `LUMEY_SCHEDULER_ENABLED` | `true` | `false` turns autonomous dispatch off for the whole server. |
 | `LUMEY_SCHEDULER_INTERVAL_MS` | `15000` | How often to sweep the board. |
 | `LUMEY_SCHEDULER_BATCH` | `5` | Max runs dispatched per sweep (backpressure). |
 
@@ -64,7 +69,7 @@ unique active-run constraint) is a later hardening.
 
 ## Verified live
 
-With `LUMEY_SCHEDULER_ENABLED=true`, a task was assigned to an agent with an
+With the sweep on, a task was assigned to an agent with an
 acceptance criterion and no runs. Within one sweep the log showed
 `[scheduler] auto-dispatched agent runs` and a run appeared for the task
 (`attempts=1` — the worker pool had already claimed it) and completed — **no human

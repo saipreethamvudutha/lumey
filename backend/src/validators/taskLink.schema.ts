@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 export const createTaskLinkSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
-    targetTaskId: z.string().uuid(),
+    targetTaskId: z.guid(),
     // SPAWNED_FROM added in PR C — bug task spin-offs. fromTask "was
     // spawned from" toTask. The link picker UI doesn't surface this
     // option directly; the "Spin off task" action wires the link
@@ -13,7 +13,7 @@ export const createTaskLinkSchema = z.object({
 });
 
 export const deleteTaskLinkSchema = z.object({
-  params: z.object({ linkId: z.string().uuid() }),
+  params: z.object({ linkId: z.guid() }),
 });
 
 /**
@@ -23,7 +23,7 @@ export const deleteTaskLinkSchema = z.object({
  * bug spin-offs are fix/test/docs tasks, not bugs themselves.
  */
 export const spawnSubtaskSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1, 'Title is required').max(200),
     description: z.string().max(10_000).nullable().optional(),

@@ -19,6 +19,7 @@ import { LinkedIssuesSection } from '../LinkedIssuesSection';
 import { LinkedPRsSection } from '../LinkedPRsSection';
 import { TaskFollowSection } from '../TaskFollowSection';
 import { TaskCustomFieldsSection } from '@/components/customFields/TaskCustomFieldsSection';
+import { CardHistory } from '@/components/oversight/CardHistory';
 import { AutonomyHistory } from './AutonomyHistory';
 import { PRIORITIES, AUTONOMY_ORDER, AUTONOMY_LABELS, AUTONOMY_HINTS, type SprintOption } from './constants';
 
@@ -225,6 +226,8 @@ export function TaskDetailBody({
           Sits above Assignee/Due Date because the review state is
           the most actionable thing on the page when present. */}
       <ReviewSection task={task} members={members ?? []} />
+
+      <CardHistory taskId={taskId} />
 
       {/* Bug spin-off (PR C feature #7). Only surfaces on bugs —
           the right semantic is "this bug has been triaged, here
@@ -612,7 +615,7 @@ export function TaskDetailBody({
       )}
 
       {/* Per-product custom fields — schema-flexible domain data
-          (Furix CVE/CVSS, RozCar KYC, ManaCalendar Tithi, …). */}
+          (Aurora CVE/CVSS, DriveShare KYC, DayPlanner Tithi, …). */}
       <TaskCustomFieldsSection
         taskId={taskId}
         projectId={projectId}

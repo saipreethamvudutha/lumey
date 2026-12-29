@@ -84,7 +84,7 @@ describe('listFleetRuns', () => {
       {
         id: 'r1', status: 'AWAITING_REVIEW', model: 'glm-4.6', totalTokens: 2000,
         createdAt: new Date('2026-06-28T10:00:00Z'), startedAt: new Date('2026-06-28T09:55:00Z'), endedAt: null,
-        task: { id: 't1', title: 'Sales dashboard', taskNumber: 6, projectId: 'p1', project: { name: 'BountiPOS' } },
+        task: { id: 't1', title: 'Sales dashboard', taskNumber: 6, projectId: 'p1', project: { name: 'CornerPOS' } },
         agent: { id: 'a1', name: 'Lumey Agent' },
       },
     ] as never);
@@ -93,7 +93,7 @@ describe('listFleetRuns', () => {
 
     expect(runs[0]).toMatchObject({
       id: 'r1', status: 'AWAITING_REVIEW', model: 'glm-4.6', totalTokens: 2000,
-      task: { taskNumber: 6, projectName: 'BountiPOS' },
+      task: { taskNumber: 6, projectName: 'CornerPOS' },
       agent: { name: 'Lumey Agent' },
     });
   });

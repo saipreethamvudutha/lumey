@@ -33,6 +33,10 @@
  * isn't actually available (see `assertContainerRuntime`) — it never silently
  * downgrades to weaker isolation.
  */
+import { randomUUID } from 'crypto';
+import { promises as fs } from 'fs';
+import path from 'path';
+import type { PushInput } from '../git/hostGit';
 import type { Sandbox, ExecOptions, ExecResult } from './sandbox';
 
 export interface ContainerConfig {
@@ -75,6 +79,15 @@ export interface ContainerMount {
   readonly readOnly?: boolean;
 }
 
+/**
+ * Who commands run as. On Linux a bind mount keeps the host's owners, so the container
+ * has to be the user who owns the workspace: this process. Never root, even if this
+ * process is. Docker Desktop (macOS, Windows) translates owners itself.
+ */
+export function defaultSandboxUser(platform: NodeJS.Platform = process.platform, uid = process.getuid?.(), gid = process.getgid?.()): string {
+  return platform === 'linux' && uid && gid ? `${uid}:${gid}` : '1000:1000';
+}
+
 /** Resolve the container config from env, or null when container mode is off. */
 export function containerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): ContainerConfig | null {
   if ((env.LUMEY_SANDBOX_MODE ?? 'worktree').toLowerCase() !== 'container') return null;
@@ -90,7 +103,7 @@ export function containerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Co
     memory: env.LUMEY_SANDBOX_MEMORY?.trim() || '2g',
     cpus: env.LUMEY_SANDBOX_CPUS?.trim() || '2',
     pidsLimit: Number(env.LUMEY_SANDBOX_PIDS) || 512,
-    user: env.LUMEY_SANDBOX_USER?.trim() || '1000:1000',
+    user: env.LUMEY_SANDBOX_USER?.trim() || defaultSandboxUser(),
     readOnly: env.LUMEY_SANDBOX_WRITABLE_ROOT !== 'true',
   };
 }
@@ -115,6 +128,7 @@ export function buildDockerRunArgs(
   args: readonly string[],
   opts: ExecOptions = {},
   extraMounts: readonly ContainerMount[] = [],
+  name?: string,
 ): string[] {
   const envFlags: string[] = [];
   for (const key of Object.keys(opts.env ?? {})) envFlags.push('-e', key);
@@ -130,6 +144,7 @@ export function buildDockerRunArgs(
   return [
     'run',
     '--rm',
+    ...(name ? ['--name', name] : []),
     '--network', cfg.network,
     '--memory', cfg.memory,
     '--cpus', cfg.cpus,
@@ -191,9 +206,10 @@ export class ContainerSandbox implements Sandbox {
    * (base.exec puts the values in the docker client's env; `-e KEY` forwards
    * them into the container without exposing them on any argv).
    */
-  exec(command: string, args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
-    const dockerArgs = buildDockerRunArgs(this.cfg, this.base.root, command, args, opts, this.extraMounts);
-    return this.base.exec(this.dockerBin, dockerArgs, {
+  async exec(command: string, args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
+    const name = `lumey-${randomUUID()}`;
+    const dockerArgs = buildDockerRunArgs(this.cfg, this.base.root, command, args, opts, this.extraMounts, name);
+    const result = await this.base.exec(this.dockerBin, dockerArgs, {
       timeoutMs: opts.timeoutMs,
       maxOutputBytes: opts.maxOutputBytes,
       signal: opts.signal,
@@ -201,6 +217,18 @@ export class ContainerSandbox implements Sandbox {
       // into the container. Never passed to the container on the argv.
       env: opts.env,
     });
+    // Killing the docker CLIENT leaves the container running, so a stopped or
+    // timed-out command has to be killed by name.
+    if (result.timedOut || opts.signal?.aborted) {
+      await this.base.exec(this.dockerBin, ['kill', name], { timeoutMs: 15_000 }).catch(() => undefined);
+    }
+    return result;
+  }
+
+  /** The base workspace pushes from the host; the token never enters the container. */
+  pushBranch(input: PushInput): Promise<ExecResult> {
+    if (!this.base.pushBranch) return Promise.reject(new Error('this workspace cannot push'));
+    return this.base.pushBranch(input);
   }
 }
 
@@ -230,8 +258,18 @@ export async function gitMountsForWorkspace(base: Sandbox): Promise<ContainerMou
   }
   if (out.exitCode !== 0) return []; // not a git workspace
   const dir = out.stdout.trim();
-  // Read-write: `git commit` writes objects and refs into the common dir.
-  return dir ? [{ hostPath: dir }] : [];
+  if (!dir) return [];
+  // Read-write: `git commit` writes objects and refs into the common dir. But
+  // the parts that make git run programs or redirect remotes are layered back
+  // read-only, because every later run (and the host) reads the same files.
+  const hooks = path.join(dir, 'hooks');
+  await fs.mkdir(hooks).catch(() => undefined); // so there is something to mount over
+  const guarded: ContainerMount[] = [];
+  for (const hostPath of [path.join(dir, 'config'), hooks]) {
+    // docker would create a missing path as a root-owned directory
+    if (await fs.stat(hostPath).then(() => true, () => false)) guarded.push({ hostPath, readOnly: true });
+  }
+  return [{ hostPath: dir }, ...guarded];
 }
 
 /**

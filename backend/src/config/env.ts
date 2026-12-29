@@ -32,10 +32,16 @@ const envSchema = z.object({
   // on getRefreshCookieOptions() for why 30 days vs the old 7.
   JWT_REFRESH_EXPIRY: z.string().default('30d'),
   PORT: z.coerce.number().default(3000),
+  /** Address to listen on. Unset: every address in production (containers need it), this computer only otherwise. */
+  HOST: z.string().min(1).optional(),
+  /** Folder with the built web app. Set: this server also serves the pages, so one program is the whole product. */
+  LUMEY_WEB_DIR: z.string().min(1).optional(),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   // Structured-logger verbosity (pino). Defaults to info in prod, debug
   // in dev (resolved in lib/logger.ts when unset).
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
+  // API requests allowed per client IP per minute. UNSET = 100 (200 in development).
+  LUMEY_API_RATE_LIMIT: z.coerce.number().int().min(1).optional(),
   // Kernel module entitlements (day-one, config-based). Comma-separated
   // module ids to DISABLE; every registered module is enabled by default.
   // A tenant-scoped, DB-backed entitlement source replaces this when
@@ -56,6 +62,9 @@ const envSchema = z.object({
   // explicit connect-src the browser falls back to default-src 'self'
   // and blocks every XHR.
   BACKEND_PUBLIC_URL: z.string().url().optional(),
+  // Where people open Lumey, for links in emails and Slack. UNSET = worked out
+  // from LUMEY_WEB_DIR, BACKEND_PUBLIC_URL and CORS_ORIGIN.
+  LUMEY_PUBLIC_URL: z.string().url().optional(),
   // SCIM 2.0 provisioning bearer token (PR2). UNSET = the whole /scim/v2
   // surface answers 404 (provisioning off unless deliberately enabled).
   // ≥32 chars enforced — this token can create and deactivate users.

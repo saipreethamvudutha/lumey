@@ -2,7 +2,7 @@ import { DecisionStatus } from '@prisma/client';
 import prisma from '../config/database';
 
 const DECISIONS_BY_PROJECT: Record<string, { title: string; rationale: string; alternatives?: string; status: DecisionStatus; tags: string[] }[]> = {
-  'furix-ai': [
+  'aurora-ai': [
     {
       title: 'Selected LangChain over LlamaIndex for orchestration',
       rationale: 'LangChain has better support for multi-modal pipelines and a more active community. The agent framework is more mature and supports our custom tool integration requirements.',
@@ -16,14 +16,14 @@ const DECISIONS_BY_PROJECT: Record<string, { title: string; rationale: string; a
       status: DecisionStatus.ACCEPTED, tags: ['infrastructure', 'vendor'],
     },
   ],
-  'clawmates-adk': [
+  'beacon-adk': [
     {
       title: 'TypeScript-first SDK with Python bindings later',
       rationale: 'Our team has stronger TypeScript expertise. The Node.js ecosystem has better async patterns for agent I/O. Python bindings can be auto-generated from TypeScript definitions.',
       status: DecisionStatus.ACCEPTED, tags: ['architecture', 'language'],
     },
   ],
-  'rozcar': [
+  'driveshare': [
     {
       title: 'React Native over Flutter for mobile app',
       rationale: 'Team has existing React expertise. Code sharing with web dashboard is easier. Flutter would require learning Dart and maintaining separate design patterns.',
@@ -31,7 +31,7 @@ const DECISIONS_BY_PROJECT: Record<string, { title: string; rationale: string; a
       status: DecisionStatus.ACCEPTED, tags: ['architecture', 'mobile'],
     },
   ],
-  'bountipos': [
+  'cornerpos': [
     {
       title: 'IndexedDB for offline storage instead of SQLite',
       rationale: 'IndexedDB is natively available in WebView-based apps without plugins. Reduces app size and build complexity. Performance is adequate for POS transaction volumes.',
@@ -39,7 +39,7 @@ const DECISIONS_BY_PROJECT: Record<string, { title: string; rationale: string; a
       status: DecisionStatus.ACCEPTED, tags: ['architecture', 'storage'],
     },
   ],
-  'hpcl-analytics': [
+  'fuel-analytics': [
     {
       title: 'Apache Kafka for real-time data ingestion',
       rationale: 'Kafka handles the high-throughput data streams from 15,000+ fuel stations. Built-in partitioning ensures data locality for regional processing.',
@@ -51,7 +51,7 @@ const DECISIONS_BY_PROJECT: Record<string, { title: string; rationale: string; a
 export async function seedDecisions(userMap: Map<string, string>, projectMap: Map<string, string>) {
   console.log('Seeding decisions...');
   let count = 0;
-  const creatorId = userMap.get('admin@exargen.in')!;
+  const creatorId = userMap.get('admin@example.com')!;
 
   for (const [slug, decisions] of Object.entries(DECISIONS_BY_PROJECT)) {
     const projectId = projectMap.get(slug);

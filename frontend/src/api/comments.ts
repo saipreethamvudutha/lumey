@@ -1,4 +1,4 @@
-import type { StoryUpdateData } from '@exargen/shared';
+import type { StoryUpdateData } from '@lumey/shared';
 import api from './client';
 
 export async function getProjectComments(projectId: string) {

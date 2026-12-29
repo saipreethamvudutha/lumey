@@ -1,83 +1,75 @@
-# Lumey by Exargen
+# Lumey
 
-**An enterprise agent runtime and control plane.** Humans and AI agents work from
-one kanban-native surface: an agent picks up a task, works in an isolated git
-workspace, writes and tests code, opens a pull request, and hands it to a human
-for review — while you watch it happen live, stay in control, and keep a
-tamper-evident record of everything it did.
+**A small AI engineering team that lives on your computer.**
 
-Built **in-house, from scratch — no external agent SDK** — to be useful for a small
-internal team *today* and sellable to an enterprise tomorrow.
+Created by [Sai Preetham Vudutha](https://github.com/saipreethamvudutha).
 
-> Monorepo: TypeScript · React + Vite + Tailwind · Express + Prisma + Postgres ·
-> a from-scratch agent runtime + a schema-first SDK.
+Give the team a goal. The agents plan it, write the code, run the tests, fix what fails and
+review each other. You watch it happen, and nothing reaches your main branch until you
+accept it. It runs on local models: no account, no subscription, no paid API.
 
-![The Fleet console — every agent run across the system](docs/modules/images/fleet.png)
+![Your team at work](docs/modules/images/crew.png)
 
----
+**Meet the Lumeys.** Bloop coordinates, Byte writes code, Glitch hunts bugs, Dotty tests, Bonk guards, and five more. What they do on screen is what they are really doing. Change them or make your own. [See them all](docs/brand/lumeys/README.md).
 
-## Why Lumey is different
+## People and agents, one team
 
-Four things set it apart, and every design decision protects them:
+- **Take over, hand back.** Stop the agents, do the hard part yourself, hand it back. They carry on from your changes.
+- **Talk to them while they work.** Write to an agent on its card, and it reads you before its next step.
+- **Point at the line.** Comment on a line of the code, as in a review. The team gets every comment with its place.
+- **They learn from you.** Correct an agent, and Lumey drafts a rule from it. It counts only after you approve it.
+- **They reach you.** An agent that waits can send you an email or a Slack message. In Slack you can allow or refuse on the spot.
+- **Read what happened overnight.** Every run, card move and decision is recorded, with the reason.
 
-1. **Local-first, sovereign routing.** Every run goes through one OpenAI-compatible
-   `ModelClient` seam, routed **sovereign-first across three tiers — local
-   (Ollama/llama.cpp) → self-hosted OSS (vLLM/TGI) → frontier (controlled)**. Your
-   hardware, your data, your choice. Any OpenAI-compatible model drops in with
-   zero code — including GLM-4.6.
-2. **Self-hosted and edge-ready.** The whole platform is a plain
-   Express + Postgres + Vite deployment with no external agent SDK and no vendor
-   control plane — it runs on your laptop, your rack, or your edge box the same way.
-3. **Frontier only where needed.** The frontier tier is an opt-in, controlled
-   fallback — never a dependency. Health-probed fall-through uses it last, and
-   agent policy can pin any agent to a sovereign tier.
-4. **Governance and SDLC traceability.** An in-house runtime with an immutable
-   trace: live SSE steps, per-agent least-privilege policy, tamper-evident run
-   receipts, human/agent audit attribution, and the run's `commits → PR → CI
-   checks` graph — so you can always answer *what did the agent do, under what
-   policy, on which model, and what shipped?*
-5. **Kanban-native agent execution.** Agents and humans share one board. Agents
-   are real users with roles; the **done-gate keeps a human accountable** for what
-   ships.
+![A person has taken over a mission](docs/modules/images/takeover.png)
 
----
+## Under control
 
-## What you can do
+- **Real work in real git.** Every step runs in its own copy of the project. Lumey runs the tests itself, so an agent cannot talk its way to "done".
+- **Local first.** Ollama, llama.cpp, MLX, vLLM or any OpenAI-compatible server. Lumey looks at your hardware and suggests a model that fits. A paid API is used only if you connect one and allow it.
+- **MCP both ways.** Agents can use the MCP servers you connect. Other AI clients can hand work to your team.
+- **Limits that hold.** Allowed tools, approvals, token, step and time limits are enforced by code, not by asking the model nicely.
+- **An AI gateway inside.** Several providers side by side, rules for which work may go where, and budgets and rate limits for a project, team, person or agent.
 
-A run is **observable, controllable, collaborative, and auditable** end to end:
+## Quick start
 
-| Capability | What it means |
-|---|---|
-| **Live trace** | watch a run stream its steps over SSE — no polling, no black box |
-| **Pause / resume** | suspend a run at a safe point with its work intact, then continue |
-| **Clarifications** | the agent can ask a question mid-run and wait for your answer |
-| **Approval gate** | a human checkpoint before a risky action (e.g. opening a PR) |
-| **HITL inbox** | one cross-task list of every run waiting on a human |
-| **Delivery pipeline** | the run's `commits → PR → CI checks`, live, on the task card |
-| **Run receipt** | a tamper-evident record of exactly what each run did |
-| **Agent policy** | per-agent least-privilege: allowed tools, token/step budgets, kill-switch |
-| **Audit attribution** | every activity logged as human- or agent-driven (immutable) |
-| **Fleet console** | the cross-system view: active runs, lifecycle, per-agent rollups, activity charts |
-| **Model routing** | the 3-tier provider registry + per-agent model selection |
-| **AI Gateway** | the ops view of the serving plane: sovereign routing order, live tier health, served model mix |
+You need [Node.js 22 or newer](https://nodejs.org), [git](https://git-scm.com), and Docker
+or Podman running (for the database). On Windows, Git for Windows includes the bash that
+agents need. [Ollama](https://ollama.com) is the easiest way to run models.
 
-Each is documented — with screenshots — in [`docs/modules/`](docs/modules/):
-[Human-in-the-loop](docs/modules/HUMAN-IN-THE-LOOP.md) ·
-[SDLC graph](docs/modules/SDLC-GRAPH.md) ·
-[Governance](docs/modules/GOVERNANCE.md) ·
-[Model routing](docs/modules/MODEL-ROUTING.md) ·
-[Concurrency & fairness](docs/modules/CONCURRENCY.md) ·
-[Observability](docs/modules/OBSERVABILITY.md) ·
-[Fleet](docs/modules/FLEET.md) ·
-[Agent runtime](docs/modules/AGENT-RUNTIME.md).
+```bash
+git clone https://github.com/saipreethamvudutha/lumey.git
+cd lumey
+npm run setup
+npm start
+```
 
-For an honest, at-a-glance maturity map — what's production-grade vs
-single-node vs early-stage — see
-[**Architecture status**](docs/ARCHITECTURE_STATUS.md).
+Setup takes a few minutes. It checks the computer, prepares a database, builds Lumey and
+creates your account. The password is shown once, so save it. Then open
+<http://localhost:3000>, pick a model, and give the team its first goal.
 
-The run card brings the SDLC + governance story together:
+`npm run doctor` says what is missing without changing anything. Running `npm run setup`
+again after an update keeps your settings and data. To use your own PostgreSQL 14 or
+newer instead of a container, put `DATABASE_URL` in `backend/.env` first.
 
-![A run card: policy, delivery pipeline, and a verified receipt](docs/modules/images/run-sdlc-receipt.png)
+## What to expect from local models
+
+Be realistic about small models. On a laptop with 6 GB of graphics memory and a 4 GB model, a
+team finished 11 of 18 small coding goals, most in under two minutes, and all 11 were correct
+by checks the agents never saw. The other seven stopped as **Blocked** and said why. A larger
+model should help more than any setting. See
+[how we measured and how to measure yours](docs/architecture/local-model-performance.md).
+
+## Guides
+
+[Agents, teams and missions](docs/AGENTS_GUIDE.md) · [MCP](docs/MCP.md) ·
+[Models, budgets and limits](docs/modules/MODEL-ROUTING.md) ·
+[Email and Slack](docs/modules/ALERTS.md) · [Security](SECURITY.md) ·
+[OWASP risks](docs/security/OWASP.md) · [Sandbox](docs/security/SANDBOX.md) ·
+[Deploying for a team](docs/DEPLOYMENT.md) · [What is mature and what is not](docs/ARCHITECTURE_STATUS.md)
+
+Lumey also has a kanban board, projects, sprints and an inbox, so people and agents can
+share one place. See [`docs/modules/`](docs/modules/).
 
 ---
 
@@ -95,8 +87,7 @@ docs/       module guides (with screenshots), architecture, planning, learning
 ```
 
 - **`RuntimeAdapter`** — the firewall between Lumey and whatever executes a run.
-  A deterministic `reference` simulator covers the UI with no model at all; the
-  in-house **`native`** runtime executes real runs (ModelClient + ToolRunner +
+  The in-house **`native`** runtime executes real runs (ModelClient + ToolRunner +
   Sandbox + ContextEngine + LoopController, plus memory, Outcomes self-grading,
   and multi-agent `delegate`).
 - **`ModelClient`** — model-agnostic inference over raw HTTP (OpenAI-compatible),
@@ -110,29 +101,19 @@ Deep dives: [the in-house SDK + runtime decision record](docs/architecture/in-ho
 
 ---
 
-## Quick start (local dev)
+## Develop
 
 ```bash
-# 1. Install (workspaces)
-npm install
-
-# 2. Env — copy + edit
-cp backend/.env.example backend/.env       # set DATABASE_URL, JWT secrets, (optional) model tiers
-cp frontend/.env.example frontend/.env
-
-# 3. Database — apply schema + seed
-cd backend
-npx prisma migrate deploy                  # fresh DB; for an iterating dev DB use: npx prisma db push
-npm run db:seed
-cd ..
-
-# 4. Run — backend (:3000) + frontend (:5173) in two terminals
-npm run dev:backend
-npm run dev:frontend
+npm ci
+cp backend/.env.example backend/.env       # set DATABASE_URL and the two JWT secrets
+npm run build -w shared
+cd backend && npx prisma migrate deploy && npm run db:seed && cd ..
+npm run dev:backend                        # http://localhost:3000
+npm run dev:frontend                       # http://localhost:5173, in a second terminal
 ```
 
-Seeded admin: `admin@exargen.in` / `Admin@1234` — **rotate before any real user
-logs in** (see [docs/ADMIN_PLAYBOOK.md](docs/ADMIN_PLAYBOOK.md)).
+The demo data has the account `admin@example.com` / `Admin@1234`. Never use it on a
+server other people can reach. `npm run setup` does not load demo data.
 
 ### Connect your models
 
@@ -154,32 +135,15 @@ that agent to a specific tier. No code changes — the seam is OpenAI-compatible
 
 ---
 
-## Quality & status
+## Checks
 
 ```bash
-npm run typecheck     # backend + frontend + sdk  → clean (0 errors)
-npm run test:unit     # backend + frontend + sdk
-npm run lint          # eslint                     → 0 errors, 568 warnings
-npm run lint:strict   # eslint --max-warnings 0    → currently FAILS on the warnings
-npm run dead-code     # ts-prune — no unused exports
+npm run typecheck
+npm run lint
+npm run test:unit
 ```
 
-**1542 backend + 126 frontend + 39 SDK tests green** (1707 total). **Typecheck is
-clean.** `npm run lint` passes with **0 errors and 568 style warnings** (mostly
-`no-explicit-any` and unused-vars in scripts/tests); the stricter
-`npm run lint:strict` (zero-warning gate) does **not** pass yet — driving that
-warning count to zero is tracked, not claimed. Zero dead exports.
-
-**All six phases of the [enterprise plan](docs/planning/ENTERPRISE-PLAN.md)
-are complete** — Glass Cockpit (live trace + controls), Human-in-the-Loop, SDLC
-graph, Governance, Fleet & Model Routing, and Packaging — plus the durable run
-queue, run resume, and the Lumey brand revamp. The full, dated build log is
-[`CHANGELOG.md`](CHANGELOG.md); the current product state is
-[`PRODUCT.md`](PRODUCT.md).
-
-Docs screenshots are committed assets, regenerated by a Playwright script
-([`docs/scripts/capture-screenshots.mjs`](docs/scripts/capture-screenshots.mjs))
-that drives the running app — so the docs always show the actual product.
+The database tests need a throwaway PostgreSQL: see [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
@@ -195,7 +159,21 @@ gates every PR with gitleaks, CodeQL, `npm audit`, and a CycloneDX SBOM;
 Dependabot keeps dependencies fresh weekly. Version-tagged releases are signed
 with keyless Sigstore attestations and re-verified by CI — see
 [`docs/RELEASE_HARDENING.md`](docs/RELEASE_HARDENING.md). The full model +
-disclosure policy is in [`SECURITY.md`](SECURITY.md).
+disclosure policy is in [`SECURITY.md`](SECURITY.md), and
+[`docs/security/OWASP.md`](docs/security/OWASP.md) goes through the OWASP agent and
+LLM risks one by one, including what is still open.
 
 Deploying? See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (Railway + Vercel) and the
 admin runbook [`docs/ADMIN_PLAYBOOK.md`](docs/ADMIN_PLAYBOOK.md).
+
+---
+
+## Contributing and credits
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Lumey was created and is maintained by
+[Sai Preetham Vudutha](https://github.com/saipreethamvudutha).
+
+## License
+
+Copyright 2026 Sai Preetham Vudutha. Licensed under the [Apache License 2.0](LICENSE).
+If you redistribute Lumey, keep the [NOTICE](NOTICE) file with it.

@@ -58,36 +58,36 @@ async function loginAs(reqCtx: ReturnType<typeof request.newContext> extends Pro
 
 test.describe('CC features — end-to-end through the real stack', () => {
   test('case-insensitive email login works against the real DB', async () => {
-    // Pre-condition: the seeded user is stored as `karthik@exargen.in` after
+    // Pre-condition: the seeded user is stored as `kim@example.com` after
     // the lowercase-emails migration. A mixed-case login MUST succeed.
     const reqCtx = await newApiContext();
     const r = await reqCtx.post(`${API}/auth/login`, {
-      data: { email: 'Karthik@Exargen.IN', password: 'Admin@1234' },
+      data: { email: 'Kim@Example.COM', password: 'Admin@1234' },
     });
     expect(r.status(), 'mixed-case login should resolve to the seeded lowercase row').toBe(200);
     const body = await r.json();
-    expect(body.data.user.email).toBe('karthik@exargen.in');
+    expect(body.data.user.email).toBe('kim@example.com');
     await reqCtx.dispose();
   });
 
   test('subscribe / unsubscribe / list — the Follow chip-list contract', async () => {
     const reqCtx = await newApiContext();
 
-    // Step 1: log in as karthik and find a task he can interact with.
-    const karthik = await loginAs(reqCtx, 'karthik@exargen.in');
+    // Step 1: log in as kim and find a task he can interact with.
+    const kim = await loginAs(reqCtx, 'kim@example.com');
     const tasksRes = await reqCtx.get(`${API}/my-tasks`, {
-      headers: { Authorization: `Bearer ${karthik.token}` },
+      headers: { Authorization: `Bearer ${kim.token}` },
     });
     expect(tasksRes.status()).toBe(200);
     const tasks = (await tasksRes.json()).data;
     test.skip(!tasks || tasks.length === 0, 'no seeded task available for engineer');
     const task = tasks[0];
 
-    // Step 2: list subscribers. As the assignee/creator karthik may
+    // Step 2: list subscribers. As the assignee/creator kim may
     // already be auto-subscribed; we don't assert the initial state,
     // only that the LIST endpoint responds with the expected shape.
     const listRes = await reqCtx.get(`${API}/tasks/${task.id}/subscribers`, {
-      headers: { Authorization: `Bearer ${karthik.token}` },
+      headers: { Authorization: `Bearer ${kim.token}` },
     });
     expect(listRes.status()).toBe(200);
     const subs = (await listRes.json()).data;
@@ -98,24 +98,24 @@ test.describe('CC features — end-to-end through the real stack', () => {
         .toContain(subs[0].source);
     }
 
-    // Step 3: a DIFFERENT user subscribes. We use admin@exargen.in
+    // Step 3: a DIFFERENT user subscribes. We use admin@example.com
     // because (a) admin has project.view_all so the taskAccess
     // membership check is bypassed regardless of which project
-    // karthik's /my-tasks returns, and (b) admin is never an
+    // kim's /my-tasks returns, and (b) admin is never an
     // auto-subscriber on engineer tasks, so we can prove the MANUAL
     // source code path without first un-doing an auto-subscribe.
     //
     // Match the subscriber list entry by user.id (NOT email): the
     // list endpoint returns `{ id, name, role }` for each user, no
     // email. We captured admin.userId from the login response.
-    const admin = await loginAs(reqCtx, 'admin@exargen.in');
+    const admin = await loginAs(reqCtx, 'admin@example.com');
     const subRes = await reqCtx.post(`${API}/tasks/${task.id}/subscribe`, {
       headers: { Authorization: `Bearer ${admin.token}` },
     });
     expect([200, 201], `subscribe status: got ${subRes.status()}`).toContain(subRes.status());
 
     const afterSub = await reqCtx.get(`${API}/tasks/${task.id}/subscribers`, {
-      headers: { Authorization: `Bearer ${karthik.token}` },
+      headers: { Authorization: `Bearer ${kim.token}` },
     });
     const afterList = (await afterSub.json()).data;
     const adminEntry = afterList.find((s: { userId: string }) => s.userId === admin.userId);
@@ -137,7 +137,7 @@ test.describe('CC features — end-to-end through the real stack', () => {
     expect([200, 204]).toContain(unsubRes.status());
 
     const afterUnsub = await reqCtx.get(`${API}/tasks/${task.id}/subscribers`, {
-      headers: { Authorization: `Bearer ${karthik.token}` },
+      headers: { Authorization: `Bearer ${kim.token}` },
     });
     const afterUnsubList = (await afterUnsub.json()).data;
     expect(
@@ -152,15 +152,15 @@ test.describe('CC features — end-to-end through the real stack', () => {
     const reqCtx = await newApiContext();
 
     // Log in as admin (who has project.view_all, so the taskAccess
-    // membership check is bypassed for any project) and nudge karthik
+    // membership check is bypassed for any project) and nudge kim
     // on one of his tasks. Then nudge again — second call must 409
     // with a cooldown message.
-    const admin = await loginAs(reqCtx, 'admin@exargen.in');
-    const karthik = await loginAs(reqCtx, 'karthik@exargen.in');
+    const admin = await loginAs(reqCtx, 'admin@example.com');
+    const kim = await loginAs(reqCtx, 'kim@example.com');
 
-    // Find a task assigned to karthik (so admin can nudge him).
+    // Find a task assigned to kim (so admin can nudge him).
     const tasksRes = await reqCtx.get(`${API}/my-tasks`, {
-      headers: { Authorization: `Bearer ${karthik.token}` },
+      headers: { Authorization: `Bearer ${kim.token}` },
     });
     const tasks = (await tasksRes.json()).data;
     test.skip(!tasks || tasks.length === 0, 'no seeded task for engineer');

@@ -1,7 +1,7 @@
 # Prompt caching — what it is, and why most of it was already done
 
 > Written 2026-08-10, closing the build half of Phase 1. Read
-> [HARDENING-PROGRAMME.md](../planning/HARDENING-PROGRAMME.md) for the phase it
+> HARDENING-PROGRAMME.md for the phase it
 > belongs to, and [evals/STATUS.md](../evals/STATUS.md) for where the programme
 > stands.
 

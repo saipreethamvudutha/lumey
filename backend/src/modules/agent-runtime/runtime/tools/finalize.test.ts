@@ -5,11 +5,9 @@ import path from 'path';
 import { spawn } from 'child_process';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from './finalize';
-import { referenceGitProvider } from '../git/referenceProvider';
+import { fakeGitProvider } from '../../../../test/fakeGitProvider';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { ToolContext } from './types';
-
-const NODE = process.execPath;
 
 /** The identity a run commits under — see GitAuthor in finalize.ts. */
 const AGENT = { name: 'Lumey Agent', email: 'agent@lumey.local' } as const;
@@ -36,17 +34,26 @@ describe('run_tests', () => {
 
   it('reports PASS for a zero-exit command', async () => {
     const tool = createRunTestsTool();
-    const out = await tool.handler({ command: `${NODE} -e "process.exit(0)"` }, ctx);
+    const out = await tool.handler({ command: 'node -e "process.exit(0)"' }, ctx);
     expect(out.content).toContain('PASS');
     expect((out.data as { ok: boolean }).ok).toBe(true);
   });
 
   it('reports FAIL for a non-zero exit', async () => {
     const tool = createRunTestsTool();
-    const out = await tool.handler({ command: `${NODE} -e "process.exit(1)"` }, ctx);
+    const out = await tool.handler({ command: 'node -e "process.exit(1)"' }, ctx);
     expect(out.content).toContain('FAIL');
     expect((out.data as { ok: boolean }).ok).toBe(false);
   });
+
+  it('runs the project\'s own `npm test`, the default command, on every platform', async () => {
+    const write = (test: string) => ctx.sandbox.writeFile('package.json', JSON.stringify({ name: 'x', scripts: { test } }));
+    await write('node -e "console.log(6*7)"');
+    const pass = await createRunTestsTool().handler({}, ctx);
+    expect(pass.content).toMatch(/^PASS[\s\S]*42/);
+    await write('node -e "process.exit(3)"');
+    expect((await createRunTestsTool().handler({}, ctx)).content).toMatch(/^FAIL/);
+  }, 60_000);
 
   it('blocks a command that violates the guardrail', async () => {
     const tool = createRunTestsTool();
@@ -202,7 +209,7 @@ describe('open_pr', () => {
 
   it('opens a PR via the provider and links it to the task', async () => {
     const onOpened = vi.fn().mockResolvedValue(undefined);
-    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'lumey/run-x', base: 'develop', onOpened });
+    const tool = createOpenPrTool({ provider: fakeGitProvider, branch: 'lumey/run-x', base: 'develop', onOpened });
 
     const out = await tool.handler({ title: 'My PR', body: 'desc' }, noSandbox);
 
@@ -216,7 +223,7 @@ describe('open_pr', () => {
   });
 
   it('defaults the base branch to main', async () => {
-    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'b' });
+    const tool = createOpenPrTool({ provider: fakeGitProvider, branch: 'b' });
     const out = await tool.handler({ title: 'T' }, noSandbox);
     expect(out.content).toContain('→ main');
   });
@@ -256,7 +263,7 @@ describe('open_pr', () => {
   });
 
   it('still opens a PR when the check runs and finds nothing', async () => {
-    const tool = createOpenPrTool({ provider: referenceGitProvider, branch: 'b', findExisting: async () => null });
+    const tool = createOpenPrTool({ provider: fakeGitProvider, branch: 'b', findExisting: async () => null });
     const out = await tool.handler({ title: 'T' }, noSandbox);
     expect(out.content).toContain('Opened PR');
   });

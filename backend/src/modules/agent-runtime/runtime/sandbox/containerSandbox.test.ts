@@ -1,7 +1,11 @@
+import { promises as fs } from 'fs';
+import os from 'os';
+import path from 'path';
 import { describe, it, expect, vi } from 'vitest';
 import {
   buildDockerRunArgs,
   containerConfigFromEnv,
+  defaultSandboxUser,
   ContainerSandbox,
   assertContainerRuntime,
   gitMountsForWorkspace,
@@ -124,6 +128,20 @@ describe('gitMountsForWorkspace', () => {
     await expect(gitMountsForWorkspace(base)).resolves.toEqual([{ hostPath: '/repo/.git' }]);
   });
 
+  it('layers config and hooks back read-only over the writable git dir', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-mounts-'));
+    await fs.writeFile(path.join(dir, 'config'), '');
+    const base = fakeBase({
+      exec: vi.fn(async () => ({ stdout: `${dir}\n`, stderr: '', exitCode: 0, timedOut: false, truncated: false })),
+    });
+    await expect(gitMountsForWorkspace(base)).resolves.toEqual([
+      { hostPath: dir },
+      { hostPath: path.join(dir, 'config'), readOnly: true },
+      { hostPath: path.join(dir, 'hooks'), readOnly: true }, // created when absent
+    ]);
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
   it('returns nothing for a non-git workspace (plain temp dir)', async () => {
     const base = fakeBase({
       exec: vi.fn(async () => ({ stdout: '', stderr: 'not a git repository', exitCode: 128, timedOut: false, truncated: false })),
@@ -149,7 +167,16 @@ describe('containerConfigFromEnv', () => {
 
   it('reads a full config with sane defaults', () => {
     const cfg = containerConfigFromEnv({ LUMEY_SANDBOX_MODE: 'container', LUMEY_SANDBOX_IMAGE: 'img:1' });
-    expect(cfg).toMatchObject({ image: 'img:1', network: 'none', memory: '2g', cpus: '2', pidsLimit: 512, user: '1000:1000', readOnly: true });
+    expect(cfg).toMatchObject({ image: 'img:1', network: 'none', memory: '2g', cpus: '2', pidsLimit: 512, user: defaultSandboxUser(), readOnly: true });
+  });
+
+  it('runs as the owner of the workspace on Linux, and never as root', () => {
+    expect(defaultSandboxUser('linux', 1001, 118)).toBe('1001:118');
+    expect(defaultSandboxUser('linux', 0, 0)).toBe('1000:1000');
+    expect(defaultSandboxUser('linux', 1001, 0)).toBe('1000:1000');
+    expect(defaultSandboxUser('darwin', 501, 20)).toBe('1000:1000');
+    expect(defaultSandboxUser('win32')).toBe('1000:1000');
+    expect(containerConfigFromEnv({ LUMEY_SANDBOX_MODE: 'container', LUMEY_SANDBOX_IMAGE: 'i', LUMEY_SANDBOX_USER: '7:8' })?.user).toBe('7:8');
   });
 
   it('honours explicit overrides', () => {
@@ -159,6 +186,23 @@ describe('containerConfigFromEnv', () => {
       LUMEY_SANDBOX_WRITABLE_ROOT: 'true',
     });
     expect(cfg).toMatchObject({ network: 'bridge', memory: '4g', pidsLimit: 1024, readOnly: false });
+  });
+});
+
+describe('ContainerSandbox stops the container, not just the docker client', () => {
+  const ran = (timedOut: boolean): ExecResult => ({ stdout: '', stderr: '', exitCode: null, timedOut, truncated: false });
+  const nameOf = (args: string[]) => args[args.indexOf('--name') + 1];
+
+  it('kills the named container after a timeout', async () => {
+    const exec = vi.fn(async (_c: string, args: string[]) => ran(args[0] === 'run'));
+    await new ContainerSandbox(fakeBase({ exec }), CFG).exec('sleep', ['99']);
+    expect(exec.mock.calls[1]?.[1]).toEqual(['kill', nameOf(exec.mock.calls[0][1])]);
+  });
+
+  it('kills it when the run is aborted', async () => {
+    const exec = vi.fn(async (_c: string, _a: string[]) => ran(false));
+    await new ContainerSandbox(fakeBase({ exec }), CFG).exec('sleep', ['99'], { signal: AbortSignal.abort() });
+    expect(exec.mock.calls[1]?.[1][0]).toBe('kill');
   });
 });
 

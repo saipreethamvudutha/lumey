@@ -41,7 +41,7 @@ function ChecklistRow({ check }: { check: ReadinessCheck }) {
       <Icon size={15} className={cn('mt-0.5 shrink-0', TONE[check.status])} aria-hidden />
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs font-semibold text-content-primary">{check.label}</span>
+          <span className="text-xs font-semibold text-content">{check.label}</span>
           {/* The status is carried in text, not colour alone — the icon is
               aria-hidden, so this is what a screen reader announces. */}
           <span className={cn('text-[10px] font-medium uppercase tracking-wide', TONE[check.status])}>
@@ -51,7 +51,7 @@ function ChecklistRow({ check }: { check: ReadinessCheck }) {
         <p className="text-[11px] leading-relaxed text-content-secondary">{check.detail}</p>
         {check.fix && (
           <p className="mt-0.5 text-[11px] leading-relaxed text-content-secondary">
-            <span className="font-medium text-content-primary">Fix: </span>
+            <span className="font-medium text-content">Fix: </span>
             {check.fix}
           </p>
         )}
@@ -74,10 +74,10 @@ export function SetupChecklist({ className }: { className?: string }) {
   return (
     <section
       aria-label="Setup checklist"
-      className={cn('rounded-lg border border-border-subtle bg-surface-raised p-3', className)}
+      className={cn('rounded-lg border border-line bg-surface-raised p-3', className)}
     >
       <header className="mb-1">
-        <h2 className="text-xs font-semibold text-content-primary">
+        <h2 className="text-xs font-semibold text-content">
           {data.canRunAgents ? 'Agents can run — a few things worth knowing' : 'Finish setup to run your first agent'}
         </h2>
         <p className="text-[11px] text-content-secondary">

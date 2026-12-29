@@ -9,11 +9,11 @@ import { registry, ErrorResponse, successEnvelope } from './registry';
 
 const OrganizationSchema = z
   .object({
-    id: z.string().uuid(),
-    name: z.string().openapi({ example: 'Exargen' }),
-    slug: z.string().openapi({ example: 'exargen' }),
+    id: z.guid(),
+    name: z.string().openapi({ example: 'Acme' }),
+    slug: z.string().openapi({ example: 'acme' }),
     status: z.enum(['ACTIVE', 'SUSPENDED']),
-    settings: z.record(z.unknown()),
+    settings: z.record(z.string(), z.unknown()),
     createdAt: z.string().datetime(),
     counts: z.object({
       users: z.number().int(),
@@ -59,7 +59,7 @@ registry.registerPath({
         'application/json': {
           schema: z.object({
             name: z.string().min(1).max(120).optional(),
-            settings: z.record(z.unknown()).optional(),
+            settings: z.record(z.string(), z.unknown()).optional(),
           }),
         },
       },

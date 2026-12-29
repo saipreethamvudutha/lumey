@@ -5,7 +5,7 @@ import { DecisionStatus } from '@prisma/client';
 // than a task description (architectural reasoning, prior-art notes), but
 // 50K is still ~5 dense pages, well below DoS territory.
 export const createDecisionSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1).max(300),
     rationale: z.string().min(1).max(50_000),
@@ -16,7 +16,7 @@ export const createDecisionSchema = z.object({
 });
 
 export const updateDecisionSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1).max(300).optional(),
     rationale: z.string().max(50_000).optional(),

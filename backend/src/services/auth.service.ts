@@ -216,7 +216,13 @@ export async function refreshAccessToken(
 ) {
   // Parse-then-lookup. JWT verification catches expired/forged tokens; the
   // DB lookup catches revoked-but-still-fresh ones (rotation/logout/reuse).
-  const payload = verifyRefreshToken(refreshTokenValue);
+  let payload: ReturnType<typeof verifyRefreshToken>;
+  try {
+    payload = verifyRefreshToken(refreshTokenValue);
+  } catch {
+    // Expired, forged, or signed before the server's secret changed: sign in again.
+    throw new UnauthorizedError('Invalid refresh token');
+  }
 
   // Defensive check: reject pre-migration tokens that lack jti/tv. Without
   // this, `findUnique({ id: undefined })` blows up Prisma with a 500.

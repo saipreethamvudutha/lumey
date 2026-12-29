@@ -23,6 +23,33 @@ export interface ChatMessage {
   readonly toolCallId?: string;
   /** Optional name (the tool's name on `tool` messages). */
   readonly name?: string;
+  /** The model's own reasoning behind this turn's tool calls. See {@link ModelReasoning}. */
+  readonly reasoning?: ModelReasoning;
+}
+
+/**
+ * Reasoning a "thinking" model returned beside its answer. It is handed back on the
+ * next turn, so the model keeps its train of thought between tool calls. Only to the
+ * model that wrote it, under the field name it used: another server may refuse it.
+ */
+export interface ModelReasoning {
+  readonly model: string;
+  readonly field: 'thinking' | 'reasoning' | 'reasoning_content';
+  readonly text: string;
+}
+
+/** How much a model can take in and give back, in tokens. */
+export interface ModelLimits {
+  /** Prompt and reply together. */
+  readonly contextWindow: number;
+  /** The most a prompt should use. */
+  readonly promptTokens: number;
+  /** Kept free for the reply. */
+  readonly replyTokens: number;
+  /** The largest window the model supports, when that is more than is in use. */
+  readonly modelMax?: number;
+  /** Used when a request names none and the model's own settings name none either. */
+  readonly temperature?: number;
 }
 
 /**
@@ -85,6 +112,8 @@ export interface CompletionRequest {
   /** Force / forbid / free-choice tool use. Default backend behaviour when omitted. */
   readonly toolChoice?: 'auto' | 'none' | 'required';
   readonly temperature?: number;
+  /** Ask for a reply that is JSON of this shape. A server may ignore it, so callers still check. */
+  readonly responseSchema?: Record<string, unknown>;
   readonly maxTokens?: number;
   readonly stop?: readonly string[];
   /** Cooperative cancellation — wired to the run's cancel path by the LoopController (M2.7). */
@@ -99,6 +128,7 @@ export interface ModelResponse {
   readonly usage: TokenUsage;
   /** The model the backend reports it actually served. */
   readonly model: string;
+  readonly reasoning?: ModelReasoning;
 }
 
 /** One incremental fragment of a streamed tool call (OpenAI wire shape). */
@@ -118,6 +148,8 @@ export interface ModelToolCallDelta {
 export interface ModelStreamChunk {
   /** Incremental assistant text for this chunk (may be empty). */
   readonly delta: string;
+  /** Incremental reasoning. Kept apart from the text: it is not the answer. */
+  readonly reasoningDelta?: ModelReasoning;
   /** Incremental tool-call fragments carried by this chunk, if any. */
   readonly toolCallDeltas?: readonly ModelToolCallDelta[];
   /** Set on the terminal chunk. */
@@ -129,6 +161,10 @@ export interface ModelStreamChunk {
 export interface ModelClient {
   /** The model id this client is configured to request. */
   readonly model: string;
+  /** What the server said it can hold. Absent when it did not say. */
+  readonly limits?: ModelLimits;
+  /** LOCAL | SELF_HOSTED | FRONTIER, when known. */
+  readonly providerKind?: string;
   /** A full, buffered completion — the path the agentic loop uses for tool-calling turns. */
   complete(req: CompletionRequest): Promise<ModelResponse>;
   /** Token-by-token streaming — for live UI rendering of assistant text. */

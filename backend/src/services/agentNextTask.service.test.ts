@@ -49,7 +49,7 @@ function makeTask(overrides: Record<string, any> = {}) {
       overrides.acceptanceCriteria ?? [{ id: 'ac-1', text: 'Works as specified', done: false }],
     isBlocked: overrides.isBlocked ?? false,
     createdAt: overrides.createdAt ?? new Date('2026-01-01T00:00:00Z'),
-    project: overrides.project ?? { id: 'proj-1', slug: 'exargen' },
+    project: overrides.project ?? { id: 'proj-1', slug: 'acme' },
     linksTo: overrides.linksTo ?? [],
     linksFrom: overrides.linksFrom ?? [],
   };
@@ -241,7 +241,7 @@ describe('getNextTaskForAgent — response shape', () => {
           { type: 'BLOCKS', toTaskId: 't-downstream-1' },
           { type: 'BLOCKS', toTaskId: 't-downstream-2' },
         ],
-        project: { id: 'proj-1', slug: 'exargen-com' },
+        project: { id: 'proj-1', slug: 'lumey-com' },
       }),
     ] as any);
     prismaMock.sprint.findMany.mockResolvedValue([] as any);
@@ -249,7 +249,7 @@ describe('getNextTaskForAgent — response shape', () => {
     const result = await getNextTaskForAgent(AGENT_ID, 'AGENT');
     expect(result?.task.acceptanceCriteria).toEqual([{ text: 'Tests added', done: false }]);
     expect(result?.task.blockingTaskIds).toEqual(['t-downstream-1', 't-downstream-2']);
-    expect(result?.task.projectSlug).toBe('exargen-com');
+    expect(result?.task.projectSlug).toBe('lumey-com');
     expect(result?.rationale).toContain('P0');
   });
 });

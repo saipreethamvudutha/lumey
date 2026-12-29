@@ -60,14 +60,18 @@ vi.mock('../../services/runTranscript.service', async (orig) => ({
   appendClarificationAnswer: appendClarificationAnswerSpy,
 }));
 
-import { startRun, cancelRun, pauseRun, resumeRun, answerClarification, decideApproval, resolveRunnerAgentId } from './runOrchestrator';
-import { referenceAdapter } from './adapters/reference';
+import { startRun, cancelRun, pauseRun, resumeRun, answerClarification, decideApproval, resolveRunnerAgentId, stopAgentRuns } from './runOrchestrator';
+import { registerAdapter } from './adapterRegistry';
 import { nativeAdapter } from './adapters/native';
 import type { RuntimeAdapter } from './runtimeAdapter';
 
 // pause/resume are optional on the seam; the native adapter implements them, so
 // spy through a Required view to satisfy the types.
 const native = nativeAdapter as Required<RuntimeAdapter>;
+
+/** A runtime with only the required parts: it cannot pause. */
+const basic: RuntimeAdapter = { id: 'basic', capabilities: () => ({ selfHosted: true, memory: false, outcomes: false, multiAgent: false }), execute: async () => undefined, cancel: async () => undefined };
+registerAdapter(basic);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -83,13 +87,13 @@ beforeEach(() => {
     acceptanceCriteria: [{ text: 'login works' }],
     project: { organizationId: 'org-1' },
   } as never);
-  // No model configured in the test env → defaultAdapterForOrg resolves to reference.
   prismaMock.modelProviderConfig.findMany.mockResolvedValue([] as never);
-  prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT } as never);
+  process.env.LUMEY_LOCAL_MODEL = 'test-model';
+  prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT, organizationId: 'org-1', isActive: true, agentActive: true } as never);
   createRunSpy.mockResolvedValue({ id: 'r1' });
 });
 
-describe('default adapter resolution (native when a model is configured)', () => {
+describe('choosing a runtime', () => {
   const savedEnv = { ...process.env };
   afterEach(() => { process.env = { ...savedEnv }; });
 
@@ -98,7 +102,7 @@ describe('default adapter resolution (native when a model is configured)', () =>
       id: 't1', title: 'x', description: null, acceptanceCriteria: [{ text: 'done when x' }],
       project: { organizationId: 'org-1' },
     } as never);
-    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT } as never);
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT, organizationId: 'org-1', isActive: true, agentActive: true } as never);
     prismaMock.agentPolicy.findUnique.mockResolvedValue({ enabled: true } as never);
     prismaMock.modelProviderConfig.findMany.mockResolvedValue([] as never); // no DB providers
     createRunSpy.mockResolvedValue({ id: 'r1' });
@@ -114,18 +118,18 @@ describe('default adapter resolution (native when a model is configured)', () =>
     expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'native' }));
   });
 
-  it('falls back to reference when no model is configured', async () => {
+  it('refuses to start, and creates no run, when no model is connected', async () => {
     seedTaskAndAgent();
     for (const k of ['LUMEY_LOCAL_MODEL','LUMEY_LOCAL_MODEL_URL','LUMEY_SELFHOSTED_MODEL','LUMEY_SELFHOSTED_URL','LUMEY_FRONTIER_URL','LUMEY_FRONTIER_API_KEY','LUMEY_FRONTIER_MODEL']) delete process.env[k];
-    await startRun({ taskId: 't1', agentId: 'a1' });
-    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'reference' }));
+    await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toThrow(/No model is connected/);
+    expect(createRunSpy).not.toHaveBeenCalled();
   });
 
   it('an explicit adapterId always wins', async () => {
     seedTaskAndAgent();
     process.env.LUMEY_FRONTIER_URL = 'https://x/v1'; process.env.LUMEY_FRONTIER_API_KEY = 'k'; process.env.LUMEY_FRONTIER_MODEL = 'm';
-    await startRun({ taskId: 't1', agentId: 'a1', adapterId: 'reference' });
-    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'reference' }));
+    await startRun({ taskId: 't1', agentId: 'a1', adapterId: 'basic' });
+    expect(createRunSpy).toHaveBeenCalledWith(expect.objectContaining({ adapterId: 'basic' }));
   });
 });
 
@@ -133,7 +137,7 @@ describe('startRun', () => {
   it('enqueues a QUEUED run (does not execute inline — a worker drains it)', async () => {
     // startRun is now submission-only: it persists the run and returns; the
     // durable queue's worker pool executes it. It must NOT call the adapter.
-    const exec = vi.spyOn(referenceAdapter, 'execute').mockResolvedValue();
+    const exec = vi.spyOn(basic, 'execute').mockResolvedValue();
 
     const run = await startRun({ taskId: 't1', agentId: 'a1' });
 
@@ -144,7 +148,7 @@ describe('startRun', () => {
   });
 
   it('refuses to start a run for a non-agent user', async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.HUMAN } as never);
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.HUMAN, organizationId: 'org-1', isActive: true, agentActive: true } as never);
     await expect(startRun({ taskId: 't1', agentId: 'h1' })).rejects.toBeInstanceOf(ValidationError);
     expect(createRunSpy).not.toHaveBeenCalled();
     expect(recordDispatchRefusedSpy).toHaveBeenCalledWith('not_agent');
@@ -155,6 +159,19 @@ describe('startRun', () => {
     await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(ValidationError);
     expect(createRunSpy).not.toHaveBeenCalled();
     expect(recordDispatchRefusedSpy).toHaveBeenCalledWith('agent_disabled');
+  });
+
+  it("refuses another organization's agent, as if it did not exist", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT, organizationId: 'org-2', isActive: true, agentActive: true } as never);
+    await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(NotFoundError);
+    expect(createRunSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([{ isActive: false, agentActive: true }, { isActive: true, agentActive: false }])('refuses a deactivated agent (%j)', async (flags) => {
+    prismaMock.agentPolicy.findUnique.mockResolvedValue(null as never);
+    prismaMock.user.findUnique.mockResolvedValue({ userType: UserType.AGENT, organizationId: 'org-1', ...flags } as never);
+    await expect(startRun({ taskId: 't1', agentId: 'a1' })).rejects.toBeInstanceOf(ValidationError);
+    expect(createRunSpy).not.toHaveBeenCalled();
   });
 
   it('throws NotFoundError for a missing task', async () => {
@@ -193,16 +210,16 @@ describe('startRun', () => {
 
 describe('cancelRun', () => {
   it('delegates to the adapter that ran it', async () => {
-    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'RUNNING', adapterId: 'reference' } as never);
-    const cancelSpy = vi.spyOn(referenceAdapter, 'cancel').mockResolvedValue();
+    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'RUNNING', adapterId: 'basic' } as never);
+    const cancelSpy = vi.spyOn(basic, 'cancel').mockResolvedValue();
     await cancelRun('r1');
     expect(cancelSpy).toHaveBeenCalledWith('r1');
     cancelSpy.mockRestore();
   });
 
   it('is a no-op on an already-terminal run', async () => {
-    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'SUCCEEDED', adapterId: 'reference' } as never);
-    const cancelSpy = vi.spyOn(referenceAdapter, 'cancel').mockResolvedValue();
+    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'SUCCEEDED', adapterId: 'basic' } as never);
+    const cancelSpy = vi.spyOn(basic, 'cancel').mockResolvedValue();
     expect(await cancelRun('r1')).toBeNull();
     expect(cancelSpy).not.toHaveBeenCalled();
     cancelSpy.mockRestore();
@@ -232,8 +249,8 @@ describe('pauseRun', () => {
     expect(transitionRunSpy).not.toHaveBeenCalled();
   });
 
-  it('refuses to pause when the runtime cannot suspend (reference has no pause)', async () => {
-    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'RUNNING', adapterId: 'reference' } as never);
+  it('refuses to pause when the runtime cannot suspend (basic has no pause)', async () => {
+    prismaMock.agentRun.findUnique.mockResolvedValue({ status: 'RUNNING', adapterId: 'basic' } as never);
     await expect(pauseRun('r1')).rejects.toBeInstanceOf(ValidationError);
     expect(transitionRunSpy).not.toHaveBeenCalled();
   });
@@ -282,7 +299,7 @@ describe('resumeRun', () => {
     expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.objectContaining({ summary: expect.any(String) }));
     expect(prismaMock.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'r1' },
-      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null, attempts: 0 },
     }));
     expect(resumeSpy).not.toHaveBeenCalled(); // no in-memory resume
     resumeSpy.mockRestore();
@@ -335,7 +352,7 @@ describe('answerClarification', () => {
     expect(recordAnswerSpy).toHaveBeenCalled(); // marked ANSWERED
     expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.objectContaining({ summary: expect.any(String) }));
     expect(prismaMock.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null, attempts: 0 },
     }));
     expect(answerSpy).not.toHaveBeenCalled(); // no in-memory wake
     answerSpy.mockRestore();
@@ -411,7 +428,7 @@ describe('decideApproval', () => {
     expect(recordDecisionSpy).toHaveBeenCalled();
     expect(transitionRunSpy).toHaveBeenCalledWith('r1', RunStatus.QUEUED, expect.objectContaining({ summary: expect.stringMatching(/approved/i) }));
     expect(prismaMock.agentRun.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null, attempts: 0 },
     }));
     expect(resolveSpy).not.toHaveBeenCalled(); // no in-memory wake
     resolveSpy.mockRestore();
@@ -459,10 +476,22 @@ describe('decideApproval', () => {
   });
 });
 
+describe('stopAgentRuns (kill switch)', () => {
+  it('cancels every live run, and one failure does not shield the rest', async () => {
+    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'stuck' }, { id: 'r2' }] as never);
+    prismaMock.agentRun.findUnique.mockResolvedValue({ status: RunStatus.RUNNING, adapterId: 'native' } as never);
+    const cancel = vi.spyOn(native, 'cancel').mockRejectedValueOnce(new Error('boom')).mockResolvedValue();
+    expect(await stopAgentRuns('a1')).toBe(1);
+    expect(cancel.mock.calls.map((c) => c[0])).toEqual(['stuck', 'r2']);
+    cancel.mockRestore();
+  });
+});
+
 describe('resolveRunnerAgentId', () => {
   it('prefers the task assignee when it is an active agent', async () => {
     prismaMock.task.findUnique.mockResolvedValue({
       assignee: { id: 'agent-assignee', userType: UserType.AGENT, agentActive: true },
+      project: { organizationId: 'org-1' },
     } as never);
     expect(await resolveRunnerAgentId('t1')).toBe('agent-assignee');
   });
@@ -470,13 +499,16 @@ describe('resolveRunnerAgentId', () => {
   it('falls back to the first active agent when the assignee is a human', async () => {
     prismaMock.task.findUnique.mockResolvedValue({
       assignee: { id: 'human', userType: UserType.HUMAN, agentActive: false },
+      project: { organizationId: 'org-1' },
     } as never);
     prismaMock.user.findFirst.mockResolvedValue({ id: 'pool-agent' } as never);
     expect(await resolveRunnerAgentId('t1')).toBe('pool-agent');
+    // Only this organization's agents: another tenant's must never be borrowed.
+    expect(prismaMock.user.findFirst.mock.calls.at(-1)?.[0]?.where).toMatchObject({ organizationId: 'org-1' });
   });
 
   it('returns null when the deployment has no agents', async () => {
-    prismaMock.task.findUnique.mockResolvedValue({ assignee: null } as never);
+    prismaMock.task.findUnique.mockResolvedValue({ assignee: null, project: { organizationId: 'org-1' } } as never);
     prismaMock.user.findFirst.mockResolvedValue(null as never);
     expect(await resolveRunnerAgentId('t1')).toBeNull();
   });

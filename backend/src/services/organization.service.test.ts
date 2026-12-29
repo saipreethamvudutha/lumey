@@ -26,7 +26,7 @@ describe('getDefaultOrganizationId', () => {
     // Cached: the second call must not hit the DB again.
     expect(prismaMock.organization.upsert).toHaveBeenCalledTimes(1);
     expect(prismaMock.organization.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { slug: 'exargen' } }),
+      expect.objectContaining({ where: { slug: 'default' } }),
     );
   });
 });
@@ -44,7 +44,7 @@ describe('resolveUserOrganizationId', () => {
 describe('getOrganization', () => {
   it('returns the org with usage counts', async () => {
     prismaMock.organization.findUnique.mockResolvedValue({
-      id: 'org-1', name: 'Exargen', slug: 'exargen', status: 'ACTIVE', settings: {}, createdAt: new Date(),
+      id: 'org-1', name: 'Acme', slug: 'acme', status: 'ACTIVE', settings: {}, createdAt: new Date(),
     } as never);
     vi.mocked(prismaMock.user.count)
       .mockResolvedValueOnce(10 as never)  // active users
@@ -52,7 +52,7 @@ describe('getOrganization', () => {
     prismaMock.project.count.mockResolvedValue(8 as never);
 
     const org = await getOrganization('org-1');
-    expect(org).toMatchObject({ name: 'Exargen', slug: 'exargen', counts: { users: 10, projects: 8, agents: 2 } });
+    expect(org).toMatchObject({ name: 'Acme', slug: 'acme', counts: { users: 10, projects: 8, agents: 2 } });
   });
 
   it('404s a nonexistent org', async () => {
@@ -63,10 +63,10 @@ describe('getOrganization', () => {
 
 describe('updateOrganization', () => {
   it('trims the name and rejects a blank one', async () => {
-    prismaMock.organization.update.mockResolvedValue({ id: 'org-1', name: 'Exargen Labs' } as never);
-    await updateOrganization('org-1', { name: '  Exargen Labs  ' });
+    prismaMock.organization.update.mockResolvedValue({ id: 'org-1', name: 'Acme Labs' } as never);
+    await updateOrganization('org-1', { name: '  Acme Labs  ' });
     expect(prismaMock.organization.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ name: 'Exargen Labs' }) }),
+      expect.objectContaining({ data: expect.objectContaining({ name: 'Acme Labs' }) }),
     );
     await expect(updateOrganization('org-1', { name: '   ' })).rejects.toThrow(/cannot be empty/);
   });

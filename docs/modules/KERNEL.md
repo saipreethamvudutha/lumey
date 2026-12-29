@@ -2,7 +2,7 @@
 
 The kernel is the always-on substrate every Lumey deployment runs. Capability
 modules plug in around it. This is the foundation of the plug-and-play
-architecture (`docs/planning/ARCHITECTURE.md` §2): one customer enables
+architecture: one customer enables
 *kanban + agents*, another *kanban + observability*, another *everything* —
 each is just a different set of enabled modules.
 

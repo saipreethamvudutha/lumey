@@ -44,6 +44,13 @@ export interface ModelRequestRecord {
    *  provider reported no cache detail, which is not the same as zero. */
   cachedInputTokens?: number | null;
   estimatedCostUsdMicros?: number | null;
+  /** Who it was for. */
+  agentId?: string | null;
+  projectId?: string | null;
+  teamId?: string | null;
+  requestedById?: string | null;
+  /** The connection's name, when its tier has several. */
+  connection?: string | null;
 }
 
 /** Recent request rows, newest first — the Gateway page's log table. */
@@ -175,6 +182,11 @@ export function logModelRequest(record: ModelRequestRecord): void {
         outputTokens: record.outputTokens ?? null,
         cachedInputTokens: record.cachedInputTokens ?? null,
         estimatedCostUsdMicros: record.estimatedCostUsdMicros ?? null,
+        agentId: record.agentId ?? null,
+        projectId: record.projectId ?? null,
+        teamId: record.teamId ?? null,
+        requestedById: record.requestedById ?? null,
+        connection: record.connection ?? null,
       },
     })
     .catch((err) => {

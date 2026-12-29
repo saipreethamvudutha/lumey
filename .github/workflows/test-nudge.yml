@@ -92,7 +92,6 @@ jobs:
               "This isn't a blocker — sometimes a refactor genuinely needs no new tests, or the change is purely cosmetic. But the FE has had a pattern of UX regressions slipping through (PR #147 silent-rollback, PR #143 dense overflow). When you ship behaviour change without a test, please call it out in the PR description so the reviewer can confirm it was intentional.",
               '',
               '_Disable for a single PR by adding `[skip-test-nudge]` to the PR title._',
-              '_See `docs/audits/2026-05-23-fe-test-coverage-audit.md` for the testing campaign roadmap._',
             ].join('\n');
 
             // Skip if author opted out via title flag.
@@ -109,7 +108,7 @@ jobs:
               issue_number: context.payload.pull_request.number,
               per_page: 100,
             });
-            const marker = '<!-- exargen-test-nudge -->';
+            const marker = '<!-- lumey-test-nudge -->';
             const taggedBody = `${marker}\n${body}`;
             const existing = comments.find((c) => c.body && c.body.startsWith(marker));
             if (existing) {

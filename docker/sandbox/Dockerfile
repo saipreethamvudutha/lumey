@@ -6,14 +6,14 @@
 # has to provide binaries.
 #
 # Build:
-#   docker build -t lumey-sandbox:node20 docker/sandbox
-FROM node:20-bookworm-slim
+#   docker build -t lumey-sandbox:node24 docker/sandbox
+FROM node:24-bookworm-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates ripgrep \
     && rm -rf /var/lib/apt/lists/*
 
-# The sandbox runs as --user 1000:1000 against a read-only rootfs. npm/git
+# The sandbox runs as a non-root user against a read-only rootfs. npm/git
 # need a writable HOME; /tmp is the tmpfs the sandbox always mounts.
 ENV HOME=/tmp
 ENV NPM_CONFIG_CACHE=/tmp/.npm

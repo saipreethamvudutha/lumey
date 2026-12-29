@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate';
 import { authorize } from '../middleware/authorize';
 import { requireRoles } from '../middleware/requireRoles';
+import { sameOrganization } from '../middleware/sameOrganization';
 import { validate } from '../middleware/validate';
 import {
   createUserSchema,
@@ -24,9 +25,9 @@ router.put(
   validate(setAgentViewersSchema),
   userHandler.setAgentViewersHandler,
 );
-router.get('/:id', authenticate, authorize('user.view'), userHandler.getUserHandler);
-router.put('/:id', authenticate, authorize('user.edit'), validate(updateUserSchema), userHandler.updateUserHandler);
-router.put('/:id/reset-password', authenticate, authorize('user.edit'), validate(resetPasswordSchema), userHandler.resetPasswordHandler);
-router.delete('/:id', authenticate, authorize('user.deactivate'), userHandler.deactivateUserHandler);
+router.get('/:id', authenticate, authorize('user.view'), sameOrganization, userHandler.getUserHandler);
+router.put('/:id', authenticate, authorize('user.edit'), sameOrganization, validate(updateUserSchema), userHandler.updateUserHandler);
+router.put('/:id/reset-password', authenticate, authorize('user.edit'), sameOrganization, validate(resetPasswordSchema), userHandler.resetPasswordHandler);
+router.delete('/:id', authenticate, authorize('user.deactivate'), sameOrganization, userHandler.deactivateUserHandler);
 
 export default router;

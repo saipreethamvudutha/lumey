@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Cpu, Server, Cloud, CheckCircle2, CircleDashed, KeyRound, Star, ShieldAlert, Wifi, XCircle,
-  ArrowRight, ShieldCheck, Coins, Sparkles, Route, ChevronsRight,
+  ArrowRight, ShieldCheck, Coins, Sparkles, Route, ChevronsRight, TriangleAlert,
 } from 'lucide-react';
+import { LocalModelSetup } from '@/components/crew/LocalModelSetup';
 import { Button } from '@/components/ui';
-import { listModelProviders, checkProvider, type ModelProvider, type ModelProviderKind, type ProviderHealth } from '@/api/models';
+import { listModelProviders, checkProvider, type ModelProvider, type ModelProviderKind, type ModelReadiness, type ProviderHealth } from '@/api/models';
+import { getApiFallback, setApiFallback, type ApiFallbackMode } from '@/api/gateway';
+import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/lib/cn';
 
 /**
@@ -35,6 +38,8 @@ export function ModelsPage() {
         </div>
       </header>
 
+      <div className="mb-5"><LocalModelSetup /></div>
+
       {/* Sovereign-first routing chain */}
       <RoutingChain providers={providers} loading={isLoading} />
 
@@ -47,6 +52,7 @@ export function ModelsPage() {
         </div>
       )}
 
+      <ApiFallbackCard hosted={providers?.find((p) => p.kind === 'FRONTIER')} />
       <RoutingRules />
     </div>
   );
@@ -115,9 +121,9 @@ function RoutingChain({ providers, loading }: { providers?: ModelProvider[]; loa
         })}
       </div>
       <p className="mt-2.5 text-[11.5px] leading-relaxed text-content-secondary">
-        A run tries the selected tier first, then falls through the rest in this order — so
-        <span className="font-medium text-content"> local &amp; self-hosted are always preferred</span>, and the
-        controlled frontier is the last resort.
+        A run starts on the first configured tier in this order, so
+        <span className="font-medium text-content"> local &amp; self-hosted come first</span>. It moves to the hosted
+        model only if you allow that below.
       </p>
     </div>
   );
@@ -127,7 +133,7 @@ function RoutingChain({ providers, loading }: { providers?: ModelProvider[]; loa
 
 function PostureChip({ icon: Icon, children, tone }: { icon: typeof ShieldCheck; children: React.ReactNode; tone: 'sovereign' | 'neutral' | 'quality' }) {
   const cls = {
-    sovereign: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-400',
+    sovereign: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',
     neutral: 'bg-surface-muted text-content-secondary',
     quality: 'bg-accent-soft text-accent',
   }[tone];
@@ -164,7 +170,7 @@ function ProviderCard({ provider }: { provider: ModelProvider }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[14.5px] font-semibold text-content">{provider.label}</span>
             {provider.isDefault && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-signal/12 px-1.5 py-0.5 text-[10px] font-medium text-signal">
+              <span className="inline-flex items-center gap-1 rounded-full bg-signal/10 px-1.5 py-0.5 text-[10px] font-medium text-signal">
                 <Star size={10} className="fill-signal" /> default route
               </span>
             )}
@@ -219,9 +225,79 @@ function ProviderCard({ provider }: { provider: ModelProvider }) {
               {test.isError && <span className="text-[11px] text-rose-500">check failed</span>}
             </div>
           )}
+          {health?.readiness && <Readiness readiness={health.readiness} />}
         </div>
       </div>
     </div>
+  );
+}
+
+/** What the check found out about the model itself. */
+export function Readiness({ readiness: r }: { readiness: ModelReadiness }) {
+  const facts = [
+    r.contextWindow != null && `${r.contextWindow.toLocaleString()} token context${r.modelMax && r.modelMax > r.contextWindow ? ` (model supports ${r.modelMax.toLocaleString()})` : ''}`,
+    r.supportsTools === true && 'can use tools',
+    r.gpuPercent != null && `${r.gpuPercent}% in graphics memory`,
+  ].filter((f): f is string => Boolean(f));
+  return (
+    <div className="mt-2 space-y-1.5 text-[12px]">
+      {facts.length > 0 && <p className="text-content-secondary">{facts.join(' · ')}</p>}
+      {r.warnings.map((w) => (
+        <p key={w} className="flex items-start gap-1.5 text-amber-700 dark:text-amber-400">
+          <TriangleAlert size={13} className="mt-0.5 shrink-0" /> <span>{w}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// ─── When the local model gets stuck ──────────────────────────────────────────
+
+const FALLBACK_OPTIONS: { mode: ApiFallbackMode; label: string; text: string }[] = [
+  { mode: 'off', label: 'Stay local', text: 'The run comes back to you for review. Nothing leaves your network.' },
+  { mode: 'ask', label: 'Ask me first', text: 'The run pauses. You approve or decline each move to the hosted model.' },
+  { mode: 'auto', label: 'Move by itself', text: 'The run continues on the hosted model, up to your monthly spend limit.' },
+];
+
+export function ApiFallbackCard({ hosted }: { hosted?: ModelProvider }) {
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'SUPER_ADMIN');
+  const qc = useQueryClient();
+  const { data: mode, isError } = useQuery({ queryKey: ['api-fallback'], queryFn: getApiFallback });
+  const save = useMutation({ mutationFn: setApiFallback, onSuccess: (saved) => qc.setQueryData(['api-fallback'], saved) });
+  const shown = save.isPending ? save.variables : mode;
+
+  return (
+    <fieldset className="mt-5 rounded-xl border border-line bg-surface p-4" disabled={!isSuperAdmin || save.isPending || mode === undefined}>
+      <legend className="sr-only">When the local model gets stuck</legend>
+      <h2 className="text-[14.5px] font-semibold text-content">When the local model gets stuck</h2>
+      <p className="mt-0.5 text-[12px] text-content-secondary">
+        For example, when its tests keep failing or it cannot answer. Using the hosted model sends the task and the code the agent reads to that provider.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        {FALLBACK_OPTIONS.map((o) => (
+          <label
+            key={o.mode}
+            className={cn(
+              'flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5',
+              shown === o.mode ? 'border-accent/50 bg-accent-soft' : 'border-line',
+              !isSuperAdmin && 'cursor-default',
+            )}
+          >
+            <input type="radio" name="api-fallback" className="mt-0.5 accent-accent" checked={shown === o.mode} onChange={() => save.mutate(o.mode)} />
+            <span>
+              <span className="block text-[12.5px] font-medium text-content">{o.label}</span>
+              <span className="block text-[11.5px] text-content-secondary">{o.text}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {mode && mode !== 'off' && hosted && !hosted.configured && (
+        <p className="mt-2.5 text-[12px] text-amber-700 dark:text-amber-400">No hosted model is set up yet, so runs stay local. Add one on the Gateway page.</p>
+      )}
+      {!isSuperAdmin && <p className="mt-2.5 text-[11.5px] text-content-muted">Only a super admin can change this.</p>}
+      {(isError || save.isError) && <p role="alert" className="mt-2.5 text-[12px] text-rose-600 dark:text-rose-400">{save.isError ? 'Could not save. The setting has not changed.' : 'Could not load this setting.'}</p>}
+      <p className="mt-2.5 text-[11.5px] text-content-muted">Tasks with a privacy label and projects under a strict route policy always stay local.</p>
+    </fieldset>
   );
 }
 

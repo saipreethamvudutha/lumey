@@ -120,6 +120,26 @@ credential-stripped; the API key is never sent to the client. This is exactly th
 "connect any OpenAI-compatible model" story — e.g. GLM‑4.6 drops into the frontier
 (or self-hosted) tier with no code change.*
 
+## API fallback for a stuck run (opt-in)
+
+The health probe below picks a tier *before* a run starts. This setting covers a
+run already under way on a local or self-hosted model that cannot finish: the
+model stops answering, repeats itself, or its result still fails the acceptance
+criteria.
+
+| Mode | What happens |
+|---|---|
+| `off` (default) | The run stops and hands over to a person. Nothing leaves the network. |
+| `ask` | The run waits for a person to approve sending the task to the hosted model. |
+| `auto` | The run continues on the hosted model by itself. |
+
+A super admin sets it on the Models page (`PUT /api/v1/gateway/api-fallback`,
+audited); `LUMEY_API_FALLBACK` is the default for organizations that have not
+chosen. A run moves at most once and keeps its step and token limits. It never
+moves when the task has a `privacy:*` label other than `privacy:public`, when a
+strict policy does not list FRONTIER, when the spend limit is reached, or when
+any of these cannot be read.
+
 ## Health-probed fallback (opt-in)
 
 By default the router picks one tier and commits to it — if that endpoint is down,
@@ -216,3 +236,28 @@ full explain trail; the flight recorder rolled 4 seeded inferences into
 per-tier spend (804 µUSD frontier / $0 local), the budget bar read "$0.0008 of
 $5.00", and a budget-exceeded fallback rendered as an amber `FRONTIER→LOCAL`
 chip with the reason on the expanded row.
+
+## Several providers at a time
+
+Each tier has a main connection. A super admin can add more servers and paid providers under **Gateway → Providers and servers**, each with its own address, key, price and limit of requests at the same time.
+
+- Their models can be chosen wherever a model can be chosen, and a route policy can name a connection (`connectionId` in the API).
+- One marked as a **backup** takes a new run when the main one of its kind does not answer.
+- A price is per million tokens. Dollar budgets count only requests with a known price.
+- A saved key goes only to the address it was entered for. Change the address, and the key has to be entered again.
+
+A run does not switch between hosted providers halfway.
+
+## Limits and usage
+
+**Gateway → Limits** caps everybody together, a project, a team, a person (for work they asked for) or an agent.
+
+| Limit | When it is reached |
+| --- | --- |
+| Dollars a month, on hosted models | New requests are refused until it is raised or the month ends |
+| Tokens a month, on any model | The same |
+| Requests a minute, tokens a minute | Requests wait for the next minute |
+
+All limits that cover a request must have room. The minute counters live in the database, so they hold across several servers. Requests already under way finish, so a monthly limit can be passed by the last few. A request that is cut off before the server says what it used counts as an estimate. A team's limits apply to its missions, also when its agents are picked by hand; a hand-picked crew from several teams falls under the other limits only. People hear at 80 percent and when a limit is reached.
+
+**Who used what** shows requests, tokens and cost by project, team, person or agent.

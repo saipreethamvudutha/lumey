@@ -14,7 +14,7 @@ export const submitDailyUpdateSchema = z.object({
     // 0–24 to match a single day. Negative or > 24 is always a typo.
     hoursWorked: z.number().min(0).max(24).nullable().optional(),
     tasks: z.array(z.object({
-      taskId: z.string().uuid(),
+      taskId: z.guid(),
       note: z.string().max(2000).optional(),
       statusBefore: z.nativeEnum(TaskStatus),
       statusAfter: z.nativeEnum(TaskStatus),

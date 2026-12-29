@@ -147,7 +147,7 @@ export function createGitCommitTool(opts: GitCommitOptions): ToolDefinition<{ me
 }
 
 export interface OpenPrOptions {
-  /** The host that actually opens the PR (reference simulator / GitHub / …). */
+  /** The host that actually opens the PR (GitHub / …). */
   readonly provider: GitProvider;
   /** The run branch to open the PR from. */
   readonly branch: string;

@@ -19,11 +19,16 @@ export function estimateTokens(text: string): number {
 }
 
 export function estimateMessageTokens(message: ChatMessage): number {
-  let total = PER_MESSAGE_OVERHEAD + estimateTokens(message.content);
+  let total = PER_MESSAGE_OVERHEAD + estimateTokens(message.content) + estimateTokens(message.reasoning?.text ?? '');
   for (const call of message.toolCalls ?? []) {
     total += estimateTokens(call.name) + estimateTokens(call.arguments);
   }
   return total;
+}
+
+/** What the tool descriptions add to every request. */
+export function estimateToolTokens(tools: readonly unknown[]): number {
+  return tools.length ? estimateTokens(JSON.stringify(tools)) : 0;
 }
 
 export function estimateMessagesTokens(messages: readonly ChatMessage[]): number {
