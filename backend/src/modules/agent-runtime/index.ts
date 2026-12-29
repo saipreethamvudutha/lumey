@@ -22,7 +22,7 @@ import type { ModuleManifest } from '../../kernel';
 /** What the person who oversees the agent should hear about. A mission reports as a whole, except when it needs an answer. */
 function newsOf(run: { missionStepId: string | null; agentId: string; requestedById: string | null; error: string | null; summary: string | null; projectId: string | null; agent: { name: string }; task: { title: string }; missionStep: { missionId: string } | null }, event: RunTransitionedEvent): AgentNews | null {
   if (!run.projectId) return null;
-  const base = { agentId: run.agentId, projectId: run.projectId, alsoTell: run.requestedById, link: run.missionStep ? `/missions/${run.missionStep.missionId}` : `/projects/${run.projectId}/tasks/${event.taskId}` };
+  const base = { agentId: run.agentId, projectId: run.projectId, alsoTell: run.requestedById, runId: event.runId, link: run.missionStep ? `/missions/${run.missionStep.missionId}` : `/projects/${run.projectId}/tasks/${event.taskId}` };
   if (event.to === RunStatus.AWAITING_INPUT) return { ...base, type: 'agent_needs_you', title: `${run.agent.name} needs you: ${run.task.title}`, body: run.summary ?? undefined };
   if (run.missionStepId) return null;
   if (event.to === RunStatus.FAILED) return { ...base, type: 'agent_run_failed', title: `${run.agent.name} could not finish: ${run.task.title}`, body: run.error ?? undefined };

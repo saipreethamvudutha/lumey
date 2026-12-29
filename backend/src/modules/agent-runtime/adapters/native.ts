@@ -66,7 +66,7 @@ import type { ModelClient, ChatMessage } from '../runtime/model/types';
 import type { Sandbox } from '../runtime/sandbox/sandbox';
 import { repoAwareSandbox, resolveGitAuthor, resolveGitProviderAndBase } from '../runtime/workspace/runWorkspace';
 import { executeOneShot, loadMissionWork, openMissionSandbox, saveMissionWork, type MissionWork } from '../../team/missionRun';
-import { testsAgree } from '../../team/missionWorkspace';
+import { changeAgrees, testsAgree } from '../../team/missionWorkspace';
 import { mcpToolsForAgent } from '../../mcp/tools';
 import { dailyTokensLeft } from '../../../services/dailyTokens';
 import { followWork, moveCardAsAgent } from '../../../services/cardMoves';
@@ -962,7 +962,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
             : undefined,
           // Outcomes: grade the result vs acceptance criteria and revise on fail.
           // Work with tests is done when they pass, not when the agent says so.
-          ...(work ? { grader: () => testsAgree(sandbox!, controller.signal, work!.kind !== 'FIX', work!.files), graderName: 'Tests', maxRevisions: 3 } : { grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined, redact) : undefined }),
+          ...(work ? { grader: work.kind === 'FIX' ? changeAgrees(sandbox!, controller.signal) : () => testsAgree(sandbox!, controller.signal, true, work!.files), graderName: 'Tests', maxRevisions: 3 } : { grader: hasAcceptanceCriteria(ctx.task.acceptanceCriteria) ? modelGrader(model, ctx, sandbox ?? undefined, redact) : undefined }),
           // Handoff packet: on reaching review, synthesise + persist the reviewer's
           // structured brief (what changed / unsure / needs / next action).
           onActivity: (activity) => {
@@ -1025,7 +1025,9 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
             // restores. Only a run that truly finished drops its snapshot.
             const reEngageable = outcomeStatus === RunStatus.AWAITING_REVIEW || outcomeStatus === RunStatus.AWAITING_INPUT;
             // A security stop keeps its work as evidence; rolling back the run clears it.
-            if (securityStop) await sandbox.snapshot?.().catch(() => undefined);
+            // Work a person has taken over is kept too: they carry on from it.
+            const wanted = securityStop || (work && await prisma.mission.count({ where: { id: work.missionId, status: 'TAKEN_OVER' } }).catch(() => 0));
+            if (wanted) await sandbox.snapshot?.().catch(() => undefined);
             else if (!reEngageable) await sandbox.clearSnapshot?.().catch(() => undefined);
             await sandbox.dispose();
           }

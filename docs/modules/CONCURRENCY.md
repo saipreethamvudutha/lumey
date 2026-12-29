@@ -238,6 +238,7 @@ the API snapshot instead):
 | Per-project run cap | `PATCH /api/v1/projects/:id` → `maxConcurrentRuns` |
 | Org run cap | `PATCH /api/v1/organizations/:id` → `maxConcurrentRuns` |
 | Provider concurrency cap | `PUT /api/v1/gateway/providers/:kind` → `maxConcurrentRequests` |
+| Requests and tokens a minute, for a project, team, person or agent | `PUT /api/v1/gateway/limits`, see [limits](MODEL-ROUTING.md#limits-and-usage) |
 | Strict / no-fallback routing | route policy `fallbackRules.strict` |
 | Fallback (opt-in) | `fallbackRules.onUnreachable`, `LUMEY_MODEL_FALLBACK` |
 

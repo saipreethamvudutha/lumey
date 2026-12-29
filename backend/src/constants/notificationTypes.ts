@@ -101,6 +101,9 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeMeta[] = [
   { type: 'agent_replied', label: 'An agent answered', description: 'When an agent you oversee, or one you wrote to, answers on a card.', category: 'agents' },
   { type: 'agent_assigned', label: 'I oversee a new agent', description: 'When you are made the overseer of an agent.', category: 'agents' },
 
+  { type: 'skill_suggested', label: 'An agent could learn something', description: 'When a skill was drafted from what people corrected in the work of an agent you oversee.', category: 'agents' },
+  { type: 'gateway_limit', label: 'A usage limit is near', description: 'When a limit on model use is at 80 percent, and when it is reached.', category: 'agents' },
+
   // ── Leads ────────────────────────────────────────────────────────
 ];
 

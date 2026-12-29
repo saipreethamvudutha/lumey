@@ -22,13 +22,19 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 - **The Lumeys** — ten agents with their own look, role, tools and limits, and a workspace that shows what each one is really doing. Make your own agents and teams. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md).
 - **People oversee agents** — every agent can have an overseer, who picks its model and skills, decides whether it may move cards, and hears when it needs someone. *My agents* shows theirs; *While you were away* shows everything agents did since you last looked, straight from the record.
 - **Talk to agents while they work** — write to an agent on its card with @ and its name, or from a mission. It reads you before its next step, answers on the card, and changes course. Finished work can be sent back the same way. A message never approves anything and never widens what an agent may do.
+- **Take over and hand back** — stop the agents, finish the hard part yourself in your editor or the browser, and hand it back. They carry on from your changes. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md#take-over-and-hand-back).
+- **Comments on lines** — say what to change on the line itself, and see which of those lines the next round changed.
+- **Agents that learn** — corrections become drafts of skills. The overseer approves each one.
+- **Email and Slack** — an agent that waits reaches you outside Lumey, and an action can be allowed or refused from Slack. See [`docs/modules/ALERTS.md`](docs/modules/ALERTS.md).
+- **Several paid providers, budgets and rate limits** — more than one provider side by side; caps on money, tokens and requests for a project, team, person or agent; and who used what. See [`docs/modules/MODEL-ROUTING.md`](docs/modules/MODEL-ROUTING.md#several-providers-at-a-time).
+- **Unfinished work survives** — on a server without a git identity, an interrupted run lost its uncommitted changes. It no longer does.
 - **No silent model changes** — where you choose a model, Lumey tells you when a gateway rule will use another one.
 - **Every card move is recorded** — who or which agent, from where, to where, when, why, and which run. The record cannot be edited. Agents move cards only while a person allows it, and never to Done.
 - **Skills by anyone on the staff** — write a skill, give it to agents, keep every version. A skill guides an agent and never widens what it may do.
 - **Agent observability** — how each agent's runs end, which tools fail it, which model suits it, and what to change, with the counts behind each piece of advice.
 - **Organizations kept apart** — user administration and portfolio numbers no longer reach across organizations.
 - **Missions** — give a team a goal: plan, parallel work in separate git worktrees, tests run by Lumey, fixes, independent review, your decision. Limits for tokens, runs and time. A mission survives a restart.
-- **Proof, not promises** — a step is not done while its file is missing or cannot be read, and finished code is run against examples made from the goal alone, because tests can agree with the bug they should catch.
+- **Proof, not promises** — a step is not done while its file is missing or cannot be read, and finished code is run against examples made from the goal alone, because tests can agree with the bug they should catch. An agent that says it changed something when no file changed is asked again, and if nothing changes, you are told.
 - **MCP both ways** — connect MCP servers for your agents, or let another AI client hand work to your team. See [`docs/MCP.md`](docs/MCP.md).
 - **Local models** — hardware detection, suggestions that fit, download with one click, Ollama's own protocol, warm-up, and a paid API only when you allow it.
 - **Install** — `npm run setup`, `npm start` and `npm run doctor`.

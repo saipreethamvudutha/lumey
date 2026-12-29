@@ -95,7 +95,7 @@ export function ModelPicker({ value, onChange, none, id, className, label = 'Mod
       {value && !now && <option value="?" disabled>{value.name}{data ? ' (no longer here)' : ''}</option>}
       {(Object.keys(TIER) as (keyof typeof TIER)[]).map((t) => {
         const here = data?.filter((m) => m.tier === t) ?? [];
-        return here.length > 0 && <optgroup key={t} label={TIER[t]}>{here.map((m) => <option key={key(m)} value={key(m)} disabled={!!m.refused} title={m.refused ?? undefined}>{m.name}{m.isDefault ? ' (default)' : ''}{m.refused ? ` – ${m.hosted ? 'super admin only' : 'too big here'}` : ''}</option>)}</optgroup>;
+        return here.length > 0 && <optgroup key={t} label={TIER[t]}>{here.map((m) => <option key={key(m)} value={key(m)} disabled={!!m.refused} title={m.refused ?? undefined}>{m.name}{m.connection ? ` · ${m.connection}` : ''}{m.isDefault ? ' (default)' : ''}{m.refused ? ` – ${m.hosted ? 'super admin only' : 'too big here'}` : ''}</option>)}</optgroup>;
       })}
     </Select>
   );

@@ -223,6 +223,11 @@ model User {
   agentProfile            AgentProfile?
   ownedAgents             AgentProfile[]            @relation("AgentOwner")
   createdSkills           AgentSkill[]              @relation("SkillCreator")
+  corrections             AgentCorrection[]         @relation("AgentCorrections")
+  correctionsWritten      AgentCorrection[]         @relation("CorrectionsWritten")
+  skillSuggestions        SkillSuggestion[]         @relation("SkillSuggestions")
+  missionLineComments     MissionLineComment[]      @relation("MissionLineComments")
+  alertPreference         AlertPreference?
   attachedSkills          AgentSkillAssignment[]    @relation("AgentSkills")
   teamMemberships         AgentTeamMember[]
   missionSteps            MissionStep[]
@@ -1212,14 +1217,91 @@ model Notification {
   title     String
   body      String?
   link      String?
+  // The run that waits, when the notice is about one.
+  runId     String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries AlertDelivery[]
 
   @@index([userId, read])
   @@index([createdAt])
   @@map("notifications")
+}
+
+enum AlertChannelKind {
+  EMAIL
+  SLACK
+}
+
+// How the organization reaches people outside Lumey. Set up by a super admin.
+model AlertChannel {
+  id             String           @id @default(uuid())
+  organizationId String
+  kind           AlertChannelKind
+  // EMAIL: { host, port, secure, user, from }. SLACK: {}
+  config         Json             @default("{}")
+  // Sealed with secretBox. EMAIL: the password. SLACK: the bot token.
+  secretSealed   String?          @db.Text
+  // SLACK only: the app token that lets people press buttons in Slack.
+  appTokenSealed String?          @db.Text
+  // Off: messages say that something waits, not what. On: they say what, and can be answered in Slack.
+  includeDetails Boolean          @default(false)
+  enabled        Boolean          @default(true)
+  lastError      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, kind])
+  @@map("alert_channels")
+}
+
+// What one person wants to hear about outside Lumey. No row = nothing is sent.
+model AlertPreference {
+  userId       String   @id
+  email        Boolean  @default(false)
+  slack        Boolean  @default(false)
+  // Their id in the organization's Slack, found by their email address.
+  slackUserId  String?
+  types        String[] @default([])
+  // Wait this long first, and send nothing if they saw it in Lumey meanwhile.
+  afterMinutes Int      @default(2)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([slackUserId])
+  @@map("alert_preferences")
+}
+
+enum AlertDeliveryStatus {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+// One message to one person on one channel. The queue and the record in one.
+model AlertDelivery {
+  id             String              @id @default(uuid())
+  notificationId String
+  channel        AlertChannelKind
+  status         AlertDeliveryStatus @default(PENDING)
+  sendAfter      DateTime
+  attempts       Int                 @default(0)
+  // Why it was not sent, in plain words.
+  note           String?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([status, sendAfter])
+  @@map("alert_deliveries")
 }
 
 // ─── RBAC CONFIGURATION ───
@@ -1690,6 +1772,65 @@ model AgentSkill {
   @@map("agent_skills")
 }
 
+// Something a person corrected in an agent's work. Kept word for word, so a
+// suggested skill can always show what it came from.
+model AgentCorrection {
+  id             String    @id @default(uuid())
+  organizationId String
+  agentId        String
+  authorId       String
+  // Where it was said: changes_requested | line_comment | handed_back | refused | review_rejected
+  source         String
+  text           String    @db.Text
+  link           String?
+  missionId      String?
+  // Its labels decide which models may read this.
+  taskId         String?
+  // Set once it was looked at for something worth keeping.
+  consideredAt   DateTime?
+  attempts       Int       @default(0)
+  suggestionId   String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent        User             @relation("AgentCorrections", fields: [agentId], references: [id], onDelete: Cascade)
+  author       User             @relation("CorrectionsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+  suggestion   SkillSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+
+  @@index([consideredAt, createdAt])
+  @@index([agentId, createdAt])
+  @@map("agent_corrections")
+}
+
+enum SkillSuggestionStatus {
+  PENDING
+  APPROVED
+  DISMISSED
+}
+
+// A skill drafted from corrections. It does nothing until a person approves it.
+model SkillSuggestion {
+  id             String                @id @default(uuid())
+  organizationId String
+  agentId        String
+  status         SkillSuggestionStatus @default(PENDING)
+  name           String
+  persona        String                @db.Text
+  decidedById    String?
+  decidedAt      DateTime?
+  // The skill it became, or was added to.
+  skillId        String?
+  createdAt      DateTime              @default(now())
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent        User              @relation("SkillSuggestions", fields: [agentId], references: [id], onDelete: Cascade)
+  corrections  AgentCorrection[]
+
+  @@index([organizationId, status])
+  @@index([agentId, status])
+  @@map("skill_suggestions")
+}
+
 /// What a skill said at each version, so a run's behaviour can be traced to its words.
 model AgentSkillVersion {
   id          String   @id @default(uuid())
@@ -1729,6 +1870,11 @@ model ModelProviderConfig {
   id                    String   @id @default(uuid())
   organizationId        String
   kind                  String // LOCAL | SELF_HOSTED | FRONTIER
+  // Which connection this is. The main one of a tier has the tier's name; every
+  // further one has its own, e.g. "FRONTIER:7f3a9c1e".
+  slot                  String
+  // What people call it, e.g. "Anthropic". Null = the tier's own name.
+  label                 String?
   baseUrl               String?
   model                 String
   // AES-256-GCM sealed API key ('v1:<iv>:<tag>:<ct>' base64), or null.
@@ -1737,13 +1883,21 @@ model ModelProviderConfig {
   // this provider from this process (backpressure above it). Null = the env
   // default (LUMEY_PROVIDER_MAX_CONCURRENT) or unlimited.
   maxConcurrentRequests Int?
+  // May stand in when another connection of the same tier cannot answer. Off
+  // unless a person allows it: the work then goes to a different company.
+  backup                Boolean  @default(false)
+  // What it costs, in millionths of a dollar per million tokens. Null = not known,
+  // and then spending limits cannot count it.
+  priceInputPerMTok     Int?
+  priceOutputPerMTok    Int?
+  priceCachedPerMTok    Int?
   enabled               Boolean  @default(true)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  @@unique([organizationId, kind])
+  @@unique([organizationId, slot])
   @@map("model_provider_configs")
 }
 
@@ -1935,24 +2089,28 @@ model Organization {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  users           User[]
-  projects        Project[]
-  refreshTokens   RefreshToken[]
-  activities      Activity[]
-  idempotencyKeys IdempotencyKey[]
-  agentRuns       AgentRun[]
-  modelProviders  ModelProviderConfig[]
-  agentSkills     AgentSkill[]
-  entitlements    OrganizationEntitlement[]
-  idps            IdentityProvider[]
-  routePolicies   ModelRoutePolicy[]
-  modelRequests   ModelRequestLog[]
-  agentProfiles   AgentProfile[]
-  agentTeams      AgentTeam[]
-  missions        Mission[]
-  mcpServers      McpServer[]
-  mcpToolCalls    McpToolCall[]
-  accessTokens    ApiAccessToken[]
+  users            User[]
+  projects         Project[]
+  refreshTokens    RefreshToken[]
+  activities       Activity[]
+  idempotencyKeys  IdempotencyKey[]
+  agentRuns        AgentRun[]
+  modelProviders   ModelProviderConfig[]
+  agentSkills      AgentSkill[]
+  entitlements     OrganizationEntitlement[]
+  idps             IdentityProvider[]
+  routePolicies    ModelRoutePolicy[]
+  modelRequests    ModelRequestLog[]
+  agentProfiles    AgentProfile[]
+  agentTeams       AgentTeam[]
+  missions         Mission[]
+  mcpServers       McpServer[]
+  mcpToolCalls     McpToolCall[]
+  accessTokens     ApiAccessToken[]
+  gatewayLimits    GatewayLimit[]
+  alertChannels    AlertChannel[]
+  agentCorrections AgentCorrection[]
+  skillSuggestions SkillSuggestion[]
 
   @@map("organizations")
 }
@@ -2152,13 +2310,73 @@ model ModelRequestLog {
   // cost-per-task movement it claims.
   cachedInputTokens      Int?
   estimatedCostUsdMicros Int?
+  // Who it was for. Plain ids: these rows outlive what they name.
+  agentId                String?
+  projectId              String?
+  teamId                 String?
+  requestedById          String? // the person who asked for the work
+  // Name of the connection that answered, when a tier has more than one.
+  connection             String?
   createdAt              DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, createdAt])
+  @@index([agentId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([requestedById, createdAt])
   @@index([runId])
   @@map("model_request_logs")
+}
+
+enum GatewayLimitScope {
+  ORGANIZATION
+  PROJECT
+  TEAM
+  PERSON
+  AGENT
+}
+
+// How much one part of the organization may use. Every limit that covers a request
+// must have room for it.
+model GatewayLimit {
+  id                String            @id @default(uuid())
+  organizationId    String
+  scope             GatewayLimitScope
+  // The project, team, person or agent. For the whole organization: its own id.
+  scopeId           String
+  // Money, for hosted models. Per calendar month, UTC.
+  monthlyUsdMicros  BigInt?
+  // Tokens on any model, per calendar month.
+  monthlyTokens     BigInt?
+  requestsPerMinute Int?
+  tokensPerMinute   Int?
+  enabled           Boolean           @default(true)
+  // The month and share people were last warned about, so each is said once.
+  warnedMonth       String?
+  warnedPercent     Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  minutes      GatewayLimitMinute[]
+
+  @@unique([organizationId, scope, scopeId])
+  @@map("gateway_limits")
+}
+
+// What was used in one minute. Counted in the database, so it holds across servers.
+model GatewayLimitMinute {
+  limitId  String
+  minute   DateTime
+  requests Int      @default(0)
+  tokens   Int      @default(0)
+
+  limit GatewayLimit @relation(fields: [limitId], references: [id], onDelete: Cascade)
+
+  @@id([limitId, minute])
+  @@index([minute])
+  @@map("gateway_limit_minutes")
 }
 
 // ─── The team: who the agents are, and the missions they work on together ───
@@ -2240,6 +2458,7 @@ enum MissionStatus {
   PLAN_READY // waiting for a person to accept the plan
   RUNNING
   PAUSED
+  TAKEN_OVER // a person is working on it; `takeover` says who
   BLOCKED // needs a person; `blockedReason` says why
   AWAITING_REVIEW // everything is done and checked; a person decides
   COMPLETED
@@ -2284,6 +2503,8 @@ model Mission {
   blockedReason  String?       @db.Text
   summary        String?       @db.Text
   resultUrl      String?
+  // While a person works on it: { byId, byName, at, dir, sha, from }
+  takeover       Json?
   // Limits. Reaching one stops the mission and asks a person.
   maxTokens      Int           @default(600000)
   maxRuns        Int           @default(16)
@@ -2298,17 +2519,42 @@ model Mission {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  task         Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  team         AgentTeam?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
-  createdBy    User           @relation(fields: [createdById], references: [id])
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task         Task                 @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  team         AgentTeam?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdBy    User                 @relation(fields: [createdById], references: [id])
   steps        MissionStep[]
   events       MissionEvent[]
+  lineComments MissionLineComment[]
 
   @@index([organizationId, createdAt])
   @@index([status])
   @@map("missions")
+}
+
+// What a person said about one line of a mission's changes.
+model MissionLineComment {
+  id         String    @id @default(uuid())
+  missionId  String
+  authorId   String
+  path       String
+  // Line number in the new file, or in the old one for a line that was removed.
+  line       Int
+  oldSide    Boolean   @default(false)
+  // The line as it was when the comment was written.
+  quote      String    @db.Text
+  body       String    @db.Text
+  // The step that was asked to deal with it. Null = not sent to the team yet.
+  stepKey    String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  author  User    @relation("MissionLineComments", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, createdAt])
+  @@map("mission_line_comments")
 }
 
 model MissionStep {

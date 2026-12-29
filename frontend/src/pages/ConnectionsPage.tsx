@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
 import { checkMcpServer, createAccessKey, deleteMcpServer, listAccessKeys, listMcpCalls, listMcpServers, revokeAccessKey, saveMcpServer, setMcpTool, type McpServer } from '@/api/mcp';
 import { Button, Field, Input, Modal, Select, Textarea, useConfirm } from '@/components/ui';
+import { AlertChannels } from '@/components/account/AlertChannels';
 import { ErrorNote, ago } from '@/components/crew/parts';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
@@ -118,6 +119,7 @@ export function ConnectionsPage() {
       </section>
       {admin && <section aria-labelledby="calls"><h2 id="calls" className="mb-2 text-base font-semibold text-content">Recent calls by agents</h2>
         {calls?.length ? <ul className="divide-y divide-line rounded-xl border border-line bg-surface">{calls.map((c) => <li key={c.id}><details className="px-4 py-2 text-sm"><summary className="cursor-pointer text-content"><span className={cn('mr-2 inline-block h-2 w-2 rounded-full', c.ok ? 'bg-emerald-500' : 'bg-rose-500')} />{c.server.name}: {c.tool} <span className="text-xs text-content-secondary">{c.ok ? 'worked' : 'failed'} · {c.durationMs} ms · {ago(c.at)}</span></summary><pre className="mt-2 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-2 text-xs text-content-secondary">{c.arguments}{'\n\n'}{c.result}</pre></details></li>)}</ul> : <p className="text-sm text-content-secondary">None yet.</p>}</section>}
+      {admin && <AlertChannels />}
       <Keys />
       {form && data && <ServerForm server={form === 'new' ? null : form} stdioAllowed={data.stdioAllowed} onClose={() => setForm(null)} />}
     </div>

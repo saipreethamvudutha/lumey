@@ -18,7 +18,8 @@ import { AppError, ForbiddenError } from '../../utils/errors';
 import { checkPermission } from '../../services/rbac.service';
 import { createTask } from '../../services/task.service';
 import { listAgents, listTeams } from '../team/roster';
-import { assertProjectAccess, cancel, getMission, getMissionDiff, listMissions, startMission } from '../team/missions.service';
+import { assertProjectAccess } from '../team/missionAccess';
+import { cancel, getMission, getMissionDiff, listMissions, startMission } from '../team/missions.service';
 import { resolveKey, type Scope } from './accessKeys.service';
 
 function build(user: User, scopes: readonly Scope[]): McpServer {

@@ -8,6 +8,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGatewaySummary, useGatewayRequests, useRoutePolicies, useCreateRoutePolicy, useUpdateRoutePolicy, useDeleteRoutePolicy } from '@/hooks/useGateway';
 import { useFleetOverview } from '@/hooks/useFleet';
 import { useAuthStore } from '@/stores/authStore';
+import { Connections } from '@/components/gateway/Connections';
+import { Limits, UsageTable } from '@/components/gateway/Limits';
 import { Button, useConfirm } from '@/components/ui';
 import { formatRelative } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
@@ -100,7 +102,9 @@ export function GatewayPage() {
       {/* ── Gateway 2.0 (PR6): spend + latency + budget, the flight recorder,
              and the org's routing policies ── */}
       <GatewayOps />
+      <div className="mb-6 space-y-6"><Limits /><UsageTable /></div>
       <ProviderConnectionsSection />
+      <div className="mb-6"><Connections /></div>
       <RoutePoliciesSection />
       <RequestLog />
 

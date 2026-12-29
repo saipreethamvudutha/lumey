@@ -4,6 +4,7 @@ import { Copy, Plus, Trash2 } from 'lucide-react';
 import { listSkillVersions, type AgentSkill, type SkillInput } from '@/api/agentSkills';
 import { getCrew } from '@/api/crew';
 import { Lumey } from '@/components/crew/Lumey';
+import { SkillSuggestions } from '@/components/crew/SkillSuggestions';
 import { ErrorNote, TOOL_LABEL, ago } from '@/components/crew/parts';
 import { ModelPicker } from '@/components/oversight/parts';
 import { Button, Field, Input, Textarea, useConfirm } from '@/components/ui';
@@ -38,6 +39,7 @@ export function SkillsPage() {
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
       <header className="flex flex-wrap items-center gap-3"><div><h1 className="text-2xl font-semibold text-content">Skills</h1><p className="text-sm text-content-secondary">Teach agents how you work. Write a skill once, then give it to an agent or choose it on a card.</p></div><Button className="ml-auto" size="sm" leadingIcon={<Plus size={14} />} onClick={() => open(null)}>New skill</Button></header>
       <ErrorNote error={error} fallback="Could not load the skills." />
+      <SkillSuggestions skills={skills?.filter((s) => top || s.createdBy?.id === me?.id) ?? []} />
       <div className="grid gap-5 md:grid-cols-[300px_1fr]">
         <ul className="space-y-1.5" aria-label="All skills">
           {skills?.map((s) => (

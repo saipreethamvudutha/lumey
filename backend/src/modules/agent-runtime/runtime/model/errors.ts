@@ -202,8 +202,8 @@ export class ModelTransportError extends ModelError {
 /** The org/agent frontier budget is exhausted — the run must stop cleanly,
  *  not retry (retrying can't make budget appear). Enforced mid-run (PR6+). */
 export class ModelBudgetError extends ModelError {
-  constructor(reason: string) {
-    super(`frontier budget exhausted: ${reason}`, { retryable: false });
+  constructor(reason: string, what = 'frontier budget exhausted: ') {
+    super(`${what}${reason}`, { retryable: false });
   }
 }
 

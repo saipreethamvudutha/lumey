@@ -8,10 +8,11 @@ import { checkPermission } from './rbac.service';
 export interface AgentNews {
   agentId: string;
   projectId: string;
-  type: 'agent_needs_you' | 'agent_run_failed' | 'agent_work_ready' | 'agent_replied';
+  type: 'agent_needs_you' | 'agent_run_failed' | 'agent_work_ready' | 'agent_replied' | 'skill_suggested';
   title: string;
   body?: string;
   link: string;
+  runId?: string | null;
   /** Others to tell: who asked for the work, or who the agent answers. */
   alsoTell?: string | readonly string[] | null;
 }
@@ -28,6 +29,6 @@ export async function tellOverseer(news: AgentNews): Promise<void> {
   for (const p of people) {
     if (!viewerCanSeeAgents(p)) continue;
     if (!p.projectMemberships.length && !(await checkPermission(p.role, 'project.view_all'))) continue;
-    await createNotification({ userId: p.id, type: news.type, title: news.title.slice(0, 200), body: news.body?.slice(0, 500), link: news.link });
+    await createNotification({ userId: p.id, type: news.type, title: news.title.slice(0, 200), body: news.body?.slice(0, 500), link: news.link, ...(news.runId ? { runId: news.runId } : {}) });
   }
 }

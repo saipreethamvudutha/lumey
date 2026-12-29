@@ -30,7 +30,7 @@ export interface MissionWorkspace {
 const COMMITTER = ['-c', 'user.name=Lumey', '-c', 'user.email=missions@lumey.local'];
 const STARTER_IGNORE = 'node_modules/\ndist/\nbuild/\ncoverage/\n.venv/\n__pycache__/\n.env\n';
 
-async function git(repoPath: string, args: string[], ok: readonly number[] = [0]): Promise<{ stdout: string; exitCode: number | null }> {
+export async function git(repoPath: string, args: string[], ok: readonly number[] = [0]): Promise<{ stdout: string; exitCode: number | null }> {
   const dirs = await ownGitDirs(repoPath);
   const r = await runHostGit(args, { cwd: repoPath, env: dirs ? pinnedGitEnv(dirs, repoPath) : {} });
   if (r.exitCode === null || !ok.includes(r.exitCode)) throw new Error(`git ${args.find((a) => !a.startsWith('-') && !a.includes('=')) ?? ''} failed: ${(r.stderr || r.stdout).trim().slice(0, 400) || `exit code ${r.exitCode}`}`);
@@ -316,6 +316,17 @@ export async function testsAgree(sandbox: Sandbox, signal?: AbortSignal, onlyOwn
   return {
     passed: false,
     feedback: [`I ran \`${t.command}\` and it still fails.${tidied}`, ...(fixes.length ? ['Do this:', ...fixes.map((r) => `- ${r}`)] : []), ...(reasons.length ? ['What it says:', ...reasons.map((r) => `- ${r}`)] : []), '', 'End of the output:', t.output.slice(-1_500), '', 'Read the file it names, change it with your tools, and do not stop before the cause is gone.'].join('\n'),
+  };
+}
+
+/** For work that was asked to change something: the tests, and once per run the question where the change is. */
+export function changeAgrees(sandbox: Sandbox, signal?: AbortSignal) {
+  let asked = false;
+  return async (): ReturnType<typeof testsAgree> => {
+    const tests = await testsAgree(sandbox, signal);
+    if (!tests.passed || asked || (await sandbox.exec('git', ['status', '--porcelain', '-uall'])).stdout.trim()) return tests;
+    asked = true;
+    return { passed: false, feedback: 'You stopped, but no file has changed. Reading a file or describing a change does not make it. Make the change now with edit_file or write_file. Only if nothing has to change, stop again and say why.' };
   };
 }
 

@@ -15,6 +15,7 @@ import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
 import { followWork } from '../../services/cardMoves';
 import { tellOverseer } from '../../services/overseer.service';
 import { cancelRun, pauseRun, resumeRun } from '../agent-runtime/runOrchestrator';
+import { withoutWaiting } from './missionAccess';
 import { extractJson, fixer, normalisePlan, reviewers, type CrewMember } from './plan';
 import { missionTokens, type StepResult } from './missionRun';
 import { branchSha, failureReasons, listFiles, mergeStep, missingFiles, missionBranch, prepareWorkspace, runChecks, type Checks, type MissionWorkspace } from './missionWorkspace';
@@ -26,7 +27,7 @@ export const MAX_ATTEMPTS = 3;
 /** Rounds of fixing what the tests or reviewers found, before a person is asked. */
 export const MAX_FIX_ROUNDS = 2;
 
-const RUN_LIVE: ReadonlySet<RunStatus> = new Set([RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.AWAITING_INPUT, RunStatus.BLOCKED]);
+export const RUN_LIVE: ReadonlySet<RunStatus> = new Set([RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.AWAITING_INPUT, RunStatus.BLOCKED]);
 const WORK_KINDS: ReadonlySet<MissionStepKind> = new Set([MissionStepKind.WORK, MissionStepKind.FIX]);
 
 type Step = MissionStep & { runs: AgentRun[] };
@@ -172,6 +173,10 @@ async function acceptPlan(m: Full, step: Step, proposal: string | null): Promise
   return true;
 }
 
+const NOTE = '\n\nNote from Lumey: ';
+/** The brief with one note for the next try, in place of an earlier one. */
+const withNote = (brief: string, note: string) => `${brief.split(NOTE)[0]}${NOTE}${note}`;
+
 async function acceptWork(m: Full, step: Step, r: StepResult): Promise<boolean> {
   const who = nameOf(m, step.agentId);
   if (!r.sha) {
@@ -179,6 +184,10 @@ async function acceptWork(m: Full, step: Step, r: StepResult): Promise<boolean> 
     const { files } = await listFiles(m.workspace as unknown as MissionWorkspace, m.branch!, 20_000);
     const missing = missingFiles(step.files, files);
     if (missing.length) return retry(m, step, `It said it was done, but ${missing.join(', ')} does not exist.`);
+    // Somebody asked for a change. Small models say they made one when they did not, so their word is not enough.
+    if (step.kind === MissionStepKind.FIX && step.attempts < 2) {
+      return retry(m, step, 'It said it was done, but no file changed.', withNote(step.brief, 'you worked on this before and no file changed. If something has to change, change the file now with your tools. If nothing has to change, say why.'));
+    }
     await finish(step, MissionStepStatus.DONE);
     await note(m.id, 'finished', `${who} finished "${step.title}" without changing any files.`, step.agentId);
     return true;
@@ -186,7 +195,7 @@ async function acceptWork(m: Full, step: Step, r: StepResult): Promise<boolean> 
   const merged = await mergeStep(m.workspace as unknown as MissionWorkspace, m.branch!, r.sha, `${step.title} (${who})`);
   if (!merged.ok) {
     const files = merged.conflicts.join(', ') || 'some files';
-    return retry(m, step, `A teammate changed the same lines in ${files}.`, `${step.brief.split('\n\nNote:')[0]}\n\nNote: a teammate has since changed ${files}. Read the current version first and fit your work into it.`);
+    return retry(m, step, `A teammate changed the same lines in ${files}.`, withNote(step.brief, `a teammate has since changed ${files}. Read the current version first and fit your work into it.`));
   }
   await finish(step, MissionStepStatus.DONE);
   const n = r.changedFiles?.length ?? 0;
@@ -299,7 +308,11 @@ async function conclude(m: Full, reviews: Step[], checks: Checks, sha: string): 
   const ws = m.workspace as unknown as MissionWorkspace;
   const by = (v: string) => reviews.filter((s) => result(s).verdict === v).map((s) => nameOf(m, s.agentId));
   const [yes, no, none] = [by('approve'), by('request_changes'), by('none')];
+  // Only what is new since the person last looked: they were told about the rest then.
+  const told = await prisma.missionEvent.findFirst({ where: { missionId: m.id, type: 'ready' }, orderBy: { at: 'desc' }, select: { at: true } });
+  const idle = m.steps.filter((s) => WORK_KINDS.has(s.kind) && s.status === MissionStepStatus.DONE && result(s).runId && !result(s).sha && (!told || (s.endedAt && s.endedAt > told.at)));
   const lines = [
+    ...idle.map((s) => `NOTHING CHANGED in "${s.title}", whatever ${nameOf(m, s.agentId)} says about it.`),
     sha === ws.baseSha ? 'No files were changed.' : null,
     checks.command === null ? 'NOT TESTED: the project has no tests.' : `The tests pass (${checks.command}).`,
     ...reviews.flatMap((s) => {
@@ -412,7 +425,7 @@ export async function pauseMission(id: string): Promise<boolean> {
 
 export async function resumeMission(id: string): Promise<boolean> {
   const m = await load(id);
-  if (m.status !== MissionStatus.PAUSED || !(await move(m, MissionStatus.RUNNING))) return false;
+  if (m.status !== MissionStatus.PAUSED || !(await move(m, MissionStatus.RUNNING, withoutWaiting(m)))) return false;
   await note(id, 'resumed', 'The mission continues.');
   await Promise.allSettled(liveRuns(m).filter((r) => r.status === RunStatus.PAUSED).map((r) => resumeRun(r.id)));
   void missionEngine.kick(id);

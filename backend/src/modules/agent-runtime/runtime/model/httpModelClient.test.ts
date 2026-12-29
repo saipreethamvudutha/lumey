@@ -311,6 +311,19 @@ describe('gateway audit (routeContext)', () => {
     spy.mockRestore();
   });
 
+  it('counts what a request had used when it is cut off in the middle', async () => {
+    const audit = await import('../../../../services/gatewayAudit.service');
+    const spy = vi.spyOn(audit, 'logModelRequest').mockImplementation(() => {});
+    const f = queueFetch([fakeStream(['data: {"choices":[{"delta":{"content":"Hello there, this is a long answer"}}]}\n', 'data: {"choices":[{"delta":{"content":"more"}}]}\n'])]);
+    const c = new HttpModelClient({ baseUrl: 'http://x/v1', model: 'm', fetchImpl: f as unknown as typeof fetch, providerKind: 'FRONTIER', routeContext: { organizationId: '', decision: DECISION } });
+    for await (const _ of c.stream(REQ)) break; // eslint-disable-line no-unreachable-loop -- the reader walks away
+    const row = spy.mock.calls[0][0];
+    expect(row.outcome).toBe('error');
+    expect(row.inputTokens).toBeGreaterThan(0);
+    expect(row.outputTokens).toBeGreaterThan(5);
+    spy.mockRestore();
+  });
+
   it('logs errors too, and never logs without routeContext', async () => {
     const audit = await import('../../../../services/gatewayAudit.service');
     const spy = vi.spyOn(audit, 'logModelRequest').mockImplementation(() => {});

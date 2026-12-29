@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { AgentState, Mission } from '@/api/crew';
 import { Lumey, STATE_LABEL } from './Lumey';
 import { hereIn, linksFor, placesFor } from './MissionStage';
-import { splitDiff } from './DiffView';
+import { numberLines, placeOf, splitDiff } from './DiffView';
 
 const CHARACTERS = ['bloop', 'byte', 'glitch', 'mochi', 'quark', 'bonk', 'zip', 'pip', 'dotty', 'miso'];
 const draw = (character: string, state: AgentState) => renderToStaticMarkup(<Lumey character={character} color="#5b8def" name="Bee" state={state} />).replace(/id="[^"]*"|url\([^)]*\)/g, '');
@@ -63,5 +63,21 @@ describe('splitDiff', () => {
       { path: 'gone.js', lines: ['@@ -1 +0,0 @@', '-x'] },
       { path: 'pic.png', lines: ['(no text changes to show)'] },
     ]);
+  });
+});
+
+describe('comments on lines', () => {
+  const lines = numberLines(['@@ -3,3 +3,4 @@ function a() {', ' same', '-old', '+new', '+more', ' last', '\\ No newline at end of file', '@@ -20 +21 @@', '-x', '+y']);
+  it('numbers both sides, across hunks', () => {
+    expect(lines.map((l) => [l.before, l.after])).toEqual([[null, null], [3, 3], [4, null], [null, 4], [null, 5], [5, 6], [null, null], [null, null], [20, null], [null, 21]]);
+  });
+  it('puts a comment under its line, on the right side, or nowhere when the line is gone', () => {
+    expect(placeOf({ oldSide: false, line: 9, nowLine: 5 }, lines)).toBe(4);
+    expect(placeOf({ oldSide: true, line: 4, nowLine: null }, lines)).toBe(2);
+    expect(placeOf({ oldSide: false, line: 4, nowLine: null }, lines)).toBe(-1);
+    expect(placeOf({ oldSide: false, line: 50, nowLine: 50 }, lines)).toBe(-1);
+  });
+  it('shows a file that only looks like a hunk as text', () => {
+    expect(numberLines(['(no text changes to show)'])).toEqual([{ text: '(no text changes to show)', before: null, after: null }]);
   });
 });

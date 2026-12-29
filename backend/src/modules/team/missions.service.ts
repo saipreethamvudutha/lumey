@@ -1,5 +1,5 @@
 /** What people can do with a mission: start it, watch it, steer it, and decide what happens to the result. */
-import { MissionStatus, MissionStepStatus, Prisma, RunStatus, TaskStatus, type Mission, type User } from '@prisma/client';
+import { MissionStatus, MissionStepStatus, Prisma, RunStatus, TaskStatus, type Mission } from '@prisma/client';
 import prisma from '../../config/database';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
 import { checkPermission } from '../../services/rbac.service';
@@ -13,27 +13,12 @@ import { cancelMission, missionEngine, note, pauseMission, resumeMission } from 
 import { missionTokens, type StepResult } from './missionRun';
 import { branchSha, changedFiles, deliver, diffText, dropBranch, type Checks, type MissionWorkspace } from './missionWorkspace';
 import { fixer, rosterOrder, type CrewMember } from './plan';
+import { onMission, recordCorrections } from '../../services/agentCorrection.service';
+import { assertProjectAccess, change, mustBe, owned, type Viewer } from './missionAccess';
+import { asBrief, lineCommentsOf, unsentComments } from './lineComments';
+import { endTakeover, takeoverOf } from './takeover';
 
-export type Viewer = Pick<User, 'id' | 'role' | 'organizationId'>;
-
-/** Same answer for a project that is not yours and one that does not exist. */
-export async function assertProjectAccess(viewer: Viewer, projectId: string): Promise<void> {
-  const project = await prisma.project.findFirst({ where: { id: projectId, organizationId: viewer.organizationId }, select: { id: true } });
-  if (!project || viewer.role === 'CLIENT') throw new NotFoundError('Project');
-  if (await checkPermission(viewer.role, 'project.view_all')) return;
-  const member = await prisma.projectMember.findUnique({ where: { userId_projectId: { userId: viewer.id, projectId } }, select: { userId: true } });
-  if (!member) throw new NotFoundError('Project');
-}
-
-async function owned(viewer: Viewer, id: string): Promise<Mission> {
-  const m = await prisma.mission.findFirst({ where: { id, organizationId: viewer.organizationId } });
-  if (!m) throw new NotFoundError('Mission');
-  await assertProjectAccess(viewer, m.projectId).catch((err: unknown) => {
-    // Only a real "no" may read as "not found". An outage must not look like lost work.
-    throw err instanceof NotFoundError ? new NotFoundError('Mission') : err;
-  });
-  return m;
-}
+export type { Viewer };
 
 export interface MissionInput {
   projectId: string;
@@ -52,18 +37,23 @@ export interface MissionInput {
 
 const WRITE_TOOLS = ['write_file', 'edit_file'];
 
-async function assembleCrew(organizationId: string, input: MissionInput): Promise<CrewMember[]> {
+async function assembleCrew(organizationId: string, input: MissionInput): Promise<{ crew: CrewMember[]; teamId: string | null }> {
   let members: { agentId: string; isLead: boolean }[];
+  /** Whose limits apply. */
+  let teamId: string | null;
   if (input.memberIds?.length) {
     const lead = input.leadId ?? input.memberIds[0];
     if (!input.memberIds.includes(lead)) throw new ValidationError('The lead must be one of the members.');
     members = [...new Set(input.memberIds)].map((agentId) => ({ agentId, isLead: agentId === lead }));
+    // Picking a team's agents by hand does not get around the team's limits.
+    teamId = (await prisma.agentTeam.findFirst({ where: { organizationId, AND: members.map((m) => ({ members: { some: { agentId: m.agentId } } })) }, orderBy: { createdAt: 'asc' }, select: { id: true } }))?.id ?? null;
   } else {
     const team = await prisma.agentTeam.findFirst({
       where: { organizationId, ...(input.teamId ? { id: input.teamId } : {}) }, orderBy: { createdAt: 'asc' }, include: { members: { select: { agentId: true, isLead: true } } },
     });
     if (!team) throw new NotFoundError('Team');
     members = team.members;
+    teamId = team.id;
   }
   const agents = await prisma.user.findMany({
     where: { id: { in: members.map((m) => m.agentId) }, organizationId, userType: 'AGENT', isActive: true, agentActive: true, agentProfile: { isNot: null } },
@@ -78,7 +68,7 @@ async function assembleCrew(organizationId: string, input: MissionInput): Promis
   if (!crew.length) throw new ValidationError('Every agent on this team is switched off.');
   if (!crew.some((c) => c.canWrite)) throw new ValidationError('Nobody on this team is allowed to change files.');
   if (!crew.some((c) => c.isLead)) crew[0] = { ...crew[0], isLead: true };
-  return crew;
+  return { crew, teamId };
 }
 
 export async function startMission(viewer: Viewer, input: MissionInput): Promise<Mission> {
@@ -86,7 +76,7 @@ export async function startMission(viewer: Viewer, input: MissionInput): Promise
   const configured = listModelProviders(await envWithOrgProviders(viewer.organizationId)).some((p) => p.configured);
   if (!configured) throw new ValidationError('Connect a model first: open Models and choose one.');
   if (input.model) await assertModelChoice(viewer, input.model);
-  const crew = await assembleCrew(viewer.organizationId, input);
+  const { crew, teamId } = await assembleCrew(viewer.organizationId, input);
   const goal = input.goal.trim();
 
   let taskId = input.taskId;
@@ -102,7 +92,7 @@ export async function startMission(viewer: Viewer, input: MissionInput): Promise
   }
   const mission = await prisma.mission.create({
     data: {
-      organizationId: viewer.organizationId, projectId: input.projectId, taskId, teamId: input.memberIds?.length ? null : input.teamId ?? null, createdById: viewer.id,
+      organizationId: viewer.organizationId, projectId: input.projectId, taskId, teamId, createdById: viewer.id,
       goal, crew: crew as unknown as Prisma.InputJsonValue, approvePlan: input.approvePlan ?? false, model: input.model?.name ?? null, modelTier: input.model?.tier ?? null,
       ...(input.maxTokens ? { maxTokens: input.maxTokens } : {}), ...(input.maxRuns ? { maxRuns: input.maxRuns } : {}), ...(input.maxMinutes ? { maxMinutes: input.maxMinutes } : {}),
     },
@@ -145,8 +135,11 @@ export async function getMission(viewer: Viewer, id: string) {
   const ws = m.workspace as unknown as MissionWorkspace | null;
   const files = ws && m.branch && m.status !== MissionStatus.CANCELLED ? await changedFiles(ws, await branchSha(ws, m.branch)).catch(() => []) : [];
   const { leaseOwner: _o, leaseUntil: _u, ...rest } = m;
+  const t = takeoverOf(m);
   return {
     ...rest,
+    takeover: t && { byId: t.byId, byName: t.byName, at: t.at, dir: t.dir },
+    lineComments: await lineCommentsOf(m),
     steps: m.steps.map((s) => ({ ...s, result: (({ proposal: _p, ...r }) => r)((s.result ?? {}) as StepResult) })),
     files,
     usage: { tokens: await missionTokens(id), runs: m.steps.reduce((n, s) => n + s.runs.length, 0) },
@@ -158,15 +151,6 @@ export async function getMissionDiff(viewer: Viewer, id: string, file?: string) 
   const ws = m.workspace as unknown as MissionWorkspace | null;
   if (!ws || !m.branch) return { text: '', cut: false };
   return diffText(ws, await branchSha(ws, m.branch), 200_000, file);
-}
-
-function mustBe(m: Mission, allowed: MissionStatus[], what: string): void {
-  if (!allowed.includes(m.status)) throw new ConflictError(`You cannot ${what} this mission now: it is ${m.status.toLowerCase().replace('_', ' ')}.`);
-}
-
-async function change(m: Mission, status: MissionStatus, data: Prisma.MissionUncheckedUpdateManyInput = {}): Promise<void> {
-  const { count } = await prisma.mission.updateMany({ where: { id: m.id, status: m.status }, data: { status, blockedReason: null, ...data } });
-  if (!count) throw new ConflictError('The mission changed in the meantime. Look again and retry.');
 }
 
 export async function pause(viewer: Viewer, id: string) {
@@ -181,7 +165,9 @@ export async function resume(viewer: Viewer, id: string) {
 
 export async function cancel(viewer: Viewer, id: string) {
   const m = await owned(viewer, id);
+  const close = await endTakeover(viewer, m);
   if (!(await cancelMission(id))) mustBe(m, [], 'cancel');
+  await close?.();
 }
 
 export async function acceptPlan(viewer: Viewer, id: string) {
@@ -220,14 +206,28 @@ export async function decide(viewer: Viewer, id: string, decision: 'accept' | 'c
   const ws = m.workspace as unknown as MissionWorkspace;
 
   if (decision === 'changes') {
-    if (!comment?.trim()) throw new ValidationError('Say what should change.');
+    const said = comment?.trim() ?? '';
+    const lines = await unsentComments(id);
+    if (!said && !lines.length) throw new ValidationError('Say what should change, or comment on a line.');
     const crew = m.crew as unknown as CrewMember[];
     const who = fixer(crew);
     if (!who) throw new ValidationError('Nobody on this team is allowed to change files.');
     const n = await prisma.missionStep.count({ where: { missionId: id, kind: 'FIX' } });
+    const key = `fix-${n + 1}`;
+    const brief = [
+      'The person who owns this work asked for:', ...(said ? [said] : []),
+      ...(lines.length ? ['', 'Their comments on single lines. Deal with every one, and say at the end what you did about each. Line numbers may have moved, so look for the quoted line:', asBrief(lines)] : []),
+    ].join('\n');
     await change(m, MissionStatus.RUNNING, { fixRounds: 0, checks: Prisma.DbNull, summary: null });
-    await prisma.missionStep.create({ data: { missionId: id, position: 11 + n, key: `fix-${n + 1}`, kind: 'FIX', title: 'Make the changes you asked for', brief: `The person who owns this work asked for:\n${comment.trim()}`, agentId: who.agentId } });
-    await note(id, 'changes', `You asked for changes: ${comment.trim().slice(0, 500)}`);
+    await prisma.missionStep.create({ data: { missionId: id, position: 11 + n, key, kind: 'FIX', title: 'Make the changes you asked for', brief, agentId: who.agentId } });
+    if (lines.length) await prisma.missionLineComment.updateMany({ where: { id: { in: lines.map((l) => l.id) } }, data: { stepKey: key } });
+    const about = lines.length ? `${lines.length} comment${lines.length === 1 ? '' : 's'} on the code` : '';
+    await note(id, 'changes', `You asked for changes: ${[said.slice(0, 500), about].filter(Boolean).join(' + ')}`);
+    // Whoever last wrote a file is the one who can learn from a comment on it.
+    const builds = await prisma.missionStep.findMany({ where: { missionId: id, kind: { in: ['WORK', 'FIX'] }, status: 'DONE' }, orderBy: { endedAt: 'desc' }, select: { agentId: true, result: true } });
+    const writer = (file: string) => builds.find((s) => ((s.result ?? {}) as StepResult).changedFiles?.includes(file))?.agentId ?? who.agentId;
+    await recordCorrections(onMission(m), viewer.id, 'changes_requested', [{ agentId: who.agentId, text: said }]);
+    await recordCorrections(onMission(m), viewer.id, 'line_comment', lines.map((l) => ({ agentId: writer(l.path), text: `${l.path}: \`${l.quote.trim()}\`\n${l.body}` })));
     void missionEngine.kick(id);
     return { message: `${who.name} is on it.`, url: null };
   }
