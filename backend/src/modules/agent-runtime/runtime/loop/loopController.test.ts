@@ -891,6 +891,19 @@ describe('degenerate model behavior guards', () => {
     const outcome = await loop.run();
     expect(outcome.status).toBe(RunStatus.AWAITING_REVIEW);
     expect(outcome.turns).toBe(2);
+    expect(outcome.summary).toContain('NOT FINISHED'); // silence is never reported as complete
+  });
+
+  it('a reply that cost tokens but arrived empty was an unreadable tool call: says so, and the work goes on', async () => {
+    const lost = { ...say(''), usage: { promptTokens: 10, completionTokens: 74, totalTokens: 84 } };
+    const run = (script: ModelResponse[]) => new LoopController({ model: new ScriptedModel(script), tools, context: engine(), sandbox, recorder: new FakeRecorder() }).run();
+    const outcome = await run([lost, lost, callTool('c1', 'write_file', '{"path":"made.txt","content":"yes"}'), say('Wrote made.txt.')]);
+    expect(await sandbox.readFile('made.txt')).toBe('yes');
+    expect(outcome.summary).toContain('Wrote made.txt.');
+    // It never recovers: it stops, and says so.
+    const silent = await run([lost]);
+    expect(silent.turns).toBe(5);
+    expect(silent.summary).toContain('NOT FINISHED');
   });
 
   it('identical tool calls repeated turn after turn are stopped early with an honest summary', async () => {
