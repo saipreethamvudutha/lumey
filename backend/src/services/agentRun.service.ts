@@ -12,9 +12,10 @@
 import prisma from '../config/database';
 import { bus } from '../kernel';
 import { ConflictError, NotFoundError } from '../utils/errors';
+import { logger } from '../lib/logger';
 import { recordRunTransition } from '../observability/metrics';
 import { assertTransition, isTerminal } from '../lib/runLifecycle';
-import { RunStatus, type RunStepType, type Prisma } from '@prisma/client';
+import { PrState, RunStatus, type RunStepType, type Prisma } from '@prisma/client';
 import type {
   RunCreatedEvent,
   RunTransitionedEvent,
@@ -120,6 +121,24 @@ export async function transitionRun(
     to,
   });
   return updated;
+}
+
+/**
+ * A person moved the card to Done, which accepts the work that waited for them. Without this the run
+ * stays in everybody's inbox. One with an open pull request ends when that is merged or closed.
+ */
+export async function acceptFinishedRuns(taskId: string): Promise<void> {
+  // The card is already Done, so a run that cannot be closed must not turn that into an error.
+  const stay = (err: unknown) => logger.warn({ err, taskId }, '[runs] could not close an accepted run');
+  try {
+    const runs = await prisma.agentRun.findMany({
+      where: { taskId, status: RunStatus.AWAITING_REVIEW, missionStepId: null, pullRequests: { none: { state: PrState.OPEN } } },
+      select: { id: true },
+    });
+    for (const { id } of runs) await transitionRun(id, RunStatus.SUCCEEDED).catch(stay);
+  } catch (err) {
+    stay(err);
+  }
 }
 
 /** Record a step (defaults to RUNNING) with the next per-run step sequence. */

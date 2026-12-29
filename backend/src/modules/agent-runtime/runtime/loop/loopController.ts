@@ -306,6 +306,10 @@ const DEFAULT_BUDGET = { maxSteps: 20, maxTokens: 200_000 } as const;
 const DEFAULT_MAX_REVISIONS = 2;
 /** How many length-truncated replies to nudge past before handing off. */
 const MAX_LENGTH_NUDGES = 2;
+/** A reply this long that arrives empty was a tool call the model server threw away. */
+const LOST_CALL_TOKENS = 12;
+const MAX_LOST_CALLS = 3;
+const LOST_CALL = 'Your last tool call could not be read, because its JSON was not valid, so nothing was done. Send the tool call again. Inside a JSON string, write a line break as \\n and a quote as \\".';
 /**
  * How many provider-rejected malformed tool calls to ask the model to repair.
  *
@@ -461,6 +465,7 @@ export class LoopController {
     // part of the resumable snapshot — they are per-process heuristics.
     let lengthNudges = 0;
     let emptyNudges = 0;
+    let lostCalls = 0;
     let toolRepairs = 0;
     let unsticks = 0;
     let stuck = false;
@@ -476,7 +481,7 @@ export class LoopController {
       await this.persist(transcript, turns, revisions, spend()); // a restart while a person decides must lose nothing
       const moved = await this.tryStepUp(reason, turns, spend());
       if (moved !== true) return moved || null;
-      lengthNudges = emptyNudges = toolRepairs = repeatCount = overflows = revisions = 0;
+      lengthNudges = emptyNudges = lostCalls = toolRepairs = repeatCount = overflows = revisions = 0;
       lastCallSignature = '';
       transcript.push({
         role: 'user',
@@ -754,6 +759,15 @@ export class LoopController {
               'The response below may be truncated — no finish_reason arrived, so this is not known to be the agent\'s complete answer. Treat it as partial until reviewed.',
           });
         }
+        // It wrote something, yet nothing came: Ollama drops a tool call whose JSON it cannot read.
+        // Told what went wrong, a small model gets it right; told only "your reply was empty", it repeats it.
+        if (!response.content.trim() && !response.reasoning && (response.usage?.completionTokens ?? 0) >= LOST_CALL_TOKENS && lostCalls < MAX_LOST_CALLS) {
+          lostCalls++;
+          await this.d.recorder.step({ type: RunStepType.PLAN, title: 'The model server could not read a tool call — asking for it again' });
+          transcript.push({ role: 'user', content: LOST_CALL });
+          await this.persist(transcript, turns, revisions, spend());
+          continue;
+        }
         // An empty reply (no content, no calls) is a stutter, not an answer —
         // common on template-mismatched local models. Nudge once.
         if (!response.content.trim() && emptyNudges < 1) {
@@ -795,6 +809,8 @@ export class LoopController {
         }
         // It came back for a question and changed nothing: what it delivered before still stands.
         if (sentBack && !workedSinceResume) return this.finishAwaitingReview(turns, spend(), (await this.d.conversation?.summary().catch(() => null)) || response.content, undefined, true);
+        // Silence is not a result, so nobody grades it or calls it complete.
+        if (!response.content.trim()) return this.finishAwaitingReview(turns, spend(), `NOT FINISHED: the model stopped answering. Check the work so far, then run it again or use a stronger model.${failingNote(testsFailing)}`, transcript);
         // Smaller models often show the fix in their answer and never write it to a file.
         if (this.showedButDidNotWrite(response.content, transcript)) {
           transcript.push({ role: 'user', content: SHOWN_NOT_WRITTEN });
