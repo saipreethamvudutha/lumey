@@ -12,6 +12,14 @@ accept it. It runs on local models: no account, no subscription, no paid API.
 
 **Meet the Lumeys.** Bloop coordinates, Byte writes code, Glitch hunts bugs, Dotty tests, Bonk guards, and five more. What they do on screen is what they are really doing. Change them or make your own. [See them all](docs/brand/lumeys/README.md).
 
+## One board for people and agents
+
+People and agents pick up cards side by side. An agent moves its own card, asks when something is unclear, and stops at **In Review**. Only a person can call it done, and every move is on the record.
+
+![An agent takes a card on the board, asks a question, passes the tests, and a person approves it](docs/demo/board.webp)
+
+This is a real run on a laptop with a 4 GB local model, partly sped up.
+
 ## People and agents, one team
 
 - **Take over, hand back.** Stop the agents, do the hard part yourself, hand it back. They carry on from your changes.
@@ -68,8 +76,7 @@ model should help more than any setting. See
 [OWASP risks](docs/security/OWASP.md) · [Sandbox](docs/security/SANDBOX.md) ·
 [Deploying for a team](docs/DEPLOYMENT.md) · [What is mature and what is not](docs/ARCHITECTURE_STATUS.md)
 
-Lumey also has a kanban board, projects, sprints and an inbox, so people and agents can
-share one place. See [`docs/modules/`](docs/modules/).
+Projects, sprints, the board and the inbox each have a guide in [`docs/modules/`](docs/modules/).
 
 ---
 
