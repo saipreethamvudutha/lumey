@@ -40,6 +40,8 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 - **Install** — `npm run setup`, `npm start` and `npm run doctor`.
 - **Help for small models** — code that was shown but not written is asked for as a file, whole files are asked for when small edits keep failing, questions asked before any work go back, a question asked twice gets its earlier answer, a model stuck repeating itself is asked to go on differently, exact import fixes are named, and new JavaScript projects get one code style.
 - **Removed** — the simulated runtime, the simulated pull requests and the reference agent. Lumey now says when no model or repository is connected.
+- **Late messages are acted on** — a message that reached an agent as it finished stayed unread. The agent now goes back for it, or you are told that it came too late.
+- **Missions that start together** — two of them in a new project no longer trip over creating its repository.
 - **Fixed on Windows** — two path bugs, and git is tried again when Windows was too short of memory to start it.
 - **Private by default** — the server answers only this computer unless you set `HOST` or run in production, and no page loads fonts or scripts from other sites.
 

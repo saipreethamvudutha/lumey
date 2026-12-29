@@ -14,6 +14,7 @@ import { createRun, transitionRun } from '../../services/agentRun.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
 import { followWork } from '../../services/cardMoves';
 import { tellOverseer } from '../../services/overseer.service';
+import { OPEN } from '../agent-runtime/conversation';
 import { cancelRun, pauseRun, resumeRun } from '../agent-runtime/runOrchestrator';
 import { withoutWaiting } from './missionAccess';
 import { extractJson, fixer, normalisePlan, reviewers, type CrewMember } from './plan';
@@ -227,6 +228,30 @@ async function addFix(m: Full, title: string, brief: string): Promise<boolean> {
   return true;
 }
 
+/** Someone wrote to an agent in its last moments, so it never read it. It gets one more step to do what they ask. */
+async function hearLateMessages(m: Full): Promise<boolean> {
+  const open = await prisma.agentMessage.findMany({ where: { missionId: m.id, ...OPEN }, orderBy: { createdAt: 'asc' }, select: { id: true, agentId: true, createdAt: true } });
+  const earlier = m.steps.filter((s) => s.key.startsWith('message-'));
+  for (const agentId of new Set(open.map((o) => o.agentId))) {
+    const mine = open.filter((o) => o.agentId === agentId);
+    const had = earlier.filter((s) => s.agentId === agentId).at(-1);
+    // A step was made for these and they are still unread. Say so instead of trying for ever.
+    const ignored = mine.filter((o) => had && had.createdAt > o.createdAt).map((o) => o.id);
+    if (ignored.length) await prisma.agentMessage.updateMany({ where: { id: { in: ignored }, ...OPEN }, data: { problem: `${nameOf(m, agentId)} finished without reading this. Ask for changes when the mission is ready.` } });
+    if (ignored.length === mine.length) continue;
+    const n = earlier.length + 1;
+    await prisma.$transaction([
+      prisma.missionStep.create({ data: {
+        missionId: m.id, position: 10 + m.steps.filter((s) => s.kind === MissionStepKind.FIX).length + 1, key: `message-${n}`, kind: MissionStepKind.FIX, agentId, title: 'Act on a message',
+        brief: 'You had just finished your part when a person wrote to you. Their message is in this conversation. Do what it asks in the current files, and answer it. If it only asks something, answer and change nothing.',
+      } }),
+      prisma.missionEvent.create({ data: { missionId: m.id, type: 'message', agentId, message: `${nameOf(m, agentId)} goes back to work: a message came in as it finished.` } }),
+    ]);
+    return true; // one at a time, so that two of them never get the same key
+  }
+  return false;
+}
+
 /** One decision. True = look again straight away; false = wait for something to happen. */
 async function step(m: Full, signal: AbortSignal): Promise<boolean> {
   if (m.status === MissionStatus.PLANNING && !m.workspace) {
@@ -254,6 +279,8 @@ async function step(m: Full, signal: AbortSignal): Promise<boolean> {
   if (ready.length || running) return false;
   if (m.status !== MissionStatus.RUNNING) return false;
   if (work.some((s) => !done.has(s.key))) return block(m, 'A step that others wait for did not finish.');
+
+  if (await hearLateMessages(m)) return true;
 
   // All the work is in. The platform runs the tests itself.
   const ws = m.workspace as unknown as MissionWorkspace;

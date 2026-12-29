@@ -44,19 +44,38 @@ export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
   return path.resolve(env.LUMEY_DATA_DIR || path.join(os.homedir(), '.lumey'));
 }
 
-/** Lumey's own git repository for a project that has none. Created on first use, kept for good. */
-export async function ensureLocalRepo(projectId: string): Promise<string> {
-  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { slug: true, name: true } });
-  const dir = path.join(dataDir(), 'projects', `${project.slug.replace(/[^a-z0-9-]/gi, '-').slice(0, 40)}-${projectId.slice(0, 8)}`);
-  if (await ownGitDirs(dir)) {
-    const head = await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD'], [0, 1]);
-    if (head.exitCode === 0) return dir;
-  }
+const hasCommit = async (dir: string): Promise<boolean> => !!(await ownGitDirs(dir)) && (await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD'], [0, 1])).exitCode === 0;
+const creating = new Map<string, Promise<void>>();
+
+async function createRepo(dir: string): Promise<void> {
   await fs.mkdir(dir, { recursive: true });
   await runHostGit(['init', '-q', '-b', 'main', '--template=', dir]);
   await fs.writeFile(path.join(dir, '.gitignore'), STARTER_IGNORE, { flag: 'wx' }).catch(() => undefined);
-  await git(dir, ['add', '.gitignore']);
-  await git(dir, [...COMMITTER, 'commit', '-q', '-m', 'Start the project']);
+  try {
+    await git(dir, ['add', '.gitignore']);
+    await git(dir, [...COMMITTER, 'commit', '-q', '-m', 'Start the project']);
+  } catch (err) {
+    // Another server may be creating the same one: then its first commit is there, or about to be.
+    for (let i = 0; i < 20; i++) {
+      if (await hasCommit(dir).catch(() => false)) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw err;
+  }
+}
+
+/** Lumey's own git repository for a project that has none. Created on first use, kept for good. Missions that start together share one. */
+export async function ensureLocalRepo(projectId: string): Promise<string> {
+  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { slug: true, name: true } });
+  const dir = path.join(dataDir(), 'projects', `${project.slug.replace(/[^a-z0-9-]/gi, '-').slice(0, 40)}-${projectId.slice(0, 8)}`);
+  const before = creating.get(dir);
+  if (before) await before;
+  else if (!(await hasCommit(dir))) {
+    // Looked up again: another mission may have begun while this one was looking.
+    const work = creating.get(dir) ?? createRepo(dir).finally(() => creating.delete(dir));
+    creating.set(dir, work);
+    await work;
+  }
   return dir;
 }
 
