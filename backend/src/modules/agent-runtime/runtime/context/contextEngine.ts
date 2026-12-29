@@ -28,7 +28,7 @@
 import type { ChatMessage, ModelLimits } from '../model/types';
 import { configuredPromptTokens } from '../model/modelRuntime';
 import { estimateMessagesTokens } from './tokens';
-import { fenceUntrusted } from '../security/untrustedContent';
+import { fenceUntrusted, PERSON_MESSAGE } from '../security/untrustedContent';
 
 export interface ContextEngineConfig {
   /** Token ceiling for the assembled prompt (leave headroom for the reply). Default 24_000. */
@@ -56,6 +56,9 @@ const COMPACT_TO = 0.6;
 /** ...while keeping at least this many recent messages if they fit at all. */
 const COMPACT_KEEP = 4;
 const MAX_SCALE = 6;
+/** People's own messages kept word for word when the rest is compacted. */
+const KEEP_MESSAGES = 5;
+const KEEP_MESSAGE_CHARS = 1_200;
 
 /** Most characters of one tool result to keep: what the stored transcript holds anyway. */
 const MAX_TOOL_RESULT_CHARS = 32_000;
@@ -147,7 +150,7 @@ export class ContextEngine {
     const limit = this.limit;
     const c = this.compaction;
     const held = c && transcript.length >= c.upTo && transcript[c.upTo - 1] === c.last ? c : null;
-    const body = held ? [summaryMessage(held.summary), ...edited.slice(held.upTo)] : edited;
+    const body = held ? [summaryMessage(held.summary, edited.slice(0, held.upTo)), ...edited.slice(held.upTo)] : edited;
     if (this.estimate([...head, ...body]) <= limit) {
       return mergeUserTurns([...head, ...body]);
     }
@@ -167,7 +170,7 @@ export class ContextEngine {
     } catch {
       summaryText = structuralSummary(edited.slice(0, split));
     }
-    const summaryMsg = summaryMessage(summaryText);
+    let summaryMsg = summaryMessage(summaryText, edited.slice(0, split));
 
     // Compaction must actually land under budget: if the kept window alone
     // still exceeds it, shrink the window (never below the final message) —
@@ -183,6 +186,7 @@ export class ContextEngine {
       // carries less than one that carries only the summary. Found by
       // contextEngine.property.test.ts, which shrank it to four messages.
       while (recent.length > 0 && recent[0].role === 'tool') recent = recent.slice(1);
+      summaryMsg = summaryMessage(summaryText, edited.slice(0, edited.length - recent.length));
     }
     const upTo = edited.length - recent.length;
     this.compaction = { upTo, last: transcript[upTo - 1], summary: summaryText };
@@ -237,10 +241,12 @@ function mergeUserTurns(messages: readonly ChatMessage[]): ChatMessage[] {
  * A `user` message, not `system`: the summary is derived from tool output, so an
  * injected line could otherwise be promoted to operator authority here.
  */
-function summaryMessage(text: string): ChatMessage {
+function summaryMessage(text: string, older: readonly ChatMessage[] = []): ChatMessage {
+  // What people told the agent stays in their words: a summary could drop "do not touch the login".
+  const told = older.filter((m) => m.role === 'user' && m.content.startsWith(PERSON_MESSAGE)).slice(-KEEP_MESSAGES).map((m) => m.content.slice(0, KEEP_MESSAGE_CHARS));
   return {
     role: 'user',
-    content: `[Earlier progress, compacted to fit the context window]\n${fenceUntrusted('progress summary', text)}`,
+    content: [`[Earlier progress, compacted to fit the context window]\n${fenceUntrusted('progress summary', text)}`, ...(told.length ? ['[Already read and answered, still in force]', ...told] : [])].join('\n\n'),
   };
 }
 

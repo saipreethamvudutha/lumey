@@ -7,7 +7,7 @@ import { ErrorNote } from '@/components/crew/parts';
 import { Field, Select } from '@/components/ui';
 import { useAgentSkills } from '@/hooks/useAgentSkills';
 import { useAuthStore } from '@/stores/authStore';
-import { ModelPicker } from './parts';
+import { ModelPicker, ModelRuleNote } from './parts';
 
 export const mayControl = (agent: Agent, me: { id: string; role: string } | null) => !!me && (me.role === 'SUPER_ADMIN' || agent.owner?.id === me.id);
 
@@ -45,6 +45,7 @@ export function AgentControls({ agent }: { agent: Agent }) {
       </Field>
       <Field label="Model">
         {mine ? <ModelPicker value={model} none="Same as the workspace" onChange={(m) => save.mutate({ model: m })} /> : <p className="break-all text-sm text-content">{agent.model ?? 'Same as the workspace'}</p>}
+        <ModelRuleNote value={model} agentIds={[agent.id]} />
       </Field>
       <div>
         <p className="mb-1 text-sm font-medium text-content">Skills it works with</p>

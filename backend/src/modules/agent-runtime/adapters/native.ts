@@ -71,6 +71,7 @@ import { mcpToolsForAgent } from '../../mcp/tools';
 import { dailyTokensLeft } from '../../../services/dailyTokens';
 import { followWork, moveCardAsAgent } from '../../../services/cardMoves';
 import type { ModelProviderKind } from '../runtime/model/modelProviders';
+import { conversationFor } from '../conversation';
 import { createMoveCardTool, MOVE_CARD_TOOL } from '../runtime/tools/moveCard';
 
 export interface NativeAdapterDeps {
@@ -924,6 +925,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           // SUGGEST run still can't execute a write.
           isToolAllowed: (name) =>
             mcp?.has(name) || (name === MOVE_CARD_TOOL ? mayMoveCard :(effectiveAllowedTools ? effectiveAllowedTools.includes(name) : true) && gate.toolAllowed(name)),
+          conversation: conversationFor({ runId: ctx.runId, taskId: ctx.taskId, agentId: ctx.agentId, missionId: work?.missionId }, (t) => redact(t).text),
           pause, // honour human suspend/resume at turn boundaries
           // HITL: persist the question, then park on the in-memory gate until a
           // human answers (or the run is cancelled, which resolves null).

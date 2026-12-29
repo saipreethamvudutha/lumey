@@ -7,7 +7,7 @@ import { useCreateProject, useProjects } from '@/hooks/useProjects';
 import { usePermission } from '@/hooks/usePermission';
 import { Button, Input, Select, Textarea } from '@/components/ui';
 import type { ModelRef } from '@/api/oversight';
-import { ModelPicker } from '@/components/oversight/parts';
+import { ModelPicker, ModelRuleNote } from '@/components/oversight/parts';
 import { ErrorNote } from './parts';
 
 const NEW = 'new';
@@ -56,6 +56,7 @@ export function MissionComposer({ teams, teamId, setTeamId }: { teams: AgentTeam
         <label className="flex items-center gap-2 text-sm text-content-secondary"><input type="checkbox" className="accent-accent" checked={approvePlan} onChange={(e) => setApprovePlan(e.target.checked)} />Show me the plan first</label>
         <Button type="submit" className="ml-auto" leadingIcon={<Rocket size={15} />} disabled={!ready} loading={start.isPending}>Start</Button>
       </div>
+      <ModelRuleNote value={model} projectId={project && project !== NEW ? project : undefined} agentIds={teams.find((t) => t.id === team)?.members.map((m) => m.agentId)} />
       <div className="mt-2"><ErrorNote error={start.error} fallback="Could not start the mission." /></div>
     </form>
   );

@@ -216,6 +216,8 @@ model User {
   refreshTokens           RefreshToken[]
   agentRuns               AgentRun[]                @relation("AgentRunAgent")
   answeredClarifications  RunClarificationRequest[] @relation("ClarificationAnsweredBy")
+  agentMessagesReceived   AgentMessage[]            @relation("AgentMessageTo")
+  agentMessagesSent       AgentMessage[]            @relation("AgentMessageFrom")
   decidedApprovals        RunApprovalRequest[]      @relation("ApprovalDecidedBy")
   agentPolicy             AgentPolicy?              @relation("AgentPolicyOwner")
   agentProfile            AgentProfile?
@@ -635,6 +637,7 @@ model Task {
   reviewer         User?               @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   reviewRequester  User?               @relation("TaskReviewRequester", fields: [reviewRequestedById], references: [id], onDelete: SetNull)
   comments         Comment[]
+  agentMessages    AgentMessage[]
   statusHistory    TaskStatusHistory[]
   agentRuns        AgentRun[]
   dailyUpdateTasks DailyUpdateTask[]
@@ -969,7 +972,8 @@ model Comment {
   content     String    @db.Text
   isSeedData  Boolean   @default(false)
   // Comment subtype discriminator. "plain" = a normal thread comment
-  // (the only kind before 2026-06). "story_update" = a structured
+  // (the only kind before 2026-06). "to_agent" = a person talking to
+  // an agent, shown only to people who may see agents. "story_update" = a structured
   // progress update an engineer posts against the task using the
   // client-facing story template; `storyData` then holds the parsed
   // fields and the FE renders it as a distinct card (not a plain
@@ -991,10 +995,11 @@ model Comment {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  task      Task?      @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  author    User       @relation(fields: [authorId], references: [id])
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  milestone     Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id])
+  agentMessages AgentMessage[]
 
   @@index([projectId])
   @@index([taskId])
@@ -1589,6 +1594,34 @@ model RunApprovalRequest {
 //     anything else is filtered from its toolset and refused if called anyway.
 //   - maxRunTokens / maxRunSteps: per-run ceilings (the circuit breaker).
 //   - model: a preferred model id (stored now; Fleet routing consumes it in P5).
+/// What a person said to an agent on a card. The words live in the comment; this is the delivery:
+/// which run read it and when, or why it never arrived. The content is kept as it was read.
+model AgentMessage {
+  id        String    @id @default(uuid())
+  commentId String?
+  taskId    String
+  agentId   String
+  authorId  String
+  /// The run it is meant for. Null on a mission: whichever run of the agent comes next reads it.
+  runId     String?
+  missionId String?
+  content   String    @db.Text
+  readAt    DateTime?
+  /// Why the agent never got it, in words for people. Set means: stop trying.
+  problem   String?
+  createdAt DateTime  @default(now())
+
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  task    Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  agent   User     @relation("AgentMessageTo", fields: [agentId], references: [id], onDelete: Cascade)
+  author  User     @relation("AgentMessageFrom", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([readAt, problem])
+  @@index([taskId, agentId])
+  @@index([commentId])
+  @@map("agent_messages")
+}
+
 model AgentPolicy {
   id                String   @id @default(uuid())
   userId            String   @unique // the agent User this governs

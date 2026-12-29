@@ -31,6 +31,7 @@ test('an engineer writes a skill, changes it, sees both versions and deletes it'
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await page.getByPlaceholder(/Every schema change/).fill('Second text.');
   await page.getByRole('button', { name: 'Save as a new version' }).click();
+  await expect(page.getByRole('button', { name: new RegExp(`${name}.*version 2`) })).toBeVisible();
   await page.getByText('Earlier versions').click();
   await expect(page.getByText('First text.')).toBeVisible();
   await page.getByRole('button', { name: 'Delete' }).first().click();
@@ -64,4 +65,35 @@ test('reloading keeps the session, and signing out ends it', async ({ page }) =>
   await expect(page).toHaveURL(/login/);
   await page.goto('/eng/dashboard');
   await expect(page).toHaveURL(/login/);
+});
+
+test('an engineer writes to an agent on a card and sees whether it arrived; a client does not', async ({ page, browser }) => {
+  await page.goto('/login');
+  const words = `Hello from the browser test ${Date.now()}`;
+  const Origin = new URL(page.url()).origin;
+  const login = await (await page.request.post('/api/v1/auth/login', { headers: { Origin }, data: { email: 'admin@example.com', password: 'Admin@1234' } })).json();
+  const headers = { Origin, Authorization: `Bearer ${login.data.accessToken}` };
+  await signIn(page, 'pat@example.com'); // the login above replaced the cookie
+  const projects = await (await page.request.get('/api/v1/projects', { headers })).json();
+  const project = projects.data.find((p: { name: string }) => p.name === 'Fuel Analytics') ?? projects.data[0];
+  // Without acceptance criteria no agent starts, so this needs no model and the page must say why.
+  const made = await (await page.request.post(`/api/v1/projects/${project.id}/tasks`, { headers, data: { title: 'Browser test card', clientVisible: true } })).json();
+  const card = made.data;
+  expect(card?.id, JSON.stringify(made)).toBeTruthy();
+  await page.goto(`/projects/${project.id}/tasks/${card.id}`);
+  const box = page.locator('.ProseMirror').last();
+  await box.click();
+  await page.keyboard.type('@Byt');
+  await page.getByRole('button', { name: /Byte/ }).or(page.getByRole('option', { name: /Byte/ })).first().click();
+  await page.keyboard.type(` ${words}`);
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByText(words)).toBeVisible();
+  await expect(page.getByText(/Byte did not read this.*acceptance criteria/i)).toBeVisible();
+
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other, 'client@example.org');
+  await other.goto(`/projects/${project.id}/tasks/${card.id}`);
+  await expect(other.getByText('Browser test card').first()).toBeVisible();
+  await expect(other.getByText(words)).toHaveCount(0);
+  await page.request.delete(`/api/v1/tasks/${card.id}`, { headers });
 });

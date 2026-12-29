@@ -477,6 +477,7 @@ describe('listProjectComments — visibility filter', () => {
     // gets agent-authored comments filtered out.
     expect(where).toEqual({
       projectId: 'proj-1',
+      kind: { not: 'to_agent' },
       author: { userType: { not: 'AGENT' } },
     });
     expect(where.OR).toBeUndefined();
@@ -517,6 +518,7 @@ describe('listProjectComments — visibility filter', () => {
     // allowlist).
     expect(where).toEqual({
       projectId: 'proj-1',
+      kind: { not: 'to_agent' },
       author: { userType: { not: 'AGENT' } },
     });
     expect(where.OR).toBeUndefined();
@@ -557,6 +559,7 @@ describe('listTaskComments — basic shape', () => {
     const args = (prismaMock.comment.findMany as any).mock.calls[0][0];
     expect(args.where).toEqual({
       taskId: 'task-1',
+      kind: { not: 'to_agent' },
       author: { userType: { not: 'AGENT' } },
     });
     expect(args.where.OR).toBeUndefined();

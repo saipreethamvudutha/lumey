@@ -66,6 +66,7 @@ import { notificationsModule } from './modules/notifications';
 import { agentRuntimeModule } from './modules/agent-runtime';
 import { recoverInterruptedRuns } from './modules/agent-runtime/runQueue.service';
 import { runWorkerPool } from './modules/agent-runtime/runWorker';
+import { messageSweep } from './modules/agent-runtime/agentMessages';
 import { agentScheduler } from './modules/agent-runtime/agentScheduler';
 import { warmLocalModel } from './modules/agent-runtime/runtime/model/warmup';
 
@@ -306,6 +307,7 @@ const shutdown = async (signal?: string) => {
   // deploy; one that misses the deadline is picked up when its lease expires.
   if (recoveryTimer) clearInterval(recoveryTimer);
   await agentScheduler.stop();
+  messageSweep.stop();
   await missionEngine.stop();
   await Promise.race([
     runWorkerPool.stop(),
@@ -393,6 +395,7 @@ async function bootstrap() {
     void recoverInterruptedRuns().catch((err) => logger.warn({ err }, 'interrupted-run recovery sweep failed (non-fatal)'));
   }, leaseMs);
   recoveryTimer.unref();
+  messageSweep.start();
 
   // Autonomous pickup: start runs for ready cards assigned to agents that a person has
   // allowed to work by themselves. No agent is by default, so this does nothing until then.

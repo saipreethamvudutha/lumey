@@ -93,6 +93,25 @@ A super admin opens an agent under **Your team** and chooses who oversees it. Th
 
 A mission can use another model for everyone on it. Choose it when you start, or when you try again after it got stuck.
 
+If a rule on the **Gateway** page sends that work to another model, Lumey says so next to your choice. Rules come first, so that limits on cost and data hold.
+
+## Talk to an agent
+
+Write a comment on a card and name the agent with `@`, for example *@Byte use the date helper we already have*. On a mission, use **Conversation**.
+
+| The agent is | What happens |
+| --- | --- |
+| working | It reads you before its next step, answers on the card, and changes course |
+| waiting for an answer | Your message is the answer |
+| waiting for your approval | It still waits. Only the approve button approves |
+| finished, waiting for review | It goes back to the work, with its usual limits again |
+| free | It starts on the card |
+| on a mission | It reads you in its current or next step, if it has one left |
+
+Under your comment you see whether the agent read it, or why it did not. You can change or delete a message until it is read.
+
+You need the right to start agents, and to be allowed to see them. People who may not see agents, clients included, do not see these comments or the answers.
+
 ## Card moves
 
 A card goes to *In Progress* when work starts and to *In Review* when it is ready. An agent may also move its own card and say why. Agents never move a card to *Done*. Each move is kept with its reason under **Card history** on the card and in the **Board log**, and cannot be changed later.

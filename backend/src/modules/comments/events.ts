@@ -26,4 +26,6 @@ export interface CommentCreatedEvent extends DomainEvent {
   readonly contentSnippet: string;
   /** Users @-mentioned in this comment (already notified inline). */
   readonly mentionedUserIds: string[];
+  /** It speaks to an agent: only people who may see agents may hear of it. */
+  readonly toAgents?: boolean;
 }

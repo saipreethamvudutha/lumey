@@ -13,7 +13,7 @@ import { validate } from '../../middleware/validate';
 import { ValidationError } from '../../utils/errors';
 import { getAgentDigest, markAgentsSeen } from '../../services/agentDigest.service';
 import { listMoves } from '../../services/cardMoves';
-import { modelChoices } from '../agent-runtime/modelChoice';
+import { modelChoices, rulesOverModelChoice } from '../agent-runtime/modelChoice';
 import type { RunTransitionedEvent } from '../agent-runtime/events';
 import { CHARACTERS } from './lumeys';
 import { missionEngine } from './missionEngine';
@@ -82,6 +82,12 @@ router.put('/crew/agents/:id/owner', admin, validate(z.object({ body: z.object({
 // The overseer's own controls. The service decides which of them they may turn up.
 router.patch('/crew/agents/:id/settings', person, validate(z.object({ body: settingsBody })), reply((req) => setAgentSettings(req.user!, req.params.id, req.body)));
 router.get('/crew/models', staff, reply((req) => modelChoices(req.user!)));
+// Rules that decide the model before the person's own choice does.
+router.get('/crew/model-rules', staff, reply((req) => {
+  const q = z.object({ projectId: z.string(), taskId: z.string(), agentIds: z.string().max(1_000).transform((v) => v.split(',').filter(Boolean)) }).partial().safeParse(req.query);
+  if (!q.success) throw new ValidationError('That is not a question this list knows.');
+  return rulesOverModelChoice(org(req), q.data);
+}));
 router.get('/oversight', staff, reply((req) => getOversight(req.user!)));
 // What the agents did while this person was away. Reading it changes nothing; "seen" is its own call.
 router.get('/oversight/digest', staff, reply((req) => {
