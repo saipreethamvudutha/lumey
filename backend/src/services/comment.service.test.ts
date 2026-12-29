@@ -121,6 +121,16 @@ describe('createComment — @-mention extraction (natural typing fix)', () => {
     prismaMock.comment.findFirst.mockResolvedValue(null); // no prior thread comments
   });
 
+  it('refuses a card or milestone of another project, and one that does not exist', async () => {
+    prismaMock.task.findUnique.mockResolvedValueOnce({ projectId: 'proj-2' } as any).mockResolvedValueOnce(null);
+    await expect(createComment('proj-1', { content: 'hi', taskId: 't9' }, 'john-id')).rejects.toThrow(/taskId does not belong/);
+    await expect(createComment('proj-1', { content: 'hi', taskId: 't9' }, 'john-id')).rejects.toThrow(/taskId does not belong/);
+    prismaMock.milestone.findUnique.mockResolvedValueOnce({ projectId: 'proj-2' } as any).mockResolvedValueOnce(null);
+    await expect(createComment('proj-1', { content: 'hi', milestoneId: 'm9' }, 'john-id')).rejects.toThrow(/milestoneId does not belong/);
+    await expect(createComment('proj-1', { content: 'hi', milestoneId: 'm9' }, 'john-id')).rejects.toThrow(/milestoneId does not belong/);
+    expect(prismaMock.comment.create).not.toHaveBeenCalled();
+  });
+
   /**
    * THE PIVOTAL BUG REPRO. Pre-fix this would capture
    * "Sarah how are you" and never match any member.

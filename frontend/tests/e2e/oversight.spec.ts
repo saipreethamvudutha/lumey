@@ -73,6 +73,11 @@ test('an engineer writes to an agent on a card and sees whether it arrived; a cl
   const Origin = new URL(page.url()).origin;
   const login = await (await page.request.post('/api/v1/auth/login', { headers: { Origin }, data: { email: 'admin@example.com', password: 'Admin@1234' } })).json();
   const headers = { Origin, Authorization: `Bearer ${login.data.accessToken}` };
+  const people = (await (await page.request.get('/api/v1/users?limit=100', { headers })).json()).data as { id: string; email: string }[];
+  const pat = people.find((p) => p.email === 'pat@example.com')!;
+  // Nobody but a Super Admin may see agents until somebody lets them.
+  const allowed = await page.request.put(`/api/v1/users/${pat.id}`, { headers, data: { canViewAgents: true } });
+  expect(allowed.ok(), await allowed.text()).toBeTruthy();
   await signIn(page, 'pat@example.com'); // the login above replaced the cookie
   const projects = await (await page.request.get('/api/v1/projects', { headers })).json();
   const project = projects.data.find((p: { name: string }) => p.name === 'Fuel Analytics') ?? projects.data[0];
