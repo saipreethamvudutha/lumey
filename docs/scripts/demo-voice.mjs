@@ -17,7 +17,7 @@ Object.assign(env, { allowRemoteModels: false, localModelPath: `${process.cwd()}
 const out = process.argv[2] ?? 'voice';
 mkdirSync(out, { recursive: true });
 const voice = await KokoroTTS.from_pretrained('model', { dtype: 'fp32', device: 'cpu' });
-for (const { id, say } of JSON.parse(readFileSync(new URL('../demo/film.json', import.meta.url), 'utf8'))) {
+for (const { id, captions, say = captions.join(' ') } of JSON.parse(readFileSync(new URL('../demo/film.json', import.meta.url), 'utf8'))) {
   const speech = await voice.generate(say, { voice: process.env.LUMEY_VOICE ?? 'af_heart' });
   await speech.save(join(out, `${id}.wav`));
   console.log(id, (speech.audio.length / speech.sampling_rate).toFixed(1), 's');

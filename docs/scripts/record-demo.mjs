@@ -1,185 +1,221 @@
 /**
- * Record the demo video from the running app. Nothing is staged: the mission is real and
- * runs on the model you connected. Waiting is shown faster, and the caption says so.
+ * Film the running app for the demo video, one take at a time. Nothing is staged: the agents,
+ * the model, the tests and every number are real.
  *
- *   npm start                                   (or the two dev servers)
- *   node docs/scripts/record-demo.mjs out.webm
+ *   node docs/scripts/record-demo.mjs <folder> [take ...]
  *
- * Settings: LUMEY_WEB (address), LUMEY_EMAIL, LUMEY_PASSWORD, LUMEY_BROWSER (msedge or chrome,
- * a browser that is already installed), LUMEY_GOAL, LUMEY_MODEL (a downloaded model to choose).
+ * Without names it films every take in order. A take that failed can be filmed again by name;
+ * the takes from "goal" to "accept" follow one mission, so film those again from "goal".
+ * Each take becomes a folder of pictures and a take.json with the moments and places the film
+ * needs. Settings: LUMEY_WEB, LUMEY_EMAIL, LUMEY_PASSWORD, LUMEY_BROWSER (msedge or chrome),
+ * LUMEY_MODEL (a downloaded model to choose on screen), LUMEY_GOAL.
  */
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const root = new URL('../../', import.meta.url);
 const { chromium } = createRequire(new URL('frontend/package.json', root))('@playwright/test');
 const env = process.env;
 const WEB = env.LUMEY_WEB ?? 'http://localhost:3000';
-const OUT = process.argv[2] ?? 'lumey-demo.webm';
-const GOAL = env.LUMEY_GOAL ?? 'Write temperature.js exporting toCelsius(f) and toFahrenheit(c), with node:test tests in temperature.test.js and a package.json with a test script.';
+const [OUT, ...wanted] = process.argv.slice(2);
+const GOAL = env.LUMEY_GOAL ?? 'Write price.js exporting total(prices), which adds up a list of prices, with node:test tests in price.test.js and a package.json with "type": "module" and the test script "node --test".';
 const SIZE = { width: 1280, height: 720 };
-const [WAIT_TARGET_MS, MISSION_LIMIT_MS] = [32_000, 8 * 60_000];
-if (!env.LUMEY_EMAIL || !env.LUMEY_PASSWORD) { console.error('Set LUMEY_EMAIL and LUMEY_PASSWORD.'); process.exit(1); }
+const LIMIT_MS = 6 * 60_000;
+if (!OUT || !env.LUMEY_EMAIL || !env.LUMEY_PASSWORD) { console.error('Give a folder, and set LUMEY_EMAIL and LUMEY_PASSWORD.'); process.exit(1); }
+mkdirSync(OUT, { recursive: true });
+const STATE = join(OUT, 'state.json');
+const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
+/** Signing in again for every take would soon meet the limit on sign-ins. Delete this file when you are done: it is a live session. */
+const SESSION = join(OUT, 'session.json');
+const keep = (more) => { Object.assign(state, more); writeFileSync(STATE, JSON.stringify(state)); };
 
-const browser = await chromium.launch({ channel: env.LUMEY_BROWSER ?? 'msedge' });
-const page = await (await browser.newContext({ viewport: SIZE })).newPage();
-
-// The browser may drop the last picture of a quick change and send no other until the page
-// changes again. One dot of one pixel that keeps changing makes sure the next picture comes.
-await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
-  const dot = document.body.appendChild(document.createElement('i'));
-  Object.assign(dot.style, { position: 'fixed', right: '0', bottom: '0', width: '1px', height: '1px', background: '#111827', zIndex: '9999', pointerEvents: 'none' });
-  let on = false; setInterval(() => { on = !on; dot.style.opacity = on ? '1' : '.5'; }, 100);
-}));
-
-// 1. Film. The browser sends a picture whenever the page changes.
-const frames = [];
-const scenes = [];
-const cdp = await page.context().newCDPSession(page);
-cdp.on('Page.screencastFrame', (f) => {
-  frames.push({ at: f.metadata.timestamp ? f.metadata.timestamp * 1000 : Date.now(), data: f.data }); // when it was drawn, not when it arrived
-  cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
-});
-const scene = (caption, { fast = false } = {}) => scenes.push({ at: Date.now(), caption, fast });
-const hold = (ms) => page.waitForTimeout(ms);
-const type = async (box, text) => { await box.click(); await box.pressSequentially(text, { delay: 14 }); };
-/** Move around the way a person does. A reload would show loading screens. */
-const open = async (name) => { await page.locator('aside, nav').getByRole('link', { name, exact: true }).first().click(); await hold(900); };
-const stamp = new Date().toTimeString().slice(0, 5).replace(':', '');
-
-await page.goto(`${WEB}/login`);
-await page.getByRole('button', { name: 'Sign In' }).waitFor();
-await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: SIZE.width, maxHeight: SIZE.height });
-scene('Lumey: an AI engineering team that lives on your computer');
-await hold(4_000);
-await page.fill('input[type=email]', env.LUMEY_EMAIL);
-await page.fill('input[type=password]', env.LUMEY_PASSWORD);
-await page.getByRole('button', { name: 'Sign In' }).click();
-await page.waitForURL(/crew/);
-scene('Meet the Lumeys. What they do on screen is what they are really doing');
-await hold(5_000);
-
-await open('Models');
-await page.getByText('Models on this computer').scrollIntoViewIfNeeded();
-scene('Lumey reads your hardware and suggests local models that fit');
-await hold(4_000);
-if (env.LUMEY_MODEL) { // choose one that is already on this computer
-  const row = page.locator('li').filter({ hasText: env.LUMEY_MODEL }).filter({ has: page.getByRole('button', { name: 'Use', exact: true }) }).last();
-  if (await row.isVisible()) await row.getByRole('button', { name: 'Use', exact: true }).click();
-}
-await hold(3_500);
-
-await open('Connections');
-scene('Connect any MCP server. This one is a small program on this computer');
-await page.getByRole('button', { name: /add/i }).first().click();
-const form = page.getByRole('dialog');
-await type(form.getByLabel('Name', { exact: false }).first(), `House rules ${stamp}`);
-await type(form.getByLabel('Program', { exact: false }), 'node');
-await type(form.getByLabel('Arguments', { exact: false }), '../examples/mcp-notes/server.mjs');
-await hold(700);
-await form.getByRole('button', { name: /^(add|save|connect)/i }).last().click();
-await page.getByText('get_rule').last().waitFor({ timeout: 30_000 });
-scene('Its tools are found. Agents need your permission, and every call asks first');
-await page.getByText('get_rule').last().scrollIntoViewIfNeeded();
-await hold(6_000);
-
-await open('Your team');
-await page.getByRole('button', { name: 'New team' }).scrollIntoViewIfNeeded();
-scene('Put a team together');
-await page.getByRole('button', { name: 'New team' }).click();
-const team = page.getByRole('dialog');
-await type(team.getByLabel('Team name', { exact: false }), `Builders ${stamp}`);
-for (const who of ['Bloop', 'Byte', 'Dotty', 'Glitch', 'Bonk']) { await team.getByRole('button', { name: new RegExp(`^${who},`) }).click(); await hold(350); }
-await hold(900);
-await team.getByRole('button', { name: 'Save team' }).click();
-await team.waitFor({ state: 'hidden' });
-
-scene('Give them a real goal in a new project');
-await page.locator('#goal').scrollIntoViewIfNeeded();
-await type(page.locator('#goal'), GOAL);
-await page.getByLabel('Project', { exact: true }).selectOption({ label: await page.getByLabel('Project', { exact: true }).locator('option').filter({ hasText: /new project/i }).innerText() });
-await type(page.getByLabel('Name of the new project'), `Demo ${stamp}`);
-await page.getByLabel('Team', { exact: true }).selectOption({ label: `Builders ${stamp}` });
-await hold(1_200);
-await page.getByRole('button', { name: 'Start', exact: true }).click();
-await page.waitForURL(/missions/);
-
-scene('Real agents on a local model: plan, build, test, fix, review', { fast: true });
-const started = Date.now();
-const ended = page.getByText(/^(Ready for your review|Needs your help)$/).first();
-const question = page.getByLabel('Your answer').first();
-for (let quiet = 0; quiet < 6;) { // an agent with a question also says "Needs your help": wait until it is really over
-  quiet = (await ended.isVisible()) && !(await question.isVisible()) ? quiet + 1 : 0;
-  if (Date.now() - started > MISSION_LIMIT_MS) throw new Error('The mission took too long to film.');
-  if (await question.isVisible()) { await question.fill('Decide yourself and finish your part.'); await page.keyboard.press('Enter'); await hold(1_500); }
-  await hold(500);
-}
-const result = await ended.innerText();
-console.log(`The mission ended as "${result}" after ${Math.round((Date.now() - started) / 1000)} s.`);
-if (result !== 'Ready for your review') { await browser.close(); console.error('It did not reach review, so there is nothing to show. Run this again, or use a larger model.'); process.exit(2); }
-
-scene('Lumey ran the tests itself, and an agent who wrote none of it reviewed it');
-await hold(5_000);
-await page.mouse.move(700, 500);
-for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 260); await hold(1_500); }
-scene('Nothing reaches your main branch until you accept it');
-const accept = page.getByRole('button', { name: /^Accept/ });
-await accept.scrollIntoViewIfNeeded(); await hold(2_500); await accept.click();
-await page.getByText('Accepted', { exact: true }).first().waitFor({ timeout: 30_000 }); await hold(3_500);
-
-await open('Observability');
-scene('Speed, tokens and failures are measured, never made up');
-await hold(6_000);
-await open('Your team');
-await page.getByRole('button', { name: /^Byte/ }).first().click();
-scene('Each agent has its own tools and limits, enforced by code');
-await hold(5_000);
-await page.keyboard.press('Escape');
-scene('Open source. Local first. Your team, on your computer.');
-await hold(4_000);
-const end = Date.now();
-await cdp.send('Page.stopScreencast');
-
-// 2. Cut: every scene plays at its real speed, except the wait.
-const cuts = scenes.map((s, i) => {
-  const until = scenes[i + 1]?.at ?? end;
-  const speed = s.fast ? Math.max(1, (until - s.at) / WAIT_TARGET_MS) : 1;
-  return { from: s.at, until, speed, caption: speed > 1.05 ? `${s.caption} (${speed.toFixed(1)}× speed)` : s.caption };
-});
-const total = cuts.reduce((n, c) => n + (c.until - c.from) / c.speed, 0);
-console.log(`Encoding ${Math.round(total / 1000)} s from ${frames.length} pictures.`);
-
-// 3. Encode with the browser's own recorder, so no video tool is needed.
-const studio = await (await browser.newContext({ viewport: SIZE })).newPage();
-await studio.exposeFunction('frame', (i) => frames[i]?.data);
-await studio.setContent(`<body style="margin:0"><canvas width="${SIZE.width}" height="${SIZE.height}"></canvas>`);
-const video = await studio.evaluate(async ({ cuts, times }) => {
-  const canvas = document.querySelector('canvas'); const g = canvas.getContext('2d');
-  const load = async (i) => { const bytes = Uint8Array.from(atob(await window.frame(i)), (c) => c.charCodeAt(0)); return createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })); };
-  const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8'].find((t) => MediaRecorder.isTypeSupported(t));
-  const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 3_500_000 });
-  const parts = []; recorder.ondataavailable = (e) => parts.push(e.data);
-  let picture = await load(0); let shown = 0; let busy = false;
-  const want = (at) => { let [lo, hi] = [0, times.length - 1]; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (times[mid] <= at) lo = mid; else hi = mid - 1; } return lo; };
-  recorder.start(1000);
-  for (const cut of cuts) {
-    const begin = performance.now(); const long = (cut.until - cut.from) / cut.speed;
-    for (let t = 0; t < long; t = performance.now() - begin) {
-      const i = want(cut.from + t * cut.speed);
-      if (i !== shown && !busy) { busy = true; load(i).then((p) => { picture.close(); picture = p; shown = i; }).finally(() => { busy = false; }); }
-      g.drawImage(picture, 0, 0, canvas.width, canvas.height);
-      g.font = '600 22px "Segoe UI", system-ui, sans-serif';
-      const w = g.measureText(cut.caption).width + 44; const x = (canvas.width - w) / 2; const y = canvas.height - 66;
-      g.fillStyle = 'rgba(11,18,32,.88)'; g.beginPath(); g.roundRect(x, y, w, 44, 12); g.fill();
-      g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(cut.caption, x + 22, y + 23);
-      await new Promise(requestAnimationFrame);
-    }
+// Only a real window gives sharp pictures of 1920 by 1080, so size the window until the page inside it fits.
+const browser = await chromium.launch({ channel: env.LUMEY_BROWSER ?? 'msedge', args: ['--force-device-scale-factor=1.5'] });
+const page = await (await browser.newContext({ viewport: null, colorScheme: 'dark', ...(existsSync(SESSION) ? { storageState: SESSION } : {}) })).newPage();
+{
+  const win = await page.context().newCDPSession(page); const { windowId } = await win.send('Browser.getWindowForTarget');
+  let [width, height] = [SIZE.width, SIZE.height];
+  for (let i = 0; i < 4; i++) {
+    await win.send('Browser.setWindowBounds', { windowId, bounds: { width, height } }); await page.waitForTimeout(300);
+    const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]); if (w === SIZE.width && h === SIZE.height) break; width += SIZE.width - w; height += SIZE.height - h;
   }
-  await new Promise((done) => { recorder.onstop = done; recorder.stop(); });
-  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()); let s = '';
-  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return btoa(s);
-}, { cuts, times: frames.sort((a, b) => a.at - b.at).map((f) => f.at) });
-writeFileSync(OUT, Buffer.from(video, 'base64'));
-console.log(`Saved ${OUT}`);
-await browser.close();
+}
+page.setDefaultTimeout(20_000);
+// A pointer people can see. It is where the real one is. The dot in the corner keeps changing,
+// because the browser may drop the last picture of a quick change until the page changes again.
+await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  const add = (html) => { const e = document.createElement('div'); e.innerHTML = html; return document.documentElement.appendChild(e); };
+  const arrow = add('<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.6 21z" fill="#fff" stroke="#0b1220" stroke-width="1.6" stroke-linejoin="round"/></svg>');
+  Object.assign(arrow.style, { position: 'fixed', left: '-40px', top: '0', zIndex: 2147483647, pointerEvents: 'none', filter: 'drop-shadow(0 2px 4px #0008)' });
+  addEventListener('mousemove', (e) => { arrow.style.left = `${e.clientX - 4}px`; arrow.style.top = `${e.clientY - 2}px`; }, true);
+  addEventListener('mousedown', (e) => {
+    const ring = add(''); Object.assign(ring.style, { position: 'fixed', left: `${e.clientX - 22}px`, top: `${e.clientY - 22}px`, width: '44px', height: '44px', borderRadius: '50%', border: '3px solid #7aa2ff', zIndex: 2147483646, pointerEvents: 'none' });
+    ring.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0 }], 450).onfinish = () => ring.remove();
+  }, true);
+  const dot = add(''); Object.assign(dot.style, { position: 'fixed', right: '0', bottom: '0', width: '1px', height: '1px', background: '#111827', zIndex: 9999, pointerEvents: 'none' });
+  let on = false; setInterval(() => { on = !on; dot.style.opacity = on ? '1' : '.5'; }, 50);
+}));
+const cdp = await page.context().newCDPSession(page);
+let take = null;
+cdp.on('Page.screencastFrame', (f) => {
+  cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
+  if (!take) return;
+  writeFileSync(join(take.dir, `${take.frames.length}.jpg`), Buffer.from(f.data, 'base64'));
+  take.frames.push(f.metadata.timestamp * 1000);
+});
+
+const hold = (ms) => page.waitForTimeout(ms);
+const now = () => Date.now();
+/** Remember this moment, and if a place is given, where the camera should look. */
+const mark = async (name, ...places) => {
+  const boxes = (await Promise.all(places.map((p) => p.boundingBox().catch(() => null)))).filter(Boolean);
+  const box = boxes.length ? [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y)), Math.max(...boxes.map((b) => b.x + b.width)), Math.max(...boxes.map((b) => b.y + b.height))] : null;
+  take.marks[name] = { at: now(), box };
+};
+let mouse = [640, 400];
+const go = async (x, y) => { const [a, b] = mouse; for (let i = 1; i <= 22; i++) { const k = 1 - (1 - i / 22) ** 3; await page.mouse.move(a + (x - a) * k, b + (y - b) * k); await hold(12); } mouse = [x, y]; };
+const scrollTo = async (what, block = 'center') => { await what.evaluate((e, b) => e.scrollIntoView({ behavior: 'smooth', block: b }), block); await hold(850); };
+const point = async (what) => { const b = await what.boundingBox(); if (b) await go(b.x + Math.min(b.width / 2, 160), b.y + b.height / 2); };
+const click = async (what) => {
+  const b = await what.boundingBox(); if (!b || b.y < 60 || b.y + b.height > SIZE.height - 20) await scrollTo(what);
+  await point(what); await hold(150); await what.click();
+};
+const type = async (box, text, delay = 18) => { await click(box); await box.pressSequentially(text, { delay }); };
+const panel = (title) => page.locator('section').filter({ has: page.getByRole('heading', { name: title }) }).last();
+const mission = async () => { await page.goto(`${WEB}/missions/${state.mission}`); await page.getByRole('heading', { name: 'Steps' }).waitFor(); };
+const badge = (words) => page.getByText(words).first();
+/** Wait until the team is done, answering a question the way an owner would. */
+const finish = async () => {
+  const from = now(); const done = page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) }).getByText(/^(Ready for your review|Needs your help)$/).first(); const question = page.getByLabel('Your answer').first();
+  for (let quiet = 0; quiet < 8;) {
+    quiet = (await done.isVisible()) && !(await question.isVisible()) ? quiet + 1 : 0;
+    if (now() - from > LIMIT_MS) throw new Error('The team took too long to film.');
+    if (await question.isVisible()) { await question.fill('Decide yourself and finish your part.'); await page.keyboard.press('Enter'); }
+    await hold(500);
+  }
+  const how = await done.innerText();
+  if (how !== 'Ready for your review') throw new Error(`The team stopped: ${await page.getByText('The team is stuck.').locator('..').innerText()}`);
+};
+
+const takes = {
+  async models() {
+    await page.goto(`${WEB}/models`); await page.getByText('Models on this computer').waitFor({ timeout: 60_000 }); await roll();
+    const card = page.locator('section[aria-labelledby=local-setup]'); await scrollTo(card, 'center');
+    await mark('fit', card.getByText('Installed', { exact: true })); await hold(3_000);
+    if (env.LUMEY_MODEL) { const use = page.locator('li').filter({ hasText: env.LUMEY_MODEL }).getByRole('button', { name: 'Use', exact: true }).last(); if (await use.isVisible()) await click(use); await hold(2_500); }
+    await mark('end');
+  },
+  async team() {
+    await page.goto(`${WEB}/crew`); await page.getByRole('region', { name: 'Agents' }).waitFor(); await hold(800); await roll();
+    await mark('crew', page.getByRole('region', { name: 'Agents' })); await hold(5_500);
+    await click(page.getByRole('region', { name: 'Agents' }).getByRole('button', { name: /^Byte/ }));
+    const box = page.getByRole('dialog'); await box.waitFor(); await hold(500);
+    await mark('agent', box); await hold(3_000);
+    const who = box.getByText(/oversees|overseen|overseer/i).first(); if (await who.isVisible()) { await scrollTo(who); await point(who); }
+    await mark('overseer', who); await hold(4_000); await mark('end');
+  },
+  async goal() {
+    await page.goto(`${WEB}/crew`); await page.locator('#goal').waitFor(); await hold(600); await roll();
+    await scrollTo(page.locator('#goal')); const form = page.locator('form').filter({ has: page.locator('#goal') });
+    await mark('form', form); await type(page.locator('#goal'), GOAL, 9);
+    await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Storefront' }).catch(async () => {
+      await page.getByLabel('Project', { exact: true }).selectOption({ label: await page.getByLabel('Project', { exact: true }).locator('option').filter({ hasText: /new project/i }).innerText() });
+      await type(page.getByLabel('Name of the new project'), 'Storefront');
+    });
+    await page.getByLabel('Team', { exact: true }).selectOption({ label: 'Checkout' }); await hold(900);
+    await click(page.getByRole('button', { name: 'Start', exact: true })); await page.waitForURL(/missions\//);
+    keep({ mission: page.url().split('/').pop() });
+    // Go on filming: the work itself.
+    await page.getByRole('heading', { name: 'Steps' }).waitFor(); await mark('started'); await go(1180, 640);
+    // The message is written while the plan is made, and sent when the one who writes the code starts.
+    const chat = page.getByLabel('Your message'); const coder = page.locator('li').filter({ hasText: 'Build' }).filter({ hasText: /price\.js/ }).first();
+    await hold(4_000); await scrollTo(chat); await mark('chat', panel('Conversation')); await type(chat, 'Please round the total to two decimals with Math.round.', 22);
+    await coder.filter({ hasText: 'Working' }).waitFor({ timeout: 180_000 }); await mark('building');
+    const who = /(Byte|Dotty|Glitch|Bloop) · Build/.exec(await coder.innerText())?.[1]; await page.getByLabel('Who should read it').selectOption({ label: `To ${who}` });
+    await click(page.getByRole('button', { name: 'Send', exact: true })); await mark('sent', panel('Conversation'));
+    await page.getByText(/read this/).filter({ hasNotText: 'did not' }).first().waitFor({ timeout: 180_000 }).catch(() => { throw new Error('Nobody read the message.'); });
+    await mark('read', panel('Conversation'));
+    await page.waitForFunction(() => document.querySelectorAll('[aria-label="Your message"]').length === 0 || [...document.querySelectorAll('h2')].find((h) => h.textContent === 'Conversation')?.parentElement?.querySelectorAll('ul > li.flex.gap-2\\.5').length > 1, null, { timeout: 120_000 }).catch(() => undefined);
+    await hold(600); await mark('answer', panel('Conversation')); await hold(4_000);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'smooth' })); await mark('back'); await finish(); await mark('ready'); await hold(1_000); await mark('end');
+  },
+  async proof() {
+    await mission(); await hold(800); await roll();
+    const decision = page.getByText('Your decision').locator('..'); await scrollTo(decision); await mark('decision', decision); await hold(2_500);
+    const tests = panel(/^Tests/); await scrollTo(tests); await point(tests.getByRole('heading')); await mark('tests', tests); await hold(3_500);
+    const review = page.locator('li').filter({ hasText: 'Review' }).filter({ hasText: /Approved|changes|verdict/ }).last(); await scrollTo(review); await point(review); await mark('review', review); await hold(3_500); await mark('end');
+  },
+  async comment() {
+    await mission(); await hold(800); await roll();
+    const changes = panel(/^Changes/); const file = changes.locator('div').filter({ has: page.getByRole('button', { name: /price\.js/ }) }).last();
+    const line = changes.locator('div.group').filter({ hasText: /function total|total\s*=|total\(/ }).first(); await scrollTo(line); await mark('code', file);
+    const b = await line.boundingBox(); await go(b.x + 28, b.y + b.height / 2); await hold(400); await line.getByRole('button').click();
+    const box = changes.getByPlaceholder('What should be different here?'); await box.waitFor(); await mark('write', file);
+    await type(box, 'Add a check here: if prices is not an array, throw a TypeError.', 22); await click(changes.getByRole('button', { name: 'Add comment' })); await hold(1_300);
+    const ask = page.getByRole('button', { name: /^Ask for changes/ }); await scrollTo(ask); await mark('ask', ask.locator('../..')); await click(ask); await mark('sent');
+    await badge('Ready for your review').waitFor({ state: 'hidden' }); await hold(2_500); await finish(); await mark('ready');
+    const fixed = changes.locator('div.group').filter({ hasText: 'TypeError' }).first(); if (!(await fixed.isVisible().catch(() => false))) throw new Error('The team did not add the check.');
+    await scrollTo(fixed); await point(fixed); await mark('fixed', file); await hold(5_000); await mark('end');
+  },
+  async takeover() {
+    await mission(); await hold(800); await roll(); await mark('start');
+    await click(page.getByRole('button', { name: 'Take over', exact: true }).first()); await hold(1_200); await click(page.getByRole('dialog').getByRole('button', { name: 'Take over' }));
+    const area = page.getByRole('region', { name: 'Taken over' }); await area.getByText('Or change files right here').waitFor({ timeout: 60_000 }); await mark('mine', area); await hold(1_800);
+    await click(area.getByText('Or change files right here')); await click(area.getByRole('list', { name: 'Files' }).getByRole('button', { name: /^price\.js/ }));
+    const text = area.getByLabel(/^Contents of/); await text.waitFor(); const old = await text.inputValue(); await scrollTo(text); await mark('edit', text); await hold(700);
+    const cjs = /module\.exports|exports\./.test(old);
+    const mine = `// Adds up in whole cents, so 0.1 + 0.2 is exactly 0.3.\n${cjs ? '' : 'export '}function total(prices) {\n  if (!Array.isArray(prices)) throw new TypeError('prices must be an array');\n  const cents = prices.reduce((sum, price) => sum + Math.round(price * 100), 0);\n  return cents / 100;\n}\n${cjs ? '\nmodule.exports = { total };\n' : ''}`;
+    await point(text); await text.click(); await page.keyboard.press('Control+A'); await hold(250); await text.pressSequentially(mine, { delay: 11 }); await hold(500);
+    await click(area.getByRole('button', { name: 'Save file' })); await hold(1_000);
+    const note = area.getByPlaceholder(/I rewrote/); await mark('note', note.locator('..')); await type(note, 'I made it add up in whole cents. Please add a test that 0.1 + 0.2 gives 0.3.', 20);
+    await hold(500); await click(area.getByRole('button', { name: 'Hand back to the team' })); await mark('back'); await area.waitFor({ state: 'hidden', timeout: 60_000 }); await hold(2_000);
+    await finish(); await mark('ready');
+    const added = panel(/^Changes/).locator('div.group').filter({ hasText: /0\.1.*0\.2|0\.3/ }).last(); if (!(await added.isVisible().catch(() => false))) throw new Error('The team did not add the test.');
+    await scrollTo(added); await point(added); await mark('added', added); await hold(4_500); await mark('end');
+  },
+  async accept() {
+    await mission(); await hold(800); await roll(); const yes = page.getByRole('button', { name: /^Accept/ }); await scrollTo(yes);
+    await mark('decision', yes.locator('../..')); await hold(1_500); await click(yes); await badge(/^Accepted$/).waitFor({ timeout: 30_000 }); await page.evaluate(() => scrollTo({ top: 0, behavior: 'smooth' })); await mark('accepted'); await hold(4_000); await mark('end');
+  },
+  async learn() {
+    await page.goto(`${WEB}/skills`); const list = page.getByRole('region', { name: 'Learned from your corrections' }); await list.waitFor(); await hold(600); await roll();
+    const one = list.locator('li.rounded-xl').first(); await scrollTo(one, 'start'); await page.evaluate(() => scrollBy({ top: -80, behavior: 'smooth' })); await hold(500); await mark('draft', one); await hold(4_500);
+    await click(one.getByRole('button', { name: /^Teach/ })); await hold(3_000); await mark('end');
+  },
+  async away() {
+    await page.goto(`${WEB}/away`); await page.getByText('Agent by agent').waitFor(); await hold(600); await roll(); await mark('top'); await go(700, 420); await hold(3_500);
+    for (const [i, name] of ['Missions', 'Agent by agent', 'Cards they moved'].entries()) { const h = page.getByRole('heading', { name, exact: true }); if (await h.isVisible()) { await scrollTo(h, 'start'); await mark(`part${i}`); await hold(2_200); } }
+    await mark('end');
+  },
+  async gateway() {
+    await page.goto(`${WEB}/gateway`); const h = page.getByRole('heading', { name: 'Limits', exact: true }); await h.waitFor(); await hold(600); await roll(); await mark('top'); await go(760, 300); await hold(2_500);
+    await scrollTo(h.locator('../..')); await mark('limits', h.locator('../..')); await hold(3_500);
+    const used = page.getByRole('heading', { name: 'Who used what' }).locator('../..'); await click(used.getByLabel('Group by')); await used.getByLabel('Group by').selectOption('AGENT'); await scrollTo(used); await mark('used', used); await hold(4_000); await mark('end');
+  },
+  async alerts() {
+    await page.goto(`${WEB}/connections`); const h = page.locator('section[aria-labelledby=alerts]'); await h.waitFor(); await hold(600); await scrollTo(h, 'start'); await roll(); await mark('alerts', h); await go(720, 380); await hold(5_000); await mark('end');
+  },
+  async guard() {
+    await page.goto(`${WEB}/governance`); await page.getByText(/^Policy/).first().waitFor(); await hold(800); await roll(); await mark('policy'); await click(page.getByRole('button', { name: 'Byte', exact: true })); await hold(5_000); await mark('end');
+  },
+};
+
+let roll;
+await page.goto(`${WEB}/crew`); await page.locator('#goal, input[type=email]').first().waitFor();
+if (page.url().includes('login')) {
+  await page.fill('input[type=email]', env.LUMEY_EMAIL); await page.fill('input[type=password]', env.LUMEY_PASSWORD);
+  await page.getByRole('button', { name: 'Sign In' }).click(); await page.waitForURL((u) => !u.pathname.includes('login'));
+}
+const leave = async (code) => { await page.context().storageState({ path: SESSION }); await browser.close(); process.exit(code); };
+for (const name of wanted.length ? wanted : Object.keys(takes)) {
+  const next = { dir: join(OUT, name), frames: [], marks: {} };
+  rmSync(next.dir, { recursive: true, force: true }); mkdirSync(next.dir, { recursive: true });
+  roll = async () => { take = next; await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: SIZE.width * 1.5, maxHeight: SIZE.height * 1.5 }); await hold(300); };
+  try { await takes[name](); } catch (e) { await page.screenshot({ path: join(OUT, `${name}-failed.png`) }).catch(() => undefined); console.error(`${name}: ${e.message}`); await leave(2); }
+  await cdp.send('Page.stopScreencast'); take = null;
+  const zero = next.frames[0];
+  writeFileSync(join(next.dir, 'take.json'), JSON.stringify({ size: SIZE, frames: next.frames.map((t) => Math.round(t - zero)), marks: Object.fromEntries(Object.entries(next.marks).map(([k, m]) => [k, { at: Math.round(m.at - zero), box: m.box }])) }));
+  console.log(`${name}: ${next.frames.length} pictures, ${((next.frames.at(-1) - zero) / 1000).toFixed(0)} s`);
+}
+await leave(0);

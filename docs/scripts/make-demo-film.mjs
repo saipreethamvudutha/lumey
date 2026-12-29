@@ -1,13 +1,13 @@
 /**
- * Turn a recording of the app into the demo film: title cards, a narrator, music, subtitles.
+ * Turn the takes filmed by record-demo.mjs into the demo film: cards, a narrator, music, subtitles.
  *
- *   node docs/scripts/make-demo-film.mjs lumey-demo.webm voice lumey-demo.mp4
+ *   node docs/scripts/make-demo-film.mjs <takes> <voice> lumey-demo.mp4 [only,these,scenes]
  *
- * The story is docs/demo/film.json. `from` and `to` are seconds in the recording, so change
- * them for a new recording. `recorded` says how much faster the recording already was; the
- * film shows the real total whenever a scene is faster than life. The voice folder comes from
- * demo-voice.mjs. The music is computed here, note by note, so there is no recording to
- * license. It takes a little longer than the film. LUMEY_BROWSER is msedge (default) or chrome.
+ * The story is docs/demo/film.json. A scene is a drawn card or a list of shots. A shot names a
+ * take, the marks it runs `from` and `to` ("read+1.5" is a second and a half after the mark) and
+ * the mark whose place the camera should `look` at (`zoom` 0.6 shows six tenths of the width). A shot that has to play faster than life says
+ * so on screen. The voice folder comes from demo-voice.mjs. The music is computed here, note by
+ * note, so there is no recording to license. LUMEY_BROWSER is msedge (default) or chrome.
  */
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -15,14 +15,16 @@ import { join } from 'node:path';
 
 const root = new URL('../../', import.meta.url);
 const { chromium } = createRequire(new URL('frontend/package.json', root))('@playwright/test');
-const [IN = 'lumey-demo.webm', VOICE = 'voice', OUT = 'lumey-demo.mp4'] = process.argv.slice(2);
-const film = JSON.parse(readFileSync(new URL('docs/demo/film.json', root), 'utf8'));
+const [TAKES = 'takes', VOICE = 'voice', OUT = 'lumey-demo.mp4', ONLY] = process.argv.slice(2);
+const film = JSON.parse(readFileSync(new URL('docs/demo/film.json', root), 'utf8')).filter((s) => !ONLY || ONLY.split(',').includes(s.id));
+const takes = Object.fromEntries([...new Set(film.flatMap((s) => (s.shots ?? []).map((x) => x.take)))].map((n) => [n, JSON.parse(readFileSync(join(TAKES, n, 'take.json'), 'utf8'))]));
 const cast = [['bloop', 'Bloop', 'Plans'], ['byte', 'Byte', 'Writes code'], ['glitch', 'Glitch', 'Hunts bugs'], ['mochi', 'Mochi', 'Designs'], ['quark', 'Quark', 'Researches'], ['bonk', 'Bonk', 'Security'], ['zip', 'Zip', 'DevOps'], ['pip', 'Pip', 'Connects tools'], ['dotty', 'Dotty', 'Tests'], ['miso', 'Miso', 'Remembers']];
-const files = { film: [IN, 'video/webm'] };
+const files = {};
+for (const [n, t] of Object.entries(takes)) t.frames.forEach((_, i) => { files[`take/${n}/${i}`] = [join(TAKES, n, `${i}.jpg`), 'image/jpeg']; });
 for (const s of film) files[`voice/${s.id}`] = [join(VOICE, `${s.id}.wav`), 'audio/wav'];
 for (const [id] of cast) files[`art/${id}`] = [new URL(`docs/brand/lumeys/png/${id}.png`, root), 'image/png'];
 
-const browser = await chromium.launch({ channel: process.env.LUMEY_BROWSER ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ channel: process.env.LUMEY_BROWSER ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] /* a failing graphics driver records black pictures */ });
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
 page.on('pageerror', (e) => console.error(e.message));
 await page.route('http://demo.localhost/**', (r) => {
@@ -31,9 +33,8 @@ await page.route('http://demo.localhost/**', (r) => {
 });
 await page.goto('http://demo.localhost/');
 
-const result = await page.evaluate(async ({ film, cast }) => {
+const result = await page.evaluate(async ({ film, cast, takes }) => {
   const get = async (p) => (await fetch(p)).blob();
-  const once = (el, e) => new Promise((ok, no) => { el.addEventListener(e, ok, { once: true }); el.addEventListener('error', () => no(new Error('The recording cannot be played.')), { once: true }); });
 
   // 1. Lay out the scenes. Each lasts as long as its line, plus a short rest.
   const decoder = new OfflineAudioContext(1, 1, 48000);
@@ -43,12 +44,18 @@ const result = await page.evaluate(async ({ film, cast }) => {
     s.start = clock; s.long = lead + s.voice.duration + s.rest; clock += s.long;
   }
   const length = clock;
-  const recording = URL.createObjectURL(await get('film'));
-  for (const s of film.filter((x) => !x.card)) { // one player per scene, already waiting at its first picture
-    const v = Object.assign(document.createElement('video'), { muted: true, src: recording });
-    await once(v, 'loadeddata'); v.currentTime = s.from; await once(v, 'seeked');
-    v.playbackRate = (s.to - s.from) / s.long; s.video = v; s.speed = v.playbackRate * (s.recorded ?? 1);
+  // Share a scene's time among its shots. Fixed ones first; the others by how long they really took. Never slower than life: the last picture stays instead.
+  const moment = (take, at) => { const [, name, more] = /^([a-z0-9]+)([+-][\d.]+)?$/i.exec(at); const m = takes[take].marks[name]; if (!m) throw new Error(`The take "${take}" has no mark "${name}".`); return m.at + (more ? Number(more) * 1000 : 0); };
+  for (const s of film.filter((x) => !x.card)) {
+    for (const x of s.shots) { x.a = Math.max(0, moment(x.take, x.from)); x.b = moment(x.take, x.to); x.real = (x.b - x.a) / 1000; if (x.real <= 0) throw new Error(`${s.id}: a shot ends before it starts.`); }
+    const free = s.shots.filter((x) => !x.seconds); const left = s.long - s.shots.reduce((n, x) => n + (x.seconds ?? 0), 0); const real = free.reduce((n, x) => n + x.real, 0); let at = 0;
+    for (const x of s.shots) { x.long = x.seconds ?? left * x.real / real; x.speed = Math.max(1, x.real / x.long); x.start = at; at += x.long; x.box = x.look && takes[x.take].marks[x.look].box; }
   }
+  // Pictures are read a little ahead, so drawing never waits for the disk.
+  const cache = new Map();
+  const want = (take, i) => { const key = `${take}/${i}`; if (!cache.has(key)) { const c = { bitmap: null }; cache.set(key, c); void get(`take/${key}`).then(createImageBitmap).then((p) => { c.bitmap = p; }); if (cache.size > 40) { const [old, e] = cache.entries().next().value; cache.delete(old); if (!film.some((s) => s.shots?.some((x) => x.shown === e.bitmap))) e.bitmap?.close(); } } return cache.get(key).bitmap; };
+  const pictureAt = (take, at) => { const f = takes[take].frames; let [lo, hi] = [0, f.length - 1]; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (f[mid] <= at) lo = mid; else hi = mid - 1; } return lo; };
+  for (const s of film) for (const x of s.shots ?? []) x.first = await createImageBitmap(await get(`take/${x.take}/${pictureAt(x.take, x.a)}`));
   const art = Object.fromEntries(await Promise.all(cast.map(async ([id]) => [id, await createImageBitmap(await get(`art/${id}`), { resizeWidth: 568, resizeQuality: 'high' })])));
 
   // 2. Write the music: a slow, soft piano over quiet strings. No drums and no fast patterns, so it stays behind the voice.
@@ -129,35 +136,46 @@ const result = await page.evaluate(async ({ film, cast }) => {
   };
   const sky = g.createLinearGradient(0, 0, W, H); sky.addColorStop(0, '#0b1220'); sky.addColorStop(1, '#16224a');
   const cards = {
-    problem: (t) => ['Your code leaves your computer.', 'The bill comes every month.', '“Trust me, it works.”'].forEach((words, i) => { const k = ease((t - [0, 3.6, 5.4][i]) / 0.6); text(words, W / 2, 330 + i * 150 + (1 - k) * 30, 76, { alpha: k, color: i === 2 ? '#ffb4a8' : '#fff' }); }),
-    what: (t) => { text('Lumey', W / 2, 270, 150, { weight: 700, alpha: ease(t / 0.5) }); text('A team of AI engineers on your own computer', W / 2, 400, 52, { weight: 400, color: '#b9c8ef', alpha: ease((t - 1.8) / 0.6) }); cast.slice(0, 5).forEach(([id], i) => lumey(id, W / 2 + (i - 2) * 290, 660, 270, t, 0.5 + i * 0.12)); },
-    team: (t) => cast.forEach(([id, name, job], i) => { const [x, y] = [W / 2 + (i % 5 - 2) * 330, 230 + Math.floor(i / 5) * 420]; const d = 0.1 + i * 0.12; lumey(id, x, y, 240, t, d); text(name, x, y + 152, 38, { alpha: ease((t - d) / 0.6) }); text(job, x, y + 196, 28, { weight: 400, color: '#b9c8ef', alpha: ease((t - d) / 0.6) }); }),
-    proof: (t) => {
-      const [a, b] = [ease((t - 3.2) / 0.6), ease((t - 8.2) / 0.6)];
-      for (let i = 0; i < 18; i++) { const x = W / 2 + (i % 9 - 4) * 130; const y = 200 + Math.floor(i / 9) * 130; const done = i < 11; g.fillStyle = done ? '#2fbf7f' : '#5b6b8c'; const before = g.globalAlpha; g.globalAlpha = before * (done ? 0.2 + 0.8 * ease((t - 3.2 - i * 0.12) / 0.4) : 0.2 + 0.8 * b); g.beginPath(); g.roundRect(x - 52, y - 52, 104, 104, 24); g.fill(); text(done ? '✓' : '?', x, y, 54); g.globalAlpha = before; }
+    problem: (t, cue) => { text('Who told it to do that?', W / 2, 330, 84, { alpha: ease((t - cue(2)) / 0.5) }); text('What did it change last night?', W / 2, 480, 84, { alpha: ease((t - cue(2, 0.45)) / 0.5) }); text('Where did our code go?', W / 2, 630, 84, { alpha: ease((t - cue(3)) / 0.5), color: '#ffb4a8' }); const early = 1 - ease((t - cue(2) + 0.4) / 0.4); text('AI agents can write code.', W / 2, 440, 100, { weight: 700, alpha: ease(t / 0.5) * early }); text('Then what?', W / 2, 580, 84, { alpha: ease((t - cue(1)) / 0.5) * early, color: '#b9c8ef' }); },
+    what: (t) => { text('Lumey', W / 2, 250, 160, { weight: 700, alpha: ease(t / 0.5) }); text('People and AI agents, building software together', W / 2, 390, 54, { weight: 400, color: '#b9c8ef', alpha: ease((t - 1) / 0.6) }); cast.slice(0, 5).forEach(([id], i) => lumey(id, W / 2 + (i - 2) * 290, 660, 270, t, 0.5 + i * 0.12)); },
+    vision: (t, cue) => { text('Better models', W / 2, 330, 96, { alpha: ease(t / 0.5), color: '#b9c8ef' }); text('need better trust.', W / 2, 460, 112, { weight: 700, alpha: ease((t - cue(1)) / 0.6) }); ['bloop', 'byte', 'dotty', 'bonk'].forEach((id, i) => lumey(id, W / 2 + (i - 1.5) * 250, 710, 210, t, 0.3 + i * 0.12)); },
+    proofcard: (t, cue) => {
+      const go = cue(1); const [a, b] = [ease((t - go) / 0.6), ease((t - cue(3)) / 0.6)];
+      for (let i = 0; i < 18; i++) { const x = W / 2 + (i % 9 - 4) * 130; const y = 200 + Math.floor(i / 9) * 130; const done = i < 11; g.fillStyle = done ? '#2fbf7f' : '#5b6b8c'; const before = g.globalAlpha; g.globalAlpha = before * (done ? 0.2 + 0.8 * ease((t - go - i * 0.12) / 0.4) : 0.2 + 0.8 * b); g.beginPath(); g.roundRect(x - 52, y - 52, 104, 104, 24); g.fill(); text(done ? '✓' : '?', x, y, 54); g.globalAlpha = before; }
       text('11 finished, all correct', W / 2 - 380, 510, 58, { color: '#7fe3b4', alpha: a }); text('7 stopped and said why', W / 2 + 420, 510, 58, { color: '#c3cfe8', alpha: b }); text('0 wrong results handed over', W / 2, 620, 58, { alpha: b });
       text('18 small missions: 6 goals, 3 wordings each. IBM Granite 4 Tiny (4 GB) on a laptop with 6 GB of graphics memory.', W / 2, 760, 28, { weight: 400, color: '#93a4cc', alpha: a });
       text('Graded by tests the agents never saw. A small sample: read the work before you accept it.', W / 2, 806, 28, { weight: 400, color: '#93a4cc', alpha: a });
     },
-    close: (t) => { cast.forEach(([id], i) => lumey(id, W / 2 + (i - 4.5) * 180, 640, 170, t, 0.1 + i * 0.07)); text('Lumey', W / 2, 260, 150, { weight: 700, alpha: ease(t / 0.5) }); text('Open source. Local first. Your team, on your computer.', W / 2, 400, 50, { weight: 400, color: '#b9c8ef', alpha: ease((t - 0.8) / 0.6) }); text('Created by Sai Preetham Vudutha', W / 2, 800, 30, { weight: 400, color: '#93a4cc', alpha: ease((t - 2.5) / 0.6) }); },
+    close: (t) => { cast.forEach(([id], i) => lumey(id, W / 2 + (i - 4.5) * 180, 640, 170, t, 0.1 + i * 0.07)); text('Lumey', W / 2, 260, 150, { weight: 700, alpha: ease(t / 0.5) }); text('Where people and AI agents build software together', W / 2, 390, 50, { weight: 400, color: '#b9c8ef', alpha: ease((t - 0.8) / 0.6) }); text('github.com/saipreethamvudutha/lumey', W / 2, 800, 40, { color: '#fff', alpha: ease((t - 2) / 0.6) }); text('Created by Sai Preetham Vudutha', W / 2, 866, 30, { weight: 400, color: '#93a4cc', alpha: ease((t - 2.4) / 0.6) }); },
   };
   const draw = (now) => {
     const s = film.findLast((x) => x.start <= now) ?? film[0]; const t = now - s.start;
     g.globalAlpha = 1; g.fillStyle = sky; g.fillRect(0, 0, W, H);
     g.globalAlpha = Math.min(1, t / 0.3, now > length - 1 ? length - now : 1);
-    if (s.card) cards[s.card](t);
+    const total = s.captions.join('').length; const cue = (n, extra = 0) => lead + (s.captions.slice(0, n).join('').length + extra * (s.captions[n]?.length ?? 0)) / total * s.voice.duration;
+    if (s.card) cards[s.card](t, cue);
     else {
-      if (s.video.paused && !s.played) { s.played = true; s.video.play(); }
-      if (s.video.currentTime >= s.to) s.video.pause();
-      const [w, h, x, y] = [1740, 1740 * 648 / 1280, 90, 36]; // the bottom strip of the recording holds its old caption
-      g.save(); g.beginPath(); g.roundRect(x, y, w, h, 20); g.clip(); g.drawImage(s.video, 0, 0, s.video.videoWidth, s.video.videoHeight * 0.9, x, y, w, h); g.restore();
-      g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 20); g.stroke();
-      if (s.speed > 1.05) { g.fillStyle = '#ffd166'; g.beginPath(); g.roundRect(x + w - 200, 976, 200, 46, 23); g.fill(); text(`${s.speed.toFixed(1)}× real speed`, x + w - 100, 999, 23, { color: '#161d33' }); }
+      const n = Math.max(0, s.shots.findLastIndex((x) => x.start <= t)); const shot = s.shots[n]; const into = t - shot.start;
+      const at = Math.min(shot.b, shot.a + into * 1000 * shot.speed); const i = pictureAt(shot.take, at);
+      const ready = want(shot.take, i); if (ready) shot.shown = ready;
+      for (let k = 1; k <= 10; k++) want(shot.take, pictureAt(shot.take, Math.min(shot.b, at + k * 33 * shot.speed)));
+      const next = s.shots[n + 1] ?? film[film.indexOf(s) + 1]?.shots?.[0]; if (next) want(next.take, pictureAt(next.take, next.a));
+      // The camera: glides from where it was to the place this shot looks at.
+      const { width: sw, height: sh } = takes[shot.take].size; const whole = [0, 0, sw];
+      const aim = (box, zoom) => { if (!box) return whole; const [l, u, r2, d] = box; const top = Math.max(0, u); const bottom = Math.min(sh, d); const wide = Math.min(sw, Math.max((r2 - l) * 1.1, (bottom - top) * 1.1 * sw / sh, sw * (zoom ?? 0.55))); const tall = wide * sh / sw; return [Math.min(sw - wide, Math.max(0, (l + r2 - wide) / 2)), Math.min(sh - tall, Math.max(0, (top + bottom - tall) / 2)), wide]; };
+      const goal = aim(shot.box, shot.zoom); const from = n ? aim(s.shots[n - 1].box, s.shots[n - 1].zoom) : whole; const slide = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
+      const k = slide(Math.min(1, Math.max(0, (into - (n ? 0 : 0.5)) / 1.1))); const cam = goal.map((v, j) => from[j] + (v - from[j]) * k);
+      const picture = shot.shown ?? shot.first; const px = picture.width / sw; const [w, h, x, y] = [1600, 900, 160, 40];
+      g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 50; g.shadowOffsetY = 14; g.fillStyle = '#0b1220'; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); g.restore();
+      g.save(); g.beginPath(); g.roundRect(x, y, w, h, 18); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(picture, cam[0] * px, cam[1] * px, cam[2] * px, cam[2] * sh / sw * px, x, y, w, h); g.restore();
+      g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 18); g.stroke();
+      if (s.title) { const show = Math.min(ease((t - 0.2) / 0.4), 1 - ease((t - 3.4) / 0.4)); if (show > 0) { g.save(); g.globalAlpha *= show; g.font = '600 38px "Segoe UI", system-ui, sans-serif'; const wide = g.measureText(s.title).width + 64; const left = x + 28 - (1 - show) * 30; g.fillStyle = '#2f5fe0'; g.beginPath(); g.roundRect(left, y + h - 104, wide, 76, 16); g.fill(); text(s.title, left + 32, y + h - 66, 38, { align: 'left' }); g.restore(); } }
+      if (shot.speed > 1.05) { g.fillStyle = '#ffd166'; g.beginPath(); g.roundRect(x + w - 228, y + h - 70, 200, 46, 23); g.fill(); text(`${shot.speed.toFixed(1)}× real speed`, x + w - 128, y + h - 46, 23, { color: '#161d33' }); }
     }
     const said = t - lead; const all = s.captions.join('').length; let until = 0;
     if (said > -0.1 && said < s.voice.duration + 0.5) {
       const line = s.captions.find((c) => { until += c.length / all * s.voice.duration; return said < until; }) ?? s.captions.at(-1);
-      g.globalAlpha = now > length - 1 ? length - now : 1; text(line, W / 2, 1000, 44);
+      g.globalAlpha = now > length - 1 ? length - now : 1; text(line, W / 2, 1012, 44);
     }
   };
 
@@ -176,10 +194,22 @@ const result = await page.evaluate(async ({ film, cast }) => {
     await new Promise(requestAnimationFrame);
   }
   recorder.stop(); await stopped;
-  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()); let coded = '';
+  // Look at the finished film: the background is dark blue, so a picture without any light in it was not recorded.
+  const blob = new Blob(parts, { type: 'video/mp4' }); const video = document.createElement('video'); video.muted = true; video.src = URL.createObjectURL(blob);
+  await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('The film cannot be played back.')); });
+  const small = new OffscreenCanvas(64, 36).getContext('2d'); const black = [];
+  for (let i = 1; i <= 12; i++) {
+    const at = (length * i) / 13;
+    await new Promise((ok) => { video.onseeked = ok; video.currentTime = at; });
+    small.drawImage(video, 0, 0, 64, 36);
+    if (!small.getImageData(0, 0, 64, 36).data.some((v, n) => n % 4 !== 3 && v > 24)) black.push(`${at.toFixed(0)} s`);
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer()); let coded = '';
   for (let i = 0; i < bytes.length; i += 32768) coded += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { film: btoa(coded), length, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.speed ? ` ${s.speed.toFixed(2)}x` : ''}`) };
-}, { film, cast });
+  return { film: btoa(coded), length, black, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.shots ? ` ${s.shots.map((x) => `${x.speed.toFixed(1)}x`).join(' ')}` : ''}`) };
+}, { film, cast, takes });
+if (result.black.length) { await browser.close(); throw new Error(`The picture is black at ${result.black.join(', ')}. Nothing was saved. Try again.`); }
+if (result.fps < 15) { await browser.close(); throw new Error(`Only ${result.fps.toFixed(0)} pictures a second were drawn, so the film would stutter. Nothing was saved. Close other programs and try again.`); }
 writeFileSync(OUT, Buffer.from(result.film, 'base64'));
 console.log(`Saved ${OUT}: ${result.length.toFixed(1)} s, drawn at ${result.fps.toFixed(0)} pictures a second.\n${result.scenes.join('\n')}`);
 await browser.close();
