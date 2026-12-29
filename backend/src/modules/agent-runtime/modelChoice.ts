@@ -4,10 +4,12 @@
  * there, or one that costs money picked by someone who may not spend it, is refused.
  */
 import { UserRole } from '@prisma/client';
+import prisma from '../../config/database';
 import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
 import { ForbiddenError, ValidationError } from '../../utils/errors';
 import { localModels, type Fit } from './localModels';
 import { listModelProviders, type ModelProviderKind } from './runtime/model/modelProviders';
+import { rulesOverChoice, type RouteRuleNotice } from './runtime/model/routingPolicy';
 
 export interface ModelRef {
   tier: ModelProviderKind;
@@ -62,4 +64,10 @@ export async function assertModelChoice(viewer: { organizationId: string; role: 
   const found = (await modelChoices(viewer)).find((m) => m.tier === pick.tier && m.name === pick.name);
   if (!found) throw new ValidationError(`${pick.name} is not connected or installed here.`);
   if (found.refused) throw found.hosted ? new ForbiddenError(found.refused) : new ValidationError(found.refused);
+}
+
+/** Gateway rules that beat a model picked for this work. Ids from elsewhere simply match nothing. */
+export async function rulesOverModelChoice(organizationId: string, on: { projectId?: string; agentIds?: string[]; taskId?: string }): Promise<RouteRuleNotice[]> {
+  const task = on.taskId ? await prisma.task.findFirst({ where: { id: on.taskId, project: { organizationId } }, select: { taskType: true, priority: true, labels: true, projectId: true } }) : null;
+  return rulesOverChoice(organizationId, { projectId: task?.projectId ?? on.projectId, agentIds: on.agentIds, task }, await envWithOrgProviders(organizationId));
 }

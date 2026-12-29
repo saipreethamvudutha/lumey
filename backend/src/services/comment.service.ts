@@ -10,7 +10,8 @@ import {
 } from './notification.service';
 import { checkPermission, canViewProjectInternal } from './rbac.service';
 import { subscribeToTask } from './taskSubscription.service';
-import { viewerCanSeeAgents } from '../lib/agentVisibility';
+import { commentsVisibleTo, TO_AGENT, viewerCanSeeAgents } from '../lib/agentVisibility';
+import { htmlToText } from '../lib/plainText';
 import { logger } from '../lib/logger';
 import { bus } from '../kernel';
 import type { CommentCreatedEvent } from '../modules/comments/events';
@@ -102,9 +103,7 @@ export async function listProjectComments(
 
   // 2026-06-01 — Agent visibility lockdown. Hide comments authored by
   // an AI agent from anyone off the allowlist (SUPER_ADMIN passes).
-  if (!viewerCanSeeAgents(viewer)) {
-    where.author = { userType: { not: 'AGENT' } };
-  }
+  Object.assign(where, commentsVisibleTo(viewer));
 
   return prisma.comment.findMany({
     where,
@@ -124,13 +123,15 @@ export async function listTaskComments(
   const where: any = { taskId };
   // Hide agent-authored comments for unauthorised viewers. `viewer`
   // optional so internal callers default to the safe (hide) behaviour.
-  if (!viewer || !viewerCanSeeAgents(viewer)) {
-    where.author = { userType: { not: 'AGENT' } };
+  Object.assign(where, commentsVisibleTo(viewer));
+  if (!viewerCanSeeAgents(viewer)) {
+    return prisma.comment.findMany({ where, include: { author: { select: { id: true, name: true, role: true } } }, orderBy: { createdAt: 'asc' }, take: COMMENT_LIST_CAP });
   }
   return prisma.comment.findMany({
     where,
     include: {
-      author: { select: { id: true, name: true, role: true } },
+      author: { select: { id: true, name: true, role: true, agentProfile: { select: { character: true, color: true } } } },
+      agentMessages: { select: { id: true, agentId: true, readAt: true, problem: true, agent: { select: { name: true } } } },
     },
     orderBy: { createdAt: 'asc' },
     // Defensive ceiling (2026-06-01 hardening) — see constants/listLimits.
@@ -171,7 +172,13 @@ export function renderStoryUpdateText(s: StoryUpdateInput): string {
   return lines.join('\n');
 }
 
-export async function createComment(projectId: string, data: any, userId: string) {
+/** Of these people, those who may know that agents exist. */
+async function whoSeeAgents(ids: Iterable<string>): Promise<Set<string>> {
+  const people = await prisma.user.findMany({ where: { id: { in: [...ids] } }, select: { id: true, role: true, canViewAgents: true } });
+  return new Set(people.filter(viewerCanSeeAgents).map((p) => p.id));
+}
+
+export async function createComment(projectId: string, data: any, userId: string, opts: { /** It speaks to an agent. */ toAgents?: boolean } = {}) {
   // ── Story-update normalization (Ask 1, 2026-06) ───────────────────
   // A story_update is always task-scoped and the server owns its
   // rendered `content` (derived from `storyData`), so a client can't
@@ -215,7 +222,8 @@ export async function createComment(projectId: string, data: any, userId: string
 
   // Parse @-mentions up front (reads project membership rows) so the
   // notification fan-out below can target mentioned members.
-  const mentionedIds = await findMentionedMemberIds(projectId, data.content);
+  const named = await findMentionedMemberIds(projectId, data.content);
+  const mentionedIds = opts.toAgents ? await whoSeeAgents(named) : named;
   mentionedIds.delete(userId); // self-skip
 
   const comment = await prisma.$transaction(async (tx) => {
@@ -226,7 +234,7 @@ export async function createComment(projectId: string, data: any, userId: string
         taskId: data.taskId || null,
         milestoneId: data.milestoneId || null,
         authorId: userId,
-        kind: isStoryUpdate ? 'story_update' : 'plain',
+        kind: isStoryUpdate ? 'story_update' : opts.toAgents ? TO_AGENT : 'plain',
         storyData: isStoryUpdate ? data.storyData : undefined,
       },
       include: {
@@ -296,6 +304,7 @@ export async function createComment(projectId: string, data: any, userId: string
     authorName: comment.author.name,
     contentSnippet: data.content.substring(0, 100),
     mentionedUserIds: Array.from(mentionedIds),
+    toAgents: !!opts.toAgents,
   });
 
   // ── Story-update → client notification (Ask 1, 2026-06) ───────────
@@ -404,6 +413,12 @@ export async function updateComment(
   const canViewAllProjects = await checkPermission(user.role, 'project.view_all');
   if (!canViewAllProjects && !membership) {
     throw new ForbiddenError('Not a member of this project');
+  }
+
+  // What an agent already acted on stays as it was said.
+  if (comment.kind === TO_AGENT) {
+    if (await prisma.agentMessage.count({ where: { commentId, readAt: { not: null } } })) throw new ValidationError('The agent has already read this. Write a new comment instead.');
+    await prisma.agentMessage.updateMany({ where: { commentId, readAt: null }, data: { content: htmlToText(trimmed) } });
   }
 
   // For a story_update we also persist the edited structured fields.
@@ -535,6 +550,8 @@ export async function deleteComment(commentId: string, userId: string) {
     }
   }
 
+  // Not read yet means it can still be taken back. What was read stays on record.
+  await prisma.agentMessage.deleteMany({ where: { commentId, readAt: null } });
   await prisma.comment.delete({ where: { id: commentId } });
 
   // ── Audit log + author notification (added by 2026-05-15 audit) ─

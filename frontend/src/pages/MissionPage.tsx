@@ -10,7 +10,8 @@ import { Lumey } from '@/components/crew/Lumey';
 import { MissionStage } from '@/components/crew/MissionStage';
 import { ErrorNote, MISSION, MissionBadge, useCrew } from '@/components/crew/parts';
 import type { ModelRef } from '@/api/oversight';
-import { ModelPicker } from '@/components/oversight/parts';
+import { ModelPicker, ModelRuleNote } from '@/components/oversight/parts';
+import { MissionChat } from '@/components/tasks/AgentTalk';
 import { Button, Input, Textarea, useConfirm } from '@/components/ui';
 import { usePermission } from '@/hooks/usePermission';
 import { cn } from '@/lib/cn';
@@ -113,6 +114,7 @@ export function MissionPage() {
       {m.status === 'BLOCKED' && <div className="space-y-3 rounded-xl border border-amber-400/60 bg-amber-50 p-4 dark:bg-amber-500/10">
         <p className="break-words text-sm text-content"><span className="font-semibold">The team is stuck. </span>{m.blockedReason}</p>
         {canRun && <div className="flex flex-wrap items-center gap-2"><ModelPicker label="Model to try again with" none={m.model ? `Stay with ${m.model}` : "Each agent's own model"} className="!w-auto max-w-[260px]" value={model} onChange={setModel} /><Button size="sm" loading={run.isPending} onClick={() => act(() => missionAction(id, 'retry', { ...more, ...(model ? { model } : {}) }))}>{Object.keys(more).length ? 'Double the limits and continue' : 'Try again'}</Button>{m.branch && <Button size="sm" variant="secondary" onClick={() => act(() => missionAction(id, 'review-as-is'))}>Look at the work as it is</Button>}</div>}
+        <ModelRuleNote value={model} taskId={m.taskId} agentIds={m.crew.map((c) => c.agentId)} />
       </div>}
       {m.status === 'AWAITING_REVIEW' && <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
         <p className="text-base font-semibold text-content">Your decision</p><p className="text-sm text-content">{m.summary}</p>
@@ -128,6 +130,7 @@ export function MissionPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1.25fr]">
         <div className="space-y-4">
           <Panel title="Steps"><ol className="divide-y divide-line">{m.steps.map((s) => <StepRow key={s.id} step={s} agent={agent(s.agentId)} />)}</ol></Panel>
+          <Panel title="Conversation"><MissionChat mission={m} canWrite={canRun} /></Panel>
           <Panel title="Usage"><div className="space-y-2 px-4 py-3 text-sm text-content-secondary">
             <div role="progressbar" aria-label="Token budget used" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-surface-muted"><div className="h-full bg-accent" style={{ width: `${share}%` }} /></div>
             <p>{m.usage.tokens.toLocaleString()} of {m.maxTokens.toLocaleString()} tokens · {m.usage.runs} of {m.maxRuns} runs</p>

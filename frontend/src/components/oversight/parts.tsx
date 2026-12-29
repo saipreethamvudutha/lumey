@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, UserRound } from 'lucide-react';
+import { ArrowRight, TriangleAlert, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { listModelChoices, type CardMove, type ModelRef, type MoveSource, type RunStatus } from '@/api/oversight';
+import { listModelChoices, listModelRules, type CardMove, type ModelRef, type MoveSource, type RunStatus } from '@/api/oversight';
 import type { InboxItem } from '@/api/inbox';
 import { ago } from '@/components/crew/parts';
 import { Lumey } from '@/components/crew/Lumey';
@@ -98,5 +98,22 @@ export function ModelPicker({ value, onChange, none, id, className, label = 'Mod
         return here.length > 0 && <optgroup key={t} label={TIER[t]}>{here.map((m) => <option key={key(m)} value={key(m)} disabled={!!m.refused} title={m.refused ?? undefined}>{m.name}{m.isDefault ? ' (default)' : ''}{m.refused ? ` – ${m.hosted ? 'super admin only' : 'too big here'}` : ''}</option>)}</optgroup>;
       })}
     </Select>
+  );
+}
+
+/** Says so when a gateway rule will overrule the model someone picked. */
+export function ModelRuleNote({ value, projectId, taskId, agentIds }: { value: { tier: ModelRef['tier'] | null; name: string } | null; projectId?: string; taskId?: string; agentIds?: string[] }) {
+  const on = { projectId, taskId, agentIds };
+  const { data } = useQuery({ queryKey: ['model-rules', on], queryFn: () => listModelRules(on), staleTime: 15_000, enabled: !!value });
+  const over = value ? (data ?? []).filter((r) => r.model !== value.name || (value.tier !== null && r.tier !== value.tier)) : [];
+  if (!value || !over.length) return null;
+  return (
+    <div role="status" className="mt-2 flex items-start gap-2 rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-content dark:bg-amber-500/10">
+      <TriangleAlert size={14} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
+      <div className="min-w-0 space-y-1 break-words">
+        {over.map((r) => <p key={r.name}>The gateway rule “{r.name}” sends {r.onlyFor ?? 'this work'} to <span className="font-medium">{r.model ?? 'another model'}</span>, not {value.name}.</p>)}
+        <p className="text-content-secondary">Rules come first, so that limits on cost and data hold. An admin can change them on the Gateway page.</p>
+      </div>
+    </div>
   );
 }

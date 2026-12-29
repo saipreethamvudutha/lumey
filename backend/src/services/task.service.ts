@@ -31,6 +31,7 @@ import {
   enforceAgentDoneGate,
 } from './task.gates';
 import {
+  commentsVisibleTo,
   viewerCanSeeAgents,
   EXCLUDE_AGENT_ASSIGNED_TASKS,
   maskAgentActor,
@@ -1474,6 +1475,7 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
   // tasks in projects they're a current member of.
   const canViewAllProjects = await checkPermission(userRole, 'project.view_all');
 
+  const viewer = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, canViewAgents: true } });
   const where: any = { assigneeId: userId };
   if (!canViewAllProjects) {
     const memberships = await prisma.projectMember.findMany({
@@ -1506,7 +1508,7 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
       creator: { select: { id: true, name: true } },
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: commentsVisibleTo(viewer) } } },
     },
     orderBy: [{ priority: 'asc' }, { dueDate: 'asc' }],
     // Hard cap so even with the 60-day filter someone can't blow up the

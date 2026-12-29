@@ -66,7 +66,7 @@ function clarificationAlreadyFolded(messages: readonly { role: string; name?: st
 }
 
 /** Refuse work nobody can do. A run with no model would only fail later, out of sight. */
-async function assertModelConnected(organizationId: string): Promise<void> {
+export async function assertModelConnected(organizationId: string): Promise<void> {
   if (!listModelProviders(await envWithOrgProviders(organizationId)).some((p) => p.configured)) {
     throw new ConflictError('No model is connected yet. Choose one on the Models page, then try again.');
   }

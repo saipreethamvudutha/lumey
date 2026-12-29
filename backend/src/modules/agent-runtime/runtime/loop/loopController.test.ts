@@ -966,3 +966,87 @@ describe('parallel delegation', () => {
     expect(recorder.steps.filter((s) => s.title.startsWith('Sub-agent:')).length).toBe(2);
   });
 });
+
+describe('people writing to a running agent', () => {
+  /** Hands out each batch once it is due; what was read stays read. */
+  function inbox(batches: { id: string; from: string; text: string }[][], summary: string | null = null) {
+    const answers: string[] = [];
+    const read: string[] = [];
+    let asked = 0;
+    return {
+      answers, read,
+      conversation: { summary: async () => summary, next: async () => batches.slice(0, ++asked).flat().filter((m) => !read.includes(m.id)), read: async (ids: readonly string[]) => void read.push(...ids), answer: async (t: string) => void answers.push(t), ask: async () => undefined },
+    };
+  }
+  const msg = (id: string, text = 'use blue') => ({ id, from: 'Kim', text });
+  const seen: CompletionRequest[] = [];
+  class Watching extends ScriptedModel {
+    override async complete(req: CompletionRequest) { seen.push({ ...req, messages: [...req.messages] }); return super.complete(req); }
+  }
+  beforeEach(() => { seen.length = 0; });
+  const run = (script: ModelResponse[], box: ReturnType<typeof inbox>, resume?: LoopSnapshot, over = {}) => {
+    const recorder = new FakeRecorder();
+    const loop = new LoopController({ context: engine(), model: new Watching(script), tools, sandbox, recorder, conversation: box.conversation, resume, ...over });
+    return loop.run().then((result) => ({ result, recorder }));
+  };
+
+  it('never splits a tool call from its result', async () => {
+    await sandbox.writeFile('a.txt', 'a');
+    const box = inbox([[], [msg('m1')]]);
+    await run([callTool('c1', 'read_file', '{"path":"a.txt"}'), say('Blue it is.'), say('Done.')], box);
+    const roles = seen[1].messages.map((m) => m.role);
+    expect(roles.indexOf('tool')).toBe(roles.indexOf('assistant') + 1);
+    expect(roles.at(-1)).toBe('user');
+    expect(box.answers).toEqual(['Blue it is.']);
+    expect(box.read).toEqual(['m1']);
+  });
+
+  it('reads one that arrives with the last answer before it finishes', async () => {
+    const box = inbox([[], [msg('late')]]);
+    const { recorder } = await run([say('Done.'), say('Sure, blue.'), say('Finished.')], box);
+    expect(box.answers).toEqual(['Sure, blue.']);
+    expect(recorder.transitions.filter((t) => t.to === RunStatus.AWAITING_REVIEW)).toHaveLength(1);
+  });
+
+  it('does not say the same message twice after a crash between saving and marking it read', async () => {
+    const messages = [{ role: 'user' as const, content: '[Message from a person] Kim wrote on the card (m1):\nuse blue' }];
+    const box = inbox([[msg('m1')]]);
+    await run([say('Done.')], box, { messages, turns: 1, revisions: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } });
+    expect(seen[0].messages.map((m) => m.content).join('\n').split('(m1)')).toHaveLength(2);
+    expect(box.read).toEqual(['m1']);
+  });
+
+  it('still stops at its step limit however much people write', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => [msg(`n${i}`)]);
+    const box = inbox(many);
+    await run([say('Yes.')], box, undefined, { budget: { maxSteps: 4 } });
+    expect(seen.length).toBeLessThanOrEqual(4);
+  });
+
+  it('does not take its word for a change: asks for the file, and it is written', async () => {
+    const box = inbox([[msg('m1')]]);
+    const { recorder } = await run([say('I will.'), say('I renamed it.'), say('{"path":"p.js","content":"blue"}'), say('Renamed.')], box, undefined, { takeShownFile: true });
+    expect(await sandbox.readFile('p.js')).toBe('blue');
+    expect(recorder.transitions.at(-1)?.summary).not.toContain('NOT DONE');
+    expect(box.answers).toEqual(['I will.']);
+  });
+
+  it('says so when the change was never made', async () => {
+    const box = inbox([[msg('m1')]]);
+    const { recorder } = await run([say('I renamed it.')], box);
+    expect(recorder.transitions.at(-1)?.summary).toMatch(/^NOT DONE/);
+    expect(box.answers.at(-1)).toMatch(/No file was changed/);
+  });
+
+  it('believes an agent that says nothing had to change', async () => {
+    const box = inbox([[msg('m1', 'why blue?')]]);
+    const { recorder } = await run([say('Because you like it.'), say('Nothing had to be changed.')], box);
+    expect(box.answers).toEqual(['Because you like it.']);
+    expect(recorder.transitions.at(-1)?.summary).toBe('Nothing had to be changed.');
+  });
+
+  it('goes on when the inbox cannot be reached', async () => {
+    const { recorder } = await run([say('Done.')], inbox([]), undefined, { conversation: { summary: async () => null, next: async () => { throw new Error('db'); }, read: async () => undefined, answer: async () => undefined, ask: async () => undefined } });
+    expect(recorder.transitions.at(-1)?.to).toBe(RunStatus.AWAITING_REVIEW);
+  });
+});

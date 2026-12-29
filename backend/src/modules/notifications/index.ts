@@ -9,6 +9,7 @@
  * without comments enabled; it just receives no comment events.
  */
 import prisma from '../../config/database';
+import { viewerCanSeeAgents } from '../../lib/agentVisibility';
 import { notifyTaskSubscribersOfComment } from '../../services/notification.service';
 import { getSubscriberIdsForNotify } from '../../services/taskSubscription.service';
 import notificationRoutes from '../../routes/notification.routes';
@@ -26,7 +27,11 @@ export async function fanOutTaskComment(event: CommentCreatedEvent): Promise<voi
   if (!event.taskId) return;
 
   const exclude = new Set<string>([event.authorId, ...event.mentionedUserIds]);
-  const subscriberIds = await getSubscriberIdsForNotify(event.taskId, exclude);
+  let subscriberIds = await getSubscriberIdsForNotify(event.taskId, exclude);
+  if (event.toAgents && subscriberIds.length) {
+    const people = await prisma.user.findMany({ where: { id: { in: subscriberIds } }, select: { id: true, role: true, canViewAgents: true } });
+    subscriberIds = people.filter(viewerCanSeeAgents).map((p) => p.id);
+  }
   if (subscriberIds.length === 0) return;
 
   const task = await prisma.task.findUnique({

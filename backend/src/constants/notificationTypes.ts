@@ -98,6 +98,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeMeta[] = [
   { type: 'agent_needs_you', label: 'An agent needs me', description: 'When an agent you oversee, or work you asked for, waits for an answer.', category: 'agents' },
   { type: 'agent_run_failed', label: 'An agent could not finish', description: 'When a run by an agent you oversee fails.', category: 'agents' },
   { type: 'agent_work_ready', label: 'Agent work is ready', description: 'When finished work waits for your review.', category: 'agents' },
+  { type: 'agent_replied', label: 'An agent answered', description: 'When an agent you oversee, or one you wrote to, answers on a card.', category: 'agents' },
   { type: 'agent_assigned', label: 'I oversee a new agent', description: 'When you are made the overseer of an agent.', category: 'agents' },
 
   // ── Leads ────────────────────────────────────────────────────────

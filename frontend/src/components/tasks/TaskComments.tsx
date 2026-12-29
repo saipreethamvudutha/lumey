@@ -9,6 +9,7 @@ import { RichTextEditor } from '@/components/editor/RichTextEditor';
 import { MarkdownView } from '@/components/editor/MarkdownView';
 import { StoryUpdateForm } from './StoryUpdateForm';
 import { StoryUpdateCard } from './StoryUpdateCard';
+import { Delivery, TalkAvatar } from './AgentTalk';
 
 interface TaskCommentsProps {
   taskId: string;
@@ -45,6 +46,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
   const user = useAuthStore((s) => s.user);
   const canCreateComment = usePermission('comment.create');
   // Clients receive story updates; engineers/PMs/admins author them.
+  const canTalkToAgents = usePermission('run.control') && (user?.role === 'SUPER_ADMIN' || user?.canViewAgents === true);
   const canPostStoryUpdate = canCreateComment && user?.role !== 'CLIENT';
 
   // The editor emits HTML; "empty" is either a literal empty string or the
@@ -215,9 +217,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
 
             return (
               <div key={comment.id} className="group flex gap-3">
-                <div className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center text-xs font-semibold text-brand-600 dark:text-brand-300 shrink-0">
-                  {comment.author?.name?.charAt(0) ?? '?'}
-                </div>
+                <TalkAvatar author={comment.author} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-content">{comment.author?.name}</span>
@@ -225,7 +225,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                       {formatRelative(comment.createdAt)}
                       {comment.editedAt ? ' · edited' : ''}
                     </span>
-                    {mine && (
+                    {mine && !comment.agentMessages?.some((m: { readAt: string | null }) => m.readAt) && (
                       <button
                         onClick={() => startEditPlain(comment)}
                         className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center gap-1 text-[11px] font-medium text-content-muted hover:text-brand-600 dark:text-content-muted dark:hover:text-brand-300 transition-all"
@@ -237,6 +237,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                   </div>
                   <div className="mt-0.5">
                     <MarkdownView content={comment.content || ''} compact />
+                    <Delivery comment={comment} />
                   </div>
                 </div>
               </div>
@@ -269,7 +270,7 @@ export function TaskComments({ taskId, projectId }: TaskCommentsProps) {
                     liveUpdate
                     compact
                     projectId={projectId ?? null}
-                    placeholder="Write a comment… type / for commands or @ to mention."
+                    placeholder={canTalkToAgents ? 'Write a comment. Type @ and an agent\'s name to give it work or ask it something.' : 'Write a comment… type / for commands or @ to mention.'}
                     onSubmit={handleSubmit}
                   />
                   <div className="flex items-center justify-between gap-2">

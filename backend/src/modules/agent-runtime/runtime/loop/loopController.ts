@@ -28,7 +28,27 @@ import { streamComplete } from '../model/streamComplete';
 import { isMalformedToolCallRejection, ModelAuthError, ModelBudgetError, ModelContextOverflowError, ModelRepeatingError } from '../model/errors';
 import type { Sandbox } from '../sandbox/sandbox';
 import type { PauseController } from './pauseController';
+import { personMessage } from '../security/untrustedContent';
 import { ASK_HUMAN_TOOL, CLARIFICATION_DEFERRAL } from '../tools/askHuman';
+
+/** What people write to the agent while it works, and what it says back. */
+export interface Conversation {
+  /** What the run said when it last came to rest. Kept when a later message changed nothing. */
+  summary(): Promise<string | null>;
+  next(): Promise<readonly { id: string; from: string; text: string }[]>;
+  /** The messages are in the saved conversation now. */
+  read(ids: readonly string[]): Promise<void>;
+  answer(text: string): Promise<void>;
+  /** A question the agent now waits on, shown where people can answer it. */
+  ask(question: string): Promise<void>;
+}
+
+const NOT_DONE = 'Lumey checked: no file was changed since the message, so the change you describe does not exist. Make it now with edit_file or write_file. If nothing needs to change, say only that. ';
+/** Words that say a change was made. Only looked at when no file was touched, where they are untrue. */
+const CLAIMS_A_CHANGE = /\b(?:renamed|changed|updated|modified|added|removed|deleted|replaced|fixed|created|implemented|applied|refactored|moved)\b/i;
+const SAYS_NO_CHANGE = /\b(?:no|not|nothing|none|already|without)\b|n't\b/i;
+
+const ANSWERED = 'Your answer was sent. No file has been changed since the message. If they asked for a change, make it now with your tools. If not, go on with the task where you left off. If everything was already finished, say so in one sentence and stop.';
 
 export interface RunUsage {
   readonly inputTokens: number;
@@ -224,6 +244,8 @@ export interface LoopDeps {
   readonly onAssistantDelta?: (delta: string) => void;
   /** When set, a run that gets stuck may continue once on a stronger model. */
   readonly stepUp?: StepUp;
+  /** When set, people can write to the agent; it reads them between two turns. */
+  readonly conversation?: Conversation;
   /** Max grade→revise cycles before handing off to a human. Default 2. */
   readonly maxRevisions?: number;
   /**
@@ -313,6 +335,8 @@ const MAX_TOOL_CALLS_PER_TURN = 32;
 /** How often to shorten a prompt the server refused as too long. */
 const MAX_OVERFLOW_RETRIES = 3;
 const WRITE_TOOLS: ReadonlySet<string> = new Set(['write_file', 'edit_file']);
+/** Tools that may change a file. */
+const CAN_CHANGE: ReadonlySet<string> = new Set([...WRITE_TOOLS, 'bash', DELEGATE_TOOL]);
 const SHOWN_NOT_WRITTEN =
   'Your answer contains code, but no file in the workspace was changed. If the task needs that change, make it now with write_file or edit_file and check the result. If it needs no change, say so.';
 const FILE_SCHEMA = { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } as const;
@@ -472,9 +496,58 @@ export class LoopController {
       await this.persist(transcript, turns, revisions, spend());
     }
 
+    // Someone wrote and has no answer yet; and whether the agent used a tool since it read that, or since it came back.
+    let owes = false;
+    let workedSinceMessage = true;
+    /** Null: nobody wrote. Else whether a file may have changed since. */
+    let changedSinceMessage: boolean | null = null;
+    let claimsChecked = 0;
+    let workedSinceResume = false;
+    const ended = transcript[transcript.length - 1];
+    let sentBack = !!resume && ended?.role === 'assistant' && !ended.toolCalls?.length;
+    /** Take in what people wrote. Only between turns, where the conversation is complete. */
+    const hear = async (): Promise<boolean> => {
+      const last = transcript[transcript.length - 1];
+      if (!this.d.conversation || (last?.role === 'assistant' && last.toolCalls?.length)) return false;
+      const waiting = await this.d.conversation.next().catch(() => []);
+      // A message can already be here: the server stopped after saving it and before marking it read.
+      const fresh = waiting.filter((m) => !transcript.some((t) => t.role === 'user' && t.content.includes(m.id)));
+      for (const m of fresh) {
+        transcript.push({ role: 'user', content: personMessage(m) });
+        await this.d.recorder.step({ type: RunStepType.PLAN, title: `Message from ${m.from}`, detail: firstLine(m.text, 200) });
+      }
+      if (waiting.length) {
+        await this.persist(transcript, turns, revisions, spend());
+        await this.d.conversation.read(waiting.map((m) => m.id)).catch(() => undefined);
+      }
+      if (!fresh.length) return false;
+      owes = true;
+      workedSinceMessage = false;
+      changedSinceMessage = false;
+      claimsChecked = 0;
+      repeatCount = 0;
+      lastCallSignature = '';
+      return true;
+    };
+    const reply = async (text: string): Promise<void> => {
+      owes = false;
+      await this.d.conversation?.answer(text).catch(() => undefined); // the answer is also in the trace
+    };
+
+    let stepLimit = this.maxSteps;
+    let tokenLimit = this.maxTokens;
+    // A person sent the work back with a message: it gets the usual limits again, counted from here.
+    const called = !!resume && (await hear());
+    sentBack &&= called;
+    if (called) {
+      stepLimit = turns + this.maxSteps;
+      tokenLimit = usage.totalTokens - cached + this.maxTokens;
+      revisions = 0;
+    }
+
     /** Ask for a file, as JSON, on the next turn. */
     let wantFile = false;
-    while (turns < this.maxSteps) {
+    while (turns < stepLimit) {
       if (this.aborted()) return this.finishCancelled(turns, spend());
       // Turn boundary: if a human has paused this run, park here (transcript and
       // sandbox stay live) until resumed — or until a cancel aborts the wait,
@@ -484,6 +557,7 @@ export class LoopController {
       if (this.d.pause?.isPaused()) await this.snapshotSandbox();
       await this.d.pause?.waitWhilePaused(this.d.signal);
       if (this.aborted()) return this.finishCancelled(turns, spend());
+      await hear();
       turns++;
 
       // Observability (PR3): each turn's thinking phase (context assembly +
@@ -696,6 +770,31 @@ export class LoopController {
           if (next === 'continue') continue;
           if (next) return next;
         }
+        if (owes && response.content.trim()) {
+          await reply(response.content);
+          // Only words so far. Whether that was all they wanted is for the agent to say.
+          if (!workedSinceMessage) {
+            transcript.push({ role: 'user', content: ANSWERED });
+            await this.persist(transcript, turns, revisions, spend());
+            continue;
+          }
+        }
+        if (await hear()) continue; // written while it was finishing
+        // It says it made the change people asked for, and no file was touched.
+        if (changedSinceMessage === false && this.canWrite() && CLAIMS_A_CHANGE.test(response.content) && !SAYS_NO_CHANGE.test(response.content)) {
+          if (claimsChecked++ < 1) {
+            wantFile = !!this.d.takeShownFile;
+            transcript.push({ role: 'user', content: NOT_DONE + (wantFile ? GIVE_THE_FILE : '') });
+            await this.d.recorder.step({ type: RunStepType.PLAN, title: 'The agent said it made the change, but no file changed — asking it to make it' });
+            await this.persist(transcript, turns, revisions, spend());
+            continue;
+          }
+          await this.d.recorder.step({ type: RunStepType.PLAN, title: 'NOT DONE: no file changed after the message' });
+          await this.d.conversation?.answer('No file was changed after your message. If you asked for a change, it is not made.').catch(() => undefined);
+          response = { ...response, content: `NOT DONE: the agent described a change after the last message, but no file was changed.\n\n${response.content}` };
+        }
+        // It came back for a question and changed nothing: what it delivered before still stands.
+        if (sentBack && !workedSinceResume) return this.finishAwaitingReview(turns, spend(), (await this.d.conversation?.summary().catch(() => null)) || response.content, undefined, true);
         // Smaller models often show the fix in their answer and never write it to a file.
         if (this.showedButDidNotWrite(response.content, transcript)) {
           transcript.push({ role: 'user', content: SHOWN_NOT_WRITTEN });
@@ -756,7 +855,9 @@ export class LoopController {
 
       if (response.content.trim()) {
         await this.d.recorder.step({ type: RunStepType.PLAN, title: firstLine(response.content), detail: response.content });
+        if (owes) await reply(response.content);
       }
+      workedSinceMessage = workedSinceResume = true;
 
       // Human-in-the-loop: if the agent asked a question this turn, park on it
       // (record it, park AWAITING_INPUT, resume with the answer) instead of
@@ -815,6 +916,7 @@ export class LoopController {
         // otherwise 20 delegate calls × 60k worker tokens escapes the ceiling.
         const sub = r.data as { tokens?: unknown; cachedTokens?: unknown; ok?: unknown } | null | undefined;
         const subTokens = sub?.tokens;
+        if (changedSinceMessage === false && CAN_CHANGE.has(r.name) && r.ok) changedSinceMessage = true;
         if (r.name === 'run_tests' && typeof sub?.ok === 'boolean') testsFailing = !sub.ok;
         if (r.name === DELEGATE_TOOL && typeof subTokens === 'number' && subTokens > 0) {
           usage.totalTokens += subTokens;
@@ -832,7 +934,7 @@ export class LoopController {
       // pause-park at the next turn boundary would resume from.
       await this.persist(transcript, turns, revisions, spend());
 
-      if (usage.totalTokens - cached >= this.maxTokens) {
+      if (usage.totalTokens - cached >= tokenLimit) {
         return this.finishAwaitingReview(turns, spend(), `Reached the token budget (${this.maxTokens}) after ${turns} turn(s); handing to human for review.`, transcript);
       }
     }
@@ -909,6 +1011,7 @@ export class LoopController {
     await this.d.recorder.transition(RunStatus.AWAITING_INPUT, { summary: firstLine(question, 200) });
 
     await this.snapshotSandbox(); // preserve working-tree edits across a possible restart while parked
+    await this.d.conversation?.ask(question).catch(() => undefined);
     const answer = await this.d.clarify!(question, this.d.signal);
     if (answer === null) return this.finishCancelled(turns, usage); // cancelled while waiting
 

@@ -26,6 +26,8 @@ export const createCommentSchema = z.object({
       milestoneId: z.guid().optional(),
       kind: z.enum(['plain', 'story_update']).optional(),
       storyData: storyUpdateDataSchema.optional(),
+      // Agents this comment is for, besides those named with @.
+      toAgentIds: z.array(z.guid()).max(5).optional(),
     })
     .superRefine((val, ctx) => {
       if (val.kind === 'story_update') {

@@ -378,3 +378,57 @@ export async function routeContextForRun(base: {
     preferredTier: base.preferredTier ?? null,
   };
 }
+
+export interface RouteRuleNotice {
+  readonly name: string;
+  /** The model the rule sends work to first. */
+  readonly tier: ModelProviderKind;
+  readonly model: string | null;
+  /** Null when it holds for all of this work; otherwise for which part of it. */
+  readonly onlyFor: string | null;
+}
+
+const RULE_WORDS: Record<keyof MatchRules, (v: string) => string> = {
+  taskType: (v) => `${v.toLowerCase()} cards`,
+  priority: (v) => `${v} cards`,
+  projectId: () => 'one project',
+  agentId: () => 'one agent',
+  labels: (v) => `cards labelled ${v}`,
+};
+
+/**
+ * Gateway rules that decide the model before anyone's own choice does. A person who picks a model
+ * is told, instead of finding out from the run. What is not known yet (the card, say) makes a rule
+ * a "may", not a "will". Uses the same order as {@link resolveRoute}: the first rule that fits wins.
+ */
+export async function rulesOverChoice(
+  organizationId: string,
+  known: { projectId?: string; agentIds?: readonly string[]; task?: { taskType: string; priority: string; labels: readonly string[] } | null },
+  env: NodeJS.ProcessEnv,
+): Promise<RouteRuleNotice[]> {
+  const policies = await prisma.modelRoutePolicy.findMany({ where: { organizationId, enabled: true }, orderBy: { createdAt: 'asc' } });
+  const providers = new Map(listModelProviders(env).map((p) => [p.kind, p]));
+  const out: RouteRuleNotice[] = [];
+  for (const policy of policies) {
+    const rules = (policy.matchRules ?? {}) as MatchRules;
+    if (rules.projectId && known.projectId && rules.projectId !== known.projectId) continue;
+    if (rules.agentId && known.agentIds?.length && !known.agentIds.includes(rules.agentId)) continue;
+    if (known.task && !matchesRules({ taskType: rules.taskType, priority: rules.priority, labels: rules.labels }, { organizationId, ...known.task })) continue;
+    const targets = (Array.isArray(policy.orderedTargets) ? policy.orderedTargets : []) as unknown as RouteTarget[];
+    const target = targets.find((t) => providers.get(t.kind)?.configured);
+    if (!target) continue; // nothing it names is connected, so the choice stands
+    const open = (Object.keys(RULE_WORDS) as (keyof MatchRules)[]).filter((k) => {
+      const v = rules[k];
+      if (!v || (Array.isArray(v) && !v.length)) return false;
+      if (k === 'projectId') return !known.projectId;
+      if (k === 'agentId') return known.agentIds?.length !== 1;
+      return !known.task;
+    });
+    out.push({
+      name: policy.name, tier: target.kind, model: target.model ?? providers.get(target.kind)!.model,
+      onlyFor: open.length ? open.map((k) => RULE_WORDS[k]([rules[k]].flat().join(' or '))).join(', ') : null,
+    });
+    if (!open.length) break; // nothing after a rule that always fits is ever reached
+  }
+  return out;
+}

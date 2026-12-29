@@ -21,6 +21,8 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 
 - **The Lumeys** — ten agents with their own look, role, tools and limits, and a workspace that shows what each one is really doing. Make your own agents and teams. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md).
 - **People oversee agents** — every agent can have an overseer, who picks its model and skills, decides whether it may move cards, and hears when it needs someone. *My agents* shows theirs; *While you were away* shows everything agents did since you last looked, straight from the record.
+- **Talk to agents while they work** — write to an agent on its card with @ and its name, or from a mission. It reads you before its next step, answers on the card, and changes course. Finished work can be sent back the same way. A message never approves anything and never widens what an agent may do.
+- **No silent model changes** — where you choose a model, Lumey tells you when a gateway rule will use another one.
 - **Every card move is recorded** — who or which agent, from where, to where, when, why, and which run. The record cannot be edited. Agents move cards only while a person allows it, and never to Done.
 - **Skills by anyone on the staff** — write a skill, give it to agents, keep every version. A skill guides an agent and never widens what it may do.
 - **Agent observability** — how each agent's runs end, which tools fail it, which model suits it, and what to change, with the counts behind each piece of advice.

@@ -97,6 +97,19 @@ memberships. FE: the `/agent-inbox` page + a sidebar entry; answering/deciding
 resumes the run and drops the item. This is what makes the collaboration loop
 usable at team scale — a blocked run is visible without opening its task.
 
+## Messages to a working agent
+
+`agentMessages.ts` turns a comment that names an agent into an `AgentMessage` row and binds it to a run
+or a mission. The loop reads open rows between two turns, never between a tool call and its result. It
+saves the transcript before it marks them read, so a crash can neither lose nor repeat one.
+
+- Finished work (`AWAITING_REVIEW`) is queued again, but only if the agent is on, has tokens left and has a model. Otherwise the reason is kept beside the comment and the finished work stays as it was.
+- A sweep every few seconds picks up what arrived in the last moment, and closes what nobody will read.
+- If the agent says it made the change and no file was touched, the loop asks for it once more, then says so on the card and in the summary. It cannot tell whether a file that was changed was changed *correctly*: that is for the tests and the review.
+- A message never decides an approval. It has the weight of the task brief: it cannot change rules, tools or limits.
+- Giving an agent a message needs `run.control` and the right to see agents, checked on the server. Comments written by agents never direct agents.
+- Limits: 5 agents for each comment, 20 unread messages for each agent and card.
+
 ## Data model
 
 | Model | Purpose |

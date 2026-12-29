@@ -6,6 +6,9 @@ import type { ModelProviderKind } from './models';
 export interface ModelRef { tier: ModelProviderKind; name: string }
 export interface ModelChoice extends ModelRef { hosted: boolean; isDefault: boolean; fit: string | null; refused: string | null }
 
+/** A gateway rule that decides the model before anyone's own choice does. */
+export interface ModelRule { name: string; tier: ModelProviderKind; model: string | null; /** Null: always. */ onlyFor: string | null }
+
 export type CardStatus = 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE';
 export type MoveSource = 'BOARD' | 'FORM' | 'BULK' | 'REVIEW' | 'DAILY_UPDATE' | 'GITHUB' | 'RUN' | 'MISSION' | 'AGENT_TOOL';
 export interface CardMove {
@@ -69,6 +72,7 @@ export const markSeen = async (until: string): Promise<void> => { await api.post
 export const listMoves = (filter: MoveFilter, after?: string) => get<{ moves: CardMove[]; next: string | null }>('/card-moves', { ...filter, after });
 export const listTaskMoves = (taskId: string) => get<CardMove[]>(`/tasks/${taskId}/moves`);
 export const listModelChoices = () => get<ModelChoice[]>('/crew/models');
+export const listModelRules = (on: { projectId?: string; taskId?: string; agentIds?: string[] }) => get<ModelRule[]>('/crew/model-rules', { ...on, agentIds: on.agentIds?.join(',') });
 export const listOverseers = () => get<{ id: string; name: string; role: string }[]>('/crew/overseers');
 export const setOwner = async (agentId: string, ownerId: string | null): Promise<Agent> => (await api.put(`/crew/agents/${agentId}/owner`, { ownerId })).data.data;
 export const saveAgentSettings = async (agentId: string, s: AgentSettings): Promise<Agent> => (await api.patch(`/crew/agents/${agentId}/settings`, s)).data.data;

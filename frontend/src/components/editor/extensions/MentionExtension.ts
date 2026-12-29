@@ -2,6 +2,8 @@ import Mention from '@tiptap/extension-mention';
 import { ReactRenderer } from '@tiptap/react';
 import tippy, { type Instance as TippyInstance } from 'tippy.js';
 import api from '@/api/client';
+import { getCrew } from '@/api/crew';
+import { useAuthStore } from '@/stores/authStore';
 import { MentionList, type MentionItem } from '../MentionList';
 
 /**
@@ -26,7 +28,13 @@ async function loadMembers(projectId: string): Promise<MentionItem[]> {
   try {
     const { data } = await api.get(`/projects/${projectId}/members`);
     const rows = (data?.data ?? []) as Array<{ user: { id: string; name: string; email: string } }>;
-    const items = rows.map((r) => ({ id: r.user.id, name: r.user.name, email: r.user.email }));
+    const items: MentionItem[] = rows.map((r) => ({ id: r.user.id, name: r.user.name, email: r.user.email }));
+    // Agents work on any project, so they are offered too, to people who may see them.
+    const me = useAuthStore.getState().user;
+    if (me?.role === 'SUPER_ADMIN' || me?.canViewAgents) {
+      const crew = await getCrew().catch(() => null);
+      for (const a of crew?.agents ?? []) if (a.enabled && !items.some((i) => i.id === a.id)) items.push({ id: a.id, name: a.name, email: a.title });
+    }
     memberCache.set(projectId, items);
     return items;
   } catch {

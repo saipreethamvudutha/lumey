@@ -15,6 +15,7 @@ import prisma from '../config/database';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import { checkPermission, canViewProjectInternal } from './rbac.service';
 import {
+  commentsVisibleTo,
   viewerCanSeeAgents,
   EXCLUDE_AGENT_ASSIGNED_TASKS,
   maskAgentActor,
@@ -129,7 +130,7 @@ export async function listTasks(
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },
       product: { select: { id: true, name: true, slug: true, color: true, icon: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: commentsVisibleTo(viewer) } } },
       // Last "moved into current status" timestamp powers aging dots on
       // the kanban — task.updatedAt is too noisy (every comment, every
       // subtask bumps it). We need the latest history row whose
@@ -339,7 +340,7 @@ export async function getTask(
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },
       product: { select: { id: true, name: true, slug: true, color: true, icon: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: commentsVisibleTo(viewer) } } },
     },
   });
 

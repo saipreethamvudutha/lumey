@@ -54,4 +54,6 @@ export interface CreateCommentInput {
   milestoneId?: string;
   kind?: CommentKind;
   storyData?: StoryUpdateData;
+  /** Agents this comment is for, besides those named with @. */
+  toAgentIds?: string[];
 }
