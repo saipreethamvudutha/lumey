@@ -1,0 +1,103 @@
+# Can a newcomer install Lumey by following the README? And does the release download run?
+# Both are installed from scratch, started, and signed in to. The passwords in these logs
+# belong to a database that is thrown away with the runner.
+name: Install
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Tools outside the repository change too: Node, Docker, Homebrew.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick-start:
+    name: Quick start (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22' # the oldest version the README promises
+      # GitHub's Mac runners cannot run containers, so this one uses its own PostgreSQL.
+      # On Linux, setup starts the database container itself, as it does for most people.
+      - name: Start PostgreSQL (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql@17
+          bin="$(brew --prefix postgresql@17)/bin"
+          brew services start postgresql@17
+          for i in $(seq 30); do "$bin/pg_isready" -h 127.0.0.1 && break; sleep 1; done
+          "$bin/createdb" -h 127.0.0.1 lumey
+          echo "DATABASE_URL=postgresql://$USER@127.0.0.1:5432/lumey" > backend/.env
+      - name: npm run setup
+        shell: bash # with pipefail, so a failed setup fails this step
+        run: npm run setup -- --email new@example.com --name "New Person" | tee "$RUNNER_TEMP/setup.log"
+      - name: npm start, and sign in
+        run: |
+          npm start &
+          node scripts/install-check.mjs new@example.com "$RUNNER_TEMP/setup.log"
+
+  release-package:
+    name: Release download
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lumey
+          POSTGRES_PASSWORD: throwaway
+          POSTGRES_DB: lumey
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lumey"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+      - run: bash scripts/pack-release.sh v0.0.0-check
+      # Unpacked outside the repository, so nothing can be borrowed from it.
+      - name: Install the download, following its RELEASE.md
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/try" && tar -xzf dist-release/lumey-server-v0.0.0-check.tar.gz -C "$RUNNER_TEMP/try"
+          cd "$RUNNER_TEMP"/try/lumey-server-*
+          {
+            echo "DATABASE_URL=postgresql://lumey:throwaway@localhost:5432/lumey"
+            echo "JWT_ACCESS_SECRET=$(openssl rand -hex 48)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -hex 48)"
+          } > backend/.env
+          npm ci --omit=dev --workspace=shared --workspace=backend --include-workspace-root
+          cd backend
+          npx prisma generate
+          npx prisma migrate deploy
+          LOAD_SEED_DATA=false node dist/seed/index.js
+          node dist/cli/bootstrap-super-admin.js new@example.com "New Person" | tee "$RUNNER_TEMP/setup.log"
+      - name: Start it, and sign in
+        run: |
+          (cd "$RUNNER_TEMP"/try/lumey-server-*/backend && LUMEY_WEB_DIR=../frontend/dist node dist/index.js) &
+          node scripts/install-check.mjs new@example.com "$RUNNER_TEMP/setup.log"

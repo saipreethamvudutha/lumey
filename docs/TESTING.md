@@ -281,12 +281,13 @@ There is no required coverage percentage. New behaviour needs a test that fails 
 
 ## CI
 
-Two workflows run on every PR:
+Three workflows run on every PR:
 
 | Workflow | What it runs | Today |
 |---|---|---|
 | `.github/workflows/ci.yml` | typecheck + unit (with coverage) + build | |
 | `.github/workflows/e2e.yml` | Playwright smoke spec against fresh Postgres | |
+| `.github/workflows/install.yml` | `npm run setup` on Linux and macOS, and the release download, each started and signed in to | |
 
 Each job is independent; failures in one don't cancel the others.
 
