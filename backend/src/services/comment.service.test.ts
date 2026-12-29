@@ -121,6 +121,16 @@ describe('createComment — @-mention extraction (natural typing fix)', () => {
     prismaMock.comment.findFirst.mockResolvedValue(null); // no prior thread comments
   });
 
+  it('refuses a card or milestone of another project, and one that does not exist', async () => {
+    prismaMock.task.findUnique.mockResolvedValueOnce({ projectId: 'proj-2' } as any).mockResolvedValueOnce(null);
+    await expect(createComment('proj-1', { content: 'hi', taskId: 't9' }, 'john-id')).rejects.toThrow(/taskId does not belong/);
+    await expect(createComment('proj-1', { content: 'hi', taskId: 't9' }, 'john-id')).rejects.toThrow(/taskId does not belong/);
+    prismaMock.milestone.findUnique.mockResolvedValueOnce({ projectId: 'proj-2' } as any).mockResolvedValueOnce(null);
+    await expect(createComment('proj-1', { content: 'hi', milestoneId: 'm9' }, 'john-id')).rejects.toThrow(/milestoneId does not belong/);
+    await expect(createComment('proj-1', { content: 'hi', milestoneId: 'm9' }, 'john-id')).rejects.toThrow(/milestoneId does not belong/);
+    expect(prismaMock.comment.create).not.toHaveBeenCalled();
+  });
+
   /**
    * THE PIVOTAL BUG REPRO. Pre-fix this would capture
    * "Sarah how are you" and never match any member.
@@ -368,6 +378,15 @@ describe('updateComment — newly-added @-mentions on edit (silent-edit fix)', (
 
     const call = prismaMock.notification.createMany.mock.calls[0]?.[0] as any;
     expect(call.data.map((d: any) => d.userId)).toEqual(['mary-id']);
+  });
+
+  it('keeps the edit when the log and the notices cannot be written', async () => {
+    logActivitySpy.mockRejectedValueOnce(new Error('log down'));
+    prismaMock.notification.createMany.mockRejectedValueOnce(new Error('notices down'));
+
+    await expect(updateComment('c1', '@Sarah please look', 'john-id')).resolves.toMatchObject({ id: 'c1' });
+    expect(prismaMock.comment.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.createMany).toHaveBeenCalled();
   });
 
   it('does NOT notify the author if they edit-add their own @-name (self-skip)', async () => {
@@ -750,6 +769,14 @@ describe('updateComment — story_update edit', () => {
     const call = prismaMock.notification.createMany.mock.calls[0]?.[0] as any;
     expect(call.data.map((d: any) => d.userId)).toContain('client-1');
     expect(call.data[0]).toMatchObject({ type: 'story_update', link: '/client/projects/proj-1/tasks/t1' });
+  });
+
+  it('keeps the edit when the client cannot be told', async () => {
+    prismaMock.notification.createMany.mockRejectedValueOnce(new Error('notices down'));
+
+    await expect(updateComment('c-story', { storyData: newStory }, 'eng-1')).resolves.toMatchObject({ id: 'c-story' });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(prismaMock.notification.createMany).toHaveBeenCalled();
   });
 
   it('rejects a story_update edit that omits storyData', async () => {

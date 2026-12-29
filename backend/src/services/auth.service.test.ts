@@ -517,6 +517,13 @@ describe('refreshAccessToken()', () => {
     configureTransactionPassthrough();
   });
 
+  it('answers an expired or forged token with "sign in again", not a server error', async () => {
+    mockedVerifyRefreshToken.mockImplementationOnce(() => { throw new Error('jwt expired'); });
+
+    await expect(refreshAccessToken('forged')).rejects.toMatchObject({ statusCode: 401, message: 'Invalid refresh token' });
+    expect(prismaMock.refreshToken.findUnique).not.toHaveBeenCalled();
+  });
+
   it('rejects a pre-migration token missing jti', async () => {
     mockedVerifyRefreshToken.mockReturnValue({ userId: 'u1', tv: 0 } as any);
 
