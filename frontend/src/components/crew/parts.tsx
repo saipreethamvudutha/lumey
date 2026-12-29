@@ -86,5 +86,5 @@ export function ago(iso: string | null): string {
 
 export const TOOL_LABEL: Record<string, string> = {
   read_file: 'Read files', list_dir: 'List folders', grep: 'Search code', ask_human: 'Ask you questions', write_file: 'Write files', edit_file: 'Edit files',
-  bash: 'Run commands', run_tests: 'Run tests', git_commit: 'Commit', open_pr: 'Open pull requests', create_task: 'Create tasks', delegate: 'Use sub-agents',
+  bash: 'Run commands', run_tests: 'Run tests', git_commit: 'Commit', open_pr: 'Open pull requests', create_task: 'Create tasks', delegate: 'Use sub-agents', move_card: 'Move its card',
 };

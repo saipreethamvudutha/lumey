@@ -42,7 +42,7 @@ const result = await page.evaluate(async ({ film, cast }) => {
     s.voice = await decoder.decodeAudioData(await (await get(`voice/${s.id}`)).arrayBuffer());
     s.start = clock; s.long = lead + s.voice.duration + s.rest; clock += s.long;
   }
-  const length = clock; const starts = film.map((s) => s.start);
+  const length = clock;
   const recording = URL.createObjectURL(await get('film'));
   for (const s of film.filter((x) => !x.card)) { // one player per scene, already waiting at its first picture
     const v = Object.assign(document.createElement('video'), { muted: true, src: recording });
@@ -51,50 +51,47 @@ const result = await page.evaluate(async ({ film, cast }) => {
   }
   const art = Object.fromEntries(await Promise.all(cast.map(async ([id]) => [id, await createImageBitmap(await get(`art/${id}`), { resizeWidth: 568, resizeQuality: 'high' })])));
 
-  // 2. Write the music. The tempo is chosen so that the last chord lands five seconds before the end.
+  // 2. Write the music: a slow, soft piano over quiet strings. No drums and no fast patterns, so it stays behind the voice.
   const rate = 48000; const audio = new OfflineAudioContext(2, Math.ceil(length * rate), rate);
-  const phrases = Math.max(1, Math.round((length - 5) / 11.4)); const beat = (length - 5) / (phrases * 16); const bar = beat * 4; const finish = length - 5;
+  const bars = Math.max(8, Math.round((length - 6) / 3.6)); const bar = (length - 6) / bars; const finish = length - 6;
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-  const master = audio.createGain(); const glue = audio.createDynamicsCompressor();
-  glue.threshold.value = -20; glue.ratio.value = 2.5; glue.attack.value = 0.02; glue.release.value = 0.3;
-  master.connect(glue).connect(audio.destination);
-  master.gain.setValueAtTime(0.9, finish + 1.5); master.gain.linearRampToValueAtTime(0, length - 0.05);
-  const room = audio.createConvolver(); const tail = audio.createBuffer(2, rate * 2.6, rate);
-  let seed = 7; const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
-  for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = noise() * (1 - i / d.length) ** 3; }
-  room.buffer = tail; const wet = audio.createGain(); wet.gain.value = 0.5; room.connect(wet).connect(master);
-  const note = (at, n, long, { type = 'sine', gain = 0.1, attack = 0.01, cut = 4000, pan = 0, echo = 0.3 }) => {
-    if (at >= length) return;
-    const o = audio.createOscillator(); const f = audio.createBiquadFilter(); const v = audio.createGain(); const p = audio.createStereoPanner(); const s = audio.createGain();
-    o.type = type; o.frequency.value = hz(n); f.type = 'lowpass'; f.frequency.value = cut; p.pan.value = pan; s.gain.value = echo;
-    v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(gain, at + attack); v.gain.setTargetAtTime(0, at + Math.max(attack, long * 0.45), long * 0.28);
-    o.connect(f).connect(v).connect(p); p.connect(master); p.connect(s).connect(room); o.start(at); o.stop(Math.min(length, at + long * 2.2));
+  let seed = 7; const chance = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const master = audio.createGain(); master.connect(audio.destination);
+  master.gain.setValueAtTime(0.9, finish + 2); master.gain.linearRampToValueAtTime(0, length - 0.05);
+  const room = audio.createConvolver(); const tail = audio.createBuffer(2, rate * 4, rate);
+  for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); let dull = 0; for (let i = 0; i < d.length; i++) { const x = i / d.length; dull += (chance() * 2 - 1 - dull) * (0.5 - 0.4 * x); d[i] = dull * (1 - x) ** 4; } }
+  room.buffer = tail; const wet = audio.createGain(); wet.gain.value = 0.55; room.connect(wet).connect(master);
+  const out = (pan, echo) => { const p = audio.createStereoPanner(); const s = audio.createGain(); p.pan.value = pan; s.gain.value = echo; p.connect(master); p.connect(s).connect(room); return p; };
+  // A felt piano: a few overtones, slightly stretched as on real strings. High ones fade first.
+  const piano = (when, n, force) => {
+    const at = Math.max(0, when + (chance() - 0.5) * 0.024); const touch = force * (0.9 + chance() * 0.2); if (at >= length) return;
+    const to = out((n - 64) / 45, 0.5); const base = hz(n); const ring = 3.4 * 2 ** ((60 - n) / 20);
+    [1, 0.42, 0.16, 0.09, 0.04, 0.02].forEach((loud, i) => {
+      const k = i + 1; const f = base * k * Math.sqrt(1 + 0.0004 * k * k); if (f > 9000) return;
+      for (const off of [-0.6, 0.7]) {
+        const o = audio.createOscillator(); const v = audio.createGain(); o.frequency.value = f; o.detune.value = off;
+        v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(touch * loud * 0.5, at + 0.012); v.gain.setTargetAtTime(0, at + 0.012, ring / (2.2 + i * 1.3));
+        o.connect(v).connect(to); o.start(at); o.stop(Math.min(length, at + ring * 2.5));
+      }
+    });
   };
-  const hiss = audio.createBuffer(1, rate * 0.2, rate); { const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = noise(); }
-  const shaker = (at, gain) => {
-    const s = audio.createBufferSource(); const f = audio.createBiquadFilter(); const v = audio.createGain(); s.buffer = hiss; f.type = 'highpass'; f.frequency.value = 7000;
-    v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(gain, at + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, at + 0.09); s.connect(f).connect(v).connect(master); s.start(at);
+  // Strings: three slightly different players for each note, coming in and leaving slowly.
+  const strings = (at, n, long, loud) => {
+    const f = audio.createBiquadFilter(); const v = audio.createGain(); f.type = 'lowpass'; f.frequency.value = Math.min(1500, hz(n) * 3); f.Q.value = 0.3; f.connect(v).connect(out((n - 62) / 30, 0.8));
+    v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(loud, at + long * 0.4); v.gain.setValueAtTime(loud, at + long * 0.75); v.gain.linearRampToValueAtTime(0, Math.min(length, at + long * 1.25));
+    for (const off of [-7, 1, 6]) { const o = audio.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = off; o.connect(f); o.start(at); o.stop(Math.min(length, at + long * 1.25)); }
   };
-  const kick = (at) => {
-    const o = audio.createOscillator(); const v = audio.createGain(); o.frequency.setValueAtTime(110, at); o.frequency.exponentialRampToValueAtTime(46, at + 0.12);
-    v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(0.32, at + 0.006); v.gain.exponentialRampToValueAtTime(0.0001, at + 0.32); o.connect(v).connect(master); o.start(at); o.stop(at + 0.35);
-  };
-  const chords = [[38, 62, 66, 69, 76], [35, 62, 66, 69, 74], [43, 62, 66, 71, 74], [45, 61, 64, 69, 71]]; // D, B minor, G, A
-  const pad = (at, chord, long) => chord.slice(1).forEach((n, i) => { for (const off of [-0.05, 0.05]) note(at, n + off, long, { type: 'sawtooth', gain: 0.022, attack: 0.9, cut: 900, pan: (i - 1.5) * 0.35, echo: 0.6 }); });
-  const steps = [1, 3, 2, 4, 3, 2, 4, 3];
-  for (let b = 0; b < phrases * 4; b++) {
-    const at = b * bar; const chord = chords[b % 4]; const late = b >= phrases * 4 - 4; const full = b >= 4 && !late;
-    pad(at, chord, bar * 1.05);
-    if (b >= 1) steps.forEach((s, i) => note(at + i * beat / 2, chord[s] + (i === 3 && b % 2 ? 12 : 0), beat * 0.8, { type: 'triangle', gain: i % 4 ? 0.055 : 0.075, cut: 2600, pan: i % 2 ? 0.35 : -0.35, echo: 0.5 }));
-    if (b >= 2) [0, 1.5, 2.5].forEach((x) => note(at + x * beat, chord[0], beat * 1.1, { type: 'triangle', gain: 0.17, cut: 420, echo: 0.05 }));
-    if (full) { kick(at); kick(at + beat * 2); for (let i = 0; i < 8; i++) shaker(at + i * beat / 2, i % 2 ? 0.035 : 0.014); }
+  // Two bars for each chord: [bass, then the notes above it]. Then a sparse tune, one phrase in two.
+  const chords = [[38, 57, 62, 66, 69], [35, 57, 62, 66, 69], [43, 55, 59, 62, 69], [45, 57, 61, 64, 71]]; // D, B minor 7, G add 9, A add 9
+  const tune = [[[1, 78], [3, 76]], [[1, 74]], [[1, 74], [2.5, 71]], [[1, 73], [3, 76]]];
+  for (let b = 0; b < bars; b++) {
+    const at = b * bar; const beat = bar / 4; const chord = chords[Math.floor(b / 2) % 4]; const first = b % 2 === 0;
+    if (first) { const long = Math.min(bar * 2, finish - at); chord.slice(1).forEach((n) => strings(at, n, long, b < 4 ? 0.007 : 0.013)); strings(at, chord[0], long, b < 4 ? 0.01 : 0.022); }
+    if (first) { piano(at, chord[0] + 12, 0.1); chord.slice(2).forEach((n, i) => piano(at + 0.03 * (i + 1), n, 0.055)); }
+    else { piano(at, chord[1], 0.05); piano(at + beat * 2, chord[3], 0.045); }
+    if (b >= 4 && first && Math.floor(b / 8) % 2 === 0) for (const [x, n] of tune[Math.floor(b / 2) % 4]) piano(at + x * beat, n, 0.06);
   }
-  pad(finish, chords[0], 4.5); note(finish, 38, 4, { type: 'triangle', gain: 0.18, cut: 420 });
-  [62, 69, 74, 78].forEach((n, i) => note(finish + i * 0.12, n, 2.4, { gain: 0.07, echo: 0.7 }));
-  for (const at of starts.slice(1)) { // two notes of the chord that is sounding, so a bell is never out of tune
-    const c = chords[Math.floor(at / bar) % 4]; if (at >= finish) continue;
-    [c[3] + 12, c[2] + 24].forEach((n, i) => note(at + i * 0.11, n, 0.9, { gain: 0.085, attack: 0.004, echo: 0.8, pan: i ? 0.2 : -0.2 }));
-  }
+  [38, 50, 57, 62, 66, 74].forEach((n, i) => piano(finish + i * 0.07, n, 0.075)); [38, 57, 62, 66].forEach((n) => strings(finish, n, 5, 0.014));
   const music = await audio.startRendering();
 
   // 3. Mix. The music steps back while someone speaks.
@@ -103,13 +100,13 @@ const result = await page.evaluate(async ({ film, cast }) => {
   const mixer = new OfflineAudioContext(2, Math.ceil(length * rate), rate);
   const limit = mixer.createGain(); limit.connect(mixer.destination);
   const bed = mixer.createBufferSource(); const duck = mixer.createGain(); bed.buffer = music; bed.connect(duck).connect(limit); bed.start();
-  const [open, under] = [db(-20) / level(music), db(-30) / level(music)];
+  const [open, under] = [db(-23) / level(music), db(-32) / level(music)];
   duck.gain.setValueAtTime(open, 0);
   for (const s of film) {
     const at = s.start + lead; const talk = mixer.createBufferSource(); const low = mixer.createBiquadFilter(); const warm = mixer.createGain();
     talk.buffer = s.voice; low.type = 'highpass'; low.frequency.value = 75; warm.gain.value = db(-13.5) / level(s.voice);
     talk.connect(low).connect(warm).connect(limit); talk.start(at);
-    duck.gain.setTargetAtTime(under, Math.max(0, at - 0.2), 0.09); duck.gain.setTargetAtTime(open, at + s.voice.duration, 0.35);
+    duck.gain.setTargetAtTime(under, Math.max(0, at - 0.4), 0.18); duck.gain.setTargetAtTime(open, at + s.voice.duration, 0.6);
   }
   const mixed = await mixer.startRendering();
   { // Bring speech to the loudness of online video, and turn only the short peaks down, a moment before they come.
@@ -179,9 +176,9 @@ const result = await page.evaluate(async ({ film, cast }) => {
     await new Promise(requestAnimationFrame);
   }
   recorder.stop(); await stopped;
-  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()); let out = '';
-  for (let i = 0; i < bytes.length; i += 32768) out += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { film: btoa(out), length, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.speed ? ` ${s.speed.toFixed(2)}x` : ''}`) };
+  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()); let coded = '';
+  for (let i = 0; i < bytes.length; i += 32768) coded += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { film: btoa(coded), length, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.speed ? ` ${s.speed.toFixed(2)}x` : ''}`) };
 }, { film, cast });
 writeFileSync(OUT, Buffer.from(result.film, 'base64'));
 console.log(`Saved ${OUT}: ${result.length.toFixed(1)} s, drawn at ${result.fps.toFixed(0)} pictures a second.\n${result.scenes.join('\n')}`);

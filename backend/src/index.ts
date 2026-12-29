@@ -394,10 +394,9 @@ async function bootstrap() {
   }, leaseMs);
   recoveryTimer.unref();
 
-  // Autonomous dispatch (opt-in): auto-start runs for ready, agent-assigned tasks.
-  // Off by default so enabling it is a deliberate choice; governance still gates
-  // each dispatch and the worker pool executes them.
-  if (process.env.LUMEY_SCHEDULER_ENABLED === 'true') {
+  // Autonomous pickup: start runs for ready cards assigned to agents that a person has
+  // allowed to work by themselves. No agent is by default, so this does nothing until then.
+  if (process.env.LUMEY_SCHEDULER_ENABLED !== 'false') {
     const schedulerIntervalMs = Math.max(1_000, Number(process.env.LUMEY_SCHEDULER_INTERVAL_MS ?? 15_000) || 15_000);
     const schedulerBatchSize = Math.max(1, Number(process.env.LUMEY_SCHEDULER_BATCH ?? 5) || 5);
     agentScheduler.start({ intervalMs: schedulerIntervalMs, batchSize: schedulerBatchSize });

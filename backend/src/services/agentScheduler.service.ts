@@ -16,12 +16,15 @@
  *
  * Dispatch itself goes through `startRun`, which enforces governance (agent-type,
  * the policy kill-switch) and enqueues onto the durable queue — the worker pool
- * drains it. Opt-in and idempotent: safe to sweep on an interval.
+ * drains it. Only agents a person made autonomous are considered, and each card gets a
+ * small number of tries. Idempotent: safe to sweep on an interval.
  */
 import { TaskStatus, RunStatus, UserType } from '@prisma/client';
 import prisma from '../config/database';
 import { logger } from '../lib/logger';
 import { evaluateAgentReadiness } from '../lib/taskReadiness';
+import { resolveEffectivePolicy } from './agentPolicy.service';
+import { dailyTokensLeft } from './dailyTokens';
 import { startRun } from '../modules/agent-runtime/runOrchestrator';
 
 /** Board columns an agent may pick work from (mirrors the pull picker). */
@@ -36,18 +39,73 @@ export interface DispatchableTask {
   readonly title: string;
 }
 
+/** Tries an agent gets at one card by itself before a person has to step in. */
+export const MAX_AUTONOMOUS_TRIES = 2;
+
+/**
+ * Without this, a card whose run fails would be started again at every sweep, for ever.
+ * A person starting a run or moving the card resets the count; a run someone cancelled stays cancelled.
+ */
+export function triedEnough(runs: readonly { status: RunStatus; requestedById: string | null; createdAt: Date }[], touched?: Date): boolean {
+  let tries = 0;
+  for (const r of runs) {
+    if (touched && r.createdAt < touched) break;
+    if (r.status === RunStatus.CANCELLED) return true;
+    if (r.requestedById) break;
+    if (++tries >= MAX_AUTONOMOUS_TRIES) return true;
+  }
+  return false;
+}
+
 /**
  * The tasks the scheduler would start a run for right now, newest-priority first,
  * capped at `limit`. Pure read — no side effects.
  */
 export async function findDispatchableTasks(limit: number): Promise<DispatchableTask[]> {
-  const candidates = await prisma.task.findMany({
+  const dispatchable: DispatchableTask[] = [];
+  const room = new Map<string, boolean>();
+  // Cards that are not ready must not hide the ready ones behind them, so read on until enough are found.
+  for (let page = 0; page < MAX_PAGES && dispatchable.length < limit; page += 1) {
+    const candidates = await candidatesPage(page);
+    for (const t of candidates) {
+      if (dispatchable.length >= limit) break;
+      if (!t.assigneeId) continue; // narrowed by the query, but keep TS + logic honest
+      if (!t.linksTo.every((l) => l.fromTask.status === TaskStatus.DONE)) continue;
+      if (!evaluateAgentReadiness(t).ready) continue; // Definition of Ready
+      if (triedEnough(t.agentRuns, t.statusHistory[0]?.changedAt)) continue;
+      if (!room.has(t.assigneeId)) room.set(t.assigneeId, await hasRoom(t.assigneeId));
+      if (!room.get(t.assigneeId)) continue;
+      dispatchable.push({ taskId: t.id, agentId: t.assigneeId, taskNumber: t.taskNumber, title: t.title });
+      // With a daily limit an agent takes one card at a time, so the limit can count what it used.
+      if (t.assignee?.agentPolicy?.maxDailyTokens != null) room.set(t.assigneeId, false);
+    }
+    if (candidates.length < PAGE) break;
+  }
+  return dispatchable;
+}
+
+const PAGE = 100;
+const MAX_PAGES = 20;
+
+/** Under its daily limit, and, when it has one, not already busy with work it started itself. */
+async function hasRoom(agentId: string): Promise<boolean> {
+  const { maxDailyTokens } = await resolveEffectivePolicy(agentId);
+  if (maxDailyTokens === null) return true;
+  if (await prisma.agentRun.count({ where: { agentId, autonomous: true, status: { notIn: TERMINAL_RUN_STATUSES.concat(RunStatus.AWAITING_REVIEW) } } })) return false;
+  return (await dailyTokensLeft(agentId, maxDailyTokens)) > 0;
+}
+
+function candidatesPage(page: number) {
+  return prisma.task.findMany({
     where: {
       status: { in: ACTIONABLE_STATUSES },
       isBlocked: false,
       // Directly assigned to an active, live agent user (pool auto-claim is a
       // later slice — the pull picker still serves pools).
-      assignee: { is: { userType: UserType.AGENT, agentActive: true, isActive: true } },
+      // A person must have allowed this agent to start work by itself.
+      assignee: { is: { userType: UserType.AGENT, agentActive: true, isActive: true, agentPolicy: { is: { autonomous: true, enabled: true } } } },
+      // A team already has it.
+      missions: { none: { status: { notIn: ['COMPLETED', 'CANCELLED'] } } },
       // No non-terminal run already exists for this task.
       agentRuns: { none: { status: { notIn: TERMINAL_RUN_STATUSES } } },
     },
@@ -56,28 +114,21 @@ export async function findDispatchableTasks(limit: number): Promise<Dispatchable
       taskNumber: true,
       title: true,
       assigneeId: true,
+      assignee: { select: { agentPolicy: { select: { maxDailyTokens: true } } } },
       acceptanceCriteria: true,
+      agentRuns: { select: { status: true, requestedById: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 },
+      statusHistory: { where: { actorType: UserType.HUMAN }, select: { changedAt: true }, orderBy: { changedAt: 'desc' }, take: 1 },
       // Incoming BLOCKS: this task is the toTask; every source must be DONE.
       linksTo: {
         where: { type: 'BLOCKS' },
         select: { fromTask: { select: { status: true } } },
       },
     },
-    orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
-    // Over-fetch a little; the in-memory readiness filter trims to `limit`.
-    take: Math.max(limit * 4, limit),
+    // P0 is the most urgent and comes first in the enum.
+    orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    skip: page * PAGE,
+    take: PAGE,
   });
-
-  const dispatchable: DispatchableTask[] = [];
-  for (const t of candidates) {
-    if (dispatchable.length >= limit) break;
-    if (!t.assigneeId) continue; // narrowed by the query, but keep TS + logic honest
-    const depsSatisfied = t.linksTo.every((l) => l.fromTask.status === TaskStatus.DONE);
-    if (!depsSatisfied) continue;
-    if (!evaluateAgentReadiness(t).ready) continue; // Definition of Ready
-    dispatchable.push({ taskId: t.id, agentId: t.assigneeId, taskNumber: t.taskNumber, title: t.title });
-  }
-  return dispatchable;
 }
 
 /**
@@ -87,12 +138,24 @@ export async function findDispatchableTasks(limit: number): Promise<Dispatchable
  * and counted as skipped, never failing the whole sweep. Returns the tally.
  */
 export async function dispatchDueTasks(limit: number): Promise<{ dispatched: number; skipped: number }> {
+  return prisma.$transaction(async (tx) => {
+    const [{ mine }] = await tx.$queryRaw<{ mine: boolean }[]>`SELECT pg_try_advisory_xact_lock(${SWEEP_LOCK}::bigint) AS mine`;
+    return mine ? sweep(limit) : { dispatched: 0, skipped: 0 };
+  }, { timeout: 60_000 });
+}
+
+/** One sweep at a time, across every server on this database. Otherwise two could start the same card. */
+const SWEEP_LOCK = 7_309_114;
+
+async function sweep(limit: number): Promise<{ dispatched: number; skipped: number }> {
   const tasks = await findDispatchableTasks(limit);
   let dispatched = 0;
   let skipped = 0;
   for (const t of tasks) {
+    // A person may have started it since the list was made.
+    if (await prisma.agentRun.count({ where: { taskId: t.taskId, status: { notIn: TERMINAL_RUN_STATUSES } } })) continue;
     try {
-      await startRun({ taskId: t.taskId, agentId: t.agentId });
+      await startRun({ taskId: t.taskId, agentId: t.agentId, autonomous: true });
       dispatched += 1;
     } catch (err) {
       skipped += 1;

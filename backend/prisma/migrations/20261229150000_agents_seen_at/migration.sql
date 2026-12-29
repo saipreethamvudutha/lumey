@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "agentsSeenAt" TIMESTAMP(3);

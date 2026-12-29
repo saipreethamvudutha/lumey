@@ -3,9 +3,9 @@
  * for ready, agent-assigned tasks (see `agentScheduler.service`). It turns the
  * board autonomous: assign a ready task to an agent and a run starts on its own.
  *
- * **Opt-in.** Off unless `LUMEY_SCHEDULER_ENABLED=true`, so enabling autonomous
- * dispatch is a deliberate deployment choice — the default behaviour (humans click
- * "Run with agent") is unchanged. One sweep at a time; a slow sweep never overlaps
+ * **Opt-in per agent.** Only agents whose policy says `autonomous` are considered, and no
+ * agent is until a person says so. `LUMEY_SCHEDULER_ENABLED=false` turns the sweep off for
+ * the whole deployment. One sweep at a time; a slow sweep never overlaps
  * itself. Governance still applies at dispatch (the policy kill-switch in
  * `startRun`), and the durable queue's worker pool does the actual execution.
  *

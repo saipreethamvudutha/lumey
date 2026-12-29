@@ -1,23 +1,31 @@
 import { Router } from 'express';
-import { AgentSpecialty } from '@prisma/client';
+import { AgentSpecialty, CardMoveSource } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../../config/database';
 import type { ModuleManifest } from '../../kernel';
+import { AGENT_TOOLS } from '../../lib/agentTools';
 import { reply } from '../../lib/route';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { requireHuman } from '../../middleware/requireHuman';
 import { requireRoles } from '../../middleware/requireRoles';
 import { validate } from '../../middleware/validate';
+import { ValidationError } from '../../utils/errors';
+import { getAgentDigest, markAgentsSeen } from '../../services/agentDigest.service';
+import { listMoves } from '../../services/cardMoves';
+import { modelChoices } from '../agent-runtime/modelChoice';
 import type { RunTransitionedEvent } from '../agent-runtime/events';
 import { CHARACTERS } from './lumeys';
 import { missionEngine } from './missionEngine';
 import * as missions from './missions.service';
-import { createAgent, deleteTeam, getAgent, listAgents, listTeams, removeAgent, saveTeam, updateAgent } from './roster';
+import { createAgent, deleteTeam, getAgent, getOversight, listAgents, listOverseers, listTeams, removeAgent, saveTeam, setAgentSettings, setOwner, updateAgent } from './roster';
 
-/** Tools an agent can be given. Anything else in a request is a mistake, not a new tool. */
-export const AGENT_TOOLS = ['read_file', 'list_dir', 'grep', 'ask_human', 'write_file', 'edit_file', 'bash', 'run_tests', 'git_commit', 'open_pr', 'create_task', 'delegate'] as const;
 
+const modelRef = z.object({ tier: z.enum(['LOCAL', 'SELF_HOSTED', 'FRONTIER']), name: z.string().trim().min(1).max(200) }).strict();
+const settingsBody = z.object({ model: modelRef.nullable(), skillIds: z.array(z.string()).max(6), canMoveCards: z.boolean(), autonomous: z.boolean(), enabled: z.boolean() }).partial().strict();
+const movesQuery = z.object({
+  projectId: z.string(), actorId: z.string(), overseerId: z.string(), by: z.enum(['HUMAN', 'AGENT']), source: z.enum(CardMoveSource), after: z.string(), limit: z.coerce.number().int().min(1).max(200),
+}).partial();
 const agentFields = z.object({
   name: z.string().trim().min(1).max(40),
   character: z.enum(CHARACTERS as [string, ...string[]]),
@@ -34,13 +42,17 @@ const agentFields = z.object({
     maxRunTokens: z.number().int().min(1_000).max(5_000_000).nullable(),
     maxRunSteps: z.number().int().min(1).max(200).nullable(),
     model: z.string().max(200).nullable(),
+    modelTier: z.enum(['LOCAL', 'SELF_HOSTED', 'FRONTIER']).nullable(),
+    canMoveCards: z.boolean(),
+    autonomous: z.boolean(),
+    maxDailyTokens: z.number().int().min(1_000).max(100_000_000).nullable(),
   }).partial().strict(),
 });
 const teamBody = z.object({ name: z.string().trim().min(1).max(60), description: z.string().max(300).optional(), memberIds: z.array(z.string()).min(1).max(12), leadId: z.string() }).strict();
 const limits = { maxTokens: z.number().int().min(5_000).max(20_000_000).optional(), maxRuns: z.number().int().min(2).max(60).optional(), maxMinutes: z.number().int().min(2).max(1_440).optional() };
 const missionBody = z.object({
   projectId: z.string(), goal: z.string().trim().min(5).max(8_000), teamId: z.string().optional(), memberIds: z.array(z.string()).min(1).max(12).optional(), leadId: z.string().optional(),
-  taskId: z.string().optional(), approvePlan: z.boolean().optional(), ...limits,
+  taskId: z.string().optional(), approvePlan: z.boolean().optional(), model: modelRef.optional(), ...limits,
 }).strict();
 
 const router = Router();
@@ -48,6 +60,8 @@ const staff = [authenticate, requireRoles('SUPER_ADMIN', 'ADMIN', 'PRODUCT_MANAG
 // What an agent may do is decided by a person with the top role, as in the existing policy routes.
 const admin = [authenticate, requireHuman, requireRoles('SUPER_ADMIN')];
 const control = [authenticate, requireHuman, authorize('run.control')];
+// Not a role's right but the overseer's: the service checks whose agent it is.
+const person = [...staff, requireHuman];
 const org = (req: { user?: { organizationId: string } }) => req.user!.organizationId;
 
 router.get('/crew', staff, reply(async (req) => ({ agents: await listAgents(org(req)), teams: await listTeams(org(req)), tools: AGENT_TOOLS, characters: CHARACTERS })));
@@ -63,6 +77,24 @@ router.get('/crew/agents/:id', staff, reply(async (req) => {
 router.post('/crew/agents', admin, validate(z.object({ body: agentFields.partial().extend({ name: agentFields.shape.name }).strict() })), reply((req) => createAgent(org(req), req.body, req.user!.id), 201));
 router.patch('/crew/agents/:id', admin, validate(z.object({ body: agentFields.partial().strict() })), reply((req) => updateAgent(org(req), req.params.id, req.body, req.user!.id)));
 router.delete('/crew/agents/:id', admin, reply((req) => removeAgent(org(req), req.params.id, req.user!.id)));
+router.get('/crew/overseers', admin, reply((req) => listOverseers(org(req))));
+router.put('/crew/agents/:id/owner', admin, validate(z.object({ body: z.object({ ownerId: z.string().nullable() }).strict() })), reply((req) => setOwner(org(req), req.params.id, req.body.ownerId, req.user!.id)));
+// The overseer's own controls. The service decides which of them they may turn up.
+router.patch('/crew/agents/:id/settings', person, validate(z.object({ body: settingsBody })), reply((req) => setAgentSettings(req.user!, req.params.id, req.body)));
+router.get('/crew/models', staff, reply((req) => modelChoices(req.user!)));
+router.get('/oversight', staff, reply((req) => getOversight(req.user!)));
+// What the agents did while this person was away. Reading it changes nothing; "seen" is its own call.
+router.get('/oversight/digest', staff, reply((req) => {
+  const q = z.object({ since: z.coerce.date().optional(), scope: z.enum(['mine', 'all']).default('all') }).safeParse(req.query);
+  if (!q.success) throw new ValidationError('Give a date to start from.');
+  return getAgentDigest(req.user!, { since: q.data.since, mineOnly: q.data.scope === 'mine' });
+}));
+router.post('/oversight/seen', staff, validate(z.object({ body: z.object({ until: z.coerce.date() }).strict() })), reply((req) => markAgentsSeen(req.user!, new Date(req.body.until))));
+router.get('/card-moves', staff, reply((req) => {
+  const q = movesQuery.safeParse(req.query);
+  if (!q.success) throw new ValidationError('That is not a filter this list knows.');
+  return listMoves(req.user!, q.data);
+}));
 router.post('/crew/teams', control, validate(z.object({ body: teamBody })), reply((req) => saveTeam(org(req), null, req.body), 201));
 router.put('/crew/teams/:id', control, validate(z.object({ body: teamBody })), reply((req) => saveTeam(org(req), req.params.id, req.body)));
 router.delete('/crew/teams/:id', control, reply((req) => deleteTeam(org(req), req.params.id)));
@@ -75,7 +107,7 @@ router.post('/missions/:id/pause', control, reply((req) => missions.pause(req.us
 router.post('/missions/:id/resume', control, reply((req) => missions.resume(req.user!, req.params.id)));
 router.post('/missions/:id/cancel', control, reply((req) => missions.cancel(req.user!, req.params.id)));
 router.post('/missions/:id/accept-plan', control, reply((req) => missions.acceptPlan(req.user!, req.params.id)));
-router.post('/missions/:id/retry', control, validate(z.object({ body: z.object(limits).strict() })), reply((req) => missions.retryMission(req.user!, req.params.id, req.body)));
+router.post('/missions/:id/retry', control, validate(z.object({ body: z.object({ ...limits, model: modelRef.nullable().optional() }).strict() })), reply((req) => missions.retryMission(req.user!, req.params.id, req.body)));
 router.post('/missions/:id/review-as-is', control, reply((req) => missions.reviewAsIs(req.user!, req.params.id)));
 router.post('/missions/:id/decide', control, validate(z.object({ body: z.object({ decision: z.enum(['accept', 'changes', 'discard']), comment: z.string().max(4_000).optional() }).strict() })), reply((req) => missions.decide(req.user!, req.params.id, req.body.decision, req.body.comment)));
 

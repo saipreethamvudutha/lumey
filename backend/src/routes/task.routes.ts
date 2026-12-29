@@ -21,6 +21,8 @@ import {
 import { createTaskLinkSchema, deleteTaskLinkSchema, spawnSubtaskSchema } from '../validators/taskLink.schema';
 import * as taskHandler from '../handlers/task.handler';
 import * as linkHandler from '../handlers/taskLink.handler';
+import { reply } from '../lib/route';
+import { listTaskMoves } from '../services/cardMoves';
 
 const router = Router();
 
@@ -41,6 +43,8 @@ router.post('/projects/:id/tasks', authenticate, projectAccess, authorizeAny('ta
 // Task-specific routes
 router.get('/tasks/:id', authenticate, taskAccess, taskHandler.getTaskHandler);
 // Autonomy-grant audit trail for the task (who changed its autonomy, from→to, when).
+// Every column this card was in: who moved it, when, and why.
+router.get('/tasks/:id/moves', authenticate, taskAccess, reply((req) => listTaskMoves(req.params.id, req.user!)));
 router.get('/tasks/:id/autonomy-grants', authenticate, taskAccess, taskHandler.autonomyGrantsHandler);
 router.put('/tasks/:id', authenticate, taskAccess, authorizeAny('task.edit_any', 'task.edit_own'), validate(updateTaskSchema), taskHandler.updateTaskHandler);
 router.delete('/tasks/:id', authenticate, taskAccess, authorize('task.delete'), taskHandler.deleteTaskHandler);

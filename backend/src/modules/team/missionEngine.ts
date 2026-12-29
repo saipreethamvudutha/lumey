@@ -12,7 +12,8 @@ import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
 import { createRun, transitionRun } from '../../services/agentRun.service';
 import { resolveEffectivePolicy } from '../../services/agentPolicy.service';
-import { advanceTaskForRun } from '../../services/task.service';
+import { followWork } from '../../services/cardMoves';
+import { tellOverseer } from '../../services/overseer.service';
 import { cancelRun, pauseRun, resumeRun } from '../agent-runtime/runOrchestrator';
 import { extractJson, fixer, normalisePlan, reviewers, type CrewMember } from './plan';
 import { missionTokens, type StepResult } from './missionRun';
@@ -50,8 +51,25 @@ async function move(m: Mission, to: MissionStatus, data: Prisma.MissionUnchecked
 }
 
 async function block(m: Mission, reason: string, agentId?: string): Promise<false> {
-  if (await move(m, MissionStatus.BLOCKED, { blockedReason: reason })) await note(m.id, 'blocked', reason, agentId);
+  if (await move(m, MissionStatus.BLOCKED, { blockedReason: reason })) {
+    await note(m.id, 'blocked', reason, agentId);
+    await tell(m, 'agent_needs_you', 'A mission is stuck', reason);
+  }
   return false;
+}
+
+const leadOf = (m: Mission): CrewMember => crewOf(m).find((c) => c.isLead) ?? crewOf(m)[0];
+
+/** Tell the person who asked for the mission and the one who oversees its lead. */
+async function tell(m: Mission, type: 'agent_needs_you' | 'agent_work_ready', what: string, body: string): Promise<void> {
+  await tellOverseer({ agentId: leadOf(m).agentId, projectId: m.projectId, alsoTell: m.createdById, type, title: `${what}: ${m.goal.split('\n')[0]}`, body, link: `/missions/${m.id}` })
+    .catch((err) => logger.warn({ err, missionId: m.id }, '[missions] could not notify anyone'));
+}
+
+/** The card follows the mission, under its lead's permission. Never fails the mission; says so when it stays put. */
+async function moveCard(m: Mission, runTo: RunStatus): Promise<void> {
+  const out = await followWork({ taskId: m.taskId, runTo, agentId: leadOf(m).agentId, missionId: m.id }).catch((err: Error) => ({ moved: false as const, why: err.message }));
+  if (!out.moved && !/already there/.test(out.why)) await note(m.id, 'card', `The card stays where it is: ${out.why}`);
 }
 
 /** Why no more work may start, or null. */
@@ -64,7 +82,7 @@ async function overLimit(m: Full): Promise<string | null> {
 }
 
 async function startRun(m: Full, step: Step): Promise<void> {
-  const run = await createRun({ taskId: m.taskId, agentId: step.agentId, adapterId: 'native', missionStepId: step.id });
+  const run = await createRun({ taskId: m.taskId, agentId: step.agentId, adapterId: 'native', missionStepId: step.id, requestedById: m.createdById });
   if (step.kind === MissionStepKind.PLAN) await note(m.id, 'planning', `${nameOf(m, step.agentId)} is planning the work.`, step.agentId, { runId: run.id });
   else await note(m.id, 'started', `${nameOf(m, step.agentId)} started "${step.title}".`, step.agentId, { runId: run.id, step: step.key });
 }
@@ -204,11 +222,12 @@ async function addFix(m: Full, title: string, brief: string): Promise<boolean> {
 async function step(m: Full, signal: AbortSignal): Promise<boolean> {
   if (m.status === MissionStatus.PLANNING && !m.workspace) {
     const ws = await prepareWorkspace(m);
-    const lead = crewOf(m).find((c) => c.isLead)!;
+    const lead = leadOf(m);
     await prisma.$transaction([
       prisma.mission.update({ where: { id: m.id }, data: { workspace: ws as unknown as Prisma.InputJsonValue, branch: missionBranch(m.id), startedAt: new Date() } }),
       prisma.missionStep.create({ data: { missionId: m.id, position: 0, key: 'plan', kind: MissionStepKind.PLAN, title: 'Plan the work', brief: m.goal, agentId: lead.agentId } }),
     ]);
+    await moveCard(m, RunStatus.RUNNING);
     return true;
   }
 
@@ -295,7 +314,8 @@ async function conclude(m: Full, reviews: Step[], checks: Checks, sha: string): 
   const summary = lines.join(' ');
   if (await move(m, MissionStatus.AWAITING_REVIEW, { summary })) {
     await note(m.id, 'ready', `The mission is ready for you. ${summary}`);
-    await advanceTaskForRun(m.taskId, RunStatus.AWAITING_REVIEW).catch(() => undefined);
+    await moveCard(m, RunStatus.AWAITING_REVIEW);
+    await tell(m, 'agent_work_ready', 'A mission is ready for you', summary);
   }
   return false;
 }

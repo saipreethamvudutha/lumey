@@ -56,6 +56,7 @@ export async function startTaskRunHandler(req: Request, res: Response, next: Nex
           taskId: req.params.id,
           agentId: resolvedAgentId,
           adapterId: req.body?.adapterId,
+          requestedById: req.user!.id,
           priority: Number.isFinite(Number(req.body?.priority)) ? Number(req.body?.priority) : undefined,
         }));
       } catch (err) {

@@ -44,6 +44,8 @@ export interface InboxItem {
   readonly projectId: string;
   readonly projectName: string;
   readonly projectSlug: string;
+  /** Whose work it is. */
+  readonly agent: { readonly id: string; readonly name: string; readonly ownerId: string | null };
   /** The question (clarification), action summary (approval), or run summary (review). */
   readonly prompt: string;
   /** Extra context (approval detail); null otherwise. */
@@ -62,6 +64,7 @@ const RUN_CONTEXT = {
     select: {
       id: true,
       taskId: true,
+      agent: { select: { id: true, name: true, agentProfile: { select: { ownerId: true } } } },
       task: {
         select: {
           taskNumber: true,
@@ -91,6 +94,9 @@ const KIND_WEIGHT: Record<InboxItem['kind'], number> = {
   approval: 2,
   review: 1,
 };
+
+const agentOf = (a: { id: string; name: string; agentProfile: { ownerId: string | null } | null } | undefined): InboxItem['agent'] =>
+  ({ id: a?.id ?? '', name: a?.name ?? 'An agent', ownerId: a?.agentProfile?.ownerId ?? null });
 
 /**
  * Priority-weighted urgency: priority dominates, kind breaks near-ties, and age
@@ -145,6 +151,7 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
       where: { status: RunStatus.AWAITING_REVIEW, missionStepId: null, ...reviewScope },
       select: {
         id: true, taskId: true, summary: true, endedAt: true, updatedAt: true,
+        agent: { select: { id: true, name: true, agentProfile: { select: { ownerId: true } } } },
         task: { select: { taskNumber: true, title: true, priority: true, projectId: true, project: { select: { name: true, slug: true } } } },
       },
       orderBy: { updatedAt: 'asc' },
@@ -158,7 +165,7 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
       return {
         kind: 'clarification', id: c.id, runId: c.runId, taskId: c.run.taskId,
         taskNumber: c.run.task.taskNumber, taskTitle: c.run.task.title, priority: c.run.task.priority,
-        projectId: c.run.task.projectId, projectName: c.run.task.project.name, projectSlug: c.run.task.project.slug,
+        projectId: c.run.task.projectId, projectName: c.run.task.project.name, projectSlug: c.run.task.project.slug, agent: agentOf(c.run.agent),
         prompt: c.question, detail: null, action: null, waitingSince,
         urgency: urgencyOf(c.run.task.priority, 'clarification', waitingSince, now),
       };
@@ -168,7 +175,7 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
       return {
         kind: 'approval', id: a.id, runId: a.runId, taskId: a.run.taskId,
         taskNumber: a.run.task.taskNumber, taskTitle: a.run.task.title, priority: a.run.task.priority,
-        projectId: a.run.task.projectId, projectName: a.run.task.project.name, projectSlug: a.run.task.project.slug,
+        projectId: a.run.task.projectId, projectName: a.run.task.project.name, projectSlug: a.run.task.project.slug, agent: agentOf(a.run.agent),
         prompt: a.summary, detail: a.detail, action: a.action, waitingSince,
         urgency: urgencyOf(a.run.task.priority, 'approval', waitingSince, now),
       };
@@ -178,7 +185,7 @@ export async function listInboxItems(viewer: InboxViewer): Promise<InboxItem[]> 
       return {
         kind: 'review', id: r.id, runId: r.id, taskId: r.taskId,
         taskNumber: r.task.taskNumber, taskTitle: r.task.title, priority: r.task.priority,
-        projectId: r.task.projectId, projectName: r.task.project.name, projectSlug: r.task.project.slug,
+        projectId: r.task.projectId, projectName: r.task.project.name, projectSlug: r.task.project.slug, agent: agentOf(r.agent),
         prompt: r.summary ?? 'Run complete — awaiting your review.', detail: null, action: 'review', waitingSince,
         urgency: urgencyOf(r.task.priority, 'review', waitingSince, now),
       };

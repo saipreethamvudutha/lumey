@@ -1,4 +1,5 @@
 import api from './client';
+import type { ModelProviderKind } from './models';
 
 export type AgentState = 'idle' | 'thinking' | 'working' | 'collaborating' | 'blocked' | 'reviewing' | 'completed' | 'failed' | 'sleeping' | 'waiting';
 export type Specialty = 'COORDINATION' | 'ENGINEERING' | 'DEBUGGING' | 'DESIGN' | 'RESEARCH' | 'SECURITY' | 'INFRASTRUCTURE' | 'INTEGRATION' | 'TESTING' | 'KNOWLEDGE';
@@ -32,6 +33,12 @@ export interface Agent {
   maxRunTokens: number | null;
   maxRunSteps: number | null;
   model: string | null;
+  modelTier: ModelProviderKind | null;
+  canMoveCards: boolean;
+  autonomous: boolean;
+  maxDailyTokens: number | null;
+  owner: { id: string; name: string } | null;
+  attachedSkills: { id: string; name: string; enabled: boolean }[];
   activity: AgentActivity;
   totals: { runs: number; tokens: number };
 }
@@ -42,7 +49,7 @@ export interface AgentTeam { id: string; name: string; description: string; memb
 export interface Crew { agents: Agent[]; teams: AgentTeam[]; tools: string[]; characters: string[] }
 
 export type AgentInput = Partial<Pick<Agent, 'name' | 'character' | 'color' | 'title' | 'tagline' | 'personality' | 'specialty' | 'skills' | 'mcpServerIds'>> & {
-  policy?: { enabled?: boolean; allowedTools?: string[]; maxRunTokens?: number | null; maxRunSteps?: number | null; model?: string | null };
+  policy?: { enabled?: boolean; allowedTools?: string[]; maxRunTokens?: number | null; maxRunSteps?: number | null; model?: string | null; modelTier?: ModelProviderKind | null; maxDailyTokens?: number | null };
 };
 
 export type MissionStatus = 'PLANNING' | 'PLAN_READY' | 'RUNNING' | 'PAUSED' | 'BLOCKED' | 'AWAITING_REVIEW' | 'COMPLETED' | 'CANCELLED';
@@ -51,7 +58,7 @@ export type StepStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED' | 'SKIPPED';
 export interface CrewMember { agentId: string; name: string; slug: string; title: string; specialty: Specialty; isLead: boolean; canWrite: boolean }
 
 export interface MissionSummary {
-  id: string; goal: string; status: MissionStatus; projectId: string; taskId: string; crew: CrewMember[];
+  id: string; goal: string; status: MissionStatus; projectId: string; taskId: string; createdById: string | null; model: string | null; crew: CrewMember[];
   blockedReason: string | null; summary: string | null; createdAt: string; updatedAt: string; endedAt: string | null;
   project: { name: string }; steps: { status: StepStatus; kind: StepKind }[];
 }
@@ -78,7 +85,7 @@ export interface Mission extends Omit<MissionSummary, 'steps'> {
   files: { path: string; added: number; removed: number }[];
   usage: { tokens: number; runs: number };
 }
-export interface MissionInput { projectId: string; goal: string; teamId?: string; approvePlan?: boolean; maxTokens?: number }
+export interface MissionInput { projectId: string; goal: string; teamId?: string; approvePlan?: boolean; maxTokens?: number; model?: { tier: ModelProviderKind; name: string } }
 
 const get = async <T>(url: string): Promise<T> => (await api.get(url)).data.data;
 const post = async <T = void>(url: string, body: object = {}): Promise<T> => (await api.post(url, body)).data.data;

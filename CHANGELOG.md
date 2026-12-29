@@ -20,6 +20,11 @@ Format note: ✅ done · ⏳ next. Commit hashes in parentheses.
 ## 1.0.0 (not released yet) — a team that lives on your computer
 
 - **The Lumeys** — ten agents with their own look, role, tools and limits, and a workspace that shows what each one is really doing. Make your own agents and teams. See [`docs/AGENTS_GUIDE.md`](docs/AGENTS_GUIDE.md).
+- **People oversee agents** — every agent can have an overseer, who picks its model and skills, decides whether it may move cards, and hears when it needs someone. *My agents* shows theirs; *While you were away* shows everything agents did since you last looked, straight from the record.
+- **Every card move is recorded** — who or which agent, from where, to where, when, why, and which run. The record cannot be edited. Agents move cards only while a person allows it, and never to Done.
+- **Skills by anyone on the staff** — write a skill, give it to agents, keep every version. A skill guides an agent and never widens what it may do.
+- **Agent observability** — how each agent's runs end, which tools fail it, which model suits it, and what to change, with the counts behind each piece of advice.
+- **Organizations kept apart** — user administration and portfolio numbers no longer reach across organizations.
 - **Missions** — give a team a goal: plan, parallel work in separate git worktrees, tests run by Lumey, fixes, independent review, your decision. Limits for tokens, runs and time. A mission survives a restart.
 - **Proof, not promises** — a step is not done while its file is missing or cannot be read, and finished code is run against examples made from the goal alone, because tests can agree with the bug they should catch.
 - **MCP both ways** — connect MCP servers for your agents, or let another AI client hand work to your team. See [`docs/MCP.md`](docs/MCP.md).

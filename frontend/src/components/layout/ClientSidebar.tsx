@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutGrid, GanttChart, Package, Lightbulb, BarChart3, FileText, Activity,
   LogOut, ChevronLeft, ChevronRight, ChevronDown, FolderOpen, KanbanSquare,
   Boxes, HelpCircle, CalendarRange,
 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useProjects } from '@/hooks/useProjects';
@@ -65,9 +66,9 @@ const PROJECT_SECTIONS: SectionItem[] = [
 ];
 
 export function ClientSidebar() {
-  const { user, clearAuth } = useAuthStore();
+  const { user } = useAuthStore();
+  const { logout } = useAuth();
   const { sidebarOpen, toggleSidebar } = useUIStore();
-  const navigate = useNavigate();
   const location = useLocation();
   const confirm = useConfirm();
 
@@ -87,8 +88,7 @@ export function ClientSidebar() {
       cancelLabel: 'Stay signed in',
       tone: 'brand',
     })) {
-      clearAuth();
-      navigate('/login');
+      await logout(); // also ends the session on the server
     }
   };
 

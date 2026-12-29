@@ -114,7 +114,6 @@ import {
   listTaskIds,
   getTask,
   deleteTask,
-  advanceTaskForRun,
   createTask,
   updateTask,
   moveTask,
@@ -1971,6 +1970,12 @@ describe('moveTask', () => {
         fromStatus: TaskStatus.TODO,
         toStatus: TaskStatus.IN_PROGRESS,
         changedBy: 'mover',
+        actorType: 'HUMAN',
+        overseerId: null,
+        source: 'BOARD',
+        reason: null,
+        runId: null,
+        missionId: null,
       },
     });
     // Activity log shows the from/to pair for forensic clarity.
@@ -2750,6 +2755,12 @@ describe('requestReview', () => {
         fromStatus: TaskStatus.IN_PROGRESS,
         toStatus: 'IN_REVIEW',
         changedBy: 'actor-1',
+        actorType: 'HUMAN',
+        overseerId: null,
+        source: 'REVIEW',
+        reason: 'Sent for review.',
+        runId: null,
+        missionId: null,
       },
     });
     expect(logActivitySpy).toHaveBeenCalledWith(
@@ -3246,30 +3257,5 @@ describe('completion encouragement on DONE transition (moveTask path)', () => {
     await moveTask('t-1', TaskStatus.DONE, undefined, 'eng-1', { userType: 'HUMAN', role: UserRole.ENGINEER });
 
     expect(notificationService.notifyTaskCompletionEncouragement).not.toHaveBeenCalled();
-  });
-});
-
-describe('advanceTaskForRun (human↔agent claim lock)', () => {
-  it('RUNNING pulls a TODO task into IN_PROGRESS', async () => {
-    prismaMock.task.findUnique.mockResolvedValue({ status: 'TODO', projectId: 'p1' } as never);
-    prismaMock.task.update.mockResolvedValue({} as never);
-    await advanceTaskForRun('t1', 'RUNNING' as never);
-    expect(prismaMock.task.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'IN_PROGRESS' } }));
-  });
-  it('AWAITING_REVIEW pushes IN_PROGRESS → IN_REVIEW', async () => {
-    prismaMock.task.findUnique.mockResolvedValue({ status: 'IN_PROGRESS', projectId: 'p1' } as never);
-    prismaMock.task.update.mockResolvedValue({} as never);
-    await advanceTaskForRun('t1', 'AWAITING_REVIEW' as never);
-    expect(prismaMock.task.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'IN_REVIEW' } }));
-  });
-  it('never drags backward (IN_REVIEW stays put when a resumed run re-enters RUNNING)', async () => {
-    prismaMock.task.findUnique.mockResolvedValue({ status: 'IN_REVIEW', projectId: 'p1' } as never);
-    await advanceTaskForRun('t1', 'RUNNING' as never);
-    expect(prismaMock.task.update).not.toHaveBeenCalled();
-  });
-  it('leaves a DONE task alone', async () => {
-    prismaMock.task.findUnique.mockResolvedValue({ status: 'DONE', projectId: 'p1' } as never);
-    await advanceTaskForRun('t1', 'AWAITING_REVIEW' as never);
-    expect(prismaMock.task.update).not.toHaveBeenCalled();
   });
 });

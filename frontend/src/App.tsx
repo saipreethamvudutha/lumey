@@ -69,6 +69,9 @@ import { CreateTaskPage } from '@/pages/CreateTaskPage';
 import { AccountPage } from '@/pages/AccountPage';
 import { TodayPage } from '@/pages/TodayPage';
 import { CrewPage } from '@/pages/CrewPage';
+import { AwayPage } from '@/pages/AwayPage';
+import { MovesPage } from '@/pages/MovesPage';
+import { MyAgentsPage } from '@/pages/MyAgentsPage';
 import { MissionPage } from '@/pages/MissionPage';
 import { ConnectionsPage } from '@/pages/ConnectionsPage';
 import { ProjectIngestPage } from '@/pages/ProjectIngestPage';
@@ -149,6 +152,9 @@ export function App() {
         <Route element={<AppShell />}>
           <Route path="/account" element={<AccountPage />} />
           <Route path="/crew" element={<CrewPage />} />
+          <Route path="/my-agents" element={<MyAgentsPage />} />
+          <Route path="/away" element={<AwayPage />} />
+          <Route path="/moves" element={<MovesPage />} />
           <Route path="/missions/:id" element={<MissionPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />
           {/* "Today" — daily wrap-up of what shipped, with the comments

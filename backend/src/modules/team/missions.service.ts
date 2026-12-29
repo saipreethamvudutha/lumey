@@ -4,8 +4,10 @@ import prisma from '../../config/database';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
 import { checkPermission } from '../../services/rbac.service';
 import { createTask } from '../../services/task.service';
+import { closeCard } from '../../services/cardMoves';
 import { recordMemory } from '../../services/agentMemory.service';
 import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
+import { assertModelChoice, type ModelRef } from '../agent-runtime/modelChoice';
 import { listModelProviders } from '../agent-runtime/runtime/model/modelProviders';
 import { cancelMission, missionEngine, note, pauseMission, resumeMission } from './missionEngine';
 import { missionTokens, type StepResult } from './missionRun';
@@ -44,6 +46,8 @@ export interface MissionInput {
   maxTokens?: number;
   maxRuns?: number;
   maxMinutes?: number;
+  /** Everyone on this mission uses this model; left out = each agent's own. */
+  model?: ModelRef;
 }
 
 const WRITE_TOOLS = ['write_file', 'edit_file'];
@@ -81,6 +85,7 @@ export async function startMission(viewer: Viewer, input: MissionInput): Promise
   await assertProjectAccess(viewer, input.projectId);
   const configured = listModelProviders(await envWithOrgProviders(viewer.organizationId)).some((p) => p.configured);
   if (!configured) throw new ValidationError('Connect a model first: open Models and choose one.');
+  if (input.model) await assertModelChoice(viewer, input.model);
   const crew = await assembleCrew(viewer.organizationId, input);
   const goal = input.goal.trim();
 
@@ -98,7 +103,7 @@ export async function startMission(viewer: Viewer, input: MissionInput): Promise
   const mission = await prisma.mission.create({
     data: {
       organizationId: viewer.organizationId, projectId: input.projectId, taskId, teamId: input.memberIds?.length ? null : input.teamId ?? null, createdById: viewer.id,
-      goal, crew: crew as unknown as Prisma.InputJsonValue, approvePlan: input.approvePlan ?? false,
+      goal, crew: crew as unknown as Prisma.InputJsonValue, approvePlan: input.approvePlan ?? false, model: input.model?.name ?? null, modelTier: input.model?.tier ?? null,
       ...(input.maxTokens ? { maxTokens: input.maxTokens } : {}), ...(input.maxRuns ? { maxRuns: input.maxRuns } : {}), ...(input.maxMinutes ? { maxMinutes: input.maxMinutes } : {}),
     },
   });
@@ -108,7 +113,7 @@ export async function startMission(viewer: Viewer, input: MissionInput): Promise
 }
 
 const LIST_SELECT = {
-  id: true, goal: true, status: true, projectId: true, taskId: true, crew: true, blockedReason: true, summary: true, createdAt: true, updatedAt: true, endedAt: true,
+  id: true, goal: true, status: true, createdById: true, model: true, projectId: true, taskId: true, crew: true, blockedReason: true, summary: true, createdAt: true, updatedAt: true, endedAt: true,
   project: { select: { name: true } }, steps: { select: { status: true, kind: true } },
 } as const;
 
@@ -188,13 +193,14 @@ export async function acceptPlan(viewer: Viewer, id: string) {
 }
 
 /** A blocked mission tries again. Limits are raised only as far as the person says. */
-export async function retryMission(viewer: Viewer, id: string, more: { maxTokens?: number; maxRuns?: number; maxMinutes?: number } = {}) {
+export async function retryMission(viewer: Viewer, id: string, { model, ...more }: { maxTokens?: number; maxRuns?: number; maxMinutes?: number; model?: ModelRef | null } = {}) {
   const m = await owned(viewer, id);
   mustBe(m, [MissionStatus.BLOCKED], 'retry');
+  if (model) await assertModelChoice(viewer, model);
   const planned = await prisma.missionStep.count({ where: { missionId: id, kind: { not: 'PLAN' } } });
   await prisma.missionStep.updateMany({ where: { missionId: id, status: MissionStepStatus.FAILED }, data: { status: MissionStepStatus.PENDING, attempts: 0, endedAt: null } });
-  await change(m, planned ? MissionStatus.RUNNING : MissionStatus.PLANNING, { fixRounds: 0, ...more });
-  await note(id, 'retry', 'Trying again.');
+  await change(m, planned ? MissionStatus.RUNNING : MissionStatus.PLANNING, { fixRounds: 0, ...more, ...(model !== undefined ? { model: model?.name ?? null, modelTier: model?.tier ?? null } : {}) });
+  await note(id, 'retry', model ? `Trying again with ${model.name}.` : model === null ? 'Trying again with each agent\'s own model.' : 'Trying again.');
   void missionEngine.kick(id);
 }
 
@@ -236,7 +242,8 @@ export async function decide(viewer: Viewer, id: string, decision: 'accept' | 'c
   const out = await deliver(ws, { id, taskId: m.taskId, branch: m.branch!, title: m.goal.split('\n')[0].slice(0, 100), body: `${m.goal}\n\n${m.summary ?? ''}` });
   await change(m, MissionStatus.COMPLETED, { endedAt: new Date(), resultUrl: out.url });
   await note(id, 'completed', `You accepted the work. ${out.message}`);
-  await prisma.task.update({ where: { id: m.taskId }, data: { status: TaskStatus.DONE } }).catch(() => undefined);
+  const card = await closeCard({ taskId: m.taskId, actorId: viewer.id, role: viewer.role, missionId: id, reason: 'The mission\'s work was accepted.' });
+  if (!card.moved && !/already done/.test(card.why)) await note(id, 'card', `The card stays open: ${card.why}`);
   const last = await prisma.agentRun.findFirst({ where: { missionStep: { missionId: id }, status: RunStatus.SUCCEEDED }, orderBy: { createdAt: 'desc' }, select: { id: true } });
   const files = await changedFiles(ws, await branchSha(ws, m.branch!)).catch(() => []);
   await recordMemory({ projectId: m.projectId, kind: 'mission', content: `Done: ${m.goal.slice(0, 600)}\nFiles: ${files.map((f) => f.path).slice(0, 20).join(', ')}`, ...(last ? { sourceRunId: last.id } : {}) }).catch(() => undefined);

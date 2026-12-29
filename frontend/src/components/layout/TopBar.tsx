@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Moon, Sun, Search, LogOut, UserCircle, ChevronDown, Radio, Plus, SquarePen, FolderPlus } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useFleetOverview } from '@/hooks/useFleet';
@@ -41,7 +42,7 @@ function FleetStatusPill() {
 export function TopBar() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const { logout } = useAuth();
   const { darkMode, toggleDarkMode } = useUIStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,8 +116,7 @@ export function TopBar() {
       cancelLabel: 'Stay signed in',
       tone: 'brand',
     })) {
-      clearAuth();
-      navigate('/login');
+      await logout(); // also ends the session on the server
     }
   };
 

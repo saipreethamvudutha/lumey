@@ -78,6 +78,8 @@ function sandboxBaseEnv(): Record<string, string> {
     const v = process.env[key];
     if (v) base[key] = v;
   }
+  // Git on Windows stops at 260 characters otherwise. Through the environment, so nobody's repository is changed.
+  if (process.platform === 'win32') Object.assign(base, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.longpaths', GIT_CONFIG_VALUE_0: 'true' });
   return base;
 }
 
