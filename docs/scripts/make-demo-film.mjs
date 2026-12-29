@@ -24,7 +24,7 @@ for (const [n, t] of Object.entries(takes)) t.frames.forEach((_, i) => { files[`
 for (const s of film) files[`voice/${s.id}`] = [join(VOICE, `${s.id}.wav`), 'audio/wav'];
 for (const [id] of cast) files[`art/${id}`] = [new URL(`docs/brand/lumeys/png/${id}.png`, root), 'image/png'];
 
-const browser = await chromium.launch({ channel: process.env.LUMEY_BROWSER ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ channel: process.env.LUMEY_BROWSER ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] /* a failing graphics driver records black pictures */ });
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
 page.on('pageerror', (e) => console.error(e.message));
 await page.route('http://demo.localhost/**', (r) => {
@@ -194,11 +194,22 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
     await new Promise(requestAnimationFrame);
   }
   recorder.stop(); await stopped;
-  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()); let coded = '';
+  // Look at the finished film: the background is dark blue, so a picture without any light in it was not recorded.
+  const blob = new Blob(parts, { type: 'video/mp4' }); const video = document.createElement('video'); video.muted = true; video.src = URL.createObjectURL(blob);
+  await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('The film cannot be played back.')); });
+  const small = new OffscreenCanvas(64, 36).getContext('2d'); const black = [];
+  for (let i = 1; i <= 12; i++) {
+    const at = (length * i) / 13;
+    await new Promise((ok) => { video.onseeked = ok; video.currentTime = at; });
+    small.drawImage(video, 0, 0, 64, 36);
+    if (!small.getImageData(0, 0, 64, 36).data.some((v, n) => n % 4 !== 3 && v > 24)) black.push(`${at.toFixed(0)} s`);
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer()); let coded = '';
   for (let i = 0; i < bytes.length; i += 32768) coded += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { film: btoa(coded), length, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.shots ? ` ${s.shots.map((x) => `${x.speed.toFixed(1)}x`).join(' ')}` : ''}`) };
+  return { film: btoa(coded), length, black, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.shots ? ` ${s.shots.map((x) => `${x.speed.toFixed(1)}x`).join(' ')}` : ''}`) };
 }, { film, cast, takes });
-if (result.fps < 15) { await browser.close(); throw new Error(`Only ${result.fps.toFixed(0)} pictures a second were drawn, so the film would stutter or stay black. Nothing was saved. Close other programs and try again.`); }
+if (result.black.length) { await browser.close(); throw new Error(`The picture is black at ${result.black.join(', ')}. Nothing was saved. Try again.`); }
+if (result.fps < 15) { await browser.close(); throw new Error(`Only ${result.fps.toFixed(0)} pictures a second were drawn, so the film would stutter. Nothing was saved. Close other programs and try again.`); }
 writeFileSync(OUT, Buffer.from(result.film, 'base64'));
 console.log(`Saved ${OUT}: ${result.length.toFixed(1)} s, drawn at ${result.fps.toFixed(0)} pictures a second.\n${result.scenes.join('\n')}`);
 await browser.close();
