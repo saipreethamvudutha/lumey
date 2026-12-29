@@ -84,6 +84,17 @@ const click = async (what) => {
 const type = async (box, text, delay = 18) => { await click(box); await box.pressSequentially(text, { delay }); };
 const panel = (title) => page.locator('section').filter({ has: page.getByRole('heading', { name: title }) }).last();
 const mission = async () => { await page.goto(`${WEB}/missions/${state.mission}`); await page.getByRole('heading', { name: 'Steps' }).waitFor(); };
+const CARD = env.LUMEY_CARD ?? 'Show the currency next to each price';
+const CARD_AT = '[data-task-id]';
+/** Open the board of the Storefront project, with all five columns in view. */
+const onBoard = async () => {
+  if (state.project) await page.goto(`${WEB}/projects/${state.project}`);
+  else { await page.goto(`${WEB}/projects`); await page.getByRole('heading', { name: 'Storefront' }).first().click(); await page.waitForURL(/projects\/[\w-]{36}/); }
+  const project = /projects\/([\w-]+)/.exec(page.url())[1]; const card = page.locator(CARD_AT).filter({ hasText: CARD }).first(); await card.waitFor();
+  const narrow = page.getByRole('button', { name: 'Collapse sidebar' }); if (await narrow.isVisible()) await narrow.click();
+  await page.getByTitle('Compact view').click(); await page.locator(CARD_AT).first().evaluate((e) => { const top = e.getBoundingClientRect().top + scrollY; scrollTo({ top: top - 120 }); }); await hold(400);
+  return { project, card };
+};
 const badge = (words) => page.getByText(words).first();
 /** Wait until the team is done, answering a question the way an owner would. */
 const finish = async () => {
@@ -177,6 +188,31 @@ const takes = {
   async accept() {
     await mission(); await hold(800); await roll(); const yes = page.getByRole('button', { name: /^Accept/ }); await scrollTo(yes);
     await mark('decision', yes.locator('../..')); await hold(1_500); await click(yes); await badge(/^Accepted$/).waitFor({ timeout: 30_000 }); await page.evaluate(() => scrollTo({ top: 0, behavior: 'smooth' })); await mark('accepted'); await hold(4_000); await mark('end');
+  },
+  // The board: a card for an agent, from the first look to Done. It needs a project called Storefront
+  // with the card CARD given to Byte, whose text asks it to check something with a person first.
+  async board() {
+    const { project, card } = await onBoard(); await hold(900); await roll();
+    await mark('board'); await go(420, 420); await hold(1_600); await go(880, 430); await hold(1_800);
+    await mark('card', card); await card.hover(); await point(card); await hold(1_800);
+    await click(card.getByRole('button', { name: 'Run this task with an agent' })); await mark('run', card);
+    const moved = page.locator(`${CARD_AT}[data-task-status=IN_PROGRESS]`).filter({ hasText: CARD }); await moved.waitFor({ timeout: 60_000 }); await hold(500); await mark('moved', moved);
+    await moved.getByTitle('Open run drawer').filter({ hasText: 'Needs input' }).waitFor({ timeout: 120_000 }); await point(moved); await mark('asks', moved); await hold(2_500);
+    await click(moved.getByTitle('Open run drawer')); const run = page.getByRole('dialog', { name: 'Run detail' }); await run.waitFor(); await hold(700); await mark('steps', run); await hold(2_500); await mark('stepsend');
+    await page.goto(`${WEB}/agent-inbox`); const question = page.getByPlaceholder('Type your answer…').first(); await question.waitFor(); await hold(500);
+    await mark('question', question.locator('../..')); await hold(1_200); await type(question, 'Euros, so EUR.', 40); await hold(400);
+    await click(page.getByRole('button', { name: 'Send answer' }).first()); await mark('answered'); await hold(700);
+    await onBoard(); await mark('back');
+    const ready = page.locator(`${CARD_AT}[data-task-status=IN_REVIEW]`).filter({ hasText: CARD }); await ready.waitFor({ timeout: 90_000 }); await hold(400); await point(ready); await mark('review', ready); await hold(3_500); await mark('end');
+    keep({ project, card: await ready.getAttribute('data-task-id') });
+    await ready.click(); await page.getByText('Acceptance criteria').first().waitFor(); const text = await page.evaluate(() => document.body.innerText); if (/still FAILED/.test(text)) throw new Error('The tests do not pass.');
+  },
+  async done() {
+    await page.goto(`${WEB}/projects/${state.project}/tasks/${state.card}`); const checks = page.locator('section, div').filter({ has: page.getByText('Required to mark Done') }).filter({ has: page.getByRole('checkbox') }).last(); await checks.waitFor(); await hold(800); await roll();
+    await scrollTo(checks); await mark('checks', checks); await hold(700); const boxes = checks.getByRole('checkbox'); for (let i = 0; i < await boxes.count(); i++) { await point(boxes.nth(i)); await boxes.nth(i).click(); await hold(450); }
+    const yes = page.getByRole('button', { name: 'Approve', exact: true }).first(); await scrollTo(yes); await mark('approve', yes.locator('../..')); await hold(700); await click(yes); await hold(500); await click(page.getByRole('button', { name: 'Confirm approve' })); await hold(1_200); await mark('approved');
+    await onBoard(); const end = page.locator(`${CARD_AT}[data-task-status=DONE]`).filter({ hasText: CARD }); await end.waitFor({ timeout: 20_000 }); await hold(500); await point(end); await mark('done', end); await hold(2_800); await mark('doneend');
+    await page.goto(`${WEB}/moves`); const log = page.locator('main li').filter({ hasText: CARD }); await log.first().waitFor(); await hold(500); await mark('log', log.first(), log.nth(2)); await point(log.first()); await hold(4_500); await mark('end');
   },
   async learn() {
     await page.goto(`${WEB}/skills`); const list = page.getByRole('region', { name: 'Learned from your corrections' }); await list.waitFor(); await hold(600); await roll();
