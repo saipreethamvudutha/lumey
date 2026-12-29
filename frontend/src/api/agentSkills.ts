@@ -62,3 +62,14 @@ export async function updateSkill(id: string, input: Partial<SkillInput>): Promi
 export async function deleteSkill(id: string): Promise<void> {
   await api.delete(`/agent-skills/${id}`);
 }
+
+/** A skill drafted from what people corrected. It does nothing until the overseer approves it. */
+export interface SkillSuggestion {
+  id: string; name: string; persona: string; createdAt: string; fromPrivateWork: boolean;
+  agent: { id: string; name: string; character: string | null; color: string | null };
+  /** Text, link and author are null when you are not on the project it was said in. */
+  corrections: { id: string; source: string; text: string | null; link: string | null; author: string | null; at: string }[];
+}
+export const listSkillSuggestions = async (): Promise<SkillSuggestion[]> => (await api.get('/skill-suggestions')).data.data;
+export const approveSkillSuggestion = async (id: string, input: { name: string; persona: string; addToSkillId?: string }): Promise<{ skillId: string }> => (await api.post(`/skill-suggestions/${id}/approve`, input)).data.data;
+export const dismissSkillSuggestion = async (id: string): Promise<void> => { await api.post(`/skill-suggestions/${id}/dismiss`); };

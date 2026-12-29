@@ -5,7 +5,7 @@
  */
 import { UserRole } from '@prisma/client';
 import prisma from '../../config/database';
-import { envWithOrgProviders } from '../../services/modelProviderConfig.service';
+import { envWithOrgProviders, extraConnections } from '../../services/modelProviderConfig.service';
 import { ForbiddenError, ValidationError } from '../../utils/errors';
 import { localModels, type Fit } from './localModels';
 import { listModelProviders, type ModelProviderKind } from './runtime/model/modelProviders';
@@ -21,6 +21,8 @@ export interface ModelChoice extends ModelRef {
   readonly hosted: boolean;
   /** What agents use when nobody picks. */
   readonly isDefault: boolean;
+  /** The connection's name, when it is not its tier's main one. */
+  readonly connection?: string;
   /** How it runs on this computer; null when it is not here or that is unknown. */
   readonly fit: Fit | null;
   /** Why this person cannot pick it, or null when they can. */
@@ -44,6 +46,10 @@ async function available(organizationId: string): Promise<Omit<ModelChoice, 'ref
       if (same >= 0) out[same] = { ...out[same], fit: m.fit };
       else if (m.supportsTools) out.push({ tier: 'LOCAL', name: m.name, hosted: false, isDefault: false, fit: m.fit });
     }
+  }
+  // The same model can be connected twice; the gateway then uses the first one that has it.
+  for (const e of await extraConnections(organizationId, env)) {
+    if (!out.some((x) => x.tier === e.kind && x.name === e.model)) out.push({ tier: e.kind, name: e.model, hosted: e.kind === 'FRONTIER', isDefault: false, fit: null, connection: e.label });
   }
   return out;
 }

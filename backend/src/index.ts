@@ -67,6 +67,10 @@ import { agentRuntimeModule } from './modules/agent-runtime';
 import { recoverInterruptedRuns } from './modules/agent-runtime/runQueue.service';
 import { runWorkerPool } from './modules/agent-runtime/runWorker';
 import { messageSweep } from './modules/agent-runtime/agentMessages';
+import { learningSweep } from './modules/agent-runtime/agentLearning';
+import { slackButtons } from './modules/agent-runtime/slackButtons';
+import { alertSweep } from './services/alert.service';
+import alertRoutes from './routes/alert.routes';
 import { agentScheduler } from './modules/agent-runtime/agentScheduler';
 import { warmLocalModel } from './modules/agent-runtime/runtime/model/warmup';
 
@@ -240,6 +244,7 @@ app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/organization', organizationRoutes);
 app.use('/api/v1/agent-skills', agentSkillRoutes);
+app.use('/api/v1', alertRoutes);
 app.use('/api/v1/digest', digestRoutes);
 // Public machine intake — token-gated inside the router (no user session).
 app.use('/api/v1/intake', intakeRoutes);
@@ -308,6 +313,9 @@ const shutdown = async (signal?: string) => {
   if (recoveryTimer) clearInterval(recoveryTimer);
   await agentScheduler.stop();
   messageSweep.stop();
+  learningSweep.stop();
+  alertSweep.stop();
+  slackButtons.stop();
   await missionEngine.stop();
   await Promise.race([
     runWorkerPool.stop(),
@@ -396,6 +404,9 @@ async function bootstrap() {
   }, leaseMs);
   recoveryTimer.unref();
   messageSweep.start();
+  learningSweep.start();
+  alertSweep.start();
+  slackButtons.start();
 
   // Autonomous pickup: start runs for ready cards assigned to agents that a person has
   // allowed to work by themselves. No agent is by default, so this does nothing until then.

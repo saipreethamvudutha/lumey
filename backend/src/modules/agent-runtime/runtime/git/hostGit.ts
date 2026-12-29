@@ -105,10 +105,25 @@ export async function runHostGit(args: readonly string[], opts: HostGitOptions =
 /** STATUS_DLL_INIT_FAILED and its neighbours: the program never got to run. */
 const WINDOWS_COULD_NOT_START = 0xc0000000;
 
+/** Git for Windows refuses a GIT_DIR of about 220 characters or more, whatever core.longpaths says. */
+const LONG_GIT_DIR = 200;
+
+/** The same directories, written relative to where git runs when their full path is too long for it. */
+function shortGitDirs(env: Record<string, string>, cwd = process.cwd()): Record<string, string> {
+  const out = { ...env };
+  for (const key of ['GIT_DIR', 'GIT_COMMON_DIR']) {
+    const full = out[key];
+    if (!full || full.length < LONG_GIT_DIR || !path.isAbsolute(full)) continue;
+    const near = path.relative(path.resolve(cwd), full) || '.';
+    if (near.length < full.length) out[key] = near.replace(/\\/g, '/');
+  }
+  return out;
+}
+
 function spawnGit(args: readonly string[], opts: HostGitOptions): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
     const argv = [...(opts.cwd ? ['-C', opts.cwd] : []), ...HOST_GIT_CONFIG, ...args];
-    const child = spawn('git', argv, { shell: false, env: hostGitEnv(opts.env) });
+    const child = spawn('git', argv, { shell: false, env: hostGitEnv(shortGitDirs(opts.env ?? {}, opts.cwd)) });
     child.stdin?.on('error', () => undefined); // git may exit without reading it
     child.stdin?.end(opts.input ?? '');
     let stdout = '';

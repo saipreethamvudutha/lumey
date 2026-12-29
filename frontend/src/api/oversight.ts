@@ -4,7 +4,7 @@ import type { InboxItem } from './inbox';
 import type { ModelProviderKind } from './models';
 
 export interface ModelRef { tier: ModelProviderKind; name: string }
-export interface ModelChoice extends ModelRef { hosted: boolean; isDefault: boolean; fit: string | null; refused: string | null }
+export interface ModelChoice extends ModelRef { hosted: boolean; isDefault: boolean; /** The connection's name, when it is not the main one of its kind. */ connection?: string; fit: string | null; refused: string | null }
 
 /** A gateway rule that decides the model before anyone's own choice does. */
 export interface ModelRule { name: string; tier: ModelProviderKind; model: string | null; /** Null: always. */ onlyFor: string | null }

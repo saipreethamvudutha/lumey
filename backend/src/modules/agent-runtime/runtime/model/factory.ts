@@ -16,6 +16,8 @@ import { listModelProviders, selectProvider, type ModelProvider } from './modelP
 import { endpointFor, probeProviderCached } from './modelHealth';
 import { describeModelRuntime, type ModelRuntime } from './modelRuntime';
 import { resolveRoute, type RouteRequestContext } from './routingPolicy';
+import { limitModelClient } from './limitedClient';
+import { estimateCostUsdMicros } from './modelPricing';
 import { governModelClient } from './providerGovernor';
 import { envWithOrgProviders } from '../../../../services/modelProviderConfig.service';
 import { logger } from '../../../../lib/logger';
@@ -93,8 +95,12 @@ export function buildClientForTarget(
   // circuit breaker). Transparent unless a cap/breaker is configured for the
   // kind, so behavior is unchanged by default. See providerGovernor.ts.
   const governed = runtime?.wire === 'ollama' ? withOllamaQueue(kind, env) : env;
-  const govern = (client: ModelClient) => governModelClient(client, kind, governed);
-  const server = { wire: runtime?.wire, limits: runtime?.limits };
+  const govern = (client: ModelClient) => {
+    const inner = governModelClient(client, kind, governed);
+    // The limits come first, so a request that waits for its minute holds nobody else's place.
+    return routeContext ? limitModelClient(inner, routeContext, { hosted: kind === 'FRONTIER', priced: estimateCostUsdMicros(kind, model, 1, 1, 0, env) !== null }) : inner;
+  };
+  const server = { wire: runtime?.wire, limits: runtime?.limits, pricing: env.LUMEY_MODEL_PRICING };
   switch (kind) {
     case 'FRONTIER': {
       const baseUrl = env.LUMEY_FRONTIER_URL;
@@ -263,7 +269,12 @@ export async function routedModelClientForRun(
   );
   // No org (context read failed) → no flight recorder; never write bogus rows.
   const routeContext = ctx.organizationId
-    ? { organizationId: ctx.organizationId, runId: ctx.runId, agentId: ctx.agentId, decision: route.decision }
+    ? { ...servedFor(ctx), connection: route.connection?.label ?? null, decision: route.decision }
     : undefined;
-  return connectModel(route.kind, route.model, effectiveEnv, routeContext);
+  return connectModel(route.kind, route.model, route.connection?.env ?? effectiveEnv, routeContext);
 }
+
+/** Who a request is for, as limits and the request log name them. */
+export const servedFor = (ctx: RouteRequestContext): Omit<ModelRouteContext, 'decision'> => ({
+  organizationId: ctx.organizationId, runId: ctx.runId, agentId: ctx.agentId, projectId: ctx.projectId, teamId: ctx.teamId, requestedById: ctx.requestedById,
+});

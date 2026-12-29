@@ -10,11 +10,26 @@ accept it. It runs on local models: no account, no subscription, no paid API.
 
 ![Your team at work](docs/modules/images/crew.png)
 
-- **Meet the Lumeys.** Bloop coordinates, Byte writes code, Glitch hunts bugs, Dotty tests, Bonk guards, and five more. What they do on screen is what they are really doing. Change them or make your own. [See them all](docs/brand/lumeys/README.md).
+**Meet the Lumeys.** Bloop coordinates, Byte writes code, Glitch hunts bugs, Dotty tests, Bonk guards, and five more. What they do on screen is what they are really doing. Change them or make your own. [See them all](docs/brand/lumeys/README.md).
+
+## People and agents, one team
+
+- **Take over, hand back.** Stop the agents, do the hard part yourself, hand it back. They carry on from your changes.
+- **Talk to them while they work.** Write to an agent on its card, and it reads you before its next step.
+- **Point at the line.** Comment on a line of the code, as in a review. The team gets every comment with its place.
+- **They learn from you.** Correct an agent, and Lumey drafts a rule from it. It counts only after you approve it.
+- **They reach you.** An agent that waits can send you an email or a Slack message. In Slack you can allow or refuse on the spot.
+- **Read what happened overnight.** Every run, card move and decision is recorded, with the reason.
+
+![A person has taken over a mission](docs/modules/images/takeover.png)
+
+## Under control
+
 - **Real work in real git.** Every step runs in its own copy of the project. Lumey runs the tests itself, so an agent cannot talk its way to "done".
 - **Local first.** Ollama, llama.cpp, MLX, vLLM or any OpenAI-compatible server. Lumey looks at your hardware and suggests a model that fits. A paid API is used only if you connect one and allow it.
 - **MCP both ways.** Agents can use the MCP servers you connect. Other AI clients can hand work to your team.
 - **Limits that hold.** Allowed tools, approvals, token, step and time limits are enforced by code, not by asking the model nicely.
+- **An AI gateway inside.** Several providers side by side, rules for which work may go where, and budgets and rate limits for a project, team, person or agent.
 
 ## Quick start
 
@@ -48,7 +63,8 @@ model should help more than any setting. See
 ## Guides
 
 [Agents, teams and missions](docs/AGENTS_GUIDE.md) · [MCP](docs/MCP.md) ·
-[Models and routing](docs/modules/MODEL-ROUTING.md) · [Security](SECURITY.md) ·
+[Models, budgets and limits](docs/modules/MODEL-ROUTING.md) ·
+[Email and Slack](docs/modules/ALERTS.md) · [Security](SECURITY.md) ·
 [OWASP risks](docs/security/OWASP.md) · [Sandbox](docs/security/SANDBOX.md) ·
 [Deploying for a team](docs/DEPLOYMENT.md) · [What is mature and what is not](docs/ARCHITECTURE_STATUS.md)
 

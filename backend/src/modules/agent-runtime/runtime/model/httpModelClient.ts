@@ -34,6 +34,7 @@ import {
   ModelContextOverflowError,
   saysContextOverflow,
 } from './errors';
+import { estimateMessagesTokens, estimateTokens, estimateToolTokens } from '../context/tokens';
 import { ollamaBody, parseOllamaReply } from './ollamaWire';
 import { ollamaRoot, type ModelWire } from './modelRuntime';
 import type {
@@ -103,6 +104,8 @@ export interface HttpModelClientConfig {
    * Absent for probes/embeddings/tests — those never touch the database.
    */
   routeContext?: ModelRouteContext;
+  /** Price table (see modelPricing.ts) of this connection. Default: the deployment's. */
+  pricing?: string;
 }
 
 /** Who this client is serving + why routing chose this tier (PR6). */
@@ -111,6 +114,12 @@ export interface ModelRouteContext {
   runId?: string | null;
   /** Enables the per-agent ceiling on mid-run budget checks. */
   agentId?: string | null;
+  projectId?: string | null;
+  teamId?: string | null;
+  /** The person who asked for the work. */
+  requestedById?: string | null;
+  /** Name of the connection used, when its tier has several. */
+  connection?: string | null;
   decision: RouteDecisionRecord;
 }
 
@@ -314,7 +323,7 @@ export class HttpModelClient implements ModelClient {
         this.record('ok', startedAt, out.usage);
         return out;
       } catch (err) {
-        this.record('error', startedAt);
+        this.record('error', startedAt, req.signal?.aborted ? usedSoFar(req, '') : undefined);
         throw err;
       }
     });
@@ -352,13 +361,17 @@ export class HttpModelClient implements ModelClient {
     const startedAt = Date.now();
     let usage: TokenUsage | undefined;
     let finished = false;
+    let heard: string | null = null;
     try {
       for await (const chunk of this.streamInner(req)) {
+        heard = (heard ?? '') + chunk.delta + (chunk.reasoningDelta ? JSON.stringify(chunk.reasoningDelta) : '') + (chunk.toolCallDeltas ? JSON.stringify(chunk.toolCallDeltas) : '');
         if (chunk.usage) usage = chunk.usage;
         yield chunk;
       }
       finished = true;
     } finally {
+      // Cut off before the server said what it used. It is billed all the same, so count an estimate.
+      if (!finished && !usage && (heard !== null || req.signal?.aborted)) usage = usedSoFar(req, heard ?? '');
       this.record(finished ? 'ok' : 'error', startedAt, usage);
     }
   }
@@ -387,8 +400,13 @@ export class HttpModelClient implements ModelClient {
       cachedInputTokens: cachedInputTokens ?? null,
       estimatedCostUsdMicros:
         inputTokens != null && outputTokens != null
-          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens, cachedInputTokens ?? 0)
+          ? estimateCostUsdMicros(this.cfg.providerKind ?? 'unknown', this.model, inputTokens, outputTokens, cachedInputTokens ?? 0, this.cfg.pricing ? { LUMEY_MODEL_PRICING: this.cfg.pricing } as NodeJS.ProcessEnv : undefined)
           : null,
+      agentId: ctx.agentId,
+      projectId: ctx.projectId,
+      teamId: ctx.teamId,
+      requestedById: ctx.requestedById,
+      connection: ctx.connection,
     });
   }
 
@@ -700,4 +718,11 @@ export class HttpModelClient implements ModelClient {
     if (saysContextOverflow(res.status, text)) throw new ModelContextOverflowError(res.status, text);
     throw new ModelRequestError(res.status, text);
   }
+}
+
+/** What a request that was cut off has used, as far as can be told from here. */
+function usedSoFar(req: CompletionRequest, reply: string): TokenUsage {
+  const promptTokens = estimateMessagesTokens(req.messages) + estimateToolTokens(req.tools ?? []);
+  const completionTokens = estimateTokens(reply);
+  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens };
 }

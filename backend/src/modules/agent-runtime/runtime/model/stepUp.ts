@@ -13,11 +13,11 @@ import prisma from '../../../../config/database';
 import { logger } from '../../../../lib/logger';
 import { recordRouteDecision } from '../../../../observability/metrics';
 import { getApiFallbackMode } from '../../../../services/apiFallback.service';
-import { checkFrontierBudget } from '../../../../services/gatewayBudget.service';
-import { envWithOrgProviders } from '../../../../services/modelProviderConfig.service';
-import { connectModel } from './factory';
+import { envWithOrgProviders, extraConnections } from '../../../../services/modelProviderConfig.service';
+import { connectModel, servedFor } from './factory';
 import { listModelProviders } from './modelProviders';
-import { matchesRules, type FallbackRules, type MatchRules, type RouteRequestContext, type RouteTarget } from './routingPolicy';
+import { isPrivate } from '../../../../lib/privacy';
+import { connectionFor, hostedGate, matchesRules, type FallbackRules, type MatchRules, type RouteRequestContext, type RouteTarget } from './routingPolicy';
 import type { ModelClient } from './types';
 
 export interface StepUpOffer {
@@ -35,35 +35,37 @@ export async function resolveStepUp(
   try {
     const mode = await getApiFallbackMode(ctx.organizationId, baseEnv);
     if (mode === 'off') return null;
-    if (ctx.labels?.some((l) => /^privacy:/i.test(l) && !/^privacy:public$/i.test(l))) return null;
+    if (isPrivate(ctx.labels)) return null;
 
     const env = await envWithOrgProviders(ctx.organizationId, baseEnv);
-    const hosted = listModelProviders(env).find((p) => p.kind === 'FRONTIER');
-    if (!hosted?.configured || !hosted.model) return null;
+    const providers = listModelProviders(env);
+    const extras = await extraConnections(ctx.organizationId, env);
+    let hosted = connectionFor({ kind: 'FRONTIER' }, providers, extras, env);
 
     const policies = await prisma.modelRoutePolicy.findMany({ where: { organizationId: ctx.organizationId, enabled: true }, orderBy: { createdAt: 'asc' } });
-    let model = hosted.model;
     for (const policy of policies) {
       if (!matchesRules((policy.matchRules ?? {}) as MatchRules, ctx)) continue;
       const target = ((Array.isArray(policy.orderedTargets) ? policy.orderedTargets : []) as unknown as RouteTarget[]).find((t) => t.kind === 'FRONTIER');
       if (!target && ((policy.fallbackRules ?? {}) as FallbackRules).strict) return null;
-      if (target?.model) model = target.model;
+      if (target) hosted = connectionFor(target, providers, extras, env);
       break; // the first match is the one that routed this run
     }
-    if (!(await checkFrontierBudget(ctx.organizationId, ctx.agentId)).allowed) return null;
+    if (!hosted?.model) return null;
+    const chosen = hosted;
+    if (!(await hostedGate(ctx, chosen)).allowed) return null;
 
+    const endpoint = listModelProviders(chosen.env).find((p) => p.kind === 'FRONTIER')?.endpoint;
     const ask = mode === 'ask';
     return {
-      label: `${model}${hosted.endpoint ? ` at ${hosted.endpoint}` : ''}`,
+      label: `${chosen.model}${endpoint ? ` at ${endpoint}` : ''}`,
       ask,
       connect: async () => {
-        const budget = await checkFrontierBudget(ctx.organizationId, ctx.agentId); // it may have run out while a person decided
+        const budget = await hostedGate(ctx, chosen); // it may have run out while a person decided
         if (!budget.allowed) throw new Error(budget.reason ?? 'the monthly API spend limit is reached');
         recordRouteDecision('step-up', null);
-        return connectModel('FRONTIER', model, env, {
-          organizationId: ctx.organizationId,
-          runId: ctx.runId,
-          agentId: ctx.agentId,
+        return connectModel('FRONTIER', chosen.model, chosen.env, {
+          ...servedFor(ctx),
+          connection: chosen.extra?.label ?? null,
           decision: {
             source: 'step-up',
             reason: `the run got stuck on ${currentKind ?? 'its first model'} → hosted API model (${ask ? 'approved by a person' : 'allowed automatically by the organization'})`,

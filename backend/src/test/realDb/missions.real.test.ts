@@ -112,6 +112,8 @@ afterAll(async () => {
 describe('a mission', () => {
   it('plans, builds, tests, reviews and is delivered only when a person accepts', async () => {
     const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    // Nobody named a team, so it is the first one, and that team's limits count.
+    expect((await prisma.mission.findUniqueOrThrow({ where: { id } })).teamId).toBe((await prisma.agentTeam.findFirstOrThrow({ orderBy: { createdAt: 'asc' } })).id);
     const m = await until(id, 'AWAITING_REVIEW');
 
     expect(m.steps.map((s) => [s.kind, s.agent.name, s.status])).toEqual([
@@ -196,6 +198,30 @@ describe('a mission', () => {
     await until(id, 'AWAITING_REVIEW');
     expect(JSON.stringify(model.asked.map((q) => q.messages))).toContain("sum.js cannot be read: SyntaxError");
     expect(tries).toBe(4);
+  });
+
+  it('does not believe a change that touched no file, and tells the person', async () => {
+    const { id } = await missions.startMission(viewer, { projectId, goal: 'Add a sum function with tests' });
+    await until(id, 'AWAITING_REVIEW');
+    let honest = false;
+    let told = 0;
+    const changeComment = (q: Asked): Said => {
+      if (!JSON.stringify(q.messages).includes('no file has changed')) return 'I added the comment.';
+      told++;
+      return honest && !q.toolResults.length ? write('sum.js', `// Adds.\n${SUM}`) : 'I added the comment.';
+    };
+    answer = (q) => (/Add a comment/.test(q.task) && !isReview(q) ? changeComment(q) : goodTeam(q));
+    await missions.decide(viewer, id, 'changes', 'Add a comment to sum.js');
+    let m = await until(id, 'AWAITING_REVIEW');
+    expect(m.steps.find((s) => s.key === 'fix-1')).toMatchObject({ status: 'DONE', attempts: 2 });
+    expect(m.summary).toContain('NOTHING CHANGED in "Make the changes you asked for"');
+    expect(told).toBeGreaterThan(0);
+    honest = true; // told that nothing changed, it does the work, in the same run
+    await missions.decide(viewer, id, 'changes', 'Add a comment to sum.js, please');
+    m = await until(id, 'AWAITING_REVIEW');
+    expect(git(m, 'show', `${m.branch}:sum.js`)).toContain('// Adds.');
+    expect(m.steps.find((s) => s.key === 'fix-2')).toMatchObject({ status: 'DONE', attempts: 1 });
+    expect(m.summary).not.toContain('NOTHING CHANGED');
   });
 
   it('never counts a step as done when its file was never written', async () => {
@@ -284,7 +310,7 @@ describe('a mission', () => {
       if (isPlan(q)) return plan({ id: 'a', agent: 'byte', title: 'One', instructions: 'Write notes', files: [], depends_on: [] }, { id: 'b', agent: 'glitch', title: 'Two', instructions: 'Write notes too', files: [], depends_on: [] });
       if (isReview(q)) return APPROVE;
       if (q.toolResults.length) return 'Done.';
-      const again = q.task.includes('Note: a teammate has since changed notes.txt');
+      const again = q.task.includes('Note from Lumey: a teammate has since changed notes.txt');
       if (again) byteTries++;
       return write('notes.txt', again ? 'both\n' : `${who(q)}\n`);
     };

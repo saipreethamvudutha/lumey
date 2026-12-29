@@ -23,6 +23,7 @@ export const MISSION: Record<MissionStatus, { label: string; tone: string; live:
   PAUSED: { label: 'Paused', tone: 'bg-surface-muted text-content-secondary', live: false },
   BLOCKED: { label: 'Needs your help', tone: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', live: false },
   AWAITING_REVIEW: { label: 'Ready for your review', tone: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', live: false },
+  TAKEN_OVER: { label: 'Taken over', tone: 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300', live: false },
   COMPLETED: { label: 'Accepted', tone: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300', live: false },
   CANCELLED: { label: 'Stopped', tone: 'bg-surface-muted text-content-secondary', live: false },
 };

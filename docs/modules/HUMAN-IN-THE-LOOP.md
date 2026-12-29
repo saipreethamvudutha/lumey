@@ -172,6 +172,7 @@ cancel-while-waiting → CANCELLED); `runClarification`/`runApproval` service un
 ## Not yet built (later phases)
 
 `request_approval` as an explicit agent tool (today approval is auto-gated by tool
-name), inbox SLA/escalation + a count badge, and durable park-across-restart
+name), a count badge on the inbox (waiting questions do reach people by
+[email and Slack](ALERTS.md)), and durable park-across-restart
 (persist the transcript so a paused/parked run survives a server restart instead
 of being reaped).

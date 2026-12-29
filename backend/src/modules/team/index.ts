@@ -14,10 +14,13 @@ import { ValidationError } from '../../utils/errors';
 import { getAgentDigest, markAgentsSeen } from '../../services/agentDigest.service';
 import { listMoves } from '../../services/cardMoves';
 import { modelChoices, rulesOverModelChoice } from '../agent-runtime/modelChoice';
+import { approveSuggestion, dismissSuggestion, listSuggestions } from '../agent-runtime/agentLearning';
 import type { RunTransitionedEvent } from '../agent-runtime/events';
 import { CHARACTERS } from './lumeys';
 import { missionEngine } from './missionEngine';
 import * as missions from './missions.service';
+import { addLineComment, removeLineComment, settleLineComment } from './lineComments';
+import { handBack, listTakeoverFiles, readTakeoverFile, takeOver, writeTakeoverFile } from './takeover';
 import { createAgent, deleteTeam, getAgent, getOversight, listAgents, listOverseers, listTeams, removeAgent, saveTeam, setAgentSettings, setOwner, updateAgent } from './roster';
 
 
@@ -116,6 +119,22 @@ router.post('/missions/:id/accept-plan', control, reply((req) => missions.accept
 router.post('/missions/:id/retry', control, validate(z.object({ body: z.object({ ...limits, model: modelRef.nullable().optional() }).strict() })), reply((req) => missions.retryMission(req.user!, req.params.id, req.body)));
 router.post('/missions/:id/review-as-is', control, reply((req) => missions.reviewAsIs(req.user!, req.params.id)));
 router.post('/missions/:id/decide', control, validate(z.object({ body: z.object({ decision: z.enum(['accept', 'changes', 'discard']), comment: z.string().max(4_000).optional() }).strict() })), reply((req) => missions.decide(req.user!, req.params.id, req.body.decision, req.body.comment)));
+
+// A person does the hard part themselves, then the team goes on from there.
+router.post('/missions/:id/take-over', control, reply((req) => takeOver(req.user!, req.params.id)));
+router.post('/missions/:id/hand-back', control, validate(z.object({ body: z.object({ note: z.string().max(4_000).optional(), finished: z.array(z.string().max(100)).max(50).optional() }).strict() })), reply((req) => handBack(req.user!, req.params.id, req.body)));
+router.get('/missions/:id/files', control, reply((req) => listTakeoverFiles(req.user!, req.params.id)));
+router.get('/missions/:id/file', control, reply((req) => readTakeoverFile(req.user!, req.params.id, typeof req.query.path === 'string' ? req.query.path : '')));
+router.put('/missions/:id/file', control, validate(z.object({ body: z.object({ path: z.string().min(1).max(1_000), content: z.string().max(500_000).nullable(), version: z.string().max(64).nullable() }).strict() })), reply((req) => writeTakeoverFile(req.user!, req.params.id, req.body)));
+
+router.post('/missions/:id/comments', control, validate(z.object({ body: z.object({ path: z.string().min(1).max(1_000), line: z.number().int().min(1).max(1_000_000), oldSide: z.boolean().optional(), body: z.string().trim().min(1).max(2_000) }).strict() })), reply((req) => addLineComment(req.user!, req.params.id, req.body), 201));
+router.delete('/missions/:id/comments/:commentId', control, reply((req) => removeLineComment(req.user!, req.params.id, req.params.commentId)));
+router.patch('/missions/:id/comments/:commentId', control, validate(z.object({ body: z.object({ settled: z.boolean() }).strict() })), reply((req) => settleLineComment(req.user!, req.params.id, req.params.commentId, req.body.settled)));
+
+// Skills drafted from corrections. The service checks that this person oversees the agent.
+router.get('/skill-suggestions', person, reply((req) => listSuggestions(req.user!)));
+router.post('/skill-suggestions/:id/approve', person, validate(z.object({ body: z.object({ name: z.string().trim().min(1).max(80), persona: z.string().trim().min(1).max(8_000), addToSkillId: z.guid().optional() }).strict() })), reply((req) => approveSuggestion(req.user!, req.params.id, req.body)));
+router.post('/skill-suggestions/:id/dismiss', person, reply((req) => dismissSuggestion(req.user!, req.params.id)));
 
 export const teamModule: ModuleManifest = {
   id: 'team', version: '1.0.0', dependsOn: ['agent-runtime'], routes: [{ path: '/api/v1', router }],

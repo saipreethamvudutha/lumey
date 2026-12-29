@@ -381,8 +381,10 @@ export class WorktreeSandbox implements Sandbox {
     const tree = (await this.git(['write-tree'])).stdout.trim();
     if (!tree) return;
     const head = (await this.git(['rev-parse', 'HEAD'])).stdout.trim();
-    const commit = (await this.git(['commit-tree', tree, '-p', head, '-m', 'lumey-wip'])).stdout.trim();
-    if (commit) await this.git(['update-ref', this.wipRef, commit]);
+    // Its own name: a server usually has no git identity, and git refuses to commit without one.
+    const commit = await this.git(['-c', 'user.name=Lumey', '-c', 'user.email=runs@lumey.local', 'commit-tree', tree, '-p', head, '-m', 'lumey-wip']);
+    if (commit.exitCode === 0) await this.git(['update-ref', this.wipRef, commit.stdout.trim()]);
+    else console.warn(`[sandbox] could not keep unfinished work of ${this.wipRef}: ${commit.stderr.trim()}`);
     // Un-stage everything so the snapshot never leaves the index dirty.
     await this.git(['reset', '-q', 'HEAD']);
   }

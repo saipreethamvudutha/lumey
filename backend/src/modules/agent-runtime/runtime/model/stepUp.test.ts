@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ mode: vi.fn(), budget: vi.fn(), policies: vi.fn(), connect: vi.fn(), env: vi.fn() }));
 vi.mock('../../../../services/apiFallback.service', () => ({ getApiFallbackMode: mocks.mode }));
 vi.mock('../../../../services/gatewayBudget.service', () => ({ checkFrontierBudget: mocks.budget }));
-vi.mock('../../../../services/modelProviderConfig.service', () => ({ envWithOrgProviders: mocks.env }));
+vi.mock('../../../../services/modelProviderConfig.service', () => ({ envWithOrgProviders: mocks.env, extraConnections: async () => [] }));
+vi.mock('../../../../services/gatewayLimit.service', () => ({ hostedSpendProblem: async () => null }));
 vi.mock('../../../../config/database', () => ({ default: { modelRoutePolicy: { findMany: mocks.policies } } }));
-vi.mock('./factory', () => ({ connectModel: mocks.connect }));
+vi.mock('./factory', () => ({ connectModel: mocks.connect, servedFor: () => ({}) }));
 
 import { resolveStepUp } from './stepUp';
 
