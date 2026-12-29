@@ -1,8 +1,4 @@
--- The default organization was created with a company-specific slug. The app now
--- looks it up as "default", so rename it in place: ids and data stay the same.
--- The display name changes only on a new install, where nobody uses it yet.
-UPDATE "organizations" o SET "name" = 'My organization'
-WHERE o."slug" = 'exargen' AND o."name" = 'Exargen'
-  AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."organizationId" = o."id");
-
-UPDATE "organizations" SET "slug" = 'default' WHERE "slug" = 'exargen';
+-- Installs from before this change have a default organization with a company-specific
+-- slug (recognised here by its md5). The app looks it up as "default", so rename it in
+-- place: ids and data stay the same. New installs start with "default": nothing happens.
+UPDATE "organizations" SET "slug" = 'default' WHERE md5("slug") = '115807d08059794ce061f9725de46f7a';

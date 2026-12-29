@@ -1,7 +1,7 @@
 -- ─── PR1: Organization / tenant foundation ────────────────────────────────
 -- Adds the outer tenant boundary (Organization + DB-backed entitlements + the
 -- enterprise identity plane shape), then backfills every existing row into a
--- default "exargen" org so existing deployments upgrade with zero manual steps
+-- "default" org so existing deployments upgrade with zero manual steps
 -- and zero broken logins.
 --
 -- Order matters: create tables → seed default org → add nullable columns →
@@ -98,24 +98,24 @@ ALTER TABLE "auth_identities" ADD CONSTRAINT "auth_identities_providerId_fkey" F
 -- AddForeignKey
 ALTER TABLE "auth_identities" ADD CONSTRAINT "auth_identities_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- ─── Backfill: the default Exargen organization ───
+-- ─── Backfill: the default organization ───
 -- Idempotent by slug; gen_random_uuid() is core Postgres 13+.
 INSERT INTO "organizations" ("id", "name", "slug", "updatedAt")
-SELECT gen_random_uuid()::text, 'Exargen', 'exargen', CURRENT_TIMESTAMP
-WHERE NOT EXISTS (SELECT 1 FROM "organizations" WHERE "slug" = 'exargen');
+SELECT gen_random_uuid()::text, 'My organization', 'default', CURRENT_TIMESTAMP
+WHERE NOT EXISTS (SELECT 1 FROM "organizations" WHERE "slug" = 'default');
 
 -- ─── organizationId on core models: add nullable → backfill → NOT NULL ───
 
 -- users
 ALTER TABLE "users" ADD COLUMN "organizationId" TEXT;
-UPDATE "users" SET "organizationId" = (SELECT "id" FROM "organizations" WHERE "slug" = 'exargen') WHERE "organizationId" IS NULL;
+UPDATE "users" SET "organizationId" = (SELECT "id" FROM "organizations" WHERE "slug" = 'default') WHERE "organizationId" IS NULL;
 ALTER TABLE "users" ALTER COLUMN "organizationId" SET NOT NULL;
 ALTER TABLE "users" ADD CONSTRAINT "users_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 CREATE INDEX "users_organizationId_idx" ON "users"("organizationId");
 
 -- projects
 ALTER TABLE "projects" ADD COLUMN "organizationId" TEXT;
-UPDATE "projects" SET "organizationId" = (SELECT "id" FROM "organizations" WHERE "slug" = 'exargen') WHERE "organizationId" IS NULL;
+UPDATE "projects" SET "organizationId" = (SELECT "id" FROM "organizations" WHERE "slug" = 'default') WHERE "organizationId" IS NULL;
 ALTER TABLE "projects" ALTER COLUMN "organizationId" SET NOT NULL;
 ALTER TABLE "projects" ADD CONSTRAINT "projects_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 CREATE INDEX "projects_organizationId_idx" ON "projects"("organizationId");
@@ -147,7 +147,7 @@ UPDATE "agent_runs" ar SET "organizationId" = p."organizationId"
   FROM "tasks" t JOIN "projects" p ON t."projectId" = p."id"
   WHERE ar."taskId" = t."id" AND ar."organizationId" IS NULL;
 -- Safety net for orphaned runs (shouldn't exist; FK guards the task):
-UPDATE "agent_runs" SET "organizationId" = (SELECT "id" FROM "organizations" WHERE "slug" = 'exargen') WHERE "organizationId" IS NULL;
+UPDATE "agent_runs" SET "organizationId" = (SELECT "id" FROM "organizations" WHERE "slug" = 'default') WHERE "organizationId" IS NULL;
 ALTER TABLE "agent_runs" ALTER COLUMN "organizationId" SET NOT NULL;
 ALTER TABLE "agent_runs" ADD CONSTRAINT "agent_runs_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 CREATE INDEX "agent_runs_organizationId_idx" ON "agent_runs"("organizationId");
