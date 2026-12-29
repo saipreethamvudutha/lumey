@@ -13,7 +13,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates ripgrep \
     && rm -rf /var/lib/apt/lists/*
 
-# The sandbox runs as --user 1000:1000 against a read-only rootfs. npm/git
+# The sandbox runs as a non-root user against a read-only rootfs. npm/git
 # need a writable HOME; /tmp is the tmpfs the sandbox always mounts.
 ENV HOME=/tmp
 ENV NPM_CONFIG_CACHE=/tmp/.npm

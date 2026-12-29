@@ -74,7 +74,7 @@ Each command runs with:
 | CPU cap | `--cpus` (default `2`) | host CPU starvation |
 | Process cap | `--pids-limit` (default `512`) | fork bombs |
 | Read-only root | `--read-only` + tmpfs `/tmp` | tampering with the image / persistence outside the workspace |
-| Non-root | `--user` (default `1000:1000`) | running as root inside the container |
+| Non-root | `--user` (never root by default) | running as root inside the container |
 
 Secrets (resolved per-repo setup env) are forwarded by **name** (`-e KEY`, value
 read from the docker client's env) so they never appear on the container's argv
@@ -144,7 +144,7 @@ execution never silently loses its isolation.
 | `LUMEY_SANDBOX_MEMORY` | `2g` | Per-command memory cap. |
 | `LUMEY_SANDBOX_CPUS` | `2` | Per-command CPU cap. |
 | `LUMEY_SANDBOX_PIDS` | `512` | Max processes per command. |
-| `LUMEY_SANDBOX_USER` | `1000:1000` | `uid:gid` commands run as. |
+| `LUMEY_SANDBOX_USER` | the user Lumey runs as on Linux, otherwise `1000:1000` | `uid:gid` commands run as. It has to be able to write to the workspace. If Lumey itself runs as root, this stays `1000:1000`: set it to a user who owns the workspaces. |
 | `LUMEY_SANDBOX_WRITABLE_ROOT` | unset | Set `true` to drop `--read-only` (rarely needed). |
 
 ---

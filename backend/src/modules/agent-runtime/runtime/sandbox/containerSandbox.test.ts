@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   buildDockerRunArgs,
   containerConfigFromEnv,
+  defaultSandboxUser,
   ContainerSandbox,
   assertContainerRuntime,
   gitMountsForWorkspace,
@@ -166,7 +167,16 @@ describe('containerConfigFromEnv', () => {
 
   it('reads a full config with sane defaults', () => {
     const cfg = containerConfigFromEnv({ LUMEY_SANDBOX_MODE: 'container', LUMEY_SANDBOX_IMAGE: 'img:1' });
-    expect(cfg).toMatchObject({ image: 'img:1', network: 'none', memory: '2g', cpus: '2', pidsLimit: 512, user: '1000:1000', readOnly: true });
+    expect(cfg).toMatchObject({ image: 'img:1', network: 'none', memory: '2g', cpus: '2', pidsLimit: 512, user: defaultSandboxUser(), readOnly: true });
+  });
+
+  it('runs as the owner of the workspace on Linux, and never as root', () => {
+    expect(defaultSandboxUser('linux', 1001, 118)).toBe('1001:118');
+    expect(defaultSandboxUser('linux', 0, 0)).toBe('1000:1000');
+    expect(defaultSandboxUser('linux', 1001, 0)).toBe('1000:1000');
+    expect(defaultSandboxUser('darwin', 501, 20)).toBe('1000:1000');
+    expect(defaultSandboxUser('win32')).toBe('1000:1000');
+    expect(containerConfigFromEnv({ LUMEY_SANDBOX_MODE: 'container', LUMEY_SANDBOX_IMAGE: 'i', LUMEY_SANDBOX_USER: '7:8' })?.user).toBe('7:8');
   });
 
   it('honours explicit overrides', () => {

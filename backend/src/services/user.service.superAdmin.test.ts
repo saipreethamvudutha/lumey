@@ -41,7 +41,7 @@ vi.mock('../utils/password', () => ({
   hashPassword: vi.fn(async (s: string) => `hashed:${s}`),
 }));
 
-import { updateUser, deactivateUser } from './user.service';
+import { updateUser, deactivateUser, resetUserPassword } from './user.service';
 
 const SUPER_A_ID = 'super-a';
 const SUPER_B_ID = 'super-b';
@@ -240,5 +240,54 @@ describe('deactivateUser — self-deactivation + last-admin armor', () => {
       where: { userId: ENGINEER_ID, revokedAt: null },
       data: expect.objectContaining({ revokedAt: expect.any(Date) }),
     });
+  });
+});
+
+describe('resetUserPassword', () => {
+  it('refuses an ADMIN resetting the password of a SUPER_ADMIN', async () => {
+    mockUsers({ [SUPER_A_ID]: userRow(SUPER_A_ID, UserRole.SUPER_ADMIN), [ADMIN_ID]: userRow(ADMIN_ID, UserRole.ADMIN) });
+
+    await expect(resetUserPassword(SUPER_A_ID, 'New-pass-1', ADMIN_ID)).rejects.toThrow(ForbiddenError);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('signs the person out everywhere, lifts a lockout and never logs the password', async () => {
+    mockUsers({ [ENGINEER_ID]: userRow(ENGINEER_ID, UserRole.ENGINEER), [ADMIN_ID]: userRow(ADMIN_ID, UserRole.ADMIN) });
+    (prismaMock.$transaction as any).mockImplementation((all: any) => Promise.all(all));
+    prismaMock.user.update.mockResolvedValue({} as any);
+    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 2 } as any);
+
+    await resetUserPassword(ENGINEER_ID, 'New-pass-1', ADMIN_ID);
+
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: ENGINEER_ID },
+      data: { passwordHash: 'hashed:New-pass-1', tokenVersion: { increment: 1 }, failedLoginCount: 0, lockedUntil: null },
+    });
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: ENGINEER_ID, revokedAt: null }, data: { revokedAt: expect.any(Date) },
+    });
+    expect(logActivitySpy).toHaveBeenCalledWith(expect.objectContaining({ userId: ADMIN_ID, action: 'reset_password', targetId: ENGINEER_ID }));
+    expect(JSON.stringify(logActivitySpy.mock.calls)).not.toContain('New-pass-1');
+  });
+
+  it('says so when the person does not exist', async () => {
+    mockUsers({});
+    await expect(resetUserPassword('nobody', 'New-pass-1', ADMIN_ID)).rejects.toThrow(/not found/i);
+  });
+});
+
+describe('updateUser — agent settings', () => {
+  it('drops them from the patch unless a Super Admin sends them', async () => {
+    mockUsers({ [ENGINEER_ID]: userRow(ENGINEER_ID, UserRole.ENGINEER), [ADMIN_ID]: userRow(ADMIN_ID, UserRole.ADMIN), [SUPER_A_ID]: userRow(SUPER_A_ID, UserRole.SUPER_ADMIN) });
+    prismaMock.user.update.mockResolvedValue({} as any);
+
+    await updateUser(ENGINEER_ID, { name: 'New', userType: 'AGENT', agentBudgetMonthlyUsdCents: 999 }, ADMIN_ID);
+    const byAdmin = (prismaMock.user.update.mock.calls[0]?.[0] as any).data;
+    expect(byAdmin.name).toBe('New');
+    expect(byAdmin).not.toHaveProperty('userType');
+    expect(byAdmin).not.toHaveProperty('agentBudgetMonthlyUsdCents');
+
+    await updateUser(ENGINEER_ID, { agentBudgetMonthlyUsdCents: 999 }, SUPER_A_ID);
+    expect((prismaMock.user.update.mock.calls[1]?.[0] as any).data.agentBudgetMonthlyUsdCents).toBe(999);
   });
 });
