@@ -370,6 +370,15 @@ describe('updateComment — newly-added @-mentions on edit (silent-edit fix)', (
     expect(call.data.map((d: any) => d.userId)).toEqual(['mary-id']);
   });
 
+  it('keeps the edit when the log and the notices cannot be written', async () => {
+    logActivitySpy.mockRejectedValueOnce(new Error('log down'));
+    prismaMock.notification.createMany.mockRejectedValueOnce(new Error('notices down'));
+
+    await expect(updateComment('c1', '@Sarah please look', 'john-id')).resolves.toMatchObject({ id: 'c1' });
+    expect(prismaMock.comment.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.createMany).toHaveBeenCalled();
+  });
+
   it('does NOT notify the author if they edit-add their own @-name (self-skip)', async () => {
     await updateComment('c1', 'I (@John) will follow up', 'john-id');
 
@@ -750,6 +759,14 @@ describe('updateComment — story_update edit', () => {
     const call = prismaMock.notification.createMany.mock.calls[0]?.[0] as any;
     expect(call.data.map((d: any) => d.userId)).toContain('client-1');
     expect(call.data[0]).toMatchObject({ type: 'story_update', link: '/client/projects/proj-1/tasks/t1' });
+  });
+
+  it('keeps the edit when the client cannot be told', async () => {
+    prismaMock.notification.createMany.mockRejectedValueOnce(new Error('notices down'));
+
+    await expect(updateComment('c-story', { storyData: newStory }, 'eng-1')).resolves.toMatchObject({ id: 'c-story' });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(prismaMock.notification.createMany).toHaveBeenCalled();
   });
 
   it('rejects a story_update edit that omits storyData', async () => {
