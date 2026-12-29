@@ -345,6 +345,46 @@ describe('a mission', () => {
       expect((await thread(kim, taskId)).at(-1)!.agentMessages![0].problem).toMatch(/waits for your decision/);
     } finally { clearInterval(drive); await engine.stop(); await pool.stop(); }
   });
+
+  it('sends an agent back for a message that came in as it finished, and says so when that is too late', async () => {
+    const plan = JSON.stringify({ steps: [
+      { id: 'a', agent: 'byte', title: 'Write a', instructions: 'a', files: ['a.txt'], depends_on: [] },
+      { id: 'b', agent: 'dotty', title: 'Write b', instructions: 'b', files: ['b.txt'], depends_on: ['a'] },
+    ] });
+    const agent = async (name: string) => (await prisma.user.findFirstOrThrow({ where: { organizationId: org, name } })).id;
+    const [dotty, bloop] = [await agent('Dotty'), await agent('Bloop')];
+    let [missionId, taskId] = ['', ''];
+    /** A message that was on its way when the agent's last step ended. */
+    const late = async (text: string) => {
+      const c = await prisma.comment.create({ data: { projectId, taskId, authorId: kim.id, content: text } });
+      return prisma.agentMessage.create({ data: { taskId, missionId, agentId: byte, authorId: kim.id, commentId: c.id, content: text } });
+    };
+    let sent: Promise<unknown> | undefined;
+    answer = (q) => {
+      if (q.system.includes('You coordinate a small team')) return plan;
+      if (q.structured) return '{"verdict":"approve","summary":"ok","issues":[]}';
+      const me = /Who you are: (\w+)/.exec(q.system)?.[1];
+      if (me === 'Dotty') sent ??= late('Make it blue');
+      return q.toolResults.length ? 'Done.' : { call: 'write_file', args: { path: me === 'Byte' ? 'a.txt' : 'b.txt', content: heard(q, 'blue') ? 'blue' : 'plain' } };
+    };
+    const engine = new MissionEngine();
+    const pool = new RunWorkerPool();
+    pool.start({ concurrency: 1, leaseMs: 10_000, pollIntervalMs: 50, workerIdPrefix: 'late' });
+    const drive = setInterval(() => void engine.tick(), 100);
+    try {
+      ({ id: missionId, taskId } = await startMission({ ...kim }, { projectId, goal: 'Write two text files', memberIds: [bloop, byte, dotty] }));
+      await expect.poll(async () => (await prisma.mission.findUniqueOrThrow({ where: { id: missionId } })).status, { timeout: 25_000 }).toBe('AWAITING_REVIEW');
+      await sent;
+      expect(await prisma.agentMessage.findFirstOrThrow()).toMatchObject({ readAt: expect.any(Date), problem: null });
+      expect(await prisma.missionStep.findMany({ where: { missionId, key: { startsWith: 'message-' } } })).toMatchObject([{ agentId: byte, status: 'DONE', title: 'Act on a message' }]);
+      const m = await prisma.mission.findUniqueOrThrow({ where: { id: missionId } });
+      expect(m.fixRounds).toBe(0); // a person asked, so it is not one of the team's own tries
+      expect(execFileSync('git', ['show', `${m.branch}:a.txt`], { cwd: process.env.LUMEY_RUN_REPO_PATH, encoding: 'utf8' })).toBe('blue');
+      const tooLate = await late('And bigger');
+      await settleMessages();
+      expect(await prisma.agentMessage.findUniqueOrThrow({ where: { id: tooLate.id } })).toMatchObject({ readAt: null, problem: expect.stringMatching(/Ask for changes/) });
+    } finally { clearInterval(drive); await engine.stop(); await pool.stop(); }
+  });
 });
 
 describe('gateway rules that beat a choice of model', () => {

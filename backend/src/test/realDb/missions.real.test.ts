@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MissionStatus } from '@prisma/client';
 import { disconnectTestPrisma, ensureTestOrg, getTestPrisma, prepareSchema, resetDb } from './harness';
 import { startScriptedModel, type Asked, type Said } from './scriptedModel';
@@ -16,7 +16,7 @@ import { syncPermissionDefinitions } from '../../services/permissionSync.service
 import { ensureLumeys, listAgents } from '../../modules/team/roster';
 import * as missions from '../../modules/team/missions.service';
 import type { Checks, MissionWorkspace } from '../../modules/team/missionWorkspace';
-import { dataDir } from '../../modules/team/missionWorkspace';
+import { dataDir, ensureLocalRepo } from '../../modules/team/missionWorkspace';
 
 const prisma = getTestPrisma();
 let answer: (q: Asked) => Said;
@@ -327,6 +327,15 @@ describe('a mission', () => {
     const m = await until(id, 'AWAITING_REVIEW');
     expect(m.steps.filter((s) => s.kind === 'WORK').map((s) => s.agent.name)).toEqual(['Byte', 'Dotty']);
   });
+});
+
+it('gives missions that start together in a new project one repository, also on two servers', async () => {
+  vi.resetModules();
+  const other = await import('../../modules/team/missionWorkspace'); // a second server: it shares the disk and nothing else
+  const dirs = await Promise.all([ensureLocalRepo(projectId), other.ensureLocalRepo(projectId), ensureLocalRepo(projectId), other.ensureLocalRepo(projectId)]);
+  expect(new Set(dirs).size).toBe(1);
+  expect(execFileSync('git', ['rev-list', '--count', 'main'], { cwd: dirs[0], encoding: 'utf8' }).trim()).toBe('1');
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dirs[0], encoding: 'utf8' })).toBe('');
 });
 
 describe('limits and control', () => {

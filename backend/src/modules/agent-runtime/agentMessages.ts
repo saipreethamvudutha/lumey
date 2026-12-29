@@ -171,6 +171,9 @@ export async function settleMessages(): Promise<void> {
     else if (r.status === RunStatus.AWAITING_REVIEW) await wake(r.id).catch((err) => logger.warn({ err, runId: r.id }, '[agent-messages] could not wake a run'));
   }
   await answerLate(ids('runId'), ids('missionId')).catch((err) => logger.warn({ err }, '[agent-messages] could not pass on an answer'));
+  // It came in while the mission was handed over, too late for a step of its own.
+  const ready = await prisma.mission.findMany({ where: { id: { in: ids('missionId') }, status: MissionStatus.AWAITING_REVIEW }, select: { id: true } });
+  if (ready.length) await giveUp({ missionId: { in: ready.map((m) => m.id) } }, 'The team finished before this was read. Use "Ask for changes" on the mission.');
   if (over.length) await giveUp({ missionId: { in: over.map((m) => m.id) } }, 'The mission ended before this was read.');
 }
 
