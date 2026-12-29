@@ -79,6 +79,15 @@ export interface ContainerMount {
   readonly readOnly?: boolean;
 }
 
+/**
+ * Who commands run as. On Linux a bind mount keeps the host's owners, so the container
+ * has to be the user who owns the workspace: this process. Never root, even if this
+ * process is. Docker Desktop (macOS, Windows) translates owners itself.
+ */
+export function defaultSandboxUser(platform: NodeJS.Platform = process.platform, uid = process.getuid?.(), gid = process.getgid?.()): string {
+  return platform === 'linux' && uid && gid ? `${uid}:${gid}` : '1000:1000';
+}
+
 /** Resolve the container config from env, or null when container mode is off. */
 export function containerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): ContainerConfig | null {
   if ((env.LUMEY_SANDBOX_MODE ?? 'worktree').toLowerCase() !== 'container') return null;
@@ -94,7 +103,7 @@ export function containerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Co
     memory: env.LUMEY_SANDBOX_MEMORY?.trim() || '2g',
     cpus: env.LUMEY_SANDBOX_CPUS?.trim() || '2',
     pidsLimit: Number(env.LUMEY_SANDBOX_PIDS) || 512,
-    user: env.LUMEY_SANDBOX_USER?.trim() || '1000:1000',
+    user: env.LUMEY_SANDBOX_USER?.trim() || defaultSandboxUser(),
     readOnly: env.LUMEY_SANDBOX_WRITABLE_ROOT !== 'true',
   };
 }
