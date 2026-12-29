@@ -48,13 +48,13 @@ export async function recordCardMove(db: Prisma.TransactionClient, m: CardMove):
 }
 
 /** Change the status and record it, unless the card moved in the meantime. */
-async function relocate(m: CardMove, check?: (tx: Prisma.TransactionClient) => Promise<void>): Promise<boolean> {
+async function relocate(m: CardMove, check?: (tx: Prisma.TransactionClient) => Promise<void>, more: Prisma.TaskUncheckedUpdateManyInput = {}): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     await check?.(tx);
     const task = await tx.task.findUnique({ where: { id: m.taskId }, select: { projectId: true, title: true } });
     if (!task) return false;
     const last = await tx.task.aggregate({ where: { projectId: task.projectId, status: m.to }, _max: { sortOrder: true } });
-    const { count } = await tx.task.updateMany({ where: { id: m.taskId, status: m.from }, data: { status: m.to, sortOrder: (last._max.sortOrder ?? 0) + 1 } });
+    const { count } = await tx.task.updateMany({ where: { id: m.taskId, status: m.from }, data: { status: m.to, sortOrder: (last._max.sortOrder ?? 0) + 1, ...more } });
     if (!count) return false;
     await recordCardMove(tx, m);
     await logActivity({ userId: m.actorId, projectId: task.projectId, action: 'moved_task', targetType: 'task', targetId: m.taskId, details: { title: task.title, from: m.from, to: m.to, source: m.source } }, tx);
@@ -79,7 +79,10 @@ export async function moveCardAsAgent(m: Omit<CardMove, 'from' | 'actorId'> & { 
   } catch (err) {
     return { moved: false, why: (err as Error).message };
   }
-  return (await relocate({ ...move, from: task.status, actorId: agentId })) ? { moved: true } : { moved: false, why: 'The card was moved by someone else just now.' };
+  // Finished work waits for the person who answers for this agent. A mission is decided on its own page.
+  const overseer = m.to === TaskStatus.IN_REVIEW && !m.missionId ? (await prisma.agentProfile.findUnique({ where: { userId: agentId }, select: { ownerId: true } }))?.ownerId : null;
+  const review = overseer ? { reviewerId: overseer, reviewRequestedAt: new Date(), reviewRequestedById: agentId } : {};
+  return (await relocate({ ...move, from: task.status, actorId: agentId }, undefined, review)) ? { moved: true } : { moved: false, why: 'The card was moved by someone else just now.' };
 }
 
 const COLUMN: Record<TaskStatus, number> = { BACKLOG: 0, TODO: 1, IN_PROGRESS: 2, IN_REVIEW: 3, DONE: 4 };

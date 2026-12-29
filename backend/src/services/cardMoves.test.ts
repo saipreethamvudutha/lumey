@@ -28,6 +28,14 @@ describe('followWork: the card follows its run', () => {
     expect(await follow('AWAITING_REVIEW')).toEqual({ moved: true });
     expect(prismaMock.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'IN_REVIEW', sortOrder: 5 } }));
   });
+  it('finished work waits for the person who oversees the agent, but a mission does not ask for a second decision', async () => {
+    prismaMock.agentProfile.findUnique.mockResolvedValue({ ownerId: 'kim' } as never);
+    card('IN_PROGRESS');
+    await follow('AWAITING_REVIEW');
+    expect(prismaMock.task.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'IN_REVIEW', reviewerId: 'kim', reviewRequestedById: 'a1' }) }));
+    await followWork({ taskId: 't1', runTo: 'AWAITING_REVIEW', agentId: 'a1', missionId: 'm1' });
+    expect(prismaMock.task.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({ data: { status: 'IN_REVIEW', sortOrder: 5 } }));
+  });
   it('never drags backward (IN_REVIEW stays put when a resumed run re-enters RUNNING)', async () => {
     card('IN_REVIEW');
     await follow('RUNNING');

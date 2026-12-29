@@ -138,6 +138,19 @@ describe('card moves', () => {
     expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).status).toBe('IN_PROGRESS');
   });
 
+  it('asks the overseer to review what their agent finished, and approving it ends the run', async () => {
+    await oversee(byte, kim.id);
+    const t = await card({ assigneeId: byte, acceptanceCriteria: [{ id: '1', text: 'works', done: true }] });
+    await startRun({ taskId: t.id, agentId: byte });
+    expect((await settle(t.id)).status).toBe('AWAITING_REVIEW');
+    const waiting = await eventually(() => prisma.task.findUniqueOrThrow({ where: { id: t.id } }), (x) => x.status === 'IN_REVIEW');
+    expect(waiting).toMatchObject({ status: 'IN_REVIEW', reviewerId: kim.id });
+    expect((await call(pat, 'post', `/tasks/${t.id}/review-decision`, { decision: 'APPROVE' })).status).toBe(403);
+    await call(kim, 'post', `/tasks/${t.id}/review-decision`, { decision: 'APPROVE' }).expect(200);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).status).toBe('DONE');
+    expect((await prisma.agentRun.findFirstOrThrow({ where: { taskId: t.id } })).status).toBe('SUCCEEDED');
+  });
+
   it('cannot be rewritten afterwards', async () => {
     const t = await card();
     await moveCardAsAgent({ taskId: t.id, to: 'IN_PROGRESS', agentId: byte, source: 'RUN' });

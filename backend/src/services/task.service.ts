@@ -4,6 +4,7 @@ import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '.
 import { logActivity } from './activity.service';
 import { recordAutonomyGrant } from './autonomyGrant.service';
 import { recordCardMove } from './cardMoves';
+import { acceptFinishedRuns } from './agentRun.service';
 import {
   notifyTaskAssigned,
   notifyTaskBlocked,
@@ -660,6 +661,7 @@ export async function updateTask(
   // Fires here AND in moveTask (the kanban drag path). Both paths
   // count the same way (TaskStatusHistory toStatus=DONE today).
   if (data.status === 'DONE' && existing.status !== 'DONE') {
+    await acceptFinishedRuns(taskId);
     fireCompletionEncouragement(taskId, userId, task.title, existing.projectId)
       .catch((err) => logger.warn({ err: err?.message }, '[notify] completion encouragement failed:'));
   }
@@ -1045,6 +1047,7 @@ export async function moveTask(
   // Mirror of the updateTask path so kanban-drag completions
   // celebrate the same way as form-save completions.
   if (oldStatus !== newStatus && newStatus === 'DONE') {
+    await acceptFinishedRuns(taskId);
     fireCompletionEncouragement(taskId, userId, task.title, task.projectId)
       .catch((err) => logger.warn({ err: err?.message }, '[notify] completion encouragement failed:'));
   }
@@ -1267,14 +1270,9 @@ export async function decideReview(
   if (task.status !== 'IN_REVIEW') {
     throw new ValidationError('This task is not currently under review');
   }
-  if (!task.reviewerId) {
-    // Defensive — shouldn't happen if status is IN_REVIEW + requestReview
-    // is the only path in, but rows might exist from before this feature.
-    throw new ValidationError('No reviewer is assigned to this task');
-  }
-
   // Row-level authorisation: the designated reviewer can decide, or an
-  // admin can override (covers "reviewer is on PTO; admin closes out").
+  // admin can override (covers "reviewer is on PTO; admin closes out", and a
+  // card without a reviewer: dragged here, or finished by an agent nobody oversees).
   const isReviewer = task.reviewerId === actor.id;
   const isAdmin = actor.role === 'SUPER_ADMIN' || actor.role === 'ADMIN';
   if (!isReviewer && !isAdmin) {
@@ -1354,6 +1352,8 @@ export async function decideReview(
 
     return result;
   });
+
+  if (decision === 'APPROVE') await acceptFinishedRuns(taskId);
 
   // Notify the assignee (or skip if there isn't one — e.g. client-
   // requested tasks may not be assigned yet at the time of decision).

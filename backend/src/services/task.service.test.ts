@@ -2801,6 +2801,7 @@ describe('decideReview', () => {
         ...args.data,
       })
     ) as any);
+    prismaMock.agentRun.findMany.mockResolvedValue([]);
     vi.mocked(notificationService.notifyReviewDecided).mockResolvedValue(undefined as any);
     // APPROVE → DONE triggers enforceAgentDoneGate which calls
     // checkPermission for 'task.transition.done'. Default to true here
@@ -2847,6 +2848,23 @@ describe('decideReview', () => {
     await expect(
       decideReview('t1', 'APPROVE', null, admin),
     ).resolves.toBeTruthy();
+  });
+
+  it('lets an admin decide a card that has no reviewer, and nobody else', async () => {
+    prismaMock.task.findUnique.mockResolvedValue({ ...inReviewTask, reviewerId: null } as any);
+    await expect(decideReview('t1', 'APPROVE', null, reviewer)).rejects.toThrow(ForbiddenError);
+    await expect(decideReview('t1', 'APPROVE', null, { id: 'admin-1', role: UserRole.ADMIN, userType: 'HUMAN' })).resolves.toBeTruthy();
+  });
+
+  it('closes the finished run on APPROVE, and leaves it on REQUEST_CHANGES', async () => {
+    prismaMock.task.findUnique.mockResolvedValue(inReviewTask as any);
+    prismaMock.agentRun.findMany.mockResolvedValue([{ id: 'r1' }] as any);
+    prismaMock.agentRun.findUnique.mockResolvedValue({ id: 'r1', taskId: 't1', status: 'AWAITING_REVIEW' } as any);
+    prismaMock.agentRun.updateMany.mockResolvedValue({ count: 1 });
+    await decideReview('t1', 'REQUEST_CHANGES', 'Not yet', reviewer);
+    expect(prismaMock.agentRun.updateMany).not.toHaveBeenCalled();
+    await decideReview('t1', 'APPROVE', null, reviewer);
+    expect(prismaMock.agentRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'r1', status: 'AWAITING_REVIEW' }, data: expect.objectContaining({ status: 'SUCCEEDED' }) }));
   });
 
   it('REQUIRES a non-empty comment when decision is REQUEST_CHANGES (cant bypass via empty body)', async () => {
@@ -3202,6 +3220,7 @@ describe('completion encouragement on DONE transition (moveTask path)', () => {
   };
 
   beforeEach(() => {
+    prismaMock.agentRun.findMany.mockResolvedValue([]);
     vi.clearAllMocks();
     checkPermissionSpy.mockResolvedValue(true);
     (prismaMock.$transaction as any).mockImplementation(async (fn: any) => fn(prismaMock));
