@@ -44,16 +44,8 @@ jobs:
         run: npm run build
 
       - name: Package release tarballs
-        run: |
-          mkdir -p dist-release
-          # Backend: compiled server + prisma schema/migrations (the deploy unit).
-          tar -czf dist-release/lumey-backend-${GITHUB_REF_NAME}.tar.gz \
-            -C backend dist prisma package.json
-          # Frontend: the static bundle.
-          tar -czf dist-release/lumey-frontend-${GITHUB_REF_NAME}.tar.gz \
-            -C frontend dist
-        env:
-          GITHUB_REF_NAME: ${{ github.ref_name }}
+        # The "Install" workflow installs and starts this same package on every pull request.
+        run: bash scripts/pack-release.sh "$GITHUB_REF_NAME"
 
       - name: Generate release SBOM (CycloneDX)
         run: |

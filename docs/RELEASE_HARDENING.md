@@ -14,6 +14,7 @@
 | Dependencies | `npm audit` gate (high/critical prod vulns fail CI) + weekly grouped Dependabot (npm + Actions) | `ci.yml` → `audit`, `.github/dependabot.yml` |
 | Inventory | CycloneDX SBOM on every CI run **and** pinned per release | `ci.yml` → `sbom`, `release.yml` |
 | Build parity | The exact production Docker build runs on every PR | `ci.yml` → `docker-build` |
+| Install | `npm run setup` on Linux and macOS, and the release download on Linux, installed, started and signed in to on every PR | `.github/workflows/install.yml` |
 | Signing + provenance | GitHub artifact attestations (Sigstore, keyless) over every release file | `.github/workflows/release.yml` |
 | Continuous verification | Every published release is re-verified by CI the way a customer would | `.github/workflows/provenance.yml` |
 
@@ -23,8 +24,9 @@ Pushing a version tag (`v1.2.3`) triggers `release.yml`, which — in a single
 job, deliberately —
 
 1. builds the production artifacts (`npm run build` across workspaces),
-2. packages `lumey-backend-<tag>.tar.gz` (compiled server + prisma schema and
-   migrations) and `lumey-frontend-<tag>.tar.gz` (static bundle),
+2. packages `lumey-server-<tag>.tar.gz` (the built server, the web app, the database
+   migrations and the lockfile; `RELEASE.md` inside says how to run it) and
+   `lumey-frontend-<tag>.tar.gz` (the web app alone, for a static host),
 3. generates a release-pinned **CycloneDX SBOM** (`lumey-<tag>.sbom.cdx.json`),
 4. **signs and attests** every file with `actions/attest-build-provenance`
    (SLSA provenance via Sigstore — keyless; the signature chains to the
@@ -42,7 +44,7 @@ in our CI before a customer ever sees it.
 
 ```bash
 # 1. Download an artifact from the GitHub Release, then:
-gh attestation verify lumey-backend-v1.2.3.tar.gz --repo saipreethamvudutha/lumey
+gh attestation verify lumey-server-v1.2.3.tar.gz --repo saipreethamvudutha/lumey
 ```
 
 A successful verification proves, cryptographically:

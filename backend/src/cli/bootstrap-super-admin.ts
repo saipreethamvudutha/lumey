@@ -5,9 +5,9 @@
 
 import crypto from 'crypto';
 import { UserRole } from '@prisma/client';
-import prisma from '../src/config/database';
-import { getDefaultOrganizationId } from '../src/services/organization.service';
-import { hashPassword } from '../src/utils/password';
+import prisma from '../config/database';
+import { getDefaultOrganizationId } from '../services/organization.service';
+import { hashPassword } from '../utils/password';
 
 /**
  * Bootstrap a SUPER_ADMIN on a fresh database (or upsert into an
@@ -29,20 +29,23 @@ import { hashPassword } from '../src/utils/password';
  *     sessions are killed.
  *
  * Usage:
- *   npx tsx scripts/bootstrap-super-admin.ts <email> <name>
- *   npx tsx scripts/bootstrap-super-admin.ts <email> <name> <password>
+ *   npx tsx src/cli/bootstrap-super-admin.ts <email> <name>
+ *   npx tsx src/cli/bootstrap-super-admin.ts <email> <name> <password>
  *
  *   When no password is supplied, a 20-char crypto-random one is
  *   generated and printed ONCE. Capture immediately.
  *
- *   npx tsx scripts/bootstrap-super-admin.ts <email> <name> --if-none
+ *   npx tsx src/cli/bootstrap-super-admin.ts <email> <name> --if-none
  *
  *   Does nothing when a super admin already exists. Used by `npm run setup`,
  *   which people run again after an update.
  *
+ * On a server without the sources (the Docker image, a release download):
+ *   node dist/cli/bootstrap-super-admin.js <email> <name>
+ *
  * Run from inside the backend workspace, OR from a Railway shell:
- *   railway shell --service <backend-service>
- *   cd backend && npx tsx scripts/bootstrap-super-admin.ts you@example.com "Your Name"
+ *   railway ssh --service <backend-service>
+ *   node dist/cli/bootstrap-super-admin.js you@example.com "Your Name"
  */
 
 function generatePassword(): string {
@@ -79,7 +82,7 @@ async function main() {
   const [, , email, name, suppliedPassword] = process.argv.filter((a) => a !== '--if-none');
 
   if (!email || !name) {
-    console.error('Usage: npx tsx scripts/bootstrap-super-admin.ts <email> <name> [password]');
+    console.error('Usage: npx tsx src/cli/bootstrap-super-admin.ts <email> <name> [password]');
     console.error('  email     login email (e.g. you@example.com)');
     console.error('  name      display name in quotes (e.g. "Your Name")');
     console.error('  password  optional; one is generated if omitted');

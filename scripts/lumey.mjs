@@ -150,7 +150,7 @@ async function setup(args) {
   npm(['run', 'build', '-w', 'backend']);
   npm(['run', 'build', '-w', 'frontend'], { env: { VITE_API_URL: '' } });
   npm(['tsx', 'src/seed/index.ts'], { cwd: backend, tool: 'npx', env: { LOAD_SEED_DATA: 'false' } });
-  npm(['tsx', 'scripts/bootstrap-super-admin.ts', email, name || 'Admin', '--if-none'], { cwd: backend, tool: 'npx' });
+  npm(['tsx', 'src/cli/bootstrap-super-admin.ts', email, name || 'Admin', '--if-none'], { cwd: backend, tool: 'npx' });
   say('Ready. Start Lumey with:\n\n  npm start\n');
 }
 
