@@ -1,6 +1,6 @@
 # The demo video
 
-A three-minute walkthrough of the running app, with a narrator, music and subtitles. The
+A tour, under four minutes long, of the running app, with a narrator, music and subtitles. The
 agents, the model, the tests and the numbers on screen are real. The only edits are camera
 moves and waiting that plays faster, and the film says on screen by how much.
 
@@ -14,6 +14,13 @@ something to show. Then:
 ```bash
 LUMEY_EMAIL=you@example.com LUMEY_PASSWORD=... node docs/scripts/record-demo.mjs takes
 ```
+
+The `board` and `done` takes need a project called *Storefront* with a few cards. One of them,
+in Ready and given to Byte, is named *Show the currency next to each price* (or set
+`LUMEY_CARD`). Its text must tell Byte to ask which currency to use, write a file, and run tests
+that exist in the project's repository. Byte should be overseen by the person who is signed in.
+Before you film the board again, put a fresh card there. The narrator says the tests pass, so
+look at the run and film again if they did not.
 
 It needs `npm ci` to have run, and Edge or Chrome (`LUMEY_BROWSER=chrome`). `LUMEY_WEB` sets the
 address, `LUMEY_GOAL` the goal, and `LUMEY_MODEL` a downloaded model to choose on screen.

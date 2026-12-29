@@ -5,7 +5,7 @@
  *
  * The story is docs/demo/film.json. A scene is a drawn card or a list of shots. A shot names a
  * take, the marks it runs `from` and `to` ("read+1.5" is a second and a half after the mark) and
- * the mark whose place the camera should `look` at (`zoom` 0.6 shows six tenths of the width). A shot that has to play faster than life says
+ * the mark whose place the camera should `look` at, or that place itself as a `box` (`zoom` 0.6 shows six tenths of the width). A shot that has to play faster than life says
  * so on screen. The voice folder comes from demo-voice.mjs. The music is computed here, note by
  * note, so there is no recording to license. LUMEY_BROWSER is msedge (default) or chrome.
  */
@@ -49,7 +49,8 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
   for (const s of film.filter((x) => !x.card)) {
     for (const x of s.shots) { x.a = Math.max(0, moment(x.take, x.from)); x.b = moment(x.take, x.to); x.real = (x.b - x.a) / 1000; if (x.real <= 0) throw new Error(`${s.id}: a shot ends before it starts.`); }
     const free = s.shots.filter((x) => !x.seconds); const left = s.long - s.shots.reduce((n, x) => n + (x.seconds ?? 0), 0); const real = free.reduce((n, x) => n + x.real, 0); let at = 0;
-    for (const x of s.shots) { x.long = x.seconds ?? left * x.real / real; x.speed = Math.max(1, x.real / x.long); x.start = at; at += x.long; x.box = x.look && takes[x.take].marks[x.look].box; }
+    for (const x of s.shots) { x.long = x.seconds ?? left * x.real / real; x.speed = Math.max(1, x.real / x.long); x.start = at; at += x.long; x.box ??= x.look && takes[x.take].marks[x.look].box; }
+    s.shots.forEach((x, i) => { const last = s.shots[i - 1]; x.jump = !!last && (last.take !== x.take || Math.abs(x.a - last.b) > 50); }); // a jump in time dissolves; anything else is one camera move
   }
   // Pictures are read a little ahead, so drawing never waits for the disk.
   const cache = new Map();
@@ -134,9 +135,19 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
     const k = ease((t - delay) / 0.5); const h = size * 132 / 142; const before = g.globalAlpha; g.globalAlpha = before * k;
     g.drawImage(art[id], x - size / 2, y - h / 2 + (1 - k) * 60 + Math.sin(t * 1.9 + delay * 5) * 4, size, h); g.globalAlpha = before;
   };
-  const sky = g.createLinearGradient(0, 0, W, H); sky.addColorStop(0, '#0b1220'); sky.addColorStop(1, '#16224a');
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0d1424'); sky.addColorStop(1, '#0a0f1c');
+  const glow = g.createRadialGradient(W / 2, -200, 0, W / 2, -200, 1300); glow.addColorStop(0, 'rgba(70,105,200,.28)'); glow.addColorStop(1, 'rgba(70,105,200,0)');
+  // The last picture before a cut, which fades away over the new one.
+  const still = new OffscreenCanvas(W, H); const keep = still.getContext('2d'); let [shown, cutAt, fade] = [null, 0, 0];
+  const chapters = film.filter((x, i) => x.part && x.part !== film[i - 1]?.part).map((x) => ({ name: x.part, start: x.start, end: film.findLast((y) => y.part === x.part).start + film.findLast((y) => y.part === x.part).long }));
   const cards = {
     problem: (t, cue) => { text('Who told it to do that?', W / 2, 330, 84, { alpha: ease((t - cue(2)) / 0.5) }); text('What did it change last night?', W / 2, 480, 84, { alpha: ease((t - cue(2, 0.45)) / 0.5) }); text('Where did our code go?', W / 2, 630, 84, { alpha: ease((t - cue(3)) / 0.5), color: '#ffb4a8' }); const early = 1 - ease((t - cue(2) + 0.4) / 0.4); text('AI agents can write code.', W / 2, 440, 100, { weight: 700, alpha: ease(t / 0.5) * early }); text('Then what?', W / 2, 580, 84, { alpha: ease((t - cue(1)) / 0.5) * early, color: '#b9c8ef' }); },
+    jobs: (t, cue) => {
+      const away = ease((t - cue(1) + 0.3) / 0.5); // the team steps up to make room for what it can do
+      cast.forEach(([id, name, job], i) => { const [col, row] = [i % 5, Math.floor(i / 5)]; const x = W / 2 + (col - 2) * 330; const y = 230 + row * (330 - 60 * away) - 40 * away; const size = 190 - 50 * away; const a = ease((t - 0.2 - i * 0.08) / 0.5); lumey(id, x, y, size, t, 0.2 + i * 0.08); text(name, x, y + 128 - 30 * away, 34, { alpha: a }); text(job, x, y + 168 - 30 * away, 26, { weight: 400, color: '#9fb0d6', alpha: a }); });
+      const tools = [['Read files', 1, 0], ['Edit files', 1, 0.15], ['Run commands', 1, 0.45], ['Run tests', 1, 0.75], ['Save commits', 2, 0], ['Open pull requests', 2, 0.4], ['File new cards', 2, 0.7], ['Ask a person', 2, 0.85]];
+      tools.forEach(([name, line, extra], i) => { const a = ease((t - cue(line, extra)) / 0.4); const x = W / 2 + (i % 4 - 1.5) * 400; const y = 700 + Math.floor(i / 4) * 104 + (1 - a) * 16; const before = g.globalAlpha; g.globalAlpha = before * a; g.fillStyle = 'rgba(122,162,255,.12)'; g.strokeStyle = 'rgba(122,162,255,.45)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 185, y - 38, 370, 76, 16); g.fill(); g.stroke(); text(name, x, y, 32); g.globalAlpha = before; });
+    },
     what: (t) => { text('Lumey', W / 2, 250, 160, { weight: 700, alpha: ease(t / 0.5) }); text('People and AI agents, building software together', W / 2, 390, 54, { weight: 400, color: '#b9c8ef', alpha: ease((t - 1) / 0.6) }); cast.slice(0, 5).forEach(([id], i) => lumey(id, W / 2 + (i - 2) * 290, 660, 270, t, 0.5 + i * 0.12)); },
     vision: (t, cue) => { text('Better models', W / 2, 330, 96, { alpha: ease(t / 0.5), color: '#b9c8ef' }); text('need better trust.', W / 2, 460, 112, { weight: 700, alpha: ease((t - cue(1)) / 0.6) }); ['bloop', 'byte', 'dotty', 'bonk'].forEach((id, i) => lumey(id, W / 2 + (i - 1.5) * 250, 710, 210, t, 0.3 + i * 0.12)); },
     proofcard: (t, cue) => {
@@ -150,8 +161,10 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
   };
   const draw = (now) => {
     const s = film.findLast((x) => x.start <= now) ?? film[0]; const t = now - s.start;
-    g.globalAlpha = 1; g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.globalAlpha = Math.min(1, t / 0.3, now > length - 1 ? length - now : 1);
+    const cut = `${s.id}/${s.card ? 0 : s.shots.findLastIndex((x) => x.start <= t && x.jump)}`;
+    if (cut !== shown) { if (shown) { keep.drawImage(canvas, 0, 0); cutAt = now; fade = shown.split('/')[0] === s.id ? 0.3 : 0.5; } shown = cut; }
+    g.globalAlpha = 1; g.fillStyle = sky; g.fillRect(0, 0, W, H); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    g.globalAlpha = Math.min(1, now / 0.6, now > length - 1 ? length - now : 1);
     const total = s.captions.join('').length; const cue = (n, extra = 0) => lead + (s.captions.slice(0, n).join('').length + extra * (s.captions[n]?.length ?? 0)) / total * s.voice.duration;
     if (s.card) cards[s.card](t, cue);
     else {
@@ -163,20 +176,25 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
       // The camera: glides from where it was to the place this shot looks at.
       const { width: sw, height: sh } = takes[shot.take].size; const whole = [0, 0, sw];
       const aim = (box, zoom) => { if (!box) return whole; const [l, u, r2, d] = box; const top = Math.max(0, u); const bottom = Math.min(sh, d); const wide = Math.min(sw, Math.max((r2 - l) * 1.1, (bottom - top) * 1.1 * sw / sh, sw * (zoom ?? 0.55))); const tall = wide * sh / sw; return [Math.min(sw - wide, Math.max(0, (l + r2 - wide) / 2)), Math.min(sh - tall, Math.max(0, (top + bottom - tall) / 2)), wide]; };
-      const goal = aim(shot.box, shot.zoom); const from = n ? aim(s.shots[n - 1].box, s.shots[n - 1].zoom) : whole; const slide = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
+      const goal = aim(shot.box, shot.zoom); const from = shot.jump ? goal : n ? aim(s.shots[n - 1].box, s.shots[n - 1].zoom) : whole; const slide = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
       const k = slide(Math.min(1, Math.max(0, (into - (n ? 0 : 0.5)) / 1.1))); const cam = goal.map((v, j) => from[j] + (v - from[j]) * k);
-      const picture = shot.shown ?? shot.first; const px = picture.width / sw; const [w, h, x, y] = [1600, 900, 160, 40];
+      const picture = shot.shown ?? shot.first; const px = picture.width / sw; const [w, h, x, y] = [1504, 846, 208, 112];
       g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 50; g.shadowOffsetY = 14; g.fillStyle = '#0b1220'; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); g.restore();
       g.save(); g.beginPath(); g.roundRect(x, y, w, h, 18); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(picture, cam[0] * px, cam[1] * px, cam[2] * px, cam[2] * sh / sw * px, x, y, w, h); g.restore();
       g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 18); g.stroke();
-      if (s.title) { const show = Math.min(ease((t - 0.2) / 0.4), 1 - ease((t - 3.4) / 0.4)); if (show > 0) { g.save(); g.globalAlpha *= show; g.font = '600 38px "Segoe UI", system-ui, sans-serif'; const wide = g.measureText(s.title).width + 64; const left = x + 28 - (1 - show) * 30; g.fillStyle = '#2f5fe0'; g.beginPath(); g.roundRect(left, y + h - 104, wide, 76, 16); g.fill(); text(s.title, left + 32, y + h - 66, 38, { align: 'left' }); g.restore(); } }
-      if (shot.speed > 1.05) { g.fillStyle = '#ffd166'; g.beginPath(); g.roundRect(x + w - 228, y + h - 70, 200, 46, 23); g.fill(); text(`${shot.speed.toFixed(1)}× real speed`, x + w - 128, y + h - 46, 23, { color: '#161d33' }); }
+      // Above the picture: which part this is, what it shows, and honestly when it plays faster than life.
+      const show = ease((t - 0.1) / 0.5); text((s.part ?? '').toUpperCase(), x, 38, 20, { align: 'left', color: '#7f9bea', weight: 700 }); text(s.title ?? '', x, 76, 38, { align: 'left', alpha: show });
+      if (shot.speed > 1.05) text(`Playing at ${shot.speed.toFixed(1)}× real speed`, x + w, 80, 22, { align: 'right', weight: 400, color: '#9fb0d6' });
     }
     const said = t - lead; const all = s.captions.join('').length; let until = 0;
     if (said > -0.1 && said < s.voice.duration + 0.5) {
       const line = s.captions.find((c) => { until += c.length / all * s.voice.duration; return said < until; }) ?? s.captions.at(-1);
-      g.globalAlpha = now > length - 1 ? length - now : 1; text(line, W / 2, 1012, 44);
+      g.globalAlpha = now > length - 1 ? length - now : 1; text(line, W / 2, 1006, 40, { weight: 500 });
     }
+    // Where we are in the story: one thin line for each part.
+    g.globalAlpha = now > length - 1 ? length - now : 1;
+    if (s.part) chapters.forEach((p, i) => { const wide = (1504 - 12 * (chapters.length - 1)) / chapters.length; const left = 208 + i * (wide + 12); const done = Math.min(1, Math.max(0, (now - p.start) / (p.end - p.start))); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(left, 1058, wide, 4); g.fillStyle = '#7f9bea'; g.fillRect(left, 1058, wide * done, 4); });
+    const gone = (now - cutAt) / fade; if (fade && gone < 1) { g.globalAlpha = 1 - ease(gone); g.drawImage(still, 0, 0); }
   };
 
   // 5. Play it once and record.
@@ -184,7 +202,7 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
   const play = live.createBufferSource(); play.buffer = mixed; play.connect(send);
   const mimeType = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2'].find((t) => MediaRecorder.isTypeSupported(t));
   if (!mimeType) throw new Error('This browser cannot write MP4. Update it, or set LUMEY_BROWSER.');
-  const recorder = new MediaRecorder(new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...send.stream.getAudioTracks()]), { mimeType, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
+  const recorder = new MediaRecorder(new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...send.stream.getAudioTracks()]), { mimeType, videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 128_000 /* under 30 MB, so it can be sent to a phone */ });
   const parts = []; recorder.ondataavailable = (e) => parts.push(e.data);
   const stopped = new Promise((ok) => { recorder.onstop = ok; });
   draw(0); recorder.start(); const zero = live.currentTime + 0.1; play.start(zero);
