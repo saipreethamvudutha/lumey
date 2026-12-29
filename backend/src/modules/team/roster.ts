@@ -1,10 +1,18 @@
 /** The agents of an organization: who they are, what they may do, and what they are doing right now. */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { AgentSpecialty, MissionStatus, Prisma, RunStatus, UserRole } from '@prisma/client';
+import { AgentSpecialty, MissionStatus, Prisma, RunStatus, UserRole, type User } from '@prisma/client';
 import prisma from '../../config/database';
 import { hashPassword } from '../../utils/password';
-import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
-import { upsertAgentPolicy, type AgentPolicyInput } from '../../services/agentPolicy.service';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../utils/errors';
+import { logActivity } from '../../services/activity.service';
+import { resolveEffectivePolicy, upsertAgentPolicy, type AgentPolicyInput } from '../../services/agentPolicy.service';
+import { setAgentSkills } from '../../services/agentSkill.service';
+import { listMoves } from '../../services/cardMoves';
+import { createNotification } from '../../services/notification.service';
+import { listInboxItems } from '../../services/runInbox.service';
+import { assertModelChoice, type ModelRef } from '../agent-runtime/modelChoice';
+import { stopAgentRuns } from '../agent-runtime/runOrchestrator';
+import { listMissions } from './missions.service';
 import { LUMEYS, STARTER_TEAM } from './lumeys';
 
 const AGENT_HOST = 'agents.lumey.local';
@@ -101,7 +109,7 @@ const SLEEP_AFTER_MS = 30 * 60_000;
 const TOOL_WORDS: Record<string, string> = {
   read_file: 'Reading a file', list_dir: 'Looking around the project', grep: 'Searching the code', write_file: 'Writing a file', edit_file: 'Editing a file',
   bash: 'Running a command', run_tests: 'Running the tests', git_commit: 'Saving a commit', open_pr: 'Opening a pull request', ask_human: 'Asking you a question',
-  delegate: 'Handing out work', create_task: 'Filing a task',
+  delegate: 'Handing out work', create_task: 'Filing a task', move_card: 'Moving its card',
 };
 
 function toolWords(tool: string): string {
@@ -184,8 +192,9 @@ const RUN_VIEW = {
 
 const AGENT_VIEW = {
   id: true, name: true, agentActive: true, isActive: true, createdAt: true, organizationId: true,
-  agentProfile: true,
-  agentPolicy: { select: { enabled: true, allowedTools: true, maxRunTokens: true, maxRunSteps: true, model: true } },
+  agentProfile: { include: { owner: { select: { id: true, name: true } } } },
+  agentPolicy: { select: { enabled: true, allowedTools: true, maxRunTokens: true, maxRunSteps: true, model: true, modelTier: true, canMoveCards: true, autonomous: true, maxDailyTokens: true } },
+  attachedSkills: { orderBy: { createdAt: 'asc' }, select: { skill: { select: { id: true, name: true, enabled: true } } } },
 } as const;
 
 type AgentRow = Prisma.UserGetPayload<{ select: typeof AGENT_VIEW }>;
@@ -211,6 +220,12 @@ function view(a: AgentRow, activity: AgentActivity, totals: { runs: number; toke
     maxRunTokens: policy?.maxRunTokens ?? null,
     maxRunSteps: policy?.maxRunSteps ?? null,
     model: policy?.model ?? null,
+    modelTier: policy?.modelTier ?? null,
+    canMoveCards: policy?.canMoveCards ?? true,
+    autonomous: policy?.autonomous ?? false,
+    maxDailyTokens: policy?.maxDailyTokens ?? null,
+    owner: p?.owner ?? null,
+    attachedSkills: a.attachedSkills.map((x) => x.skill),
     activity,
     totals,
   };
@@ -268,7 +283,7 @@ export interface AgentInput {
   specialty?: AgentSpecialty;
   skills?: string[];
   mcpServerIds?: string[];
-  policy?: Pick<AgentPolicyInput, 'enabled' | 'allowedTools' | 'maxRunTokens' | 'maxRunSteps' | 'model'>;
+  policy?: Pick<AgentPolicyInput, 'enabled' | 'allowedTools' | 'maxRunTokens' | 'maxRunSteps' | 'model' | 'modelTier' | 'canMoveCards' | 'autonomous' | 'maxDailyTokens'>;
 }
 
 async function assertServersInOrg(organizationId: string, ids: readonly string[] | undefined): Promise<void> {
@@ -293,7 +308,7 @@ export async function createAgent(organizationId: string, input: AgentInput & { 
     } as Prisma.UserUncheckedCreateInput,
   });
   // A new agent starts able to read and nothing else, unless its maker says otherwise.
-  await upsertAgentPolicy(user.id, { allowedTools: ['read_file', 'list_dir', 'grep', 'ask_human'], ...input.policy }, actorId);
+  await upsertAgentPolicy(user.id, { allowedTools: ['read_file', 'list_dir', 'grep', 'ask_human'], canMoveCards: false, ...input.policy }, actorId);
   return getAgent(organizationId, user.id);
 }
 
@@ -309,7 +324,12 @@ export async function updateAgent(organizationId: string, id: string, input: Age
       agentProfile: { update: profileData(input) },
     },
   });
-  if (input.policy) await upsertAgentPolicy(id, input.policy, actorId);
+  if (input.policy) {
+    const policy = await upsertAgentPolicy(id, input.policy, actorId);
+    // Off means now, not after the current run.
+    if (!policy.enabled) await stopAgentRuns(id);
+  }
+  await logActivity({ userId: actorId, action: 'updated_agent', targetType: 'user', targetId: id, details: { changes: [...Object.keys(profileData(input)), ...(input.name !== undefined ? ['name'] : []), ...Object.keys(input.policy ?? {})] } });
   return getAgent(organizationId, id);
 }
 
@@ -319,10 +339,93 @@ export async function removeAgent(organizationId: string, id: string, actorId: s
   if (!agent) throw new NotFoundError('Agent');
   if (agent._count.agentRuns + agent._count.missionSteps > 0) {
     await upsertAgentPolicy(id, { enabled: false }, actorId);
+    await stopAgentRuns(id);
     return { removed: false };
   }
   await prisma.user.delete({ where: { id } });
   return { removed: true };
+}
+
+// ─── Oversight ───
+
+/** People who can oversee agents: anyone on the staff. */
+const STAFF: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.PRODUCT_MANAGER, UserRole.ENGINEER, UserRole.TESTING];
+
+export async function listOverseers(organizationId: string) {
+  return prisma.user.findMany({ where: { organizationId, userType: 'HUMAN', isActive: true, role: { in: STAFF } }, select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } });
+}
+
+async function agentWithOwner(organizationId: string, id: string) {
+  const agent = await prisma.user.findFirst({ where: { id, organizationId, userType: 'AGENT', agentProfile: { isNot: null } }, select: { id: true, name: true, agentProfile: { select: { ownerId: true } } } });
+  if (!agent) throw new NotFoundError('Agent');
+  return agent;
+}
+
+/** Give an agent to a person, or to nobody. That person can then see what agents do, in the projects they belong to. */
+export async function setOwner(organizationId: string, id: string, ownerId: string | null, actorId: string): Promise<AgentView> {
+  const agent = await agentWithOwner(organizationId, id);
+  if (ownerId && !(await listOverseers(organizationId)).some((p) => p.id === ownerId)) throw new ValidationError('That person cannot oversee agents here.');
+  await prisma.$transaction(async (tx) => {
+    await tx.agentProfile.update({ where: { userId: id }, data: { ownerId } });
+    // Nobody can answer for work they are not shown.
+    if (ownerId) await tx.user.update({ where: { id: ownerId }, data: { canViewAgents: true } });
+    await logActivity({ userId: actorId, action: 'set_agent_overseer', targetType: 'user', targetId: id, details: { agent: agent.name, from: agent.agentProfile?.ownerId ?? null, to: ownerId } }, tx);
+  });
+  if (ownerId && ownerId !== actorId && ownerId !== agent.agentProfile?.ownerId) {
+    await createNotification({ userId: ownerId, type: 'agent_assigned', title: `You now oversee ${agent.name}`, body: 'You can pick its model and skills, and you hear when it needs you.', link: '/my-agents' }).catch(() => undefined);
+  }
+  return getAgent(organizationId, id);
+}
+
+export interface AgentSettings {
+  /** null = the workspace's default model. */
+  model?: ModelRef | null;
+  skillIds?: string[];
+  canMoveCards?: boolean;
+  autonomous?: boolean;
+  enabled?: boolean;
+}
+
+/**
+ * What the person who oversees an agent can change themselves: its model, its skills, and whether it
+ * may move its own card. Starting work unasked and coming back on duty need the top role.
+ */
+export async function setAgentSettings(viewer: { id: string; role: UserRole; organizationId: string }, id: string, input: AgentSettings): Promise<AgentView> {
+  const agent = await agentWithOwner(viewer.organizationId, id);
+  const top = viewer.role === UserRole.SUPER_ADMIN;
+  if (!top && agent.agentProfile?.ownerId !== viewer.id) throw new ForbiddenError(`Only the person who oversees ${agent.name} can change this.`);
+  const now = await resolveEffectivePolicy(id);
+  if (!top && input.autonomous && !now.autonomous) throw new ForbiddenError('Only a super admin can let an agent start work by itself.');
+  if (!top && input.enabled && !now.enabled) throw new ForbiddenError('Only a super admin can switch an agent back on.');
+  if (input.model) await assertModelChoice(viewer, input.model);
+  if (input.skillIds) await setAgentSkills(viewer.organizationId, id, input.skillIds, viewer.id);
+  const policy = {
+    ...(input.model !== undefined ? { model: input.model?.name ?? null, modelTier: input.model?.tier ?? null } : {}),
+    ...(input.canMoveCards !== undefined ? { canMoveCards: input.canMoveCards } : {}),
+    ...(input.autonomous !== undefined ? { autonomous: input.autonomous } : {}),
+    ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+  };
+  if (Object.keys(policy).length) {
+    const saved = await upsertAgentPolicy(id, policy, viewer.id);
+    if (!saved.enabled) await stopAgentRuns(id);
+  }
+  await logActivity({ userId: viewer.id, action: 'changed_agent_settings', targetType: 'user', targetId: id, details: { agent: agent.name, ...input } });
+  return getAgent(viewer.organizationId, id);
+}
+
+const NEEDS_A_PERSON: MissionStatus[] = [MissionStatus.BLOCKED, MissionStatus.PLAN_READY, MissionStatus.AWAITING_REVIEW];
+
+/** Everything one person needs to oversee their agents: who they are, what waits, and what they moved. */
+export async function getOversight(viewer: User) {
+  const [agents, inbox, missions, moved] = await Promise.all([listAgents(viewer.organizationId), listInboxItems(viewer), listMissions(viewer, { limit: 100 }), listMoves(viewer, { overseerId: viewer.id, limit: 20 })]);
+  const mine = agents.filter((a) => a.owner?.id === viewer.id);
+  const ids = new Set(mine.map((a) => a.id));
+  return {
+    agents: mine,
+    waiting: inbox.filter((i) => ids.has(i.agent.id)),
+    missions: missions.filter((m) => NEEDS_A_PERSON.includes(m.status) && (m.createdById === viewer.id || (m.crew as unknown as { agentId: string }[]).some((c) => ids.has(c.agentId)))),
+    moves: moved.moves,
+  };
 }
 
 // ─── Teams ───

@@ -11,6 +11,7 @@ import { createGitCommitTool } from '../agent-runtime/runtime/tools/finalize';
 import { fenceTaskBrief, fenceUntrusted } from '../agent-runtime/runtime/security/untrustedContent';
 import type { SecretRedactor } from '../agent-runtime/runtime/security/secretRedactor';
 import type { Sandbox } from '../agent-runtime/runtime/sandbox/sandbox';
+import type { ModelProviderKind } from '../agent-runtime/runtime/model/modelProviders';
 import type { ModelClient } from '../agent-runtime/runtime/model/types';
 import { REVIEW_SCHEMA, parseVerdict, planSchema, workers, type CrewMember } from './plan';
 import { goalExamples, type GoalExamples } from './goalExamples';
@@ -50,6 +51,9 @@ export interface MissionWork {
   readonly goal: string;
   readonly checks: Checks | null;
   readonly projectId: string;
+  /** The model a person chose for this mission; null = the agent's own. */
+  readonly model: string | null;
+  readonly modelTier: ModelProviderKind | null;
   /** This reviewer also checks the code against examples made from the goal. */
   readonly withExamples: boolean;
   /** Planning and reviewing are one structured answer, not a loop with tools. */
@@ -131,6 +135,8 @@ export async function loadMissionWork(runId: string): Promise<MissionWork | null
     goal: mission.goal,
     checks: mission.checks as unknown as Checks | null,
     projectId: mission.projectId,
+    model: mission.model,
+    modelTier: mission.modelTier as ModelProviderKind | null,
     withExamples: step.kind === MissionStepKind.REVIEW && step.agentId === mission.steps.find((s) => s.kind === MissionStepKind.REVIEW && s.status !== 'SKIPPED')?.agentId,
     oneShot: step.kind === MissionStepKind.PLAN || step.kind === MissionStepKind.REVIEW,
   };
@@ -243,7 +249,7 @@ async function checkExamples(work: MissionWork, model: ModelClient, sha: string,
 }
 
 /** Plan or review: one question, one structured answer. */
-export async function executeOneShot(runId: string, work: MissionWork, model: ModelClient, signal: AbortSignal, redact: SecretRedactor): Promise<void> {
+export async function executeOneShot(runId: string, work: MissionWork, model: ModelClient, signal: AbortSignal, redact: SecretRedactor, guidance: readonly string[] = []): Promise<void> {
   const planning = work.kind === MissionStepKind.PLAN;
   await transitionRun(runId, RunStatus.RUNNING);
   await prisma.agentRun.update({ where: { id: runId }, data: { activity: 'thinking', activityAt: new Date(), model: model.model } });
@@ -273,6 +279,8 @@ export async function executeOneShot(runId: string, work: MissionWork, model: Mo
     return;
   }
   const messages = planning ? await planMessages(work) : await reviewMessages(work, model, reviewer, sha, redact);
+  // The rules of the answer come last, so a skill cannot be read as changing them.
+  if (guidance.length) messages[0] = { ...messages[0], content: `${guidance.join('\n\n')}\n\n## This task\n${messages[0].content}` };
   const reply = await model.complete({ messages, responseSchema: planning ? planSchema(work.crew) : REVIEW_SCHEMA, temperature: 0, maxTokens: 2_500, signal });
   await spend(reply.usage);
   const text = redact(reply.content).text;

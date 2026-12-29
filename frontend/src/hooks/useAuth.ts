@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { loginApi, logoutApi, getMeApi, refreshApi } from '@/api/auth';
+import { sessionRefused } from '@/api/client';
 import { getDefaultRoute } from '@/lib/constants';
 
 export function useAuth() {
@@ -44,12 +45,29 @@ export function useAuth() {
         useAuthStore.getState().accessToken || '',
         meResult.permissions,
       );
-    } catch {
-      clearAuth();
+    } catch (err) {
+      if (sessionRefused(err)) clearAuth();
+      else setLoading(false);
     }
   }, [setAuth, clearAuth, setLoading]);
 
   return { user, isAuthenticated, isLoading, login, logout, refreshAuth };
+}
+
+const RETRY_MS = [1_000, 3_000, 8_000, 15_000];
+
+/** Try again while the server is busy or out of reach. A refusal, or running out of tries, is the answer. */
+export async function withPatience<T>(fn: () => Promise<T>, waits: readonly number[] = RETRY_MS, onWait?: () => void): Promise<T> {
+  for (const wait of waits) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (sessionRefused(err)) throw err;
+      onWait?.();
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return fn();
 }
 
 /**
@@ -70,11 +88,11 @@ export function useInitAuth() {
     ranOnce.current = true;
 
     setLoading(true);
-    refreshApi()
-      .then(({ accessToken }) => {
-        setAccessToken(accessToken);
-        return getMeApi();
-      })
+    withPatience(async () => {
+      // A token from an earlier try is still good: each refresh spends a cookie.
+      if (!useAuthStore.getState().accessToken) setAccessToken((await refreshApi()).accessToken);
+      return getMeApi();
+    }, RETRY_MS, () => useAuthStore.getState().setReconnecting(true))
       .then((meResult) => {
         setAuth(
           meResult.user,
@@ -89,6 +107,7 @@ export function useInitAuth() {
           console.error('[useInitAuth] bootstrap failed:', err?.response?.status, err?.message);
         }
         clearAuth();
-      });
+      })
+      .finally(() => useAuthStore.getState().setReconnecting(false));
   }, [setAuth, setAccessToken, clearAuth, setLoading]);
 }

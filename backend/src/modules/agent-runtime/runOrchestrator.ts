@@ -4,6 +4,7 @@
  * runtime adapter, which drives the lifecycle from there. Kept thin and
  * runtime-neutral; the adapter does the real work behind the seam.
  */
+import { dailyTokensLeft } from '../../services/dailyTokens';
 import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
 import { recordHitlWait, recordDispatchRefused } from '../../observability/metrics';
@@ -77,6 +78,10 @@ export async function startRun(input: {
   adapterId?: string;
   /** Queue priority: higher claims first (bounded -100..100; default 0). */
   priority?: number;
+  /** The person who asked for it. */
+  requestedById?: string;
+  /** The agent picked the card up by itself, which its policy must allow. */
+  autonomous?: boolean;
 }) {
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
@@ -117,6 +122,16 @@ export async function startRun(input: {
     throw new ValidationError('This agent is disabled and cannot start runs.');
   }
 
+  if (input.autonomous && !policy.autonomous) {
+    recordDispatchRefused('not_autonomous');
+    throw new ValidationError('This agent is not allowed to start work by itself.');
+  }
+  // Checked again when a worker starts it: several can be waiting in line.
+  if ((await dailyTokensLeft(input.agentId, policy.maxDailyTokens)) <= 0) {
+    recordDispatchRefused('daily_limit');
+    throw new ValidationError(`This agent has used its ${policy.maxDailyTokens!.toLocaleString('en-US')} tokens for the last 24 hours.`);
+  }
+
   // Resolve the runtime up front so an unknown adapter fails before we create a
   // run that nothing will execute. With no model connected, say so instead.
   const adapterId = input.adapterId ?? DEFAULT_ADAPTER_ID;
@@ -129,7 +144,7 @@ export async function startRun(input: {
   // starts is bounded by worker concurrency instead of stampeding the box. The
   // trace UI / SDK poll for progress exactly as before.
   const priority = Math.max(-100, Math.min(100, Math.trunc(input.priority ?? 0)));
-  const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId, priority });
+  const run = await createRun({ taskId: task.id, agentId: input.agentId, adapterId, priority, requestedById: input.requestedById, autonomous: input.autonomous });
   return run;
 }
 

@@ -83,7 +83,7 @@ export default defineConfig({
           {
             // What agents are doing is never served from cache: an old answer
             // would show work that is not happening.
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !/^\/api\/v1\/(crew|missions|mcp|models)\b/.test(url.pathname),
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !/^\/api\/v1\/(crew|missions|mcp|models|oversight|card-moves|observability|agent-skills)\b/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'lumey-api-cache',

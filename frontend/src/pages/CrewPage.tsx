@@ -8,6 +8,7 @@ import { AgentEditor } from '@/components/crew/AgentEditor';
 import { AgentPanel } from '@/components/crew/AgentPanel';
 import { LocalModelSetup } from '@/components/crew/LocalModelSetup';
 import { MissionComposer } from '@/components/crew/MissionComposer';
+import { AwayBanner } from '@/components/oversight/AwayBanner';
 import { TeamEditor } from '@/components/crew/TeamEditor';
 import { AgentFigure, DisplaySwitch, ErrorNote, MissionBadge, ago, useCrew } from '@/components/crew/parts';
 import { Lumey } from '@/components/crew/Lumey';
@@ -60,6 +61,8 @@ export function CrewPage() {
         </section>
       )}
 
+      <AwayBanner />
+
       <section aria-label="Agents" className="rounded-xl border border-line bg-surface p-3"><div className="flex flex-wrap justify-center gap-x-3 gap-y-2">{crew.agents.map((a) => <AgentFigure key={a.id} agent={a} room={talking} onOpen={() => setOpen(a.id)} />)}</div></section>
 
       {canRun && !noModel && <MissionComposer teams={crew.teams} teamId={teamId} setTeamId={setTeamId} />}
@@ -82,7 +85,7 @@ export function CrewPage() {
           <div className="mb-2 flex items-center"><h2 id="teams" className="text-base font-semibold text-content">Teams</h2>{canRun && <Button className="ml-auto" size="sm" variant="ghost" leadingIcon={<Plus size={14} />} onClick={() => setTeam('new')}>New team</Button>}</div>
           <ul className="space-y-2">{crew.teams.map((t) => (
             <li key={t.id}><button type="button" disabled={!canRun} onClick={() => setTeam(t)} className="w-full rounded-xl border border-line bg-surface p-3 text-left enabled:hover:border-line-strong">
-              <span className="flex items-center text-sm font-medium text-content">{t.name}{t.id === (teamId || crew.teams[0].id) && canRun && !noModel && <CheckCircle2 size={14} className="ml-auto text-accent" aria-label="Chosen for the next mission" />}</span>
+              <span className="flex items-center text-sm font-medium text-content">{t.name}{t.id === (teamId || crew.teams[0]?.id) && canRun && !noModel && <CheckCircle2 size={14} className="ml-auto text-accent" aria-label="Chosen for the next mission" />}</span>
               <span className="mt-1.5 flex flex-wrap gap-1">{t.members.map((m) => { const a = byId.get(m.agentId); return a && <Lumey key={m.agentId} character={a.character} color={a.color} name={a.name} size={38} />; })}</span>
             </button></li>))}</ul>
         </section>

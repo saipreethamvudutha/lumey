@@ -92,8 +92,8 @@ async function assertNotLastSuperAdmin(
   }
 }
 
-export async function listUsers(filters: any = {}, viewer?: { role: UserRole; canViewAgents?: boolean | null }) {
-  const where: any = {};
+export async function listUsers(filters: any = {}, viewer: { role: UserRole; organizationId: string; canViewAgents?: boolean | null }) {
+  const where: any = { organizationId: viewer.organizationId };
 
   if (filters.role) where.role = filters.role;
   if (filters.isActive !== undefined) where.isActive = filters.isActive === 'true';
@@ -106,9 +106,8 @@ export async function listUsers(filters: any = {}, viewer?: { role: UserRole; ca
 
   // 2026-06-01 — Agent visibility lockdown. AGENT users are hidden from
   // the people/team list for any viewer not on the allowlist
-  // (SUPER_ADMIN passes). `viewer` is optional so internal callers that
-  // don't pass it default to the safe (hide-agents) behaviour.
-  if (!viewer || !viewerCanSeeAgents(viewer)) {
+  // (SUPER_ADMIN passes). 
+  if (!viewerCanSeeAgents(viewer)) {
     where.userType = { not: 'AGENT' };
   }
 
@@ -195,6 +194,8 @@ export async function createUser(data: any, actingUserId: string) {
     select: { organizationId: true },
   });
   if (!actingUser) throw new ForbiddenError('Acting user not found');
+  const joining: string[] = (data.projectIds ?? []).map((p: { projectId: string }) => p.projectId);
+  if (joining.length && (await prisma.project.count({ where: { id: { in: joining }, organizationId: actingUser.organizationId } })) !== new Set(joining).size) throw new NotFoundError('Project');
 
   const user = await prisma.user.create({
     data: {
@@ -389,7 +390,7 @@ export async function setAgentViewers(
 ): Promise<{ granted: number; revoked: number }> {
   const actor = await prisma.user.findUnique({
     where: { id: actingUserId },
-    select: { role: true, isActive: true },
+    select: { role: true, isActive: true, organizationId: true },
   });
   if (!actor || !actor.isActive || actor.role !== UserRole.SUPER_ADMIN) {
     throw new ForbiddenError('Only a Super Admin can manage the agent-visibility allowlist');
@@ -402,7 +403,7 @@ export async function setAgentViewers(
     // Grant the selected users.
     const granted = grantIds.length
       ? await tx.user.updateMany({
-          where: { id: { in: grantIds }, role: { not: UserRole.SUPER_ADMIN } },
+          where: { organizationId: actor.organizationId, id: { in: grantIds }, role: { not: UserRole.SUPER_ADMIN } },
           data: { canViewAgents: true },
         })
       : { count: 0 };
@@ -411,6 +412,7 @@ export async function setAgentViewers(
     // and the just-granted set).
     const revoked = await tx.user.updateMany({
       where: {
+        organizationId: actor.organizationId,
         canViewAgents: true,
         role: { not: UserRole.SUPER_ADMIN },
         id: { notIn: grantIds.length ? grantIds : ['__none__'] },

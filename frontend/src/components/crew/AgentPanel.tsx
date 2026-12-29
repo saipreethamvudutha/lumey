@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { getAgent, removeAgent, type Agent } from '@/api/crew';
 import { Button, Modal, useConfirm } from '@/components/ui';
+import { AgentControls } from '@/components/oversight/AgentControls';
 import { Lumey } from './Lumey';
 import { ErrorNote, StateBadge, TOOL_LABEL, ago } from './parts';
 
@@ -34,9 +35,9 @@ export function AgentPanel({ agent, canEdit, onEdit, onAssign, onClose }: { agen
           {agent.skills.length > 0 && <div className="flex flex-wrap gap-1.5">{agent.skills.map((s) => <span key={s} className="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-content-secondary">{s}</span>)}</div>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
             <dt className="text-content-secondary">May</dt><dd className="text-content">{agent.allowedTools ? agent.allowedTools.map((t) => TOOL_LABEL[t] ?? t).join(', ') || 'Nothing' : 'Use every tool'}</dd>
-            <dt className="text-content-secondary">Model</dt><dd className="break-all text-content">{agent.model ?? 'Same as the workspace'}</dd>
             <dt className="text-content-secondary">So far</dt><dd className="text-content">{agent.totals.runs.toLocaleString()} runs, {agent.totals.tokens.toLocaleString()} tokens</dd>
           </dl>
+          <AgentControls agent={agent} />
           <section>
             <h3 className="mb-1.5 font-medium text-content">Recent work</h3>
             {data?.recent.length ? (

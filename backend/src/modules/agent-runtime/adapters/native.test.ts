@@ -49,6 +49,7 @@ async function tempSandbox() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  prismaMock.agentSkillAssignment.findMany.mockResolvedValue([]);
 });
 
 describe('nativeAdapter.execute', () => {

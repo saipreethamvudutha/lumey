@@ -76,3 +76,27 @@ work that spans several files. Lumey helps them: it sends back code that was onl
 asks for whole files when small edits keep failing, and gives new projects one code style.
 It cannot make a small model reason like a large one. When a mission is blocked, a larger
 local model is the first thing to try.
+
+## Who oversees an agent
+
+A super admin opens an agent under **Your team** and chooses who oversees it. That person can then see agents, in the projects they belong to, and finds theirs under **My agents**.
+
+| Setting | Overseer | Super admin |
+| --- | --- | --- |
+| Model on this computer or your own server | yes | yes |
+| Hosted model that costs money | no | yes |
+| Skills it works with | yes | yes |
+| May move its card | on and off | on and off |
+| May start work by itself | off only | on and off |
+| On duty | off only | on and off |
+| Tools, connections, token limits | no | yes |
+
+A mission can use another model for everyone on it. Choose it when you start, or when you try again after it got stuck.
+
+## Card moves
+
+A card goes to *In Progress* when work starts and to *In Review* when it is ready. An agent may also move its own card and say why. Agents never move a card to *Done*. Each move is kept with its reason under **Card history** on the card and in the **Board log**, and cannot be changed later.
+
+## Skills
+
+Anyone on the staff can write a skill under **Skills**. Attached to an agent, its text is part of every run. Chosen on a card, it can also limit the tools and choose the model. Only a super admin can tie a skill to a model. If that model is a paid one, every card with this skill may use it, so that choice is the approval. Only its maker or a super admin can change a skill, and while agents of other people use it, only a super admin.

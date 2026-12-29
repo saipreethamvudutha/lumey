@@ -338,3 +338,23 @@ describe('bounded readFile', () => {
     }
   }, 20_000);
 });
+
+it('git works in a repository whose folder is very deep', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-deep-'));
+  // Deep, but short enough for Windows to start a program in it.
+  const repo = path.join(base, 'a'.repeat(60), 'b'.repeat(200 - 62 - base.length));
+  await fs.mkdir(repo, { recursive: true });
+  await git(repo, ['init', '-q']);
+  await fs.writeFile(path.join(repo, 'a.txt'), 'a');
+  await git(repo, ['add', '.']);
+  await git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'first']);
+  const sandbox = await WorktreeSandbox.create({ repoPath: repo });
+  try {
+    const made = await sandbox.exec('git', ['checkout', '-B', `lumey/run-${'x'.repeat(60)}`]);
+    expect(made.stderr).not.toContain('fatal');
+    expect(made.exitCode).toBe(0);
+  } finally {
+    await sandbox.dispose();
+    await fs.rm(base, { recursive: true, force: true });
+  }
+}, 30_000);

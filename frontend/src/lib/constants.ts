@@ -121,18 +121,9 @@ export function getDefaultRoute(role: string, permissions: string[] = []): strin
       if (hasPermission('project.create')) return '/projects/new';
       return '/projects';
     case UserRole.PRODUCT_MANAGER:
-      if (hasPermission('analytics.view_portfolio')) return '/dashboard';
-      if (canAccessSharedProjects(permissions)) return '/projects';
-      if (hasPermission('project.view_assigned')) return '/pm/dashboard';
-      if (hasPermission('analytics.view_team')) return '/pm/team';
-      if (hasPermission('analytics.view_project') || hasPermission('analytics.view_portfolio')) return '/today';
-      return '/pm/dashboard';
+      return hasPermission('analytics.view_portfolio') ? '/dashboard' : '/pm/dashboard';
     case UserRole.ENGINEER:
-      if (hasPermission('analytics.view_portfolio')) return '/dashboard';
-      if (canAccessSharedProjects(permissions)) return '/projects';
-      if (canAccessSharedAnalytics(permissions)) return '/analytics';
-      if (canAccessSharedActivity(permissions)) return '/today';
-      return '/eng/dashboard';
+      return hasPermission('analytics.view_portfolio') ? '/dashboard' : '/eng/dashboard';
     case UserRole.CLIENT:
       // Clients always land in the stripped portal; per-project full
       // access surfaces inside the portal, not via a routing flip.
@@ -156,16 +147,18 @@ export const SIDEBAR_NAV = {
   admin: [
     // The agents: who they are, what they are doing, and what to give them next.
     { label: 'Your team', path: '/crew', icon: 'Bot' },
+    { label: 'My agents', path: '/my-agents', icon: 'HeartHandshake' },
+    { label: 'While you were away', path: '/away', icon: 'Moon' },
     { label: 'Dashboard', path: '/dashboard', icon: 'LayoutDashboard', permission: 'analytics.view_portfolio' },
     { label: 'Today', path: '/today', icon: 'Sunrise' },
     { label: 'Triage', path: '/inbox', icon: 'Inbox', permission: 'analytics.view_portfolio' },
     // HITL agent inbox — runs waiting on a human (questions + approvals). Empty
     // for viewers who can't see agents, so it's harmless to show broadly.
-    { label: 'Agent Inbox', path: '/agent-inbox', icon: 'Bot' },
+    { label: 'Agent Inbox', path: '/agent-inbox', icon: 'Inbox' },
     // Fleet console — every agent run across the system.
     { label: 'Fleet', path: '/fleet', icon: 'Radio', permission: 'analytics.view_portfolio' },
     // Agent crew — skill packs (persona + tool subset + model) for routing tasks.
-    { label: 'Skills', path: '/skills', icon: 'BookOpen', permission: 'analytics.view_portfolio' },
+    { label: 'Skills', path: '/skills', icon: 'BookOpen' },
     // Observability — runtime KPIs, run volume, per-model health (PR3).
     { label: 'Observability', path: '/observability', icon: 'Gauge', permission: 'analytics.view_portfolio' },
     // Model tiers + routing (local / self-hosted / frontier).
@@ -177,6 +170,7 @@ export const SIDEBAR_NAV = {
     // Admins/super-admins also get assigned tasks (PR triage tasks etc.) and
     // need a place to find them. Team feedback #3.
     { label: 'My Tasks', path: '/my-tasks', icon: 'CheckSquare' },
+    { label: 'Board log', path: '/moves', icon: 'History' },
     { label: 'Projects', path: '/projects', icon: 'FolderKanban', permissions: PROJECT_VIEW_PERMISSIONS },
     { label: 'Standup', path: '/standup', icon: 'Sun', permission: 'analytics.view_team' },
     // "Activity" was a sibling entry to "Today" that pointed at the
@@ -200,11 +194,17 @@ export const SIDEBAR_NAV = {
   ],
   pm: [
     { label: 'Your team', path: '/crew', icon: 'Bot' },
+    { label: 'My agents', path: '/my-agents', icon: 'HeartHandshake' },
+    { label: 'While you were away', path: '/away', icon: 'Moon' },
     { label: 'Dashboard', path: '/pm/dashboard', icon: 'LayoutDashboard' },
     { label: 'Today', path: '/today', icon: 'Sunrise' },
     // PMs are routinely assigned planning + review tasks; same need for
     // a "what's mine" view as engineers (team feedback #3).
+    { label: 'Agent Inbox', path: '/agent-inbox', icon: 'Inbox' },
+    { label: 'Skills', path: '/skills', icon: 'BookOpen' },
+    { label: 'Observability', path: '/observability', icon: 'Gauge' },
     { label: 'My Tasks', path: '/pm/my-tasks', icon: 'CheckSquare' },
+    { label: 'Board log', path: '/moves', icon: 'History' },
     { label: 'Projects', path: '/pm/projects', icon: 'FolderKanban' },
     { label: 'Standup', path: '/pm/standup', icon: 'Sun', permission: 'analytics.view_team' },
     // Activity entry dropped — consolidated with Today at /today.
@@ -213,9 +213,15 @@ export const SIDEBAR_NAV = {
   ],
   engineer: [
     { label: 'Your team', path: '/crew', icon: 'Bot' },
+    { label: 'My agents', path: '/my-agents', icon: 'HeartHandshake' },
+    { label: 'While you were away', path: '/away', icon: 'Moon' },
     { label: 'Dashboard', path: '/eng/dashboard', icon: 'LayoutDashboard' },
     { label: 'Today', path: '/today', icon: 'Sunrise' },
+    { label: 'Agent Inbox', path: '/agent-inbox', icon: 'Inbox' },
+    { label: 'Skills', path: '/skills', icon: 'BookOpen' },
+    { label: 'Observability', path: '/observability', icon: 'Gauge' },
     { label: 'My Tasks', path: '/eng/my-tasks', icon: 'CheckSquare' },
+    { label: 'Board log', path: '/moves', icon: 'History' },
     { label: 'Projects', path: '/projects', icon: 'FolderKanban', permissions: PROJECT_VIEW_PERMISSIONS },
     // Activity entry dropped — consolidated with Today at /today.
     { label: 'Analytics', path: '/analytics', icon: 'BarChart3', permissions: ANALYTICS_PERMISSIONS },

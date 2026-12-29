@@ -1,5 +1,6 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, LogOut, ChevronLeft, ChevronRight, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge, Plug } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, LogOut, ChevronLeft, ChevronRight, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge, Plug, HeartHandshake, Moon, History } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrganization } from '@/hooks/useOrganization';
 import { useUIStore } from '@/stores/uiStore';
@@ -11,14 +12,14 @@ import { ROLE_LABELS } from '@lumey/shared';
 import { UserRole } from '@lumey/shared';
 
 const iconMap: Record<string, React.ComponentType<any>> = {
-  LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge, Plug,
+  LayoutDashboard, FolderKanban, GanttChart, Users, BarChart3, UserCog, Shield, ShieldCheck, Settings, CheckSquare, Clock, Activity, ClipboardCheck, Globe, Inbox, Plane, CalendarClock, Sun, Sunrise, Waves, UsersRound, BookOpen, Bot, Cpu, Radio, Waypoints, Building2, Fingerprint, Gauge, Plug, HeartHandshake, Moon, History,
 };
 
 export function Sidebar() {
-  const { user, permissions, clearAuth } = useAuthStore();
+  const { user, permissions } = useAuthStore();
+  const { logout } = useAuth();
   const { data: org } = useOrganization();
   const { sidebarOpen, toggleSidebar } = useUIStore();
-  const navigate = useNavigate();
   const confirm = useConfirm();
 
   if (!user) return null;
@@ -53,8 +54,7 @@ export function Sidebar() {
       // basically "see you tomorrow".
       tone: 'brand',
     })) {
-      clearAuth();
-      navigate('/login');
+      await logout(); // also ends the session on the server
     }
   };
 

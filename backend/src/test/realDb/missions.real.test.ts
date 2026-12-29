@@ -12,6 +12,7 @@ import { disconnectTestPrisma, ensureTestOrg, getTestPrisma, prepareSchema, rese
 import { startScriptedModel, type Asked, type Said } from './scriptedModel';
 import { RunWorkerPool } from '../../modules/agent-runtime/runWorker';
 import { MissionEngine } from '../../modules/team/missionEngine';
+import { syncPermissionDefinitions } from '../../services/permissionSync.service';
 import { ensureLumeys, listAgents } from '../../modules/team/roster';
 import * as missions from '../../modules/team/missions.service';
 import type { Checks, MissionWorkspace } from '../../modules/team/missionWorkspace';
@@ -85,6 +86,7 @@ beforeEach(async () => {
   examples = EXAMPLES;
   fooled = false;
   const organizationId = await ensureTestOrg();
+  await syncPermissionDefinitions(); // what every server start does
   await ensureLumeys(organizationId);
   const user = await prisma.user.create({ data: { email: 'pm@example.com', name: 'PM', passwordHash: 'x', role: 'SUPER_ADMIN', organizationId } });
   const project = await prisma.project.create({ data: { organizationId, name: 'Calc', slug: 'calc', category: 'PLATFORM', phase: 'DEVELOPMENT', members: { create: { userId: user.id, role: 'SUPER_ADMIN' } } } });
@@ -134,6 +136,8 @@ describe('a mission', () => {
     expect(git(m, 'ls-tree', '--name-only', 'main')).toContain('sum.js');
     expect(await fs.readFile(path.join((m.workspace as unknown as MissionWorkspace).repoPath, 'sum.js'), 'utf8')).toBe(SUM);
     expect((await prisma.task.findUniqueOrThrow({ where: { id: m.taskId } })).status).toBe('DONE');
+    const moves = await prisma.taskStatusHistory.findMany({ where: { taskId: m.taskId }, orderBy: { changedAt: 'asc' } });
+    expect(moves.map((x) => [x.toStatus, x.actorType, x.source, x.missionId])).toEqual([['IN_PROGRESS', 'AGENT', 'MISSION', id], ['IN_REVIEW', 'AGENT', 'MISSION', id], ['DONE', 'HUMAN', 'MISSION', id]]);
     expect(await prisma.agentMemory.count({ where: { projectId } })).toBe(1);
   });
 

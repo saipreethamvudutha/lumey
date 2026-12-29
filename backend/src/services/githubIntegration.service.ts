@@ -5,6 +5,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { assertLegalTransition, enforceDoneGate } from './task.service';
 import { updateRunPullRequestState } from './runSdlc.service';
 import { logActivity } from './activity.service';
+import { recordCardMove } from './cardMoves';
 import { logger } from '../lib/logger';
 
 /**
@@ -397,14 +398,7 @@ async function processPullRequestEventInner(projectId: string, event: GitHubPull
             where: { id: task.id },
             data: { status: TaskStatus.DONE },
           });
-          await tx.taskStatusHistory.create({
-            data: {
-              taskId: task.id,
-              fromStatus: fresh.status,
-              toStatus: TaskStatus.DONE,
-              changedBy: actorId,
-            },
-          });
+          await recordCardMove(tx, { taskId: task.id, from: fresh.status, to: TaskStatus.DONE, actorId, source: 'GITHUB', reason: `Pull request merged: ${event.pull_request.html_url}` });
           return true;
         });
 
@@ -435,7 +429,7 @@ async function processPullRequestEventInner(projectId: string, event: GitHubPull
 
 /**
  * Pick a User.id to attribute system-driven changes to. Preference order:
- * (1) any active SUPER_ADMIN (the only role guaranteed in every workspace),
+ * (1) any active SUPER_ADMIN of the project's organization (the only role guaranteed in every workspace),
  * (2) any active member of this project. The activity log + status history
  * tables both have FK constraints on userId; using a synthetic uuid would
  * 500 the upsert.
@@ -445,7 +439,7 @@ async function pickSystemActor(
   projectId: string,
 ): Promise<string> {
   const superAdmin = await client.user.findFirst({
-    where: { role: 'SUPER_ADMIN', isActive: true },
+    where: { role: 'SUPER_ADMIN', isActive: true, organization: { projects: { some: { id: projectId } } } },
     select: { id: true },
   });
   if (superAdmin) return superAdmin.id;

@@ -134,6 +134,7 @@ export async function moveTaskHandler(req: Request, res: Response, next: NextFun
       req.user!.id,
       { userType: req.user!.userType, role: req.user!.role },
       req.body.expectedUpdatedAt,
+      req.body.reason,
     );
     res.json({ success: true, data: task });
   } catch (err) {

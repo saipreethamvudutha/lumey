@@ -9,6 +9,8 @@ import { DiffView } from '@/components/crew/DiffView';
 import { Lumey } from '@/components/crew/Lumey';
 import { MissionStage } from '@/components/crew/MissionStage';
 import { ErrorNote, MISSION, MissionBadge, useCrew } from '@/components/crew/parts';
+import type { ModelRef } from '@/api/oversight';
+import { ModelPicker } from '@/components/oversight/parts';
 import { Button, Input, Textarea, useConfirm } from '@/components/ui';
 import { usePermission } from '@/hooks/usePermission';
 import { cn } from '@/lib/cn';
@@ -73,6 +75,7 @@ export function MissionPage() {
   const { data: crew } = useCrew();
   const { data: m, error } = useQuery({ queryKey: ['mission', id], queryFn: () => getMission(id), refetchInterval: (q) => (q.state.data && MISSION[q.state.data.status].live ? 1_500 : 5_000) });
   const [open, setOpen] = useState<string | null>(null);
+  const [model, setModel] = useState<ModelRef | null>(null);
   const [comment, setComment] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const run = useMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), onMutate: () => setMessage(null), onSettled: () => { for (const k of [['mission', id], ['crew'], ['missions']]) void qc.invalidateQueries({ queryKey: k }); } });
@@ -109,7 +112,7 @@ export function MissionPage() {
       {m.status === 'PLAN_READY' && canRun && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent bg-accent-soft p-4"><p className="flex-1 text-sm text-content">The plan is below. Nothing has been changed yet.</p><Button loading={run.isPending} onClick={() => act(() => missionAction(id, 'accept-plan'))}>Start the work</Button></div>}
       {m.status === 'BLOCKED' && <div className="space-y-3 rounded-xl border border-amber-400/60 bg-amber-50 p-4 dark:bg-amber-500/10">
         <p className="break-words text-sm text-content"><span className="font-semibold">The team is stuck. </span>{m.blockedReason}</p>
-        {canRun && <div className="flex flex-wrap gap-2"><Button size="sm" loading={run.isPending} onClick={() => act(() => missionAction(id, 'retry', more))}>{Object.keys(more).length ? 'Double the limits and continue' : 'Try again'}</Button>{m.branch && <Button size="sm" variant="secondary" onClick={() => act(() => missionAction(id, 'review-as-is'))}>Look at the work as it is</Button>}</div>}
+        {canRun && <div className="flex flex-wrap items-center gap-2"><ModelPicker label="Model to try again with" none={m.model ? `Stay with ${m.model}` : "Each agent's own model"} className="!w-auto max-w-[260px]" value={model} onChange={setModel} /><Button size="sm" loading={run.isPending} onClick={() => act(() => missionAction(id, 'retry', { ...more, ...(model ? { model } : {}) }))}>{Object.keys(more).length ? 'Double the limits and continue' : 'Try again'}</Button>{m.branch && <Button size="sm" variant="secondary" onClick={() => act(() => missionAction(id, 'review-as-is'))}>Look at the work as it is</Button>}</div>}
       </div>}
       {m.status === 'AWAITING_REVIEW' && <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
         <p className="text-base font-semibold text-content">Your decision</p><p className="text-sm text-content">{m.summary}</p>

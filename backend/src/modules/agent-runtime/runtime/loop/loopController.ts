@@ -69,7 +69,7 @@ export interface StepUp {
 }
 
 export interface RunRecorder {
-  step(input: { type: RunStepType; title: string; detail?: string }): Promise<void>;
+  step(input: { type: RunStepType; title: string; detail?: string; tool?: string; ok?: boolean; durationMs?: number }): Promise<void>;
   transition(to: RunStatus, opts?: { summary?: string; error?: string }): Promise<void>;
   usage(usage: RunUsage): Promise<void>;
 }
@@ -1087,6 +1087,9 @@ export class LoopController {
             ? `Sub-agent${r.ok ? '' : ' (failed)'}: ${firstLine(parseDelegateObjective(call.arguments), 90)}`
             : `${call.name}${r.ok ? '' : ' (failed)'}`,
         detail: firstLine(r.content, 200),
+        tool: call.name,
+        ok: r.ok,
+        durationMs: Math.round(r.durationMs),
       });
     }
   }

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createAgent, updateAgent, type Agent, type AgentInput, type Crew, type Specialty } from '@/api/crew';
 import { listMcpServers } from '@/api/mcp';
-import { listModelProviders } from '@/api/models';
 import { Button, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { Lumey } from './Lumey';
@@ -28,20 +27,18 @@ export function AgentEditor({ agent, crew, onClose }: { agent: Agent | null; cre
   const [f, setF] = useState(() => ({
     name: agent?.name ?? '', character: agent?.character ?? 'byte', color: agent?.color ?? '#64748b', title: agent?.title ?? '', tagline: agent?.tagline ?? '',
     personality: agent?.personality ?? '', specialty: agent?.specialty ?? ('ENGINEERING' as Specialty), skills: (agent?.skills ?? []).join(', '), mcpServerIds: agent?.mcpServerIds ?? [],
-    tools: agent ? agent.allowedTools ?? crew.tools : ['read_file', 'list_dir', 'grep', 'ask_human'], model: agent?.model ?? '', maxRunTokens: agent?.maxRunTokens?.toString() ?? '', enabled: agent?.enabled ?? true,
+    tools: agent ? agent.allowedTools ?? crew.tools : ['read_file', 'list_dir', 'grep', 'ask_human'], maxRunTokens: agent?.maxRunTokens?.toString() ?? '', maxDailyTokens: agent?.maxDailyTokens?.toString() ?? '', enabled: agent?.enabled ?? true,
   }));
   const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => setF((x) => ({ ...x, [key]: value }));
   const toggle = (key: 'tools' | 'mcpServerIds', v: string, on: boolean) => setF((x) => ({ ...x, [key]: on ? [...x[key], v] : x[key].filter((y) => y !== v) }));
   const { data: mcp } = useQuery({ queryKey: ['mcp-servers'], queryFn: listMcpServers });
-  const { data: providers } = useQuery({ queryKey: ['model-providers'], queryFn: listModelProviders, retry: false });
-  const models = [...new Set([...(providers ?? []).filter((p) => p.configured && p.model).map((p) => p.model!), ...(f.model ? [f.model] : [])])];
 
   const save = useMutation({
     mutationFn: () => {
       const input: AgentInput & { name: string } = {
         name: f.name.trim(), character: f.character, color: f.color, title: f.title.trim() || SPECIALTY[f.specialty], tagline: f.tagline.trim(), personality: f.personality.trim(), specialty: f.specialty,
         skills: f.skills.split(',').map((s) => s.trim()).filter(Boolean), mcpServerIds: f.mcpServerIds,
-        policy: { enabled: f.enabled, allowedTools: f.tools, model: f.model || null, maxRunTokens: f.maxRunTokens ? Number(f.maxRunTokens) : null },
+        policy: { enabled: f.enabled, allowedTools: f.tools, maxRunTokens: f.maxRunTokens ? Number(f.maxRunTokens) : null, maxDailyTokens: f.maxDailyTokens ? Number(f.maxDailyTokens) : null },
       };
       return agent ? updateAgent(agent.id, input) : createAgent(input);
     },
@@ -70,7 +67,7 @@ export function AgentEditor({ agent, crew, onClose }: { agent: Agent | null; cre
           <Field label="Name" required><Input value={f.name} maxLength={40} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Job title"><Input value={f.title} maxLength={60} placeholder={SPECIALTY[f.specialty]} onChange={(e) => set('title', e.target.value)} /></Field>
           <Field label="Good at" hint="Decides which kind of work it is given."><Select value={f.specialty} onChange={(e) => set('specialty', e.target.value as Specialty)}>{Object.entries(SPECIALTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-          <Field label="Skills" hint="Separate with commas."><Input value={f.skills} onChange={(e) => set('skills', e.target.value)} /></Field>
+          <Field label="Known for" hint="A few words, with commas between them. Real skills are added after saving."><Input value={f.skills} onChange={(e) => set('skills', e.target.value)} /></Field>
         </div>
         <Field label="Personality and working style" hint="Added to its instructions. It cannot give the agent more permissions."><Textarea rows={3} maxLength={2000} value={f.personality} onChange={(e) => set('personality', e.target.value)} /></Field>
         <fieldset>
@@ -83,8 +80,8 @@ export function AgentEditor({ agent, crew, onClose }: { agent: Agent | null; cre
             : <p className="text-sm text-content-secondary">None yet. Add one under Connections.</p>}
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Model"><Select value={f.model} onChange={(e) => set('model', e.target.value)}><option value="">Same as the workspace</option>{models.map((m) => <option key={m} value={m}>{m}</option>)}</Select></Field>
           <Field label="Token limit for one run" hint="Empty means the normal limit."><Input type="number" min={1000} value={f.maxRunTokens} onChange={(e) => set('maxRunTokens', e.target.value)} /></Field>
+          <Field label="Token limit for one day" hint="It starts nothing new after this many in 24 hours."><Input type="number" min={1000} value={f.maxDailyTokens} onChange={(e) => set('maxDailyTokens', e.target.value)} /></Field>
         </div>
         <Check label="On duty" hint="An agent that is off duty gets no work, and work in progress stops." checked={f.enabled} onChange={(on) => set('enabled', on)} />
         <ErrorNote error={save.error} fallback="Could not save this agent." />

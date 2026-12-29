@@ -36,6 +36,7 @@ export const NOTIFICATION_CATEGORIES = {
   project_membership: { label: 'Project membership', description: 'Adds, removes, role changes, project deletions.' },
   milestones: { label: 'Milestones', description: 'Completion, deletion, and upcoming due-dates.' },
   sprints: { label: 'Sprints', description: 'Sprint start, completion, and carried-over tasks.' },
+  agents: { label: 'Agents', description: 'What the agents you oversee need from you, finish, or cannot do.' },
 } as const;
 
 export type NotificationCategory = keyof typeof NOTIFICATION_CATEGORIES;
@@ -92,6 +93,12 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeMeta[] = [
   // ── Sprints ──────────────────────────────────────────────────────
   { type: 'sprint_started', label: 'Sprint started', description: 'When a sprint kicks off in your project.', category: 'sprints' },
   { type: 'sprint_completed', label: 'Sprint completed', description: 'When a sprint wraps up in your project.', category: 'sprints' },
+
+  // ── Agents ───────────────────────────────────────────────────────
+  { type: 'agent_needs_you', label: 'An agent needs me', description: 'When an agent you oversee, or work you asked for, waits for an answer.', category: 'agents' },
+  { type: 'agent_run_failed', label: 'An agent could not finish', description: 'When a run by an agent you oversee fails.', category: 'agents' },
+  { type: 'agent_work_ready', label: 'Agent work is ready', description: 'When finished work waits for your review.', category: 'agents' },
+  { type: 'agent_assigned', label: 'I oversee a new agent', description: 'When you are made the overseer of an agent.', category: 'agents' },
 
   // ── Leads ────────────────────────────────────────────────────────
 ];

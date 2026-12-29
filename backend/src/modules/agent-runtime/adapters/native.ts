@@ -53,7 +53,7 @@ import { spawnSubtask } from '../../../services/taskLink.service';
 import { recordRunCommit, recordRunPullRequest, findRunPullRequest } from '../../../services/runSdlc.service';
 import { saveTranscript, getTranscript, pendingParkCalls } from '../../../services/runTranscript.service';
 import { saveHandoff, type HandoffPacket } from '../../../services/runHandoff.service';
-import { resolveSkillForTask } from '../../../services/agentSkill.service';
+import { resolveAgentSkills, resolveSkillForTask, skillGuidance } from '../../../services/agentSkill.service';
 import { getResumableApproval, latestDecision } from '../../../services/runApproval.service';
 import { resolveEffectivePolicy } from '../../../services/agentPolicy.service';
 import { recallMemories, recordMemory, projectIdForTask } from '../../../services/agentMemory.service';
@@ -68,6 +68,10 @@ import { repoAwareSandbox, resolveGitAuthor, resolveGitProviderAndBase } from '.
 import { executeOneShot, loadMissionWork, openMissionSandbox, saveMissionWork, type MissionWork } from '../../team/missionRun';
 import { testsAgree } from '../../team/missionWorkspace';
 import { mcpToolsForAgent } from '../../mcp/tools';
+import { dailyTokensLeft } from '../../../services/dailyTokens';
+import { followWork, moveCardAsAgent } from '../../../services/cardMoves';
+import type { ModelProviderKind } from '../runtime/model/modelProviders';
+import { createMoveCardTool, MOVE_CARD_TOOL } from '../runtime/tools/moveCard';
 
 export interface NativeAdapterDeps {
   /** Resolve the model for a run (may consult route policies + health-probe,
@@ -75,6 +79,7 @@ export interface NativeAdapterDeps {
    *  flight recorder (PR6). Throws if no model is configured. */
   readonly modelFactory: (ctx?: {
     preferredModel?: string | null;
+    preferredTier?: ModelProviderKind | null;
     runId?: string;
     taskId?: string;
     agentId?: string;
@@ -102,14 +107,18 @@ async function setActivity(runId: string, activity: string | null, model?: strin
 }
 
 /** Bind the run service to a runId as a LoopController recorder. */
-function serviceRecorder(runId: string): RunRecorder {
+function serviceRecorder(runId: string, card: { taskId: string; agentId: string } | null, clean: (text: string) => string): RunRecorder {
+  // What the model writes is shown to people, in notices and in reports. Mask it once, here.
+  const masked = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && ['title', 'detail', 'summary', 'error'].includes(k) ? clean(v) : v])) as T;
   return {
     async step(input) {
-      await appendStep(runId, input);
+      await appendStep(runId, masked(input));
     },
     async transition(to, opts) {
-      if (opts) await transitionRun(runId, to, opts);
+      if (opts) await transitionRun(runId, to, masked(opts));
       else await transitionRun(runId, to);
+      // Before the agent's first turn, so its own moves come after this one. A mission moves its card itself.
+      if (card && to === RunStatus.RUNNING) await followWork({ ...card, runTo: to, runId }).catch((err) => logger.warn({ err, runId }, '[native] the card could not follow its run'));
     },
     async usage(usage) {
       await recordUsage(runId, usage);
@@ -743,6 +752,11 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // and its preferred model drives the provider router (local → self-hosted
         // → frontier).
         const policy = await resolveEffectivePolicy(ctx.agentId);
+        const left = work ? Infinity : await dailyTokensLeft(ctx.agentId, policy.maxDailyTokens);
+        if (left <= 0) throw new Error(`This agent has used its ${policy.maxDailyTokens!.toLocaleString('en-US')} tokens for the last 24 hours.`);
+        if (!work && !policy.autonomous && (await prisma.agentRun.count({ where: { id: ctx.runId, autonomous: true, startedAt: null } }))) {
+          throw new Error('This agent may no longer start work by itself.');
+        }
         // Skill crew: the task may route to a skill (persona + tool subset +
         // model). A skill can only narrow tools, never widen — its allowlist is
         // intersected with the policy's. Its model overrides the policy's.
@@ -754,8 +768,22 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
             detail: skill.persona.slice(0, 200),
           }).catch(() => undefined);
         }
+        const attached = await resolveAgentSkills(ctx.agentId);
+        if (attached.skills.length || attached.leftOut.length) {
+          await appendStep(ctx.runId, {
+            type: 'PLAN',
+            title: `Working with ${attached.skills.map((s) => s.name).join(', ') || 'no skills'}`.slice(0, 200),
+            ...(attached.leftOut.length ? { detail: `Left out, too long to fit: ${attached.leftOut.join(', ')}` } : {}),
+          }).catch(() => undefined);
+        }
+        const used = [...attached.skills.filter((s) => s.id !== skill?.id), ...(skill ? [skill] : [])].map(({ id, name, version }) => ({ id, name, version }));
+        if (used.length) await prisma.agentRun.updateMany({ where: { id: ctx.runId }, data: { skillsUsed: used } });
+        const guidance = skillGuidance(attached.skills, skill);
+        // The mission's choice first, then the card's skill, then the agent's own.
+        const picked = work?.model ? { model: work.model, tier: work.modelTier } : skill?.model ? { model: skill.model, tier: null } : { model: policy.model, tier: policy.modelTier };
         const model = new SwitchableModelClient(await deps.modelFactory({
-          preferredModel: skill?.model ?? policy.model,
+          preferredModel: picked.model,
+          preferredTier: picked.tier,
           runId: ctx.runId,
           taskId: ctx.taskId,
           agentId: ctx.agentId,
@@ -769,7 +797,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           : null;
         if (offer && stepUpAnswer) model.switchTo(await offer.connect());
         if (work?.oneShot) {
-          await executeOneShot(ctx.runId, work, model, controller.signal, redact);
+          await executeOneShot(ctx.runId, work, model, controller.signal, redact, guidance);
           return;
         }
         // Autonomy: the task's per-run trust level, snapshotted at dispatch.
@@ -788,6 +816,8 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         // intersection, so a skill can only ever narrow the agent's reach.
         const effectiveAllowedTools = intersectAllowlists(policy.allowedTools, skill?.allowedTools ?? null);
         const scopedPolicy = { ...policy, allowedTools: effectiveAllowedTools };
+        // Its own permission, not part of the tool list. A mission moves its card itself.
+        const mayMoveCard = policy.canMoveCards && !work && gate.toolAllowed(MOVE_CARD_TOOL) && (skill?.allowedTools?.includes(MOVE_CARD_TOOL) ?? true);
         sandbox = work ? await openMissionSandbox(work, ctx.runId) : await (deps.sandboxFactory ?? repoAwareSandbox)(ctx);
         // Watch the agent from here on: setup is done, so everything that goes
         // through `sandbox` now is either the agent's or a git read of ours.
@@ -807,7 +837,10 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         const mcp = deps.toolsFactory ? null : await mcpToolsForAgent({ agentId: ctx.agentId, runId: ctx.runId, readOnly: ctx.autonomyMode === 'SUGGEST', redact: (t) => redact(t).text });
         const tools = deps.toolsFactory
           ? deps.toolsFactory()
-          : await defaultRunTools(ctx, sandbox, model, scopedPolicy, gate, reportOutputFindings(ctx, redact), mcp?.tools ?? [], work !== null);
+          : await defaultRunTools(ctx, sandbox, model, scopedPolicy, gate, reportOutputFindings(ctx, redact), [
+            ...(mcp?.tools ?? []),
+            ...(mayMoveCard ? [createMoveCardTool((m) => moveCardAsAgent({ taskId: ctx.taskId, to: m.to, agentId: ctx.agentId, runId: ctx.runId, source: 'AGENT_TOOL', reason: redact(m.reason).text }))] : []),
+          ] as ToolDefinition[], work !== null);
         const queryText = [ctx.task.title, ctx.task.description ?? ''].join('\n').trim();
         const preamble = [buildTaskMessage(ctx), ...(projectId ? await memoryPreamble(projectId, queryText) : [])];
         // The skill's persona is layered onto the system prompt — the behavioural
@@ -816,7 +849,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
         const systemPrompt = [
           buildSystemPrompt(tools.list()),
           ...(profile ? [`## Who you are: ${profile.user.name}, ${profile.title}\n${profile.personality}`] : []),
-          ...(skill ? [`## Your specialist role: ${skill.name}\n${skill.persona}`] : []),
+          ...guidance,
         ].join('\n\n');
         const context = new ContextEngine(systemPrompt, {
           summarize: modelSummarizer(model),
@@ -870,7 +903,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           tools,
           context,
           sandbox,
-          recorder: serviceRecorder(ctx.runId),
+          recorder: serviceRecorder(ctx.runId, work ? null : { taskId: ctx.taskId, agentId: ctx.agentId }, (t) => redact(t).text),
           // The step's changes are committed before the run is declared finished.
           tryBeforeAsking: !!work,
           takeShownFile: !!work,
@@ -880,7 +913,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           // to the adapter default.
           budget: {
             maxSteps: policy.maxRunSteps ?? deps.budget?.maxSteps,
-            maxTokens: work ? Math.min(work.remainingTokens, policy.maxRunTokens ?? Infinity) : policy.maxRunTokens ?? deps.budget?.maxTokens,
+            maxTokens: work ? Math.min(work.remainingTokens, policy.maxRunTokens ?? Infinity) : Number.isFinite(left) ? Math.min(left, policy.maxRunTokens ?? deps.budget?.maxTokens ?? Infinity) : policy.maxRunTokens ?? deps.budget?.maxTokens,
           },
           signal: controller.signal,
           stopReason: () => securityStop,
@@ -890,12 +923,12 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
           // gate. So even if the model hallucinates a tool name it wasn't shown, a
           // SUGGEST run still can't execute a write.
           isToolAllowed: (name) =>
-            mcp?.has(name) || ((effectiveAllowedTools ? effectiveAllowedTools.includes(name) : true) && gate.toolAllowed(name)),
+            mcp?.has(name) || (name === MOVE_CARD_TOOL ? mayMoveCard :(effectiveAllowedTools ? effectiveAllowedTools.includes(name) : true) && gate.toolAllowed(name)),
           pause, // honour human suspend/resume at turn boundaries
           // HITL: persist the question, then park on the in-memory gate until a
           // human answers (or the run is cancelled, which resolves null).
           clarify: async (question, signal) => {
-            await createClarification({ runId: ctx.runId, taskId: ctx.taskId, question });
+            await createClarification({ runId: ctx.runId, taskId: ctx.taskId, question: redact(question).text });
             return clarifyGate.wait(signal);
           },
           // HITL approval gate: which tool calls hold for a human OK comes from
@@ -911,7 +944,7 @@ export function createNativeAdapter(deps: NativeAdapterDeps): RuntimeAdapter {
               const impact = await impactPreview(sandbox);
               if (impact) detail = detail ? `${detail}\n\n${impact}` : impact;
             }
-            await createApproval({ runId: ctx.runId, taskId: ctx.taskId, action: request.action, summary: request.summary, detail });
+            await createApproval({ runId: ctx.runId, taskId: ctx.taskId, action: request.action, summary: redact(request.summary).text, detail: detail ? redact(detail).text : detail });
             return approvalGate.wait(signal);
           },
 
@@ -1067,6 +1100,7 @@ export const nativeAdapter: RuntimeAdapter = createNativeAdapter({
         agentId: routeCtx.agentId,
         projectId: routeCtx.projectId,
         preferredModel: routeCtx.preferredModel,
+        preferredTier: routeCtx.preferredTier,
       });
       return routedModelClientForRun(full);
     }

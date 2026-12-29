@@ -12,6 +12,10 @@ export interface AgentSkill {
   persona: string;
   allowedTools: string[] | null;
   model: string | null;
+  version: number;
+  createdBy: { id: string; name: string } | null;
+  /** Agents that work with it on every run. */
+  agents: { agent: { id: string; name: string; agentProfile: { character: string; color: string } | null } }[];
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -29,6 +33,19 @@ export interface SkillInput {
 
 export async function listSkills(): Promise<AgentSkill[]> {
   const { data } = await api.get('/agent-skills');
+  return data.data;
+}
+
+export interface SkillVersion {
+  id: string;
+  version: number;
+  createdAt: string;
+  changedBy: { id: string; name: string } | null;
+  snapshot: { name: string; description: string | null; persona: string; allowedTools: string[] | null; model: string | null };
+}
+
+export async function listSkillVersions(id: string): Promise<SkillVersion[]> {
+  const { data } = await api.get(`/agent-skills/${id}/versions`);
   return data.data;
 }
 

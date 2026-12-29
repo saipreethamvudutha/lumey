@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import type { CookieOptions } from 'express';
 import * as authService from '../services/auth.service';
 import { env } from '../config/env';
+import { UnauthorizedError } from '../utils/errors';
 
 // Exported so the SSO callback (sso.handler) sets the EXACT same cookie —
 // one session mechanism, two entry points.
@@ -63,6 +64,8 @@ export async function refreshHandler(req: Request, res: Response, next: NextFunc
 
     res.json({ success: true, data: { accessToken: result.accessToken } });
   } catch (err) {
+    // A cookie that was refused stays refused, so do not make the browser send it again.
+    if (err instanceof UnauthorizedError) res.clearCookie('refreshToken', getRefreshCookieOptions());
     next(err);
   }
 }

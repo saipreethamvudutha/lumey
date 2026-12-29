@@ -1,6 +1,10 @@
-import { TaskStatus } from '@prisma/client';
+import { TaskStatus, UserRole, UserType } from '@prisma/client';
 import prisma from '../config/database';
+import { ForbiddenError, ValidationError } from '../utils/errors';
 import { toDateOnlyString } from '../utils/date';
+import { recordCardMove } from './cardMoves';
+import { checkPermission } from './rbac.service';
+import { assertAssigneeForActiveStatus, assertLegalTransition, enforceAgentDoneGate, enforceDoneGate } from './task.gates';
 
 interface DailyUpdateInput {
   summary: string;
@@ -15,9 +19,9 @@ interface DailyUpdateInput {
   }[];
 }
 
-export async function submitDailyUpdate(userId: string, input: DailyUpdateInput) {
+export async function submitDailyUpdate(userId: string, input: DailyUpdateInput, user: { role: UserRole; userType: UserType }) {
   // Validate required fields
-  if (!input.summary?.trim()) throw new Error('Summary is required');
+  if (!input.summary?.trim()) throw new ValidationError('Summary is required');
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -32,7 +36,7 @@ export async function submitDailyUpdate(userId: string, input: DailyUpdateInput)
     const ownedIds = new Set(ownedTasks.map((t) => t.id));
     const unauthorized = taskIds.filter((id) => !ownedIds.has(id));
     if (unauthorized.length > 0) {
-      throw new Error(`Not authorized to update tasks: ${unauthorized.join(', ')}`);
+      throw new ForbiddenError(`Not authorized to update tasks: ${unauthorized.join(', ')}`);
     }
   }
 
@@ -60,27 +64,39 @@ export async function submitDailyUpdate(userId: string, input: DailyUpdateInput)
     await tx.dailyUpdateTask.deleteMany({ where: { dailyUpdateId: dailyUpdate.id } });
 
     if (input.tasks?.length) {
+      // The card's own column is the "before". What the browser believed may be hours old.
+      const cards = new Map((await tx.task.findMany({
+        where: { id: { in: input.tasks.map((t) => t.taskId) } },
+        select: { id: true, title: true, status: true, assigneeId: true, acceptanceCriteria: true },
+      })).map((c) => [c.id, c]));
+      // Only a status the person changed is a move; a stale page must not drag a card back.
+      const moves = input.tasks.filter((t) => t.statusBefore !== t.statusAfter && cards.get(t.taskId)?.status !== t.statusAfter);
+      if (moves.length && !(await checkPermission(user.role, 'task.move_status'))) throw new ForbiddenError('You do not have permission to change task status.');
+
       await tx.dailyUpdateTask.createMany({
         data: input.tasks.map((t) => ({
           dailyUpdateId: dailyUpdate.id,
           taskId: t.taskId,
           note: t.note?.trim() || null,
-          statusBefore: t.statusBefore,
+          statusBefore: cards.get(t.taskId)?.status ?? t.statusBefore,
           statusAfter: t.statusAfter,
         })),
       });
 
       // Apply status changes to tasks
-      for (const t of input.tasks) {
-        if (t.statusBefore !== t.statusAfter) {
-          await tx.task.update({
-            where: { id: t.taskId },
-            data: { status: t.statusAfter },
-          });
-          await tx.taskStatusHistory.create({
-            data: { taskId: t.taskId, fromStatus: t.statusBefore, toStatus: t.statusAfter, changedBy: userId },
-          });
+      for (const t of moves) {
+        const card = cards.get(t.taskId)!;
+        try {
+          // The board's rules hold here too.
+          assertLegalTransition(card.status, t.statusAfter);
+          assertAssigneeForActiveStatus(t.statusAfter, card.assigneeId);
+          enforceDoneGate(card, t.statusAfter);
+          await enforceAgentDoneGate(t.statusAfter, user);
+        } catch (err) {
+          throw new ValidationError(`"${card.title}": ${(err as Error).message}`);
         }
+        await tx.task.update({ where: { id: t.taskId }, data: { status: t.statusAfter } });
+        await recordCardMove(tx, { taskId: t.taskId, from: card.status, to: t.statusAfter, actorId: userId, source: 'DAILY_UPDATE', reason: t.note });
       }
     }
 

@@ -127,6 +127,8 @@ export const moveTaskSchema = z.object({
     // service rejects the move with 409 if someone else moved the card
     // first. Optional — older clients keep last-write-wins.
     expectedUpdatedAt: z.string().datetime({ message: 'expectedUpdatedAt must be an ISO 8601 timestamp' }).optional(),
+    // Why the card moved, kept with the move.
+    reason: z.string().trim().max(1_000).optional(),
   }),
 });
 

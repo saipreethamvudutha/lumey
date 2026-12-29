@@ -168,7 +168,7 @@ const dispatchRefusedTotal = new Counter({
  * — how often agents are being pointed at under-specified work — so the readiness
  * gate is observable, not silent.
  */
-export function recordDispatchRefused(reason: 'not_ready' | 'agent_disabled' | 'not_agent'): void {
+export function recordDispatchRefused(reason: 'not_ready' | 'agent_disabled' | 'not_agent' | 'not_autonomous' | 'daily_limit'): void {
   dispatchRefusedTotal.inc({ reason });
 }
 

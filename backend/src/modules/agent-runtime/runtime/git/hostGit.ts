@@ -31,6 +31,8 @@ const HOST_GIT_CONFIG: readonly string[] = [
   '-c', 'core.fsmonitor=false',
   // Git for Windows rewrites line endings by default; agents must see and save the real bytes.
   '-c', 'core.autocrlf=false',
+  // Windows stops at 260 characters otherwise, and a workspace in a deep folder gets there.
+  '-c', 'core.longpaths=true',
   '-c', 'protocol.ext.allow=never',
   // An agent can create a nested repo with its own config; don't descend into it.
   '-c', 'submodule.recurse=false',

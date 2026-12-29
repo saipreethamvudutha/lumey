@@ -44,6 +44,8 @@ export interface RouteRequestContext {
   labels?: readonly string[] | null;
   /** The agent's preferred model (AgentPolicy.model) — the no-policy path. */
   preferredModel?: string | null;
+  /** The tier that model was chosen from. With it, any model of that tier can be named, not only the tier's default. */
+  preferredTier?: ModelProviderKind | null;
 }
 
 export interface MatchRules {
@@ -253,14 +255,16 @@ export async function resolveRoute(
   }
 
   // 2. No policy matched — the pre-PR6 selection, now with an explain trail.
-  const provider = selectProvider(providers, ctx.preferredModel);
+  // A person picked this model from a tier that is still connected: use exactly that one.
+  const chosenTier = ctx.preferredTier && ctx.preferredModel ? providers.find((p) => p.kind === ctx.preferredTier && p.configured) : undefined;
+  const provider = chosenTier ? { ...chosenTier, model: ctx.preferredModel ?? chosenTier.model } : selectProvider(providers, ctx.preferredModel);
   if (!provider) {
     throw new Error('native runtime: no model provider configured (set LUMEY_LOCAL_MODEL, LUMEY_SELFHOSTED_*, or LUMEY_FRONTIER_*)');
   }
   const viaPreference = Boolean(ctx.preferredModel && provider.model === ctx.preferredModel);
   const baseDecision: RouteDecisionRecord = viaPreference
     ? { source: 'agent-policy', reason: `agent prefers ${ctx.preferredModel} → ${provider.kind}` }
-    : { source: 'default', reason: `no policy matched → default tier ${provider.kind} (sovereign-first order)` };
+    : { source: 'default', reason: `${ctx.preferredModel ? `${ctx.preferredModel} is not connected; ` : ''}no policy matched → default tier ${provider.kind} (sovereign-first order)` };
 
   // Budget gate on the default path: an over-budget FRONTIER choice falls to
   // the first sovereign tier (the product's whole promise); with no sovereign
@@ -343,6 +347,7 @@ export async function routeContextForRun(base: {
   agentId: string;
   projectId?: string | null;
   preferredModel?: string | null;
+  preferredTier?: ModelProviderKind | null;
 }): Promise<RouteRequestContext> {
   let organizationId = '';
   let taskType: string | null = null;
@@ -370,5 +375,6 @@ export async function routeContextForRun(base: {
     priority,
     labels,
     preferredModel: base.preferredModel ?? null,
+    preferredTier: base.preferredTier ?? null,
   };
 }
