@@ -40,7 +40,7 @@ export interface TranscriptSnapshot {
   readonly messages: readonly ChatMessage[];
   readonly turns: number;
   readonly revisions: number;
-  readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly totalTokens: number };
+  readonly usage: { readonly inputTokens: number; readonly outputTokens: number; readonly totalTokens: number; readonly cachedInputTokens?: number };
 }
 
 /** The persisted transcript as read back (messages typed, counters flattened). */
@@ -52,6 +52,7 @@ export interface StoredTranscript {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly totalTokens: number;
+  readonly cachedInputTokens: number;
   readonly updatedAt: Date;
 }
 
@@ -70,6 +71,7 @@ export async function saveTranscript(runId: string, snapshot: TranscriptSnapshot
     inputTokens: snapshot.usage.inputTokens,
     outputTokens: snapshot.usage.outputTokens,
     totalTokens: snapshot.usage.totalTokens,
+    cachedInputTokens: snapshot.usage.cachedInputTokens ?? 0,
   };
   await prisma.runTranscript.upsert({
     where: { runId },
@@ -110,7 +112,38 @@ export async function appendClarificationAnswer(runId: string, answer: string): 
     messages,
     turns: stored.turns,
     revisions: stored.revisions,
-    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens, cachedInputTokens: stored.cachedInputTokens },
+  });
+  return true;
+}
+
+const INTERRUPTED_CALL =
+  'Interrupted: the server stopped while this call was running. It may or may not have taken effect. Check before repeating it.';
+const INTERRUPTED_NOTE =
+  '[This run was interrupted and has been resumed, possibly on another server. Uncommitted file changes from before may be missing. Check the state of the workspace before you continue.]';
+
+/**
+ * Make an interrupted run's transcript safe to continue from. A run cut off while
+ * tools were running ends on calls with no results, which model providers reject;
+ * and the workspace may not match what the conversation says was done. So give each
+ * open call an honest "unknown" result and tell the agent to look before it acts.
+ *
+ * Returns false when there is no transcript. Safe to repeat.
+ */
+export async function closeInterruptedTranscript(runId: string): Promise<boolean> {
+  const stored = await getTranscript(runId);
+  if (!stored || stored.messages.length === 0) return false;
+  if (stored.messages[stored.messages.length - 1].content === INTERRUPTED_NOTE) return true;
+  const open = pendingParkCalls(stored.messages) ?? [];
+  await saveTranscript(runId, {
+    messages: [
+      ...stored.messages,
+      ...open.map((call) => ({ role: 'tool' as const, content: INTERRUPTED_CALL, toolCallId: call.id, name: call.name })),
+      { role: 'user', content: INTERRUPTED_NOTE },
+    ],
+    turns: stored.turns,
+    revisions: stored.revisions,
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens, cachedInputTokens: stored.cachedInputTokens },
   });
   return true;
 }
@@ -127,6 +160,7 @@ export async function getTranscript(runId: string): Promise<StoredTranscript | n
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
     totalTokens: row.totalTokens,
+    cachedInputTokens: row.cachedInputTokens,
     updatedAt: row.updatedAt,
   };
 }
@@ -146,7 +180,7 @@ export async function appendReviewFeedback(runId: string, feedback: string, mark
     messages: [...stored.messages, { role: 'user', content: `${feedback}\n\n${marker}` }],
     turns: stored.turns,
     revisions: stored.revisions,
-    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens },
+    usage: { inputTokens: stored.inputTokens, outputTokens: stored.outputTokens, totalTokens: stored.totalTokens, cachedInputTokens: stored.cachedInputTokens },
   });
   return true;
 }

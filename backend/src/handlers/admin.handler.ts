@@ -8,16 +8,16 @@ export async function clearSeedDataHandler(_req: Request, res: Response, next: N
   } catch (err) { next(err); }
 }
 
-export async function systemStatsHandler(_req: Request, res: Response, next: NextFunction) {
+export async function systemStatsHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const stats = await adminService.getSystemStats();
+    const stats = await adminService.getSystemStats(req.user!.organizationId);
     res.json({ success: true, data: stats });
   } catch (err) { next(err); }
 }
 
-export async function exportDataHandler(_req: Request, res: Response, next: NextFunction) {
+export async function exportDataHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await adminService.exportData();
+    const data = await adminService.exportData(req.user!.organizationId);
     res.json({ success: true, data });
   } catch (err) { next(err); }
 }

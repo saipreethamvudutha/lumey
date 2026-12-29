@@ -16,7 +16,7 @@ const taskDate = z.string().refine((value) => {
 }, 'Invalid or out-of-range date (must be between 1990 and 2100)');
 
 export const createTaskSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1).max(200),
     // 10K cap on description — same DoS reasoning as Project.description
@@ -31,15 +31,15 @@ export const createTaskSchema = z.object({
     // middle — full toolset, but outward actions hold for a human OK.
     autonomyMode: z.nativeEnum(AutonomyMode).default(AutonomyMode.EXECUTE_WITH_APPROVAL),
     storyPoints: z.number().int().min(1).max(100).nullable().optional(),
-    sprintId: z.string().uuid().nullable().optional(),
-    epicId: z.string().uuid().nullable().optional(),
-    milestoneId: z.string().uuid().nullable().optional(),
-    assigneeId: z.string().uuid().optional(),
+    sprintId: z.guid().nullable().optional(),
+    epicId: z.guid().nullable().optional(),
+    milestoneId: z.guid().nullable().optional(),
+    assigneeId: z.guid().optional(),
     // Dual ownership: the human accountable for the task (the "driver"),
     // independent of the executor (assigneeId). Verified as a project member.
-    driverId: z.string().uuid().nullable().optional(),
+    driverId: z.guid().nullable().optional(),
     // Skill routing: which crew skill an agent works this task with.
-    skillId: z.string().uuid().nullable().optional(),
+    skillId: z.guid().nullable().optional(),
     dueDate: taskDate.optional(),
     labels: z.array(z.string().max(50)).max(20).optional().default([]),
     // Subtasks + AC use the SAME `{ id, text, done }` shape as the
@@ -64,12 +64,12 @@ export const createTaskSchema = z.object({
     // product belongs to the same project — a body-supplied productId
     // from another project gets rejected so we never silently link a
     // task to the wrong scope.
-    productId: z.string().uuid().nullable().optional(),
+    productId: z.guid().nullable().optional(),
   }),
 });
 
 export const updateTaskSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title: z.string().min(1).max(200).optional(),
     description: z.string().max(10_000).nullable().optional(),
@@ -81,14 +81,14 @@ export const updateTaskSchema = z.object({
     // mode it was dispatched under (snapshotted on AgentRun).
     autonomyMode: z.nativeEnum(AutonomyMode).optional(),
     storyPoints: z.number().int().min(1).max(100).nullable().optional(),
-    sprintId: z.string().uuid().nullable().optional(),
-    epicId: z.string().uuid().nullable().optional(),
-    milestoneId: z.string().uuid().nullable().optional(),
-    assigneeId: z.string().uuid().nullable().optional(),
+    sprintId: z.guid().nullable().optional(),
+    epicId: z.guid().nullable().optional(),
+    milestoneId: z.guid().nullable().optional(),
+    assigneeId: z.guid().nullable().optional(),
     // Dual ownership — reassign or clear the accountable human (the "driver").
-    driverId: z.string().uuid().nullable().optional(),
+    driverId: z.guid().nullable().optional(),
     // Skill routing — reassign or clear the crew skill.
-    skillId: z.string().uuid().nullable().optional(),
+    skillId: z.guid().nullable().optional(),
     // Mixed assignment: open the task to an agent capability pool (free-form
     // role, matched against User.agentRole). Ignored once assigneeId is set.
     agentPoolRole: z.string().max(50).nullable().optional(),
@@ -104,7 +104,7 @@ export const updateTaskSchema = z.object({
     sortOrder: z.number().int().optional(),
     // Re-scoping a task to a different product (or to none). Service
     // verifies the product belongs to the same project before persisting.
-    productId: z.string().uuid().nullable().optional(),
+    productId: z.guid().nullable().optional(),
     // 2026-05-15 optimistic-locking audit. ISO timestamp of the
     // task's `updatedAt` as the caller last read it. When supplied,
     // the service refuses the write if the server has moved on
@@ -118,7 +118,7 @@ export const updateTaskSchema = z.object({
 });
 
 export const moveTaskSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     status: z.nativeEnum(TaskStatus),
     sortOrder: z.number().int().optional(),
@@ -127,11 +127,13 @@ export const moveTaskSchema = z.object({
     // service rejects the move with 409 if someone else moved the card
     // first. Optional — older clients keep last-write-wins.
     expectedUpdatedAt: z.string().datetime({ message: 'expectedUpdatedAt must be an ISO 8601 timestamp' }).optional(),
+    // Why the card moved, kept with the move.
+    reason: z.string().trim().max(1_000).optional(),
   }),
 });
 
 export const reorderTaskSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     sortOrder: z.number().int(),
   }),
@@ -149,12 +151,12 @@ const MAX_BULK = 200;
 // blockerNote pairs with isBlocked: setting isBlocked=false also wipes the
 // note in the service layer.
 const bulkChangeSchema = z.object({
-  sprintId: z.string().uuid().nullable().optional(),
-  epicId: z.string().uuid().nullable().optional(),
+  sprintId: z.guid().nullable().optional(),
+  epicId: z.guid().nullable().optional(),
   // NOTE: no `milestoneId` here — the bulk service does not apply it, so
   // accepting it would report success on a silent no-op. Re-milestone via the
   // per-task PUT (which does honour it) until bulk support lands.
-  assigneeId: z.string().uuid().nullable().optional(),
+  assigneeId: z.guid().nullable().optional(),
   // Bulk status moves. The service runs the same state-machine + AC done-gate
   // + assignee gate per task (partial failure for illegal/unowned moves).
   status: z.nativeEnum(TaskStatus).optional(),
@@ -168,14 +170,14 @@ const bulkChangeSchema = z.object({
 
 export const bulkUpdateTasksSchema = z.object({
   body: z.object({
-    taskIds: z.array(z.string().uuid()).min(1, 'taskIds cannot be empty').max(MAX_BULK, `Max ${MAX_BULK} tasks per request`),
+    taskIds: z.array(z.guid()).min(1, 'taskIds cannot be empty').max(MAX_BULK, `Max ${MAX_BULK} tasks per request`),
     change: bulkChangeSchema,
   }),
 });
 
 export const bulkDeleteTasksSchema = z.object({
   body: z.object({
-    taskIds: z.array(z.string().uuid()).min(1, 'taskIds cannot be empty').max(MAX_BULK, `Max ${MAX_BULK} tasks per request`),
+    taskIds: z.array(z.guid()).min(1, 'taskIds cannot be empty').max(MAX_BULK, `Max ${MAX_BULK} tasks per request`),
   }),
 });
 
@@ -189,14 +191,14 @@ const checklistItemSchema = z.object({
 });
 
 export const updateSubtasksSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     subtasks: z.array(checklistItemSchema).max(50),
   }),
 });
 
 export const updateAcceptanceCriteriaSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     acceptanceCriteria: z.array(checklistItemSchema).max(50),
   }),
@@ -212,16 +214,16 @@ export const updateAcceptanceCriteriaSchema = z.object({
 // gives a faster, friendlier validation error).
 
 export const requestReviewSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
-    reviewerId: z.string().uuid('Pick a reviewer'),
+    reviewerId: z.guid('Pick a reviewer'),
     // Same 5000-char cap as a regular comment (comment.service enforces).
     note: z.string().trim().max(5000).optional(),
   }),
 });
 
 export const decideReviewSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     decision: z.enum(['APPROVE', 'REQUEST_CHANGES']),
     comment: z.string().trim().max(5000).optional(),
@@ -238,7 +240,7 @@ export const decideReviewSchema = z.object({
 // 500-char cap matches the "short signal, not a comment" intent —
 // proper discussion belongs in task comments.
 export const nudgeTaskSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     message: z.string().trim().max(500).optional(),
   }).optional(),

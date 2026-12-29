@@ -54,7 +54,7 @@ fetch the trace).
 
 **TypeScript**
 ```ts
-import { LumeyClient } from '@exargen/sdk';
+import { LumeyClient } from '@lumey/sdk';
 const lumey = new LumeyClient({ baseUrl: 'http://localhost:3000/api/v1', token });
 
 const task = await lumey.tasks.next();

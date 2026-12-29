@@ -10,6 +10,7 @@
 import prisma from '../config/database';
 import { withSpan } from '../observability/tracing';
 import { bus } from '../kernel';
+import { recordCorrections } from './agentCorrection.service';
 import { NotFoundError, ValidationError } from '../utils/errors';
 import { ApprovalStatus } from '@prisma/client';
 import type {
@@ -74,7 +75,7 @@ export async function recordApprovalDecision(input: {
 
   const existing = await prisma.runApprovalRequest.findUnique({
     where: { id: input.approvalId },
-    select: { id: true, status: true, runId: true, run: { select: { taskId: true } } },
+    select: { id: true, status: true, runId: true, action: true, summary: true, run: { select: { taskId: true, agentId: true, organizationId: true, projectId: true, missionStep: { select: { missionId: true } } } } },
   });
   if (!existing) throw new NotFoundError('Approval');
   if (count === 0) {
@@ -84,6 +85,14 @@ export async function recordApprovalDecision(input: {
   }
 
   const updated = await prisma.runApprovalRequest.findUniqueOrThrow({ where: { id: input.approvalId } });
+  if (!input.approved && input.reason?.trim()) {
+    const { run } = existing;
+    const missionId = run.missionStep?.missionId ?? null;
+    await recordCorrections(
+      { organizationId: run.organizationId, taskId: run.taskId, missionId, link: missionId ? `/missions/${missionId}` : `/projects/${run.projectId}/tasks/${run.taskId}` },
+      input.userId, 'refused', [{ agentId: run.agentId, text: `Refused "${existing.summary}": ${input.reason.trim()}` }],
+    );
+  }
   void bus.publish<RunApprovalDecidedEvent>({
     type: 'run.approval.decided',
     runId: existing.runId,
@@ -107,6 +116,16 @@ export async function getResumableApproval(runId: string) {
     orderBy: { decidedAt: 'desc' },
     select: { action: true, status: true, reason: true },
   });
+}
+
+/** What a person last decided about one action on a run; null when nobody has. */
+export async function latestDecision(runId: string, action: string): Promise<boolean | null> {
+  const row = await prisma.runApprovalRequest.findFirst({
+    where: { runId, action, status: { in: [ApprovalStatus.APPROVED, ApprovalStatus.REJECTED] } },
+    orderBy: { decidedAt: 'desc' },
+    select: { status: true },
+  });
+  return row ? row.status === ApprovalStatus.APPROVED : null;
 }
 
 /** A run's approvals, oldest first (for the run trace / decision UI). */

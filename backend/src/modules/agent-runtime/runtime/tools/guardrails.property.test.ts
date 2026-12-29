@@ -103,6 +103,23 @@ describe('checkCommand — universal safety guarantees', () => {
     );
   });
 
+  // The first word is only one door. A forbidden program must not get in behind
+  // an allowed one, whatever joins them.
+  it('refuses a forbidden binary anywhere a shell would run it', () => {
+    const joins: ((bad: string) => string)[] = [
+      (b) => `ls; ${b}`, (b) => `ls && ${b}`, (b) => `ls | ${b}`, (b) => `ls & ${b}`, (b) => `ls\n${b}`,
+      (b) => `echo $(${b})`, (b) => `echo "a $(${b}) b"`, (b) => `echo \`${b}\``, (b) => `ls; (${b})`,
+      (b) => `ls; if ${b}; then ls; fi`, (b) => `ls; X=1 ${b}`, (b) => `cat <<E\nhi\nE\n${b}`, (b) => `echo 'a;b' ; ${b}`,
+    ];
+    fc.assert(
+      fc.property(fc.constantFrom(...joins), fc.constantFrom('python', 'nc', 'ssh', '/usr/bin/perl'), fc.stringMatching(/^[a-z0-9 ./-]{0,20}$/), (join, bin, args) => {
+        const cmd = join(`${bin} ${args}`);
+        expect(checkCommand(cmd, PERMISSIVE).allowed, cmd).toBe(false);
+      }),
+      { numRuns: 2000 },
+    );
+  });
+
   it('always explains a refusal', () => {
     fc.assert(
       fc.property(shellish, (cmd) => {

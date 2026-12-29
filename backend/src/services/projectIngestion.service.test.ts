@@ -116,7 +116,7 @@ describe('parseCsvPlan', () => {
   it('groups rows into epics/sprints and maps task fields', () => {
     const csv = [
       'Epic,Sprint,Sprint Start,Sprint End,Title,Type,Priority,Points,Assignee,Labels,Acceptance Criteria',
-      'Backend,Sprint 1,2026-06-01,2026-06-14,Define data model,CHORE,P1,M,Ravi,"schema; infra","Reviewed; Migration drafted"',
+      'Backend,Sprint 1,2026-06-01,2026-06-14,Define data model,CHORE,P1,M,Riley,"schema; infra","Reviewed; Migration drafted"',
       'Backend,Sprint 1,2026-06-01,2026-06-14,Service endpoints,FEATURE,P0,5,,,',
     ].join('\n');
     const plan = parseCsvPlan(csv);
@@ -130,7 +130,7 @@ describe('parseCsvPlan', () => {
     expect(sprint.tasks).toHaveLength(2);
 
     const t1 = sprint.tasks[0];
-    expect(t1).toMatchObject({ title: 'Define data model', taskType: 'CHORE', priority: 'P1', storyPoints: 5, assigneeName: 'Ravi' });
+    expect(t1).toMatchObject({ title: 'Define data model', taskType: 'CHORE', priority: 'P1', storyPoints: 5, assigneeName: 'Riley' });
     expect(t1.labels).toEqual(['schema', 'infra']);
     expect(t1.acceptanceCriteria.map((c) => c.text)).toEqual(['Reviewed', 'Migration drafted']);
     // Defaults on the sparse second row.

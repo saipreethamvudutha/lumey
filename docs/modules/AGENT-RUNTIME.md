@@ -1,5 +1,10 @@
 # Agent-runtime module (M2)
 
+> **Changed in v1.** The `reference` runtime, the reference agent and the pretend pull
+> requests that older sections mention are gone. Every run uses the `native` runtime. A run
+> will not start until a model is connected, and `open_pr` fails with a reason when the
+> project has no GitHub repository.
+
 The keystone of the platform: an **AgentRun** is one execution of an agent
 against a task. M2.1 lands the *platform-side* foundation — the data model, a
 validated lifecycle, and a runtime-neutral run service that emits the trace.

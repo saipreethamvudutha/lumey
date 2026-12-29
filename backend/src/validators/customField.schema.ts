@@ -9,7 +9,7 @@ const FIELD_TYPES = ['TEXT', 'NUMBER', 'SELECT', 'DATE', 'URL', 'BADGE'] as cons
 const configSchema = z.record(z.string(), z.any()).optional();
 
 export const createCustomFieldSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     name:      z.string().min(1).max(80),
     key:       z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
@@ -21,7 +21,7 @@ export const createCustomFieldSchema = z.object({
 });
 
 export const updateCustomFieldSchema = z.object({
-  params: z.object({ fieldId: z.string().uuid() }),
+  params: z.object({ fieldId: z.guid() }),
   body: z.object({
     name:      z.string().min(1).max(80).optional(),
     fieldType: z.enum(FIELD_TYPES).optional(),
@@ -32,8 +32,8 @@ export const updateCustomFieldSchema = z.object({
 });
 
 export const reorderCustomFieldSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
-    ids: z.array(z.string().uuid()).max(50),
+    ids: z.array(z.guid()).max(50),
   }),
 });

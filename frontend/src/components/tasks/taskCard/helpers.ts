@@ -56,7 +56,7 @@ export function runElapsed(startedAt?: string | null, endedAt?: string | null): 
 }
 
 /**
- * 2026-05-22 Pankaj policy: CLIENT viewers don't see the identity of
+ * 2026-05-22 product owner policy: CLIENT viewers don't see the identity of
  * AGENT users (e.g. Manjari). Masking lives here, at the rendering
  * boundary, so every consumer of UnifiedTaskCard gets the policy
  * applied without having to remember it.
@@ -86,7 +86,7 @@ export function displayAssignee(assignee: any, viewerRole: string | null): { nam
  * gymnastics.
  */
 /**
- * 2026-05-22 sticky-note refresh (Pankaj: "doesn't feel like a real sticky").
+ * 2026-05-22 sticky-note refresh (product owner: "doesn't feel like a real sticky").
  *
  * Switched to a classic Post-it palette — saturated enough that each
  * column reads as a DIFFERENT COLOR of paper at a glance, not just a

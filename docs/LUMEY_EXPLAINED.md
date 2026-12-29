@@ -4,7 +4,7 @@
 
 ### *The enterprise platform where AI agents and humans deliver software together*
 
-**Lumey by Exargen**
+**Lumey**
 
 `sovereign-first` · `human-in-the-loop` · `runtime-enforced trust` · `self-hostable`
 
@@ -64,7 +64,7 @@ and can *optionally* route to a frontier provider (Claude, etc.) when a deployme
 chooses to. No agent framework lock-in — the agent loop, tools, sandbox, and
 context engine are all in-house.
 
-The product name is **Lumey by Exargen**.
+The product name is **Lumey**.
 
 ---
 
@@ -341,8 +341,7 @@ stateDiagram-v2
 ## 7. Inside the agent runtime
 
 The runtime is five collaborating components behind the `RuntimeAdapter` seam. The
-`native` adapter is the real one; a `reference` adapter simulates a run with no
-model at all (so demos and the platform work with zero configuration).
+`native` adapter runs them. A run does not start until a model is connected.
 
 ### 7.1 LoopController — the agentic loop + safety rails
 `runtime/loop/loopController.ts`
@@ -776,8 +775,6 @@ lumey/
 - **The gate** — the layered check (policy ∩ skill ∩ autonomy) every tool call
   clears.
 - **Receipt** — a signed, verifiable record of what a run did.
-- **Native vs. reference adapter** — the real model-driven runtime vs. the
-  no-model simulator.
 - **Sovereign-first** — local/self-hosted models by default; frontier only if a
   deployment opts in.
 

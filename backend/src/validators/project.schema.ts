@@ -45,7 +45,7 @@ const createProjectBody = z.object({
   startDate: dateOnlyOrDateTime.optional(),
   targetDate: dateOnlyOrDateTime.optional(),
   memberIds: z.array(z.object({
-    userId: z.string().uuid(),
+    userId: z.guid(),
     role: z.nativeEnum(UserRole),
   })).max(200).optional(),
 });
@@ -67,7 +67,7 @@ const updateProjectBody = z.object({
   startDate: dateOnlyOrDateTime.nullable().optional(),
   targetDate: dateOnlyOrDateTime.nullable().optional(),
   memberIds: z.array(z.object({
-    userId: z.string().uuid(),
+    userId: z.guid(),
     role: z.nativeEnum(UserRole),
   })).max(200).optional(),
   // 2026-05-21 optimistic-locking expansion. See milestone.schema for
@@ -83,14 +83,14 @@ export const createProjectSchema = z.object({
 });
 
 export const updateProjectSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: applyDateOrdering(updateProjectBody),
 });
 
 export const addMemberSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
-    userId: z.string().uuid(),
+    userId: z.guid(),
     role: z.nativeEnum(UserRole),
   }),
 });
@@ -98,8 +98,8 @@ export const addMemberSchema = z.object({
 // Per-project full-access grant for a CLIENT member (SUPER_ADMIN-only).
 export const setMemberFullAccessSchema = z.object({
   params: z.object({
-    id: z.string().uuid(),
-    userId: z.string().uuid(),
+    id: z.guid(),
+    userId: z.guid(),
   }),
   body: z.object({
     fullAccess: z.boolean(),

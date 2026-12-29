@@ -6,6 +6,7 @@
 import crypto from 'crypto';
 import { UserRole } from '@prisma/client';
 import prisma from '../src/config/database';
+import { getDefaultOrganizationId } from '../src/services/organization.service';
 import { hashPassword } from '../src/utils/password';
 
 /**
@@ -16,7 +17,7 @@ import { hashPassword } from '../src/utils/password';
  *      admin to log in. `reset-admin-password.ts` only ROTATES an
  *      existing user; it can't create one.
  *   2. Onboarding the founder onto a workspace that was seeded with
- *      generic test users (`admin@exargen.in` etc.) so you don't
+ *      generic test users (`admin@example.com` etc.) so you don't
  *      perpetuate the documented seed credentials in production.
  *   3. Rotating the founder's own password without going through the
  *      web UI (e.g. they got locked out and you have shell access).
@@ -34,9 +35,14 @@ import { hashPassword } from '../src/utils/password';
  *   When no password is supplied, a 20-char crypto-random one is
  *   generated and printed ONCE. Capture immediately.
  *
+ *   npx tsx scripts/bootstrap-super-admin.ts <email> <name> --if-none
+ *
+ *   Does nothing when a super admin already exists. Used by `npm run setup`,
+ *   which people run again after an update.
+ *
  * Run from inside the backend workspace, OR from a Railway shell:
  *   railway shell --service <backend-service>
- *   cd backend && npx tsx scripts/bootstrap-super-admin.ts pankaj@exargen.in "Pankaj Founder"
+ *   cd backend && npx tsx scripts/bootstrap-super-admin.ts you@example.com "Your Name"
  */
 
 function generatePassword(): string {
@@ -69,12 +75,13 @@ function generatePassword(): string {
 }
 
 async function main() {
-  const [, , email, name, suppliedPassword] = process.argv;
+  const onlyIfNone = process.argv.includes('--if-none');
+  const [, , email, name, suppliedPassword] = process.argv.filter((a) => a !== '--if-none');
 
   if (!email || !name) {
     console.error('Usage: npx tsx scripts/bootstrap-super-admin.ts <email> <name> [password]');
-    console.error('  email     login email (e.g. pankaj@exargen.in)');
-    console.error('  name      display name in quotes (e.g. "Pankaj Founder")');
+    console.error('  email     login email (e.g. you@example.com)');
+    console.error('  name      display name in quotes (e.g. "Your Name")');
     console.error('  password  optional; one is generated if omitted');
     process.exit(2);
   }
@@ -93,10 +100,18 @@ async function main() {
     process.exit(2);
   }
 
+  if (onlyIfNone && (await prisma.user.count({ where: { role: UserRole.SUPER_ADMIN, isActive: true } })) > 0) {
+    console.log('A super admin already exists. Nothing changed.');
+    await prisma.$disconnect();
+    return;
+  }
+
   const passwordHash = await hashPassword(password);
 
   const existing = await prisma.user.findUnique({ where: { email } });
 
+  // Everyone belongs to an organization; without one the workspace is empty.
+  const organizationId = await getDefaultOrganizationId();
   let action: 'created' | 'upserted';
   if (existing) {
     action = 'upserted';
@@ -129,6 +144,7 @@ async function main() {
         role: UserRole.SUPER_ADMIN,
         passwordHash,
         isActive: true,
+        organizationId,
       },
     });
   }

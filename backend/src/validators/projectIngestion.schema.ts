@@ -67,7 +67,7 @@ export const parsedPlanSchema = z.object({
 });
 
 export const parsePlanSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     // 500KB cap matches the parser's own DoS guard.
     markdown: z.string().min(1).max(500_000),
@@ -79,7 +79,7 @@ export const parsePlanSchema = z.object({
 });
 
 export const commitPlanSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     plan: parsedPlanSchema,
     updateProjectMeta: z.boolean().optional().default(false),

@@ -15,6 +15,7 @@ import prisma from '../config/database';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import { checkPermission, canViewProjectInternal } from './rbac.service';
 import {
+  commentsVisibleTo,
   viewerCanSeeAgents,
   EXCLUDE_AGENT_ASSIGNED_TASKS,
   maskAgentActor,
@@ -112,9 +113,9 @@ export async function listTasks(
   const tasks = await prisma.task.findMany({
     where,
     include: {
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
       // Skill routing — the crew skill this task runs with (badge on the card).
@@ -129,7 +130,7 @@ export async function listTasks(
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },
       product: { select: { id: true, name: true, slug: true, color: true, icon: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: commentsVisibleTo(viewer) } } },
       // Last "moved into current status" timestamp powers aging dots on
       // the kanban — task.updatedAt is too noisy (every comment, every
       // subtask bumps it). We need the latest history row whose
@@ -322,9 +323,9 @@ export async function getTask(
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     include: {
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
       // Skill routing — the crew skill this task runs with (badge on the card).
@@ -339,7 +340,7 @@ export async function getTask(
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },
       product: { select: { id: true, name: true, slug: true, color: true, icon: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: commentsVisibleTo(viewer) } } },
     },
   });
 

@@ -14,6 +14,7 @@
 import { UserRole, TaskStatus, Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { logActivity } from './activity.service';
+import { recordCardMove } from './cardMoves';
 import { checkPermission } from './rbac.service';
 import { notifyTaskAssigned, notifyTaskBlocked } from './notification.service';
 import { logger } from '../lib/logger';
@@ -300,9 +301,7 @@ export async function bulkUpdateTasks(
         // write a TaskStatusHistory row, or the digest's tasksCompleted count,
         // kanban aging, and the Done-gate trail silently miss bulk moves.
         if ('status' in updateData && updateData.status !== task.status) {
-          await tx.taskStatusHistory.create({
-            data: { taskId: id, fromStatus: task.status, toStatus: updateData.status as TaskStatus, changedBy: userId },
-          });
+          await recordCardMove(tx, { taskId: id, from: task.status, to: updateData.status as TaskStatus, actorId: userId, source: 'BULK' });
         }
         await logActivity({
           userId,

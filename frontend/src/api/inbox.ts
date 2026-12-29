@@ -12,6 +12,7 @@ export interface InboxItem {
   projectId: string;
   projectName: string;
   projectSlug: string;
+  agent: { id: string; name: string; ownerId: string | null };
   prompt: string;
   detail: string | null;
   action: string | null;

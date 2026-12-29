@@ -10,6 +10,7 @@
  * No SSRF surface: it only ever probes the deployment's own server-configured
  * providers, addressed by tier id — never a URL supplied by the caller.
  */
+import { createHash } from 'crypto';
 import type { ModelProviderKind } from './modelProviders';
 
 export interface ProviderHealth {
@@ -23,7 +24,7 @@ export interface ProviderHealth {
 const DEFAULT_LOCAL_BASE_URL = 'http://localhost:11434/v1';
 
 /** The real (credentialed) endpoint for a tier, read from env. */
-function endpointFor(kind: ModelProviderKind, env: NodeJS.ProcessEnv): { baseUrl?: string; apiKey?: string } {
+export function endpointFor(kind: ModelProviderKind, env: NodeJS.ProcessEnv): { baseUrl?: string; apiKey?: string } {
   switch (kind) {
     case 'FRONTIER':
       return { baseUrl: env.LUMEY_FRONTIER_URL, apiKey: env.LUMEY_FRONTIER_API_KEY };
@@ -93,7 +94,8 @@ interface CacheEntry {
   readonly health: ProviderHealth;
   readonly expiresAt: number;
 }
-const healthCache = new Map<ModelProviderKind, CacheEntry>();
+/** Per connection, not per tier: two organizations may point one tier at different servers. */
+const healthCache = new Map<string, CacheEntry & { kind: ModelProviderKind }>();
 
 /**
  * {@link probeProvider}, memoized per tier for `ttlMs` (default 30s). A fresh
@@ -106,16 +108,17 @@ export async function probeProviderCached(
   opts: { ttlMs?: number; timeoutMs?: number; fetchImpl?: typeof fetch; now?: number } = {},
 ): Promise<ProviderHealth> {
   const now = opts.now ?? Date.now();
-  const cached = healthCache.get(kind);
+  const { baseUrl, apiKey } = endpointFor(kind, env);
+  const key = `${kind}|${baseUrl ?? ''}|${apiKey ? createHash('sha256').update(apiKey).digest('hex') : ''}`;
+  const cached = healthCache.get(key);
   if (cached && cached.expiresAt > now) return cached.health;
 
   const health = await probeProvider(kind, env, { timeoutMs: opts.timeoutMs, fetchImpl: opts.fetchImpl });
-  healthCache.set(kind, { health, expiresAt: now + (opts.ttlMs ?? DEFAULT_HEALTH_TTL_MS) });
+  healthCache.set(key, { kind, health, expiresAt: now + (opts.ttlMs ?? DEFAULT_HEALTH_TTL_MS) });
   return health;
 }
 
 /** Drop cached health (a tier's config changed, or a test needs a clean slate). */
 export function resetHealthCache(kind?: ModelProviderKind): void {
-  if (kind) healthCache.delete(kind);
-  else healthCache.clear();
+  for (const [key, entry] of healthCache) if (!kind || entry.kind === kind) healthCache.delete(key);
 }

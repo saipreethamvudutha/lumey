@@ -21,7 +21,7 @@ import path from 'path';
 import { RunStatus, type RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder, type RunUsage } from '../src/modules/agent-runtime/runtime/loop/loopController';
 import { ContextEngine } from '../src/modules/agent-runtime/runtime/context/contextEngine';
-import { buildSystemPrompt } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../src/modules/agent-runtime/runtime/context/systemPrompt';
 import { ToolRunner } from '../src/modules/agent-runtime/runtime/tools/toolRunner';
 import { defaultTools } from '../src/modules/agent-runtime/runtime/tools/builtins';
 import { WorktreeSandbox } from '../src/modules/agent-runtime/runtime/sandbox/worktreeSandbox';
@@ -158,7 +158,7 @@ async function runCase(c: EvalCase, modelFor: ModelFor = scriptedModelFor): Prom
     const loop = new LoopController({
       model: modelFor(c),
       tools,
-      context: new ContextEngine(buildSystemPrompt(ctx, tools.list())),
+      context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(ctx)] }),
       sandbox,
       recorder,
       isToolAllowed: c.allowedTools ? (name) => c.allowedTools!.includes(name) : undefined,

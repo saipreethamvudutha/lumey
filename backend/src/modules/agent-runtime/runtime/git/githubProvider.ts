@@ -1,25 +1,20 @@
 /**
  * The real `github` GitProvider — pushes the run branch and opens a pull request
- * via the GitHub REST API (raw fetch, no Octokit dependency). Same seam as the
- * reference simulator: the runtime above never knows which provider ran.
+ * via the GitHub REST API (raw fetch, no Octokit dependency).
  *
  * Auth is a token passed in (the project's GitHub integration is webhook-inbound
  * only and stores no token, so the deployment supplies one — a GitHub App
  * installation token in production, or a PAT for local use). The token is used
- * for the authenticated push URL and the API call, and is redacted from any
- * surfaced git output so it never lands on the trace or in logs.
+ * for the push and the API call, both made by the platform outside the agent's
+ * sandbox, and is redacted from any surfaced git output.
  */
+import type { ExecResult } from '../sandbox/sandbox';
 import type { GitProvider, PullRequestInput, PullRequestRef } from './gitProvider';
-
-export interface GitHubExecResult {
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly exitCode: number | null;
-}
+import type { PushInput } from './hostGit';
 
 export interface GitHubProviderConfig {
-  /** Run git in the workspace (the sandbox's exec) to push the branch. */
-  readonly exec: (command: string, args: string[]) => Promise<GitHubExecResult>;
+  /** Push a branch from the platform side (the sandbox's `pushBranch`). */
+  readonly push: (input: PushInput) => Promise<Pick<ExecResult, 'stdout' | 'stderr' | 'exitCode'>>;
   readonly token: string;
   readonly owner: string;
   readonly repo: string;
@@ -40,14 +35,18 @@ export function createGitHubProvider(cfg: GitHubProviderConfig): GitProvider {
   const apiBase = (cfg.apiBaseUrl ?? 'https://api.github.com').replace(/\/$/, '');
   const gitHost = cfg.gitHost ?? 'github.com';
   const fetchImpl = cfg.fetchImpl ?? globalThis.fetch;
-  const redact = (s: string): string => s.split(cfg.token).join('***');
+  const basic = Buffer.from(`x-access-token:${cfg.token}`).toString('base64');
+  const redact = (s: string): string => s.split(cfg.token).join('***').split(basic).join('***');
 
   return {
     id: 'github',
     async openPullRequest(input: PullRequestInput): Promise<PullRequestRef> {
-      // 1. push the run branch using a token-authenticated remote URL.
-      const remote = `https://x-access-token:${cfg.token}@${gitHost}/${cfg.owner}/${cfg.repo}.git`;
-      const push = await cfg.exec('git', ['push', remote, `${input.branch}:${input.branch}`]);
+      // 1. push the run branch. The credential is a header, never in the URL.
+      const push = await cfg.push({
+        branch: input.branch,
+        remoteUrl: `https://${gitHost}/${cfg.owner}/${cfg.repo}.git`,
+        authHeader: `Authorization: Basic ${basic}`,
+      });
       if (push.exitCode !== 0) {
         throw new Error(`git push failed: ${truncate(redact(push.stderr || push.stdout))}`);
       }

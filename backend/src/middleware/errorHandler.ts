@@ -6,6 +6,12 @@ import { env } from '../config/env';
 import { randomUUID } from 'crypto';
 import { logger } from '../lib/logger';
 
+/** Unreachable, timed out, connection closed, or no free connection. */
+function databaseIsAway(err: unknown): boolean {
+  const e = err as { name?: string; code?: string; errorCode?: string } | null;
+  return e?.name === 'PrismaClientInitializationError' || ['P1001', 'P1002', 'P1008', 'P1017', 'P2024'].includes(e?.code ?? e?.errorCode ?? '');
+}
+
 export function errorHandler(err: Error, req: Request, res: Response, _next: NextFunction): void {
   const errorId = randomUUID().slice(0, 8);
   const isDev = env.NODE_ENV === 'development';
@@ -64,6 +70,15 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
       });
       return;
     }
+  }
+
+  if (databaseIsAway(err)) {
+    logger.error({ err, errorId, reqId: (req as any).id }, 'the database did not answer');
+    res.status(503).json({
+      success: false,
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'The database is not answering right now. Try again in a moment.', errorId },
+    });
+    return;
   }
 
   if ((err as any)?.type === 'entity.too.large') {

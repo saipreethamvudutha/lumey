@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { queryClient } from '@/lib/queryClient';
-import type { User } from '@exargen/shared';
+import type { User } from '@lumey/shared';
 
 interface AuthState {
   user: User | null;
@@ -9,10 +9,13 @@ interface AuthState {
   permissions: string[];
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** The server did not answer at first; the app keeps asking. */
+  reconnecting: boolean;
   setAuth: (user: User, accessToken: string, permissions: string[]) => void;
   setAccessToken: (token: string) => void;
   clearAuth: () => void;
   setLoading: (loading: boolean) => void;
+  setReconnecting: (reconnecting: boolean) => void;
 }
 
 // Cross-tab sync — when one tab logs in or out, the others should react. We
@@ -20,7 +23,7 @@ interface AuthState {
 // access token no longer touches localStorage. Falls back to no-op in older
 // browsers / SSR.
 const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window
-  ? new BroadcastChannel('exargen-auth')
+  ? new BroadcastChannel('lumey-auth')
   : null;
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -31,6 +34,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   // Start in loading=true so app shells don't briefly render a logged-out
   // skeleton while we /auth/refresh on boot. App.useInitAuth flips this once.
   isLoading: true,
+  reconnecting: false,
+
+  setReconnecting: (reconnecting) => set({ reconnecting }),
 
   setAuth: (user, accessToken, permissions) => {
     set({

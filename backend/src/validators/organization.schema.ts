@@ -10,7 +10,7 @@ export const updateOrganizationSchema = z.object({
       name: z.string().trim().min(1, 'Name is required').max(120).optional(),
       // Free-form org-level knobs; kept shallow so this can't become a
       // dumping ground (the global JSON body cap also applies).
-      settings: z.record(z.unknown()).optional(),
+      settings: z.record(z.string(), z.unknown()).optional(),
       // Fair-share guardrail: max live agent runs across the org. null clears
       // it (unlimited). The service re-validates; this must be DECLARED here or
       // zod's strip mode silently drops it (the bug that made the org-cap UI a
@@ -40,7 +40,7 @@ const idpBody = z.object({
   clientSecretRef: z.string().trim().max(200).regex(/^[A-Z0-9_]*$/, 'Must be an ENV_VAR_NAME').nullish(),
   domains: z.array(z.string().trim().min(1).max(253)).max(20).optional(),
   jitProvisioning: z.boolean().optional(),
-  roleMapping: z.record(z.unknown()).optional(),
+  roleMapping: z.record(z.string(), z.unknown()).optional(),
   isEnabled: z.boolean().optional(),
 });
 
@@ -50,5 +50,5 @@ export const createIdpSchema = z.object({
 
 export const updateIdpSchema = z.object({
   body: idpBody,
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
 });

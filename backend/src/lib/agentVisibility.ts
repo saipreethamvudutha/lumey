@@ -49,6 +49,14 @@ export const EXCLUDE_AGENT_ASSIGNED_TASKS = {
   NOT: { assignee: { is: { userType: UserType.AGENT } } },
 } as const;
 
+/** A comment in which a person talks to an agent. It names the agent, so it is hidden with it. */
+export const TO_AGENT = 'to_agent';
+
+/** The comments this viewer may read: without agents, both sides of that conversation are gone. */
+export function commentsVisibleTo(viewer: AgentVisibilityViewer | null | undefined) {
+  return viewerCanSeeAgents(viewer) ? {} : { kind: { not: TO_AGENT }, author: { userType: { not: UserType.AGENT } } };
+}
+
 /**
  * Mask an actor (assignee / creator / reviewer / comment author) when
  * it's an AI agent and the viewer isn't allowed to see agents. Returns

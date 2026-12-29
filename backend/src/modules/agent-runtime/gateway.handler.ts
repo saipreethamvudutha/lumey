@@ -7,7 +7,14 @@ import type { Request, Response, NextFunction } from 'express';
 import { listRoutePolicies, createRoutePolicy, updateRoutePolicy, deleteRoutePolicy } from '../../services/gatewayPolicy.service';
 import { listModelRequests, getGatewaySummary } from '../../services/gatewayAudit.service';
 import { checkFrontierBudget } from '../../services/gatewayBudget.service';
+import { getApiFallbackMode, setApiFallbackMode } from '../../services/apiFallback.service';
 import { logActivity } from '../../services/activity.service';
+import { listLimits, removeLimit, saveLimit, usageBy, type LimitInput } from '../../services/gatewayLimit.service';
+import { addConnection, extraConnections, envWithOrgProviders, removeConnection, updateConnection, type ProviderConfigView } from '../../services/modelProviderConfig.service';
+import { NotFoundError } from '../../utils/errors';
+import { reply } from '../../lib/route';
+import { probeProvider, resetHealthCache } from './runtime/model/modelHealth';
+import { checkReadiness } from './runtime/model/modelReadiness';
 
 // GET /api/v1/gateway/route-policies
 export async function listRoutePoliciesHandler(req: Request, res: Response, next: NextFunction) {
@@ -64,6 +71,33 @@ export async function deleteRoutePolicyHandler(req: Request, res: Response, next
       details: { policyId: req.params.id },
     });
     res.json({ success: true, data: null });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/v1/gateway/api-fallback
+export async function getApiFallbackHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ success: true, data: { mode: await getApiFallbackMode(req.user!.organizationId) } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/v1/gateway/api-fallback — audited: it decides whether code may leave the network.
+export async function setApiFallbackHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { mode } = req.body as { mode: 'off' | 'ask' | 'auto' };
+    await setApiFallbackMode(req.user!.organizationId, mode);
+    await logActivity({
+      userId: req.user!.id,
+      action: 'updated_api_fallback',
+      targetType: 'organization',
+      targetId: req.user!.organizationId,
+      details: { mode },
+    });
+    res.json({ success: true, data: { mode } });
   } catch (err) {
     next(err);
   }
@@ -139,3 +173,55 @@ export async function deleteProviderConfigHandler(req: Request, res: Response, n
     next(err);
   }
 }
+
+// ─── Further connections, limits and who used what ───
+
+const record = (req: Request, action: string, details: Record<string, unknown>) =>
+  logActivity({ userId: req.user!.id, action, targetType: 'organization', targetId: req.user!.organizationId, details: details as never });
+
+const named = (c: ProviderConfigView) => ({ connectionId: c.id, kind: c.kind, label: c.label, model: c.model, baseUrl: c.baseUrl });
+
+export const addConnectionHandler = reply(async (req) => {
+  const { kind, ...input } = req.body;
+  const saved = await addConnection(req.user!.organizationId, kind, input);
+  await record(req, 'added_model_connection', named(saved));
+  return saved;
+}, 201);
+
+export const updateConnectionHandler = reply(async (req) => {
+  const saved = await updateConnection(req.user!.organizationId, req.params.id, req.body);
+  await record(req, 'updated_model_connection', { ...named(saved), changes: Object.keys(req.body) });
+  return saved;
+});
+
+export const removeConnectionHandler = reply(async (req) => {
+  await removeConnection(req.user!.organizationId, req.params.id);
+  await record(req, 'removed_model_connection', { connectionId: req.params.id });
+});
+
+export const checkConnectionHandler = reply(async (req) => {
+  const { organizationId } = req.user!;
+  const c = (await extraConnections(organizationId, await envWithOrgProviders(organizationId))).find((x) => x.id === req.params.id);
+  if (!c) throw new NotFoundError('Connection');
+  resetHealthCache(c.kind);
+  const health = await probeProvider(c.kind, c.env);
+  return { ...health, readiness: health.status === 'healthy' ? await checkReadiness(c.kind, c.model, c.env) : null };
+});
+
+export const listLimitsHandler = reply((req) => listLimits(req.user!.organizationId));
+
+export const saveLimitHandler = reply(async (req) => {
+  const input = req.body as LimitInput;
+  const saved = await saveLimit(req.user!.organizationId, input);
+  await record(req, 'saved_gateway_limit', { ...input, name: saved.name });
+  return saved;
+});
+
+export const removeLimitHandler = reply(async (req) => {
+  await record(req, 'removed_gateway_limit', await removeLimit(req.user!.organizationId, req.params.id));
+});
+
+export const usageByHandler = reply((req) => {
+  const { by, days } = req.query as unknown as { by: 'PROJECT' | 'TEAM' | 'PERSON' | 'AGENT'; days: number };
+  return usageBy(req.user!.organizationId, by, days);
+});

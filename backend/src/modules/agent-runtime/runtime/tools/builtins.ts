@@ -17,6 +17,7 @@ import {
   DEFAULT_ALLOWED_BINARIES,
   checkCommand,
 } from './guardrails';
+import { SandboxPathError } from '../sandbox/sandbox';
 import type { ToolContext, ToolDefinition, ToolOutput } from './types';
 
 const MAX_READ_CHARS = 100_000;
@@ -104,15 +105,22 @@ export const editFileTool: ToolDefinition<{ path: string; find: string; replace:
   schema: z.object({
     path: z.string().describe('Workspace-relative file path.'),
     find: z.string().describe('Exact substring to replace.'),
-    replace: z.string().describe('Replacement text.'),
+    replace: z.string({ error: 'say what to put there instead; use "" to delete the text' }).describe('Replacement text. Use "" to delete the found text.'),
     replaceAll: z.boolean().describe('Replace every occurrence instead of requiring a unique match.').optional(),
   }),
   async handler({ path: p, find, replace, replaceAll }, { sandbox }: ToolContext): Promise<ToolOutput> {
     const original = await sandbox.readFile(p);
+    // Models write \n. In a file with Windows line endings, match and keep those.
+    if (!original.includes(find) && original.includes('\r\n')) {
+      const crlf = (s: string) => s.replace(/\r?\n/g, '\r\n');
+      find = crlf(find);
+      replace = crlf(replace);
+    }
     const count = original.split(find).length - 1;
-    if (count === 0) throw new Error(`substring not found in ${p}`);
+    // Showing the text saves the turn a small model would spend guessing again.
+    if (count === 0) throw new Error(`substring not found in ${p}. ${original.length <= 4_000 ? `The file says exactly:\n${original}` : 'Read the file first, then copy the text exactly.'}`);
     if (count > 1 && !replaceAll) throw new Error(`substring is not unique in ${p} (${count} matches); set replaceAll to replace all`);
-    const updated = replaceAll ? original.split(find).join(replace) : original.replace(find, replace);
+    const updated = replaceAll ? original.split(find).join(replace) : original.replace(find, () => replace); // a function, so `$&` in code stays as written
     await sandbox.writeFile(p, updated);
     return { content: `Replaced ${replaceAll ? count : 1} occurrence(s) in ${p}`, data: { path: p, replaced: replaceAll ? count : 1 } };
   },
@@ -153,11 +161,17 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
       throw new Error(`invalid regex: ${e instanceof Error ? e.message : String(e)}`);
     }
     const root = sandbox.resolve(p ?? '.');
+    // Listing through the sandbox applies its symlink check to the start path,
+    // which the direct walk below would otherwise follow out of the workspace.
+    await sandbox.list(p ?? '.').catch((e) => {
+      if (e instanceof SandboxPathError) throw e;
+    });
+    const hidden = new Set(sandbox.hiddenFiles?.map((f) => path.join(sandbox.root, f)));
     const matches: string[] = [];
     const deadline = Date.now() + GREP_MAX_MS;
     let timedOut = false;
     await walk(root, async (file) => {
-      if (matches.length >= GREP_MAX_MATCHES || timedOut || signal?.aborted) return;
+      if (matches.length >= GREP_MAX_MATCHES || timedOut || signal?.aborted || hidden.has(file)) return;
       if (Date.now() > deadline) {
         timedOut = true;
         return;
@@ -170,7 +184,7 @@ export const grepTool: ToolDefinition<{ pattern: string; path?: string; flags?: 
       } catch {
         return; // unreadable / binary
       }
-      const rel = path.relative(sandbox.root, file);
+      const rel = path.relative(sandbox.root, file).split(path.sep).join('/');
       const lines = text.split('\n');
       for (let i = 0; i < lines.length && matches.length < GREP_MAX_MATCHES; i++) {
         const line = lines[i].length > GREP_MAX_LINE_CHARS ? lines[i].slice(0, GREP_MAX_LINE_CHARS) : lines[i];

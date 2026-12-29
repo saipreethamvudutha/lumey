@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Lumey } from '@/components/crew/Lumey';
+import { useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, GitBranch, Cpu, KeyRound } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -62,22 +63,25 @@ export function LoginPage() {
 
       {/* ── Left: brand narrative (desktop) ─────────────────────────────── */}
       <div className="relative hidden lg:flex flex-col justify-between px-14 py-12 border-r border-line/70">
-        <LumeyLockup markSize={34} endorsed />
+        <LumeyLockup markSize={34} />
 
         <div className="max-w-md">
+          <div className="mb-6 flex gap-1" aria-hidden>
+            {[['bloop', '#5b8def'], ['byte', '#8b5cf6'], ['glitch', '#f28c28'], ['bonk', '#e0565b'], ['dotty', '#d9a92f']].map(([c, color]) => <Lumey key={c} character={c} color={color} name={c} size={84} decorative />)}
+          </div>
           <h2 className="font-display text-[46px] leading-[1.05] text-content">
-            AI operations.<br />Autonomous delivery.<br />
-            <span className="text-accent">Sovereign by design.</span>
+            Your own engineering team,<br />
+            <span className="text-accent">on your own computer.</span>
           </h2>
           <p className="mt-5 text-[15px] leading-relaxed text-content-secondary">
-            Plan, build, verify, and ship with governed AI agents — on your models,
-            in your workspaces, under your approvals.
+            Give the team a goal. They plan it, build it, test it and review each
+            other&apos;s work. Nothing is kept until you accept it.
           </p>
           <ul className="mt-8 space-y-3">
             {[
-              { icon: ShieldCheck, text: 'Human approvals, tamper-evident receipts, and full audit trails' },
-              { icon: GitBranch, text: 'GitHub & SDLC transparency — every commit, PR, and check' },
-              { icon: Cpu, text: 'Local, self-hosted, or frontier models — routed sovereign-first' },
+              { icon: ShieldCheck, text: 'You approve what matters, and every action is recorded' },
+              { icon: GitBranch, text: 'Real git: see every commit, test result and review' },
+              { icon: Cpu, text: 'Runs on models on this computer. Paid ones only if you connect them' },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-3 text-[13.5px] text-content-secondary">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
@@ -89,7 +93,7 @@ export function LoginPage() {
           </ul>
         </div>
 
-        <p className="text-xs text-content-muted">© {new Date().getFullYear()} Exargen · Secured & operated by Exargen</p>
+        <p className="text-xs text-content-muted">Lumey · Created by Sai Preetham Vudutha</p>
       </div>
 
       {/* ── Right: sign-in ──────────────────────────────────────────────── */}
@@ -161,7 +165,7 @@ export function LoginPage() {
               type="email"
               value={email}
               onChange={setEmail}
-              placeholder="you@lumey.in"
+              placeholder="you@example.com"
               autoComplete="email"
               required
             />
@@ -238,9 +242,10 @@ interface FieldProps {
 }
 
 function Field({ label, icon, type, value, onChange, placeholder, autoComplete, required, trailing }: FieldProps) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-[11px] font-medium uppercase tracking-[0.08em] text-content-secondary mb-1.5">
+      <label htmlFor={id} className="block text-[11px] font-medium uppercase tracking-[0.08em] text-content-secondary mb-1.5">
         {label}
       </label>
       <div className={cn(
@@ -253,6 +258,7 @@ function Field({ label, icon, type, value, onChange, placeholder, autoComplete, 
           {icon}
         </span>
         <input
+          id={id}
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}

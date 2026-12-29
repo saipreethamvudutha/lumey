@@ -2,7 +2,7 @@
  * Organization service — the tenant boundary's home (PR1).
  *
  * Lumey is "single-org now, multi-org clean later": every deployment has at
- * least the default org (slug "exargen", created by the tenancy migration's
+ * least the default org (slug "default", created by the tenancy migration's
  * backfill), every user/project/run belongs to exactly one org, and all the
  * helpers here are written against the boundary — not against the assumption
  * that there is only one tenant.
@@ -14,7 +14,7 @@ import prisma from '../config/database';
 import { NotFoundError, ValidationError } from '../utils/errors';
 
 /** The org the tenancy migration backfills every pre-tenancy row into. */
-export const DEFAULT_ORG_SLUG = 'exargen';
+export const DEFAULT_ORG_SLUG = 'default';
 
 // Process-lifetime cache: the default org's id never changes once created,
 // and seeds/boot paths ask for it repeatedly.
@@ -29,7 +29,7 @@ export async function getDefaultOrganizationId(): Promise<string> {
   const org = await prisma.organization.upsert({
     where: { slug: DEFAULT_ORG_SLUG },
     update: {},
-    create: { name: 'Exargen', slug: DEFAULT_ORG_SLUG },
+    create: { name: 'My organization', slug: DEFAULT_ORG_SLUG },
     select: { id: true },
   });
   defaultOrgIdCache = org.id;

@@ -20,15 +20,18 @@ describe('resolveEffectivePolicy', () => {
     prismaMock.agentPolicy.findUnique.mockResolvedValue(null as never);
     expect(await resolveEffectivePolicy('a1')).toEqual({
       enabled: true, allowedTools: null, maxRunTokens: null, maxRunSteps: null, subAgentMaxTokens: null, subAgentMaxSteps: null, model: null,
+      modelTier: null, canMoveCards: true, autonomous: false, maxDailyTokens: null,
     });
   });
 
   it('maps a stored row (allowlist + caps)', async () => {
     prismaMock.agentPolicy.findUnique.mockResolvedValue({
       enabled: false, allowedTools: ['read_file', 'write_file'], maxRunTokens: 50_000, maxRunSteps: 12, subAgentMaxTokens: null, subAgentMaxSteps: null, model: 'qwen',
+      modelTier: 'LOCAL', canMoveCards: false, autonomous: true, maxDailyTokens: 9_000,
     } as never);
     expect(await resolveEffectivePolicy('a1')).toEqual({
       enabled: false, allowedTools: ['read_file', 'write_file'], maxRunTokens: 50_000, maxRunSteps: 12, subAgentMaxTokens: null, subAgentMaxSteps: null, model: 'qwen',
+      modelTier: 'LOCAL', canMoveCards: false, autonomous: true, maxDailyTokens: 9_000,
     });
   });
 });

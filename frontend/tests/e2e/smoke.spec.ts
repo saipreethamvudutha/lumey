@@ -14,31 +14,31 @@ test.describe('Smoke — Login', () => {
     const errors = setupConsoleErrorTracking(page);
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
-    await expect(page.getByPlaceholder('you@lumey.in')).toBeVisible();
+    await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test('login submit drives user into the right dashboard', async ({ page }) => {
     await page.goto('/login');
-    await page.getByPlaceholder('you@lumey.in').fill('admin@exargen.in');
-    await page.getByPlaceholder('Enter your password').fill('Admin@1234');
+    await page.getByLabel('Email', { exact: true }).fill('admin@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('Admin@1234');
     await page.getByRole('button', { name: /sign in/i }).click();
-    // SUPER_ADMIN lands on the admin /dashboard
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 8_000 });
+    // SUPER_ADMIN lands on the agent team
+    await expect(page).toHaveURL(/\/crew/, { timeout: 8_000 });
   });
 });
 
 test.describe('Smoke — Engineer', () => {
   test('dashboard renders with greeting + zero console errors', async ({ page }) => {
     const errors = setupConsoleErrorTracking(page);
-    await login(page, 'karthik@exargen.in');
+    await login(page, 'kim@example.com');
     await page.goto('/eng/dashboard');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Karthik');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Kim');
     expect(errors).toEqual([]);
   });
 
   test('EOD Update wizard renders step 1', async ({ page }) => {
-    await login(page, 'karthik@exargen.in');
+    await login(page, 'kim@example.com');
     await page.goto('/eng/eod-update');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('End of Day Update');
     await expect(page.getByText(/what did you work on today/i)).toBeVisible();
@@ -46,7 +46,7 @@ test.describe('Smoke — Engineer', () => {
 
   test('MyTasks renders without errors', async ({ page }) => {
     const errors = setupConsoleErrorTracking(page);
-    await login(page, 'karthik@exargen.in');
+    await login(page, 'kim@example.com');
     await page.goto('/eng/my-tasks');
     await expect(page.getByRole('heading', { level: 1, name: 'My Tasks' })).toBeVisible();
     expect(errors).toEqual([]);
@@ -55,13 +55,13 @@ test.describe('Smoke — Engineer', () => {
 
 test.describe('Smoke — PM', () => {
   test('dashboard renders portfolio greeting', async ({ page }) => {
-    await login(page, 'ravi@exargen.in');
+    await login(page, 'riley@example.com');
     await page.goto('/pm/dashboard');
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/portfolio/i);
   });
 
   test('project detail tabs (Board/Timeline/Decisions) all switch', async ({ page }) => {
-    await login(page, 'ravi@exargen.in');
+    await login(page, 'riley@example.com');
     // Find any project — the dashboard shows their portfolio
     await page.goto('/pm/dashboard');
     await page.locator('a[href*="/pm/projects/"]').first().click();
@@ -98,17 +98,17 @@ test.describe('Smoke — PM', () => {
 test.describe('Smoke — Admin', () => {
   test('dashboard renders + zero console errors', async ({ page }) => {
     const errors = setupConsoleErrorTracking(page);
-    await login(page, 'admin@exargen.in');
+    await login(page, 'admin@example.com');
     await page.goto('/dashboard');
     // The admin dashboard h1 is a personalized greeting ("Good <time>, <name>").
-    // The seed admin is named "Exargen" — assert on the name, matching the
-    // engineer dashboard test above (which asserts "Karthik").
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Exargen');
+    // The seed admin is named "Admin" — assert on the name, matching the
+    // engineer dashboard test above (which asserts "Kim").
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Admin');
     expect(errors).toEqual([]);
   });
 
   test('User Management table renders + Add User modal opens', async ({ page }) => {
-    await login(page, 'admin@exargen.in');
+    await login(page, 'admin@example.com');
     await page.goto('/users');
     await expect(page.getByRole('heading', { level: 1, name: 'User Management' })).toBeVisible();
 
@@ -123,41 +123,41 @@ test.describe('Smoke — Admin', () => {
   });
 
   test('Standup page renders date nav', async ({ page }) => {
-    await login(page, 'admin@exargen.in');
+    await login(page, 'admin@example.com');
     await page.goto('/standup');
     await expect(page.getByRole('heading', { level: 1, name: 'Team Standup' })).toBeVisible();
     await expect(page.getByText(/today/i).first()).toBeVisible();
   });
 
   test('User Management deactivate triggers confirm dialog (cancel keeps user active)', async ({ page }) => {
-    await login(page, 'admin@exargen.in');
+    await login(page, 'admin@example.com');
     await page.goto('/users');
 
-    // Find the first active user's deactivate button. Karthik is in the seed
+    // Find the first active user's deactivate button. Kim is in the seed
     // and active by default — click his deactivate icon.
-    const karthikRow = page.getByRole('row', { name: /Karthik/i }).first();
-    await karthikRow.getByRole('button', { name: /Deactivate user/i }).click();
+    const kimRow = page.getByRole('row', { name: /Kim/i }).first();
+    await kimRow.getByRole('button', { name: /Deactivate user/i }).click();
 
     // useConfirm dialog appears — themed Modal, NOT native window.confirm
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(/Deactivate Karthik/i)).toBeVisible();
+    await expect(dialog.getByText(/Deactivate Kim/i)).toBeVisible();
     await expect(dialog.getByText(/lose access to the platform/i)).toBeVisible();
 
     // Cancel dismisses without firing the mutation
     await dialog.getByRole('button', { name: /^cancel$/i }).click();
     await expect(dialog).not.toBeVisible();
 
-    // Karthik should still be Active (Active badge still in his row)
-    await expect(karthikRow.getByText(/Active/)).toBeVisible();
+    // Kim should still be Active (Active badge still in his row)
+    await expect(kimRow.getByText(/Active/)).toBeVisible();
   });
 
   test('Confirm dialog dismisses on Escape', async ({ page }) => {
-    await login(page, 'admin@exargen.in');
+    await login(page, 'admin@example.com');
     await page.goto('/users');
 
-    const karthikRow = page.getByRole('row', { name: /Karthik/i }).first();
-    await karthikRow.getByRole('button', { name: /Deactivate user/i }).click();
+    const kimRow = page.getByRole('row', { name: /Kim/i }).first();
+    await kimRow.getByRole('button', { name: /Deactivate user/i }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -171,7 +171,7 @@ test.describe('Smoke — Admin', () => {
     // "What's happening" — the same component used in the client
     // portal scoped to a project.
     const errors = setupConsoleErrorTracking(page);
-    await login(page, 'admin@exargen.in');
+    await login(page, 'admin@example.com');
     await page.goto('/activity');
     await page.waitForURL(/\/today/);
     await expect(page.getByRole('heading', { level: 1, name: "What's happening" })).toBeVisible();
@@ -182,7 +182,7 @@ test.describe('Smoke — Admin', () => {
 test.describe('Smoke — Client', () => {
   test('client lands on project status (single-project investor auto-redirects)', async ({ page }) => {
     const errors = setupConsoleErrorTracking(page);
-    await login(page, 'investor@fund.in');
+    await login(page, 'investor@example.org');
     await page.goto('/client/dashboard');
     // Single-project clients auto-redirect to /client/projects/<id>
     await page.waitForURL(/\/client\/projects\/[a-f0-9-]+/, { timeout: 8_000 });
@@ -207,9 +207,9 @@ test.describe('Smoke — Client', () => {
 
 test.describe('Smoke — Acknowledgment modal', () => {
   test('un-acknowledged engineer sees the violet modal on a project', async ({ page }) => {
-    await login(page, 'suresh@exargen.in');
+    await login(page, 'sam@example.com');
 
-    // Find a project Suresh hasn't acknowledged
+    // Find a project Sam hasn't acknowledged
     const projectId = await page.evaluate(async () => {
       const tok = localStorage.getItem('accessToken');
       const headers = { Authorization: `Bearer ${tok}` };
@@ -222,13 +222,13 @@ test.describe('Smoke — Acknowledgment modal', () => {
     });
 
     if (!projectId) {
-      test.skip(true, 'No un-acknowledged project for suresh — all already accepted');
+      test.skip(true, 'No un-acknowledged project for sam — all already accepted');
       return;
     }
 
     await page.goto(`/eng/projects/${projectId}`);
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('dialog').getByText('Confidentiality Acknowledgment')).toBeVisible();
-    await expect(page.getByPlaceholder(/your full name|suresh/i)).toBeVisible();
+    await expect(page.getByPlaceholder(/your full name|sam/i)).toBeVisible();
   });
 });

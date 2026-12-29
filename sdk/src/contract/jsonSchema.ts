@@ -7,26 +7,11 @@
  * Self-contained (no converter dependency): the contract uses a closed, known
  * subset of zod, so a small mapper is the right tradeoff and is fully tested.
  */
-import type { z } from 'zod';
+import { z } from 'zod';
 import { CONTRACT } from './schemas';
 
-interface ZodDefLike {
-  typeName: string;
-  description?: string;
-  innerType?: z.ZodTypeAny;
-  type?: z.ZodTypeAny;
-  values?: readonly string[];
-  shape?: () => Record<string, z.ZodTypeAny>;
-  unknownKeys?: string;
-}
-
-function defOf(schema: z.ZodTypeAny): ZodDefLike {
-  return (schema as unknown as { _def: ZodDefLike })._def;
-}
-
-function isOptional(schema: z.ZodTypeAny): boolean {
-  const tn = defOf(schema).typeName;
-  return tn === 'ZodOptional' || tn === 'ZodDefault';
+function isOptional(schema: z.ZodType): boolean {
+  return schema instanceof z.ZodOptional || schema instanceof z.ZodDefault;
 }
 
 /** Mark a schema nullable (OpenAPI-style) without losing its base shape. */
@@ -34,53 +19,37 @@ function withNullable(out: Record<string, unknown>): Record<string, unknown> {
   return { ...out, nullable: true };
 }
 
-export function toJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
-  const def = defOf(schema);
+export function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
   let out: Record<string, unknown>;
 
-  switch (def.typeName) {
-    case 'ZodObject': {
-      const shape = def.shape ? def.shape() : {};
-      const properties: Record<string, unknown> = {};
-      const required: string[] = [];
-      for (const [key, value] of Object.entries(shape)) {
-        properties[key] = toJsonSchema(value);
-        if (!isOptional(value)) required.push(key);
-      }
-      out = { type: 'object', properties, additionalProperties: def.unknownKeys === 'passthrough' };
-      if (required.length) out.required = required;
-      break;
+  if (schema instanceof z.ZodObject) {
+    const properties: Record<string, unknown> = {};
+    const required: string[] = [];
+    for (const [key, value] of Object.entries(schema.shape as Record<string, z.ZodType>)) {
+      properties[key] = toJsonSchema(value);
+      if (!isOptional(value)) required.push(key);
     }
-    case 'ZodString':
-      out = { type: 'string' };
-      break;
-    case 'ZodNumber':
-      out = { type: 'number' };
-      break;
-    case 'ZodBoolean':
-      out = { type: 'boolean' };
-      break;
-    case 'ZodEnum':
-      out = { type: 'string', enum: [...(def.values ?? [])] };
-      break;
-    case 'ZodArray':
-      out = { type: 'array', items: def.type ? toJsonSchema(def.type) : {} };
-      break;
-    case 'ZodNullable':
-      return withNullable(def.innerType ? toJsonSchema(def.innerType) : {});
-    case 'ZodOptional':
-    case 'ZodDefault':
-      out = def.innerType ? toJsonSchema(def.innerType) : {};
-      break;
-    case 'ZodUnknown':
-    case 'ZodAny':
-      out = {};
-      break;
-    default:
-      out = {};
+    out = { type: 'object', properties, additionalProperties: schema.def.catchall instanceof z.ZodUnknown };
+    if (required.length) out.required = required;
+  } else if (schema instanceof z.ZodString) {
+    out = { type: 'string' };
+  } else if (schema instanceof z.ZodNumber) {
+    out = { type: 'number' };
+  } else if (schema instanceof z.ZodBoolean) {
+    out = { type: 'boolean' };
+  } else if (schema instanceof z.ZodEnum) {
+    out = { type: 'string', enum: [...schema.options] };
+  } else if (schema instanceof z.ZodArray) {
+    out = { type: 'array', items: toJsonSchema(schema.element as z.ZodType) };
+  } else if (schema instanceof z.ZodNullable) {
+    return withNullable(toJsonSchema(schema.unwrap() as z.ZodType));
+  } else if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) {
+    out = toJsonSchema(schema.unwrap() as z.ZodType);
+  } else {
+    out = {}; // unknown → permissive (the zod schema still validates at runtime)
   }
 
-  if (def.description && out.description === undefined) out.description = def.description;
+  if (schema.description && out.description === undefined) out.description = schema.description;
   return out;
 }
 
@@ -88,7 +57,7 @@ export function toJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
 export function contractJsonSchema(): Record<string, Record<string, unknown>> {
   const result: Record<string, Record<string, unknown>> = {};
   for (const [name, schema] of Object.entries(CONTRACT)) {
-    result[name] = toJsonSchema(schema as z.ZodTypeAny);
+    result[name] = toJsonSchema(schema as z.ZodType);
   }
   return result;
 }

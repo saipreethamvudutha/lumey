@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { LogOut, UserCircle, X } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 import { useConfirm } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -49,8 +50,7 @@ interface MobileMoreSheetProps {
  */
 export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAccountFooter }: MobileMoreSheetProps) {
   const user = useAuthStore((s) => s.user);
-  const clearAuth = useAuthStore((s) => s.clearAuth);
-  const navigate = useNavigate();
+  const { logout } = useAuth();
   const confirm = useConfirm();
 
   // Lock body scroll while the sheet is up so swipe gestures inside
@@ -81,8 +81,7 @@ export function MobileMoreSheet({ open, onClose, title = 'More', items, hideAcco
     });
     if (ok) {
       onClose();
-      clearAuth();
-      navigate('/login');
+      await logout(); // also ends the session on the server
     }
   };
 

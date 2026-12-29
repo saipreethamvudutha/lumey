@@ -9,12 +9,13 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ roles, permissions, requireAllPermissions = false }: ProtectedRouteProps) {
-  const { user, permissions: grantedPermissions, isAuthenticated, isLoading } = useAuthStore();
+  const { user, permissions: grantedPermissions, isAuthenticated, isLoading, reconnecting } = useAuthStore();
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex h-screen flex-col items-center justify-center gap-3" role="status">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" />
+        <p className="text-sm text-content-secondary">{reconnecting ? 'Reconnecting to Lumey…' : <span className="sr-only">Loading</span>}</p>
       </div>
     );
   }

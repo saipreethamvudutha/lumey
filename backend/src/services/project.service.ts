@@ -110,7 +110,7 @@ export async function getProject(projectId: string) {
 
 export async function createProject(data: any, creatorId: string) {
   // Reject obvious duplicates by name (case-insensitive). Slug uniqueness
-  // already protects URL collisions, but two projects called "BountiPOS"
+  // already protects URL collisions, but two projects called "CornerPOS"
   // make UI selection ambiguous and confuse activity feeds (QA finding —
   // duplicate name accepted). The check is best-effort: a concurrent create
   // could still race past, but slug uniqueness will reject it at the DB.
@@ -350,7 +350,7 @@ export async function getProjectMembers(projectId: string, opts: { hideAgents?: 
       projectId,
       user: {
         isActive: true,
-        // 2026-05-22 Pankaj policy: when the requester is a CLIENT
+        // 2026-05-22 product owner policy: when the requester is a CLIENT
         // (the route layer wraps this with hideAgents=true), AGENT
         // users never reach the response. Defense in depth on top of
         // the route-level `task.view_internal` guard.

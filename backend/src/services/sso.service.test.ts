@@ -46,14 +46,14 @@ const PROVIDER = {
   id: 'idp-1',
   organizationId: 'org-1',
   type: 'OIDC',
-  name: 'Exargen Keycloak',
+  name: 'Acme Keycloak',
   issuer: 'https://idp.example',
   discoveryUrl: null,
   clientId: 'lumey',
   clientSecretRef: 'TEST_SSO_SECRET',
   ssoEntryPoint: null,
   certificatePem: null,
-  domains: ['exargen.in'],
+  domains: ['example.com'],
   jitProvisioning: true,
   roleMapping: {},
   isEnabled: true,
@@ -64,7 +64,7 @@ function stateFor(pid = 'idp-1', nonce = 'n-1') {
 }
 
 function claims(over: Record<string, unknown> = {}) {
-  return { sub: 'ext-sub-1', email: 'dev@exargen.in', email_verified: true, name: 'Dev User', ...over };
+  return { sub: 'ext-sub-1', email: 'dev@example.com', email_verified: true, name: 'Dev User', ...over };
 }
 
 beforeEach(() => {
@@ -79,10 +79,10 @@ beforeEach(() => {
 
 describe('discoverSsoProvider', () => {
   it('routes an email domain to the enabled OIDC provider (id+name only)', async () => {
-    prismaMock.identityProvider.findFirst.mockResolvedValue({ id: 'idp-1', name: 'Exargen Keycloak' } as never);
-    expect(await discoverSsoProvider('Dev@Exargen.IN')).toEqual({ id: 'idp-1', name: 'Exargen Keycloak' });
+    prismaMock.identityProvider.findFirst.mockResolvedValue({ id: 'idp-1', name: 'Acme Keycloak' } as never);
+    expect(await discoverSsoProvider('Dev@Example.COM')).toEqual({ id: 'idp-1', name: 'Acme Keycloak' });
     expect(prismaMock.identityProvider.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ isEnabled: true, type: 'OIDC', domains: { has: 'exargen.in' } }) }),
+      expect.objectContaining({ where: expect.objectContaining({ isEnabled: true, type: 'OIDC', domains: { has: 'example.com' } }) }),
     );
   });
 
@@ -203,7 +203,7 @@ describe('handleSsoCallback', () => {
     expect(prismaMock.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          email: 'dev@exargen.in',
+          email: 'dev@example.com',
           role: UserRole.PRODUCT_MANAGER,
           organizationId: 'org-1',
           passwordHash: '$2b$12$unusable',

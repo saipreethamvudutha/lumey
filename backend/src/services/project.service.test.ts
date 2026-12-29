@@ -110,7 +110,7 @@ describe('setMemberFullAccess', () => {
     prismaMock.projectMember.update.mockResolvedValue({
       id: 'pm-1',
       fullAccess: true,
-      user: { id: 'client-1', name: 'Furix', email: 'c@furix.com', role: UserRole.CLIENT, userType: 'HUMAN' },
+      user: { id: 'client-1', name: 'Aurora', email: 'c@aurora.com', role: UserRole.CLIENT, userType: 'HUMAN' },
     } as any);
 
     const result = await setMemberFullAccess('proj-1', 'client-1', true, 'admin-1');
@@ -247,7 +247,7 @@ describe('addProjectMember — notification wiring', () => {
       userId: 'super-1',
       projectId: 'proj-1',
       role: UserRole.ADMIN,
-      user: { id: 'super-1', name: 'Pankaj', email: 'p@example.com' },
+      user: { id: 'super-1', name: 'Alex', email: 'p@example.com' },
     } as any);
 
     await addProjectMember('proj-1', 'super-1', UserRole.ADMIN, 'super-1');
@@ -503,7 +503,7 @@ describe('deleteProject — notify members (Bug C)', () => {
       id: 'proj-1',
       name: 'Acme Corp',
     } as any);
-    prismaMock.user.findUnique.mockResolvedValue({ name: 'Pankaj' } as any);
+    prismaMock.user.findUnique.mockResolvedValue({ name: 'Alex' } as any);
   });
 
   it('THROWS NotFoundError when the project does not exist (regression-pin)', async () => {
@@ -525,7 +525,7 @@ describe('deleteProject — notify members (Bug C)', () => {
     expect(notifyProjectDeletedSpy).toHaveBeenCalledWith({
       projectName: 'Acme Corp',
       deletedBy: 'admin-1',
-      deletedByName: 'Pankaj',
+      deletedByName: 'Alex',
       memberIds: ['member-1', 'member-2'],
     });
   });
@@ -748,7 +748,7 @@ describe('createProject — duplicate-name guard', () => {
     prismaMock.project.findFirst.mockResolvedValueOnce({ id: 'existing' } as any);
 
     await expect(
-      createProject({ name: 'BountiPOS' }, 'creator-1'),
+      createProject({ name: 'CornerPOS' }, 'creator-1'),
     ).rejects.toBeInstanceOf(ConflictError);
 
     expect(prismaMock.project.create).not.toHaveBeenCalled();
@@ -758,10 +758,10 @@ describe('createProject — duplicate-name guard', () => {
     // Sanity: the dup-check shouldn't be tripped by trailing spaces in
     // the input — trimming the input before comparing means "  Foo"
     // and "Foo" both probe the DB for "Foo".
-    await createProject({ name: '   BountiPOS   ' }, 'creator-1');
+    await createProject({ name: '   CornerPOS   ' }, 'creator-1');
 
     const firstCallWhere = (prismaMock.project.findFirst as any).mock.calls[0][0].where;
-    expect(firstCallWhere.name.equals).toBe('BountiPOS');
+    expect(firstCallWhere.name.equals).toBe('CornerPOS');
     expect(firstCallWhere.name.mode).toBe('insensitive');
   });
 
@@ -772,10 +772,10 @@ describe('createProject — duplicate-name guard', () => {
     // with the spaces preserved. A subsequent create of "Foo" would
     // then NOT match the stored "  Foo  " row (case-insensitive
     // equals doesn't ignore whitespace) and a duplicate would slip in.
-    await createProject({ name: '   BountiPOS   ' }, 'creator-1');
+    await createProject({ name: '   CornerPOS   ' }, 'creator-1');
 
     const createArgs = (prismaMock.project.create as any).mock.calls[0][0];
-    expect(createArgs.data.name).toBe('BountiPOS');
+    expect(createArgs.data.name).toBe('CornerPOS');
   });
 });
 
@@ -793,7 +793,7 @@ describe('createProject — creator membership + activity log', () => {
   });
 
   it('auto-adds the creator as a project member with their global role', async () => {
-    await createProject({ name: 'Furix AI' }, 'creator-1');
+    await createProject({ name: 'Aurora AI' }, 'creator-1');
 
     const createManyArgs = (prismaMock.projectMember.createMany as any).mock.calls[0][0];
     const creatorEntry = createManyArgs.data.find((m: any) => m.userId === 'creator-1');
@@ -803,7 +803,7 @@ describe('createProject — creator membership + activity log', () => {
 
   it('merges explicit memberIds with the auto-added creator (no duplicate creator entry)', async () => {
     await createProject(
-      { name: 'Furix AI', memberIds: [{ userId: 'eng-2', role: 'ENGINEER' }] },
+      { name: 'Aurora AI', memberIds: [{ userId: 'eng-2', role: 'ENGINEER' }] },
       'creator-1',
     );
 
@@ -820,7 +820,7 @@ describe('createProject — creator membership + activity log', () => {
     // them to a project-specific role distinct from their global one.
     await createProject(
       {
-        name: 'Furix AI',
+        name: 'Aurora AI',
         memberIds: [{ userId: 'creator-1', role: 'ADMIN' }],
       },
       'creator-1',
@@ -832,7 +832,7 @@ describe('createProject — creator membership + activity log', () => {
   });
 
   it('writes a created_project activity row', async () => {
-    await createProject({ name: 'Furix AI' }, 'creator-1');
+    await createProject({ name: 'Aurora AI' }, 'creator-1');
 
     expect(logActivitySpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -845,7 +845,7 @@ describe('createProject — creator membership + activity log', () => {
 
   it('normalizes startDate / targetDate strings to Date instances', async () => {
     await createProject(
-      { name: 'Furix AI', startDate: '2026-06-01', targetDate: '2026-12-31' },
+      { name: 'Aurora AI', startDate: '2026-06-01', targetDate: '2026-12-31' },
       'creator-1',
     );
 
@@ -859,7 +859,7 @@ describe('updateProject — phase + health change audit logs', () => {
   beforeEach(() => {
     const project = {
       id: 'p1',
-      name: 'Furix',
+      name: 'Aurora',
       phase: 'ARCHITECTURE',
       healthStatus: 'GREEN',
       updatedAt: new Date('2026-05-21T10:00:00.000Z'),

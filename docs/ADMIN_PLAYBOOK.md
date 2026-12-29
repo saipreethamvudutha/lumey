@@ -22,7 +22,7 @@ This guide is for admins (anyone with the `user.create` permission) running day-
 
 1. Go to **Users** (admin sidebar). You need the `user.create` permission — `ADMIN` and `SUPER_ADMIN` have it by default.
 2. Click **"New user"**. Fields:
-   - **Name** — display name across the app (`Karthik S`, not `karthiks`).
+   - **Name** — display name across the app (`Kim S`, not `kims`).
    - **Email** — used for login. Must be unique. Capped at 254 chars (RFC 5321).
    - **Role** — `SUPER_ADMIN`, `ADMIN`, `PRODUCT_MANAGER`, `ENGINEER`, or `CLIENT`. Picks the dashboard they land on after login plus the default permission set.
    - **Password** — must satisfy the policy (see §6). Type it; the user changes it themselves on first login if they want to.
@@ -93,7 +93,7 @@ We didn't ship one because we don't yet have transactional email wired up. Until
 ### 3d. The admin themselves forgot their password
 
 - If there are at least two admins, ask the other one to reset yours via §3b.
-- If you're the only admin: SSH to the host, run `cd backend && npx tsx scripts/reset-admin-password.ts` (in this repo). It generates a fresh 20-char password, prints it once, revokes every session for `admin@exargen.in`. Capture it immediately — the script never prints it again.
+- If you're the only admin: SSH to the host, run `cd backend && npx tsx scripts/reset-admin-password.ts` (in this repo). It generates a fresh 20-char password, prints it once, revokes every session for `admin@example.com`. Capture it immediately — the script never prints it again.
 - For a different email: `npx tsx scripts/reset-admin-password.ts other@email.com`.
 
 ---
@@ -139,7 +139,7 @@ The seed `Admin@1234` was chosen so dev workflows pass the policy; rotate it via
 
 ## 6.5 Super-admin armor (the founder is the bedrock)
 
-The `SUPER_ADMIN` role anchors the permission system. Pankaj (the founder) holds it as the canonical super-admin and the sole approver for company-wide actions like leave. The system enforces these invariants on every privileged user mutation, both at the route layer and inside the service:
+The `SUPER_ADMIN` role anchors the permission system. The founder holds it as the canonical super-admin and the sole approver for company-wide actions like leave. The system enforces these invariants on every privileged user mutation, both at the route layer and inside the service:
 
 | Action | Who can do it |
 |---|---|

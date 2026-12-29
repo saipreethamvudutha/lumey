@@ -10,8 +10,8 @@ const matchRules = z
   .object({
     taskType: z.enum(['FEATURE', 'BUG', 'CHORE', 'SPIKE']).optional(),
     priority: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
-    projectId: z.string().uuid().optional(),
-    agentId: z.string().uuid().optional(),
+    projectId: z.guid().optional(),
+    agentId: z.guid().optional(),
     labels: z.array(z.string().min(1).max(100)).max(20).optional(),
   })
   .strict();
@@ -20,6 +20,7 @@ const target = z
   .object({
     kind: z.enum(['LOCAL', 'SELF_HOSTED', 'FRONTIER']),
     model: z.string().min(1).max(200).optional(),
+    connectionId: z.guid().optional(),
   })
   .strict();
 
@@ -53,8 +54,42 @@ export const createRoutePolicySchema = z.object({
 });
 
 export const updateRoutePolicySchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: policyBody.partial(),
+});
+
+export const apiFallbackSchema = z.object({
+  body: z.object({ mode: z.enum(['off', 'ask', 'auto']) }).strict(),
+});
+
+// Millionths of a dollar per million tokens.
+const amount = z.number().int().min(0).max(2_000_000_000);
+const connection = z.object({
+  label: z.string().trim().max(60).nullable(),
+  baseUrl: z.string().trim().max(500).nullable(),
+  model: z.string().trim().min(1).max(200),
+  apiKey: z.string().min(1).max(1_000).nullable(),
+  enabled: z.boolean(),
+  backup: z.boolean(),
+  price: z.object({ input: amount, output: amount, cached: amount.nullable() }).strict().nullable(),
+  maxConcurrentRequests: z.number().int().min(1).max(1_000).nullable(),
+}).partial().required({ model: true });
+
+export const addConnectionSchema = z.object({ body: connection.extend({ kind: z.enum(['SELF_HOSTED', 'FRONTIER']) }).strict() });
+export const updateConnectionSchema = z.object({ params: z.object({ id: z.guid() }), body: connection.strict() });
+
+const minute = z.number().int().min(1).max(2_000_000_000).nullable();
+const month = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable();
+export const saveLimitSchema = z.object({
+  body: z.object({
+    scope: z.enum(['ORGANIZATION', 'PROJECT', 'TEAM', 'PERSON', 'AGENT']),
+    scopeId: z.string().max(100).optional(),
+    monthlyUsdMicros: month.optional(), monthlyTokens: month.optional(), requestsPerMinute: minute.optional(), tokensPerMinute: minute.optional(),
+    enabled: z.boolean().optional(),
+  }).strict(),
+});
+export const usageBySchema = z.object({
+  query: z.object({ by: z.enum(['PROJECT', 'TEAM', 'PERSON', 'AGENT']), days: z.coerce.number().int().min(1).max(90).default(30) }),
 });
 
 export const gatewayWindowSchema = z.object({

@@ -1,4 +1,4 @@
-import type { ClientActionItem, ClientActionsResponse } from '@exargen/shared';
+import type { ClientActionItem, ClientActionsResponse } from '@lumey/shared';
 import prisma from '../config/database';
 import { NotFoundError } from '../utils/errors';
 

@@ -19,14 +19,14 @@ const ICONS: Record<AttentionItem['kind'], React.ReactNode> = {
 };
 
 const SEV_PILL: Record<AttentionItem['severity'], string> = {
-  high:   'bg-rose-500/12 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
+  high:   'bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/25',
   medium: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/25',
   low:    'bg-gray-500/10 text-content-secondary ring-1 ring-gray-500/15',
 };
 const SEV_ICON_BG: Record<AttentionItem['severity'], string> = {
-  high:   'bg-rose-500/12 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/25',
+  high:   'bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-rose-500/25',
   medium: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20',
-  low:    'bg-gray-500/8 text-content-secondary ring-1 ring-gray-500/15',
+  low:    'bg-gray-500/10 text-content-secondary ring-1 ring-gray-500/15',
 };
 
 /**

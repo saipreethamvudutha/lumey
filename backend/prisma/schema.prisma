@@ -66,10 +66,10 @@ enum TaskStatus {
 }
 
 enum AutonomyMode {
-  SUGGEST                 // read-only: analyze + propose, no changes
-  DRAFT                   // may write/edit/test, but not commit or open a PR
-  EXECUTE_WITH_APPROVAL   // full toolset, but outward actions (open_pr) need a human OK
-  EXECUTE                 // full autonomy, no gates
+  SUGGEST // read-only: analyze + propose, no changes
+  DRAFT // may write/edit/test, but not commit or open a PR
+  EXECUTE_WITH_APPROVAL // full toolset, but outward actions (open_pr) need a human OK
+  EXECUTE // full autonomy, no gates
 }
 
 enum TaskPriority {
@@ -187,6 +187,8 @@ model User {
   // one outside SUPER_ADMIN sees agents until explicitly granted.
   // Inert on SUPER_ADMIN rows (they always see agents).
   canViewAgents    Boolean   @default(false)
+  /// When this person last read what the agents did while they were away.
+  agentsSeenAt     DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -214,8 +216,23 @@ model User {
   refreshTokens           RefreshToken[]
   agentRuns               AgentRun[]                @relation("AgentRunAgent")
   answeredClarifications  RunClarificationRequest[] @relation("ClarificationAnsweredBy")
+  agentMessagesReceived   AgentMessage[]            @relation("AgentMessageTo")
+  agentMessagesSent       AgentMessage[]            @relation("AgentMessageFrom")
   decidedApprovals        RunApprovalRequest[]      @relation("ApprovalDecidedBy")
   agentPolicy             AgentPolicy?              @relation("AgentPolicyOwner")
+  agentProfile            AgentProfile?
+  ownedAgents             AgentProfile[]            @relation("AgentOwner")
+  createdSkills           AgentSkill[]              @relation("SkillCreator")
+  corrections             AgentCorrection[]         @relation("AgentCorrections")
+  correctionsWritten      AgentCorrection[]         @relation("CorrectionsWritten")
+  skillSuggestions        SkillSuggestion[]         @relation("SkillSuggestions")
+  missionLineComments     MissionLineComment[]      @relation("MissionLineComments")
+  alertPreference         AlertPreference?
+  attachedSkills          AgentSkillAssignment[]    @relation("AgentSkills")
+  teamMemberships         AgentTeamMember[]
+  missionSteps            MissionStep[]
+  createdMissions         Mission[]
+  accessTokens            ApiAccessToken[]
   uploadedDocuments       ProjectDocument[]         @relation("ProjectDocumentUploader")
   taskSubscriptions       TaskSubscription[]
   sentNudges              TaskNudge[]               @relation("TaskNudgeSender")
@@ -231,7 +248,7 @@ model User {
 
   // ─── Agent platform ───
   // For HUMAN users (the vast majority) all agent-* fields stay null/default.
-  // For AGENT users (e.g. Manjari): role still drives RBAC; agentRole is a
+  // For AGENT users (e.g. Byte): role still drives RBAC; agentRole is a
   // free-text label ("autonomous-engineer", "autonomous-pm", ...) that
   // appears in admin UI but has no permission consequence.
   // agentSystemPromptPath records where the agent's CLAUDE.md / skills
@@ -252,7 +269,7 @@ model User {
   // ─── Tenancy (PR1) ───
   // The outer boundary. Every user belongs to exactly one organization;
   // project membership stays the inner authorization layer. Backfilled to the
-  // default "exargen" org by 20260704100000_add_organization_tenancy.
+  // default organization by 20260704100000_add_organization_tenancy.
   organizationId String
   organization   Organization   @relation(fields: [organizationId], references: [id])
   authIdentities AuthIdentity[]
@@ -332,6 +349,7 @@ model Project {
   documents              ProjectDocument[]
   products               Product[]
   agentRuns              AgentRun[]
+  missions               Mission[]
 
   // ─── Tenancy (PR1) ───
   organizationId String
@@ -402,19 +420,19 @@ enum ProductStatus {
 // payloads against — never returned in API responses (admin sets it once,
 // pastes it into GitHub, then it lives only here).
 model ProjectGitHubIntegration {
-  id                 String    @id @default(uuid())
-  projectId          String    @unique
+  id                  String    @id @default(uuid())
+  projectId           String    @unique
   // Format `owner/repo`. We split on `/` at the route layer; storing both
   // halves separately makes querying cleaner.
-  repoOwner          String
-  repoName           String
+  repoOwner           String
+  repoName            String
   // The branch agent PRs target by default (the repo's default branch).
-  defaultBranch      String    @default("main")
-  webhookSecret      String
+  defaultBranch       String    @default("main")
+  webhookSecret       String
   // When true, a merged PR carrying `Closes <TASK-ID>` automatically moves
   // the task to DONE (still gated by AC done-gate). Off by default — admins
   // opt in once they trust the linkage.
-  autoCloseOnMerge   Boolean   @default(false)
+  autoCloseOnMerge    Boolean   @default(false)
   // Work intake (competitive PR-A): auto-assign issues imported via the
   // `agent` label to this agent user; the scheduler dispatches from Ready.
   intakeAssignAgentId String?
@@ -422,25 +440,25 @@ model ProjectGitHubIntegration {
   // before the agent's first step ("npm ci", "make deps"), shell-free argv
   // strings; setupEnvRefs maps env-var names IN the sandbox to env-var names
   // ON the backend host (values are resolved at run time — never stored).
-  setupCommands String[] @default([])
-  setupEnvRefs  Json     @default("{}")
+  setupCommands       String[]  @default([])
+  setupEnvRefs        Json      @default("{}")
   // Last SUCCESSFUL webhook delivery (event accepted + processed without
   // throwing). Surfaced in the settings UI as "last heard from GitHub: X
   // minutes ago". Round 2 follow-up #11: previously this was stamped at the
   // start of the handler, before processing — meaning a string of failing
   // webhooks (DB down, race with disconnect, etc.) still showed "last
   // received 30s ago" and admins wouldn't notice the integration was broken.
-  lastWebhookAt      DateTime?
+  lastWebhookAt       DateTime?
   // Last FAILED webhook delivery. Lets the settings UI flag a yellow/red
   // pill when the latest activity was an error, even if a much-older
   // success exists. Reset implicitly on the next successful delivery (we
   // just stop updating it; the timestamp gap tells the story).
-  lastWebhookErrorAt DateTime?
+  lastWebhookErrorAt  DateTime?
   // Short message describing the latest error. Truncated to keep this
   // column small; full traceback goes to server logs.
-  lastWebhookError   String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  lastWebhookError    String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -456,7 +474,7 @@ model ProjectGitHubIntegration {
 //     traverse the API server — keeps Railway's request size limits out
 //     of the picture and lets 50MB+ uploads work cleanly.
 //
-//   - Agents (Manjari & co.): get a list of available documents through
+//   - Agents (Byte & co.): get a list of available documents through
 //     the knowledge-pack endpoint (metadata only — title, description,
 //     category, sizeBytes — no content). On a hit, they fetch via a
 //     presigned GET URL through the agent-only download endpoint. The
@@ -546,7 +564,7 @@ model Task {
   title               String
   description         String?      @db.Text
   taskType            TaskType     @default(FEATURE)
-  autonomyMode  AutonomyMode @default(EXECUTE_WITH_APPROVAL)
+  autonomyMode        AutonomyMode @default(EXECUTE_WITH_APPROVAL)
   status              TaskStatus   @default(BACKLOG)
   priority            TaskPriority @default(P2)
   storyPoints         Int?
@@ -624,6 +642,7 @@ model Task {
   reviewer         User?               @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   reviewRequester  User?               @relation("TaskReviewRequester", fields: [reviewRequestedById], references: [id], onDelete: SetNull)
   comments         Comment[]
+  agentMessages    AgentMessage[]
   statusHistory    TaskStatusHistory[]
   agentRuns        AgentRun[]
   dailyUpdateTasks DailyUpdateTask[]
@@ -633,6 +652,7 @@ model Task {
   subscriptions    TaskSubscription[]
   nudges           TaskNudge[]
   autonomyGrants   AutonomyGrant[]
+  missions         Mission[]
 
   @@unique([projectId, taskNumber])
   @@index([projectId, status])
@@ -957,7 +977,8 @@ model Comment {
   content     String    @db.Text
   isSeedData  Boolean   @default(false)
   // Comment subtype discriminator. "plain" = a normal thread comment
-  // (the only kind before 2026-06). "story_update" = a structured
+  // (the only kind before 2026-06). "to_agent" = a person talking to
+  // an agent, shown only to people who may see agents. "story_update" = a structured
   // progress update an engineer posts against the task using the
   // client-facing story template; `storyData` then holds the parsed
   // fields and the FE renders it as a distinct card (not a plain
@@ -979,10 +1000,11 @@ model Comment {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  task      Task?      @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  author    User       @relation(fields: [authorId], references: [id])
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  milestone     Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id])
+  agentMessages AgentMessage[]
 
   @@index([projectId])
   @@index([taskId])
@@ -1148,13 +1170,35 @@ model DailyUpdateTask {
   @@map("daily_update_tasks")
 }
 
+/// Where a card move came from.
+enum CardMoveSource {
+  BOARD // dragged, or its status changed on the card
+  FORM // saved with other changes in the edit form
+  BULK
+  REVIEW // a review was asked for or decided
+  DAILY_UPDATE
+  GITHUB // a merged pull request closed it
+  RUN // followed an agent's run
+  MISSION // followed a team mission
+  AGENT_TOOL // an agent moved it itself, with a reason
+}
+
+/// Every card move, once, never edited (a database trigger refuses updates).
+/// Written only by services/cardMoves.ts.
 model TaskStatusHistory {
-  id         String     @id @default(uuid())
+  id         String          @id @default(uuid())
   taskId     String
   fromStatus TaskStatus
   toStatus   TaskStatus
   changedBy  String
-  changedAt  DateTime   @default(now())
+  changedAt  DateTime        @default(now())
+  // Copied at the time of the move: accounts and agents can change afterwards.
+  actorType  UserType        @default(HUMAN)
+  overseerId String? // who was responsible for the agent that moved it
+  source     CardMoveSource? // null = moved before sources were recorded
+  reason     String?         @db.Text
+  runId      String?
+  missionId  String?
 
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user User @relation(fields: [changedBy], references: [id])
@@ -1162,6 +1206,7 @@ model TaskStatusHistory {
   @@index([taskId])
   @@index([changedBy])
   @@index([changedAt])
+  @@index([runId])
   @@map("task_status_history")
 }
 
@@ -1172,14 +1217,91 @@ model Notification {
   title     String
   body      String?
   link      String?
+  // The run that waits, when the notice is about one.
+  runId     String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries AlertDelivery[]
 
   @@index([userId, read])
   @@index([createdAt])
   @@map("notifications")
+}
+
+enum AlertChannelKind {
+  EMAIL
+  SLACK
+}
+
+// How the organization reaches people outside Lumey. Set up by a super admin.
+model AlertChannel {
+  id             String           @id @default(uuid())
+  organizationId String
+  kind           AlertChannelKind
+  // EMAIL: { host, port, secure, user, from }. SLACK: {}
+  config         Json             @default("{}")
+  // Sealed with secretBox. EMAIL: the password. SLACK: the bot token.
+  secretSealed   String?          @db.Text
+  // SLACK only: the app token that lets people press buttons in Slack.
+  appTokenSealed String?          @db.Text
+  // Off: messages say that something waits, not what. On: they say what, and can be answered in Slack.
+  includeDetails Boolean          @default(false)
+  enabled        Boolean          @default(true)
+  lastError      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, kind])
+  @@map("alert_channels")
+}
+
+// What one person wants to hear about outside Lumey. No row = nothing is sent.
+model AlertPreference {
+  userId       String   @id
+  email        Boolean  @default(false)
+  slack        Boolean  @default(false)
+  // Their id in the organization's Slack, found by their email address.
+  slackUserId  String?
+  types        String[] @default([])
+  // Wait this long first, and send nothing if they saw it in Lumey meanwhile.
+  afterMinutes Int      @default(2)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([slackUserId])
+  @@map("alert_preferences")
+}
+
+enum AlertDeliveryStatus {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+// One message to one person on one channel. The queue and the record in one.
+model AlertDelivery {
+  id             String              @id @default(uuid())
+  notificationId String
+  channel        AlertChannelKind
+  status         AlertDeliveryStatus @default(PENDING)
+  sendAfter      DateTime
+  attempts       Int                 @default(0)
+  // Why it was not sent, in plain words.
+  note           String?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, channel])
+  @@index([status, sendAfter])
+  @@map("alert_deliveries")
 }
 
 // ─── RBAC CONFIGURATION ───
@@ -1210,8 +1332,8 @@ model RolePermission {
 }
 
 /// Per-product custom field definition. Lets each project track its own
-/// domain-specific structured data without schema migrations — Furix tracks
-/// CVE/CVSS, RozCar tracks KYC status, ManaCalendar tracks Tithi, etc.
+/// domain-specific structured data without schema migrations — Aurora tracks
+/// CVE/CVSS, DriveShare tracks KYC status, DayPlanner tracks Tithi, etc.
 /// Values are stored as a JSON map on Task.customFields keyed by definition.key.
 enum CustomFieldType {
   TEXT
@@ -1314,25 +1436,26 @@ enum RunStepStatus {
 }
 
 model AgentRun {
-  id           String    @id @default(uuid())
+  id           String       @id @default(uuid())
   taskId       String
   agentId      String // the agent User executing this run
-  autonomyMode  AutonomyMode @default(EXECUTE_WITH_APPROVAL)
-  status       RunStatus @default(QUEUED)
+  autonomyMode AutonomyMode @default(EXECUTE_WITH_APPROVAL)
+  status       RunStatus    @default(QUEUED)
   // The runtime adapter that executed this run — so a cancel can reach the right
   // one to abort its in-flight (background) work.
-  adapterId    String    @default("reference")
+  adapterId    String       @default("reference")
   model        String? // model that produced the work (free-form, e.g. claude-opus-4-8)
-  summary      String?   @db.Text // agent's run summary: what / why / risks
-  error        String?   @db.Text // failure cause when status = FAILED
+  summary      String?      @db.Text // agent's run summary: what / why / risks
+  error        String?      @db.Text // failure cause when status = FAILED
   // Token usage accumulated across the run's model turns (the loop records it on
   // finish). Cost is derived from these by consumers via a current pricing table,
   // so a stale rate is never baked into storage.
-  inputTokens  Int       @default(0)
-  outputTokens Int       @default(0)
-  totalTokens  Int       @default(0)
+  inputTokens  Int          @default(0)
+  outputTokens Int          @default(0)
+  totalTokens  Int          @default(0)
   startedAt    DateTime? // first transition into RUNNING
   endedAt      DateTime? // transition into a terminal state
+  workEndedAt  DateTime? // when the agent stopped; a review after that does not move it
 
   // --- Durable queue lease ---
   // A QUEUED run is drained by a background worker pool, not by the request that
@@ -1351,7 +1474,20 @@ model AgentRun {
   // SUCCESSFUL filing so the cap survives a pause/resume/restart — the tool's
   // in-memory counter reseeds from this on every (re)dispatch, and errors-as-data
   // failures/refusals never touch it (only a real task-create bumps it).
-  agentTasksFiled Int      @default(0)
+  agentTasksFiled Int @default(0)
+
+  // What the agent is doing this moment: "thinking" or "tool:<name>". Written by the
+  // runtime as it happens; the character on screen shows this and nothing else.
+  activity      String?
+  activityAt    DateTime?
+  // Set when the run is one step of a team mission.
+  missionStepId String?
+  missionStep   MissionStep? @relation(fields: [missionStepId], references: [id], onDelete: SetNull)
+  // Who asked for it. Null with `autonomous` = the agent picked up its own card.
+  requestedById String?
+  autonomous    Boolean      @default(false)
+  // Skills in force when it ran: { id, name, version }[]
+  skillsUsed    Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1381,14 +1517,16 @@ model AgentRun {
   project   Project? @relation(fields: [projectId], references: [id])
 
   @@index([taskId])
-  @@index([agentId])
+  @@index([agentId, createdAt])
   @@index([status])
+  @@index([missionStepId])
   // The worker's claim scan: oldest QUEUED run with a free/expired lease.
   @@index([status, leaseExpiresAt])
   @@index([status, priority, createdAt])
   @@index([organizationId])
   // Fair-share: count a project's live runs, and scope the claim scan by project.
   @@index([projectId, status])
+  @@index([workEndedAt])
   @@map("agent_runs")
 }
 
@@ -1399,14 +1537,14 @@ model AgentRun {
 // only in the generic activity feed. `fromMode` is null for the initial grant
 // (task creation). Rows are never updated or deleted.
 model AutonomyGrant {
-  id           String       @id @default(uuid())
-  taskId       String
-  changedById  String? // the human who made the change (null if system-initiated)
-  fromMode     AutonomyMode? // null = initial grant at task creation
-  toMode       AutonomyMode
-  createdAt    DateTime     @default(now())
+  id          String        @id @default(uuid())
+  taskId      String
+  changedById String? // the human who made the change (null if system-initiated)
+  fromMode    AutonomyMode? // null = initial grant at task creation
+  toMode      AutonomyMode
+  createdAt   DateTime      @default(now())
 
-  task    Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task      Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
   changedBy User? @relation("AutonomyGrantActor", fields: [changedById], references: [id], onDelete: SetNull)
 
   @@index([taskId, createdAt])
@@ -1434,15 +1572,19 @@ model AgentMemory {
 }
 
 model RunStep {
-  id        String        @id @default(uuid())
-  runId     String
-  seq       Int // 1-based ordinal within the run
-  type      RunStepType
-  status    RunStepStatus @default(RUNNING)
-  title     String
-  detail    String?       @db.Text
-  startedAt DateTime      @default(now())
-  endedAt   DateTime?
+  id         String        @id @default(uuid())
+  runId      String
+  seq        Int // 1-based ordinal within the run
+  type       RunStepType
+  status     RunStepStatus @default(RUNNING)
+  title      String
+  detail     String?       @db.Text
+  // For a tool call: which tool, whether it worked, and how long it took.
+  tool       String?
+  ok         Boolean?
+  durationMs Int?
+  startedAt  DateTime      @default(now())
+  endedAt    DateTime?
 
   run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
@@ -1534,19 +1676,55 @@ model RunApprovalRequest {
 //     anything else is filtered from its toolset and refused if called anyway.
 //   - maxRunTokens / maxRunSteps: per-run ceilings (the circuit breaker).
 //   - model: a preferred model id (stored now; Fleet routing consumes it in P5).
+/// What a person said to an agent on a card. The words live in the comment; this is the delivery:
+/// which run read it and when, or why it never arrived. The content is kept as it was read.
+model AgentMessage {
+  id        String    @id @default(uuid())
+  commentId String?
+  taskId    String
+  agentId   String
+  authorId  String
+  /// The run it is meant for. Null on a mission: whichever run of the agent comes next reads it.
+  runId     String?
+  missionId String?
+  content   String    @db.Text
+  readAt    DateTime?
+  /// Why the agent never got it, in words for people. Set means: stop trying.
+  problem   String?
+  createdAt DateTime  @default(now())
+
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  task    Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  agent   User     @relation("AgentMessageTo", fields: [agentId], references: [id], onDelete: Cascade)
+  author  User     @relation("AgentMessageFrom", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([readAt, problem])
+  @@index([taskId, agentId])
+  @@index([commentId])
+  @@map("agent_messages")
+}
+
 model AgentPolicy {
-  id           String   @id @default(uuid())
-  userId       String   @unique // the agent User this governs
-  enabled      Boolean  @default(true)
-  allowedTools Json? // string[] allowlist, or null for "all tools"
-  maxRunTokens Int?
-  maxRunSteps  Int?
+  id                String   @id @default(uuid())
+  userId            String   @unique // the agent User this governs
+  enabled           Boolean  @default(true)
+  allowedTools      Json? // string[] allowlist, or null for "all tools"
+  maxRunTokens      Int?
+  maxRunSteps       Int?
   // Sub-agent (delegate) worker budgets — null = runtime defaults (8 / 60k).
   subAgentMaxTokens Int?
   subAgentMaxSteps  Int?
-  model        String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  model             String?
+  // Which tier serves `model`: LOCAL | SELF_HOSTED | FRONTIER. Null = match by name only.
+  modelTier         String?
+  // May the agent's work move its card on the board? Never to Done: a person does that.
+  canMoveCards      Boolean  @default(true)
+  // May the agent start on ready cards assigned to it without a person pressing Run?
+  autonomous        Boolean  @default(false)
+  // Tokens the agent may use in 24 hours for runs outside missions; null = no limit.
+  maxDailyTokens    Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   user     User                 @relation("AgentPolicyOwner", fields: [userId], references: [id], onDelete: Cascade)
   versions AgentPolicyVersion[]
@@ -1578,15 +1756,109 @@ model AgentSkill {
   // runs (e.g. a cheap local model for a Docs skill). Null = fall back to policy.
   model          String?
   enabled        Boolean  @default(true)
+  createdById    String? // the person who may edit it, besides the top role
+  version        Int      @default(1)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  tasks        Task[]       @relation("TaskSkill")
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?                  @relation("SkillCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  tasks        Task[]                 @relation("TaskSkill")
+  versions     AgentSkillVersion[]
+  agents       AgentSkillAssignment[]
 
   @@unique([organizationId, slug])
   @@index([organizationId])
   @@map("agent_skills")
+}
+
+// Something a person corrected in an agent's work. Kept word for word, so a
+// suggested skill can always show what it came from.
+model AgentCorrection {
+  id             String    @id @default(uuid())
+  organizationId String
+  agentId        String
+  authorId       String
+  // Where it was said: changes_requested | line_comment | handed_back | refused | review_rejected
+  source         String
+  text           String    @db.Text
+  link           String?
+  missionId      String?
+  // Its labels decide which models may read this.
+  taskId         String?
+  // Set once it was looked at for something worth keeping.
+  consideredAt   DateTime?
+  attempts       Int       @default(0)
+  suggestionId   String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent        User             @relation("AgentCorrections", fields: [agentId], references: [id], onDelete: Cascade)
+  author       User             @relation("CorrectionsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+  suggestion   SkillSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+
+  @@index([consideredAt, createdAt])
+  @@index([agentId, createdAt])
+  @@map("agent_corrections")
+}
+
+enum SkillSuggestionStatus {
+  PENDING
+  APPROVED
+  DISMISSED
+}
+
+// A skill drafted from corrections. It does nothing until a person approves it.
+model SkillSuggestion {
+  id             String                @id @default(uuid())
+  organizationId String
+  agentId        String
+  status         SkillSuggestionStatus @default(PENDING)
+  name           String
+  persona        String                @db.Text
+  decidedById    String?
+  decidedAt      DateTime?
+  // The skill it became, or was added to.
+  skillId        String?
+  createdAt      DateTime              @default(now())
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent        User              @relation("SkillSuggestions", fields: [agentId], references: [id], onDelete: Cascade)
+  corrections  AgentCorrection[]
+
+  @@index([organizationId, status])
+  @@index([agentId, status])
+  @@map("skill_suggestions")
+}
+
+/// What a skill said at each version, so a run's behaviour can be traced to its words.
+model AgentSkillVersion {
+  id          String   @id @default(uuid())
+  skillId     String
+  version     Int
+  snapshot    Json
+  changedById String?
+  createdAt   DateTime @default(now())
+
+  skill AgentSkill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([skillId, version])
+  @@map("agent_skill_versions")
+}
+
+/// A skill an agent always works with.
+model AgentSkillAssignment {
+  agentId   String
+  skillId   String
+  addedById String?
+  createdAt DateTime @default(now())
+
+  agent User       @relation("AgentSkills", fields: [agentId], references: [id], onDelete: Cascade)
+  skill AgentSkill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, skillId])
+  @@index([skillId])
+  @@map("agent_skill_assignments")
 }
 
 // ─── Gateway: per-org model provider connections (DB-backed, encrypted) ───
@@ -1595,24 +1867,37 @@ model AgentSkill {
 // AES-256-GCM sealed with a server-side master secret — never returned by any
 // API. Env vars remain the deployment-wide fallback for tiers with no row.
 model ModelProviderConfig {
-  id             String   @id @default(uuid())
-  organizationId String
-  kind           String // LOCAL | SELF_HOSTED | FRONTIER
-  baseUrl        String?
-  model          String
+  id                    String   @id @default(uuid())
+  organizationId        String
+  kind                  String // LOCAL | SELF_HOSTED | FRONTIER
+  // Which connection this is. The main one of a tier has the tier's name; every
+  // further one has its own, e.g. "FRONTIER:7f3a9c1e".
+  slot                  String
+  // What people call it, e.g. "Anthropic". Null = the tier's own name.
+  label                 String?
+  baseUrl               String?
+  model                 String
   // AES-256-GCM sealed API key ('v1:<iv>:<tag>:<ct>' base64), or null.
-  apiKeySealed   String?  @db.Text
+  apiKeySealed          String?  @db.Text
   // Provider admission control: at most this many in-flight model requests to
   // this provider from this process (backpressure above it). Null = the env
   // default (LUMEY_PROVIDER_MAX_CONCURRENT) or unlimited.
   maxConcurrentRequests Int?
-  enabled        Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  // May stand in when another connection of the same tier cannot answer. Off
+  // unless a person allows it: the work then goes to a different company.
+  backup                Boolean  @default(false)
+  // What it costs, in millionths of a dollar per million tokens. Null = not known,
+  // and then spending limits cannot count it.
+  priceInputPerMTok     Int?
+  priceOutputPerMTok    Int?
+  priceCachedPerMTok    Int?
+  enabled               Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  @@unique([organizationId, kind])
+  @@unique([organizationId, slot])
   @@map("model_provider_configs")
 }
 
@@ -1719,16 +2004,17 @@ model RunReceipt {
 // exact state a resume would rehydrate from survives a restart (and is auditable
 // on its own). One row per run; the counters mirror the loop's progress.
 model RunTranscript {
-  id           String   @id @default(uuid())
-  runId        String   @unique
-  messages     Json // ChatMessage[] as the model saw them
-  turns        Int      @default(0) // model turns taken so far
-  revisions    Int      @default(0) // Outcomes grade→revise cycles used
-  inputTokens  Int      @default(0)
-  outputTokens Int      @default(0)
-  totalTokens  Int      @default(0)
-  updatedAt    DateTime @updatedAt
-  createdAt    DateTime @default(now())
+  id                String   @id @default(uuid())
+  runId             String   @unique
+  messages          Json // ChatMessage[] as the model saw them
+  turns             Int      @default(0) // model turns taken so far
+  revisions         Int      @default(0) // Outcomes grade→revise cycles used
+  inputTokens       Int      @default(0)
+  outputTokens      Int      @default(0)
+  totalTokens       Int      @default(0)
+  cachedInputTokens Int      @default(0) // part of inputTokens the model server reused; the run budget leaves it out
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
 
   run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
@@ -1781,7 +2067,7 @@ model RunCheck {
 // them) all hang off it. Project membership remains the *inner* authorization
 // layer — org is "may you be here at all", membership is "what may you touch".
 //
-// Day one there is exactly one org (slug "exargen", created by the tenancy
+// Day one there is exactly one org (slug "default", created by the tenancy
 // migration's backfill); every code path is written against the boundary so a
 // second org Just Works when sales needs it.
 
@@ -1791,30 +2077,40 @@ enum OrganizationStatus {
 }
 
 model Organization {
-  id        String             @id @default(uuid())
-  name      String
-  slug      String             @unique
-  status    OrganizationStatus @default(ACTIVE)
+  id                String             @id @default(uuid())
+  name              String
+  slug              String             @unique
+  status            OrganizationStatus @default(ACTIVE)
   // Org-level knobs that don't deserve columns yet (branding, defaults…).
-  settings  Json               @default("{}")
+  settings          Json               @default("{}")
   // Fairness cap: max runs this org may have live (claimed or RUNNING) at
   // once; null = unlimited. One org's burst can't starve the others.
   maxConcurrentRuns Int?
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
-  users           User[]
-  projects        Project[]
-  refreshTokens   RefreshToken[]
-  activities      Activity[]
-  idempotencyKeys IdempotencyKey[]
-  agentRuns       AgentRun[]
-  modelProviders  ModelProviderConfig[]
-  agentSkills     AgentSkill[]
-  entitlements    OrganizationEntitlement[]
-  idps            IdentityProvider[]
-  routePolicies   ModelRoutePolicy[]
-  modelRequests   ModelRequestLog[]
+  users            User[]
+  projects         Project[]
+  refreshTokens    RefreshToken[]
+  activities       Activity[]
+  idempotencyKeys  IdempotencyKey[]
+  agentRuns        AgentRun[]
+  modelProviders   ModelProviderConfig[]
+  agentSkills      AgentSkill[]
+  entitlements     OrganizationEntitlement[]
+  idps             IdentityProvider[]
+  routePolicies    ModelRoutePolicy[]
+  modelRequests    ModelRequestLog[]
+  agentProfiles    AgentProfile[]
+  agentTeams       AgentTeam[]
+  missions         Mission[]
+  mcpServers       McpServer[]
+  mcpToolCalls     McpToolCall[]
+  accessTokens     ApiAccessToken[]
+  gatewayLimits    GatewayLimit[]
+  alertChannels    AlertChannel[]
+  agentCorrections AgentCorrection[]
+  skillSuggestions SkillSuggestion[]
 
   @@map("organizations")
 }
@@ -1926,20 +2222,20 @@ enum ReceiptKeyStatus {
 // mints a new kid: historical receipts keep verifying with theirs.
 // `publicJwk` is reserved for a future asymmetric scheme.
 model ReceiptSigningKey {
-  id          String           @id @default(uuid())
+  id             String           @id @default(uuid())
   // Which org's receipts this key signs (PR: per-org keyring). Null only on
   // keys minted before tenanting — they stay verifiable via their kid but are
   // never picked for new signatures. Derivation is UNCHANGED either way:
   // kids are globally-unique random values, so HKDF(master, kid) already
   // separates orgs cryptographically; this column is scoping, not crypto.
   organizationId String?
-  kid         String           @unique
-  status      ReceiptKeyStatus @default(ACTIVE)
-  algorithm   String           @default("hmac-sha256-hkdf")
-  publicJwk   Json?
-  createdAt   DateTime         @default(now())
-  activatedAt DateTime?
-  retiredAt   DateTime?
+  kid            String           @unique
+  status         ReceiptKeyStatus @default(ACTIVE)
+  algorithm      String           @default("hmac-sha256-hkdf")
+  publicJwk      Json?
+  createdAt      DateTime         @default(now())
+  activatedAt    DateTime?
+  retiredAt      DateTime?
 
   @@index([organizationId, status])
   @@map("receipt_signing_keys")
@@ -2014,11 +2310,373 @@ model ModelRequestLog {
   // cost-per-task movement it claims.
   cachedInputTokens      Int?
   estimatedCostUsdMicros Int?
+  // Who it was for. Plain ids: these rows outlive what they name.
+  agentId                String?
+  projectId              String?
+  teamId                 String?
+  requestedById          String? // the person who asked for the work
+  // Name of the connection that answered, when a tier has more than one.
+  connection             String?
   createdAt              DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, createdAt])
+  @@index([agentId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([requestedById, createdAt])
   @@index([runId])
   @@map("model_request_logs")
+}
+
+enum GatewayLimitScope {
+  ORGANIZATION
+  PROJECT
+  TEAM
+  PERSON
+  AGENT
+}
+
+// How much one part of the organization may use. Every limit that covers a request
+// must have room for it.
+model GatewayLimit {
+  id                String            @id @default(uuid())
+  organizationId    String
+  scope             GatewayLimitScope
+  // The project, team, person or agent. For the whole organization: its own id.
+  scopeId           String
+  // Money, for hosted models. Per calendar month, UTC.
+  monthlyUsdMicros  BigInt?
+  // Tokens on any model, per calendar month.
+  monthlyTokens     BigInt?
+  requestsPerMinute Int?
+  tokensPerMinute   Int?
+  enabled           Boolean           @default(true)
+  // The month and share people were last warned about, so each is said once.
+  warnedMonth       String?
+  warnedPercent     Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  minutes      GatewayLimitMinute[]
+
+  @@unique([organizationId, scope, scopeId])
+  @@map("gateway_limits")
+}
+
+// What was used in one minute. Counted in the database, so it holds across servers.
+model GatewayLimitMinute {
+  limitId  String
+  minute   DateTime
+  requests Int      @default(0)
+  tokens   Int      @default(0)
+
+  limit GatewayLimit @relation(fields: [limitId], references: [id], onDelete: Cascade)
+
+  @@id([limitId, minute])
+  @@index([minute])
+  @@map("gateway_limit_minutes")
+}
+
+// ─── The team: who the agents are, and the missions they work on together ───
+
+// An agent's character. Limits (tools, tokens, model) stay in AgentPolicy.
+model AgentProfile {
+  id             String         @id @default(uuid())
+  organizationId String
+  userId         String         @unique
+  slug           String // stable within the organization, e.g. "byte"
+  character      String // which drawing to use
+  color          String // "#rrggbb"
+  title          String // "Software engineer"
+  tagline        String         @default("")
+  personality    String         @default("") @db.Text // added to the agent's instructions
+  // What the agent is for. Decides who gets which kind of step.
+  specialty      AgentSpecialty @default(ENGINEERING)
+  skills         String[]       @default([])
+  // MCP servers this agent may use. Empty means none.
+  mcpServerIds   String[]       @default([])
+  builtIn        Boolean        @default(false)
+  // The person who oversees this agent: sees its work, answers it, and picks its model and skills.
+  ownerId        String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  owner        User?        @relation("AgentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, slug])
+  @@index([ownerId])
+  @@map("agent_profiles")
+}
+
+enum AgentSpecialty {
+  COORDINATION
+  ENGINEERING
+  DEBUGGING
+  DESIGN
+  RESEARCH
+  SECURITY
+  INFRASTRUCTURE
+  INTEGRATION
+  TESTING
+  KNOWLEDGE
+}
+
+model AgentTeam {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  description    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      AgentTeamMember[]
+  missions     Mission[]
+
+  @@unique([organizationId, name])
+  @@map("agent_teams")
+}
+
+model AgentTeamMember {
+  teamId  String
+  agentId String
+  isLead  Boolean @default(false)
+
+  team  AgentTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  agent User      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, agentId])
+  @@map("agent_team_members")
+}
+
+enum MissionStatus {
+  PLANNING
+  PLAN_READY // waiting for a person to accept the plan
+  RUNNING
+  PAUSED
+  TAKEN_OVER // a person is working on it; `takeover` says who
+  BLOCKED // needs a person; `blockedReason` says why
+  AWAITING_REVIEW // everything is done and checked; a person decides
+  COMPLETED
+  CANCELLED
+}
+
+enum MissionStepKind {
+  PLAN
+  WORK
+  FIX // added when checks or a reviewer found a problem
+  REVIEW
+}
+
+enum MissionStepStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+}
+
+model Mission {
+  id             String        @id @default(uuid())
+  organizationId String
+  projectId      String
+  taskId         String
+  teamId         String?
+  createdById    String
+  status         MissionStatus @default(PLANNING)
+  goal           String        @db.Text
+  // The people on this mission, fixed at the start: { agentId, isLead }[]
+  crew           Json
+  approvePlan    Boolean       @default(false)
+  // The model chosen for this mission; null = each agent's own.
+  model          String?
+  modelTier      String?
+  // Where the work lives: { repoPath, baseBranch, baseSha, managed }
+  workspace      Json?
+  branch         String?
+  // The platform's own test run: { command, passed, exitCode, output, sha, at }
+  checks         Json?
+  blockedReason  String?       @db.Text
+  summary        String?       @db.Text
+  resultUrl      String?
+  // While a person works on it: { byId, byName, at, dir, sha, from }
+  takeover       Json?
+  // Limits. Reaching one stops the mission and asks a person.
+  maxTokens      Int           @default(600000)
+  maxRuns        Int           @default(16)
+  maxMinutes     Int           @default(60)
+  planTokens     Int           @default(0)
+  fixRounds      Int           @default(0)
+  startedAt      DateTime?
+  endedAt        DateTime?
+  // Which server is moving this mission forward right now.
+  leaseOwner     String?
+  leaseUntil     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task         Task                 @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  team         AgentTeam?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdBy    User                 @relation(fields: [createdById], references: [id])
+  steps        MissionStep[]
+  events       MissionEvent[]
+  lineComments MissionLineComment[]
+
+  @@index([organizationId, createdAt])
+  @@index([status])
+  @@map("missions")
+}
+
+// What a person said about one line of a mission's changes.
+model MissionLineComment {
+  id         String    @id @default(uuid())
+  missionId  String
+  authorId   String
+  path       String
+  // Line number in the new file, or in the old one for a line that was removed.
+  line       Int
+  oldSide    Boolean   @default(false)
+  // The line as it was when the comment was written.
+  quote      String    @db.Text
+  body       String    @db.Text
+  // The step that was asked to deal with it. Null = not sent to the team yet.
+  stepKey    String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  author  User    @relation("MissionLineComments", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, createdAt])
+  @@map("mission_line_comments")
+}
+
+model MissionStep {
+  id        String            @id @default(uuid())
+  missionId String
+  position  Int
+  key       String // short name other steps refer to
+  kind      MissionStepKind   @default(WORK)
+  title     String
+  brief     String            @db.Text
+  agentId   String
+  dependsOn String[]          @default([]) // step keys
+  files     String[]          @default([]) // files the plan expects it to change
+  status    MissionStepStatus @default(PENDING)
+  attempts  Int               @default(0)
+  // What came out: { report, changedFiles, sha, unfinished, verdict, issues }
+  result    Json?
+  error     String?           @db.Text
+  startedAt DateTime?
+  endedAt   DateTime?
+  createdAt DateTime          @default(now())
+
+  mission Mission    @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  agent   User       @relation(fields: [agentId], references: [id])
+  runs    AgentRun[]
+
+  @@unique([missionId, key])
+  @@index([agentId])
+  @@map("mission_steps")
+}
+
+// The mission's story, as it happened. Append-only.
+model MissionEvent {
+  id        String   @id @default(uuid())
+  missionId String
+  agentId   String?
+  type      String
+  message   String   @db.Text
+  data      Json?
+  at        DateTime @default(now())
+
+  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, at])
+  @@map("mission_events")
+}
+
+// ─── MCP: tools from outside, and outside clients using Lumey ───
+
+enum McpTransport {
+  STDIO // a program on this machine
+  HTTP // Streamable HTTP
+}
+
+model McpServer {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  slug           String // used in tool names: mcp__<slug>__<tool>
+  description    String       @default("")
+  transport      McpTransport
+  command        String?
+  args           String[]     @default([])
+  url            String?
+  // Environment variables (STDIO) or request headers (HTTP), encrypted. Never returned.
+  sealedSecrets  String?      @db.Text
+  secretNames    String[]     @default([])
+  enabled        Boolean      @default(true)
+  // Last known tools: { name, description, inputSchema, enabled, needsApproval, readOnly }[]
+  tools          Json         @default("[]")
+  status         String       @default("unknown") // connected | error | unknown
+  statusDetail   String?      @db.Text
+  latencyMs      Int?
+  checkedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calls        McpToolCall[]
+
+  @@unique([organizationId, slug])
+  @@map("mcp_servers")
+}
+
+model McpToolCall {
+  id             String   @id @default(uuid())
+  organizationId String
+  serverId       String
+  runId          String?
+  agentId        String?
+  tool           String
+  arguments      String   @db.Text // secrets hidden, shortened
+  ok             Boolean
+  result         String   @db.Text // secrets hidden, shortened
+  durationMs     Int
+  at             DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  server       McpServer    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, at])
+  @@index([serverId, at])
+  @@map("mcp_tool_calls")
+}
+
+// A key for an outside program, such as an MCP client. Only its hash is stored.
+model ApiAccessToken {
+  id             String    @id @default(uuid())
+  organizationId String
+  userId         String // acts as this person, never with more than their rights
+  name           String
+  tokenHash      String    @unique
+  prefix         String // shown in the list so people can tell keys apart
+  scopes         String[]
+  expiresAt      DateTime?
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("api_access_tokens")
 }

@@ -11,9 +11,12 @@
 import prisma from '../config/database';
 import { Prisma, UserType } from '@prisma/client';
 import { NotFoundError, ValidationError } from '../utils/errors';
+import type { ModelProviderKind } from '../modules/agent-runtime/runtime/model/modelProviders';
+
+export const MODEL_TIERS: readonly ModelProviderKind[] = ['LOCAL', 'SELF_HOSTED', 'FRONTIER'];
 
 export interface EffectivePolicy {
-  /** False = kill-switch: the agent may not start runs. */
+  /** False = kill-switch: the agent may not start runs, and its live runs are stopped. */
   readonly enabled: boolean;
   /** If set, the ONLY tools the agent may use; null = all tools. */
   readonly allowedTools: string[] | null;
@@ -27,6 +30,14 @@ export interface EffectivePolicy {
   readonly subAgentMaxSteps: number | null;
   /** Preferred model id (stored now; Fleet routing consumes it in P5). */
   readonly model: string | null;
+  /** The tier that serves `model`; null = match by name only. */
+  readonly modelTier: ModelProviderKind | null;
+  /** May its work move its card on the board? Never to Done. */
+  readonly canMoveCards: boolean;
+  /** May it start on ready cards assigned to it without a person pressing Run? */
+  readonly autonomous: boolean;
+  /** Tokens it may use in 24 hours outside missions; null = no limit. */
+  readonly maxDailyTokens: number | null;
 }
 
 const UNRESTRICTED: EffectivePolicy = {
@@ -37,7 +48,21 @@ const UNRESTRICTED: EffectivePolicy = {
   subAgentMaxTokens: null,
   subAgentMaxSteps: null,
   model: null,
+  modelTier: null,
+  canMoveCards: true,
+  autonomous: false,
+  maxDailyTokens: null,
 };
+
+/**
+ * Throw NotFound unless the agent belongs to this organization. The API calls it
+ * before reading or writing a policy, so one tenant's admin cannot see, loosen or
+ * switch off another tenant's agent, or tell that it exists.
+ */
+export async function assertAgentInOrg(agentId: string, organizationId: string): Promise<void> {
+  const agent = await prisma.user.findFirst({ where: { id: agentId, organizationId }, select: { id: true } });
+  if (!agent) throw new NotFoundError('Agent');
+}
 
 /** The agent's effective policy, fully defaulted (unrestricted when no row). */
 export async function resolveEffectivePolicy(agentId: string): Promise<EffectivePolicy> {
@@ -51,6 +76,10 @@ export async function resolveEffectivePolicy(agentId: string): Promise<Effective
     subAgentMaxTokens: row.subAgentMaxTokens,
     subAgentMaxSteps: row.subAgentMaxSteps,
     model: row.model,
+    modelTier: (row.modelTier as ModelProviderKind | null) ?? null,
+    canMoveCards: row.canMoveCards,
+    autonomous: row.autonomous,
+    maxDailyTokens: row.maxDailyTokens,
   };
 }
 
@@ -63,6 +92,10 @@ export interface AgentPolicyInput {
   subAgentMaxTokens?: number | null;
   subAgentMaxSteps?: number | null;
   model?: string | null;
+  modelTier?: ModelProviderKind | null;
+  canMoveCards?: boolean;
+  autonomous?: boolean;
+  maxDailyTokens?: number | null;
 }
 
 /**
@@ -85,11 +118,19 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
     ['maxRunSteps', input.maxRunSteps],
     ['subAgentMaxTokens', input.subAgentMaxTokens],
     ['subAgentMaxSteps', input.subAgentMaxSteps],
+    ['maxDailyTokens', input.maxDailyTokens],
   ] as const) {
     if (value != null && (!Number.isInteger(value) || value <= 0)) {
       throw new ValidationError(`${key} must be a positive integer.`);
     }
   }
+
+  if (input.modelTier && !MODEL_TIERS.includes(input.modelTier)) throw new ValidationError('modelTier must be LOCAL, SELF_HOSTED or FRONTIER.');
+  for (const key of ['canMoveCards', 'autonomous'] as const) {
+    if (input[key] !== undefined && typeof input[key] !== 'boolean') throw new ValidationError(`${key} must be true or false.`);
+  }
+  // A tier belongs to the model it was chosen with, never to the next one.
+  const modelTier = input.model !== undefined ? input.modelTier ?? null : input.modelTier;
 
   // Prisma distinguishes "leave unchanged" (undefined) from "clear" (JsonNull/null).
   const tools: Prisma.AgentPolicyUpdateInput['allowedTools'] =
@@ -107,6 +148,10 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
         subAgentMaxTokens: input.subAgentMaxTokens ?? null,
         subAgentMaxSteps: input.subAgentMaxSteps ?? null,
         model: input.model ?? null,
+        modelTier: modelTier ?? null,
+        canMoveCards: input.canMoveCards ?? true,
+        autonomous: input.autonomous ?? false,
+        maxDailyTokens: input.maxDailyTokens ?? null,
       },
       update: {
         ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
@@ -116,6 +161,10 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
         ...(input.subAgentMaxTokens !== undefined ? { subAgentMaxTokens: input.subAgentMaxTokens } : {}),
         ...(input.subAgentMaxSteps !== undefined ? { subAgentMaxSteps: input.subAgentMaxSteps } : {}),
         ...(input.model !== undefined ? { model: input.model } : {}),
+        ...(modelTier !== undefined ? { modelTier } : {}),
+        ...(input.canMoveCards !== undefined ? { canMoveCards: input.canMoveCards } : {}),
+        ...(input.autonomous !== undefined ? { autonomous: input.autonomous } : {}),
+        ...(input.maxDailyTokens !== undefined ? { maxDailyTokens: input.maxDailyTokens } : {}),
       },
     });
 
@@ -135,7 +184,13 @@ export async function upsertAgentPolicy(agentId: string, input: AgentPolicyInput
           allowedTools: Array.isArray(policy.allowedTools) ? policy.allowedTools : null,
           maxRunTokens: policy.maxRunTokens,
           maxRunSteps: policy.maxRunSteps,
+          subAgentMaxTokens: policy.subAgentMaxTokens,
+          subAgentMaxSteps: policy.subAgentMaxSteps,
           model: policy.model,
+          modelTier: policy.modelTier,
+          canMoveCards: policy.canMoveCards,
+          autonomous: policy.autonomous,
+          maxDailyTokens: policy.maxDailyTokens,
         } as Prisma.InputJsonValue,
         changedById: changedById ?? null,
       },

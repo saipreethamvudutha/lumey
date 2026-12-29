@@ -179,7 +179,7 @@ partial updates.
 The admin editor the plan required: pick an agent → edit its policy (kill-switch
 pill, tool allowlist, token/step ceilings, model pin) → **Save policy** appends
 the next version, rendered in the **Change history** list below (`v3 · enabled ·
-3 tools · ≤80,000 tok · ≤24 steps · qwen2.5-coder:14b · Exargen · just now`).
+3 tools · ≤80,000 tok · ≤24 steps · qwen2.5-coder:14b · Acme · just now`).
 The **Receipt signing keys** card lists the keyring and carries the **Rotate
 key** action (confirm-gated). The run card's receipt panel now shows the signing
 `kid` beside the algorithm and offers **Export attestation** (downloads the

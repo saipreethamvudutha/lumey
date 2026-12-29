@@ -1,6 +1,6 @@
 # Lumey — Product Status
 
-**Lumey by Exargen** is an **enterprise agent runtime and control plane**: AI
+**Lumey** is an **enterprise agent runtime and control plane**: AI
 agents pick up kanban tasks, write & test code, open pull requests, and tag
 humans for review — routed **sovereign-first across a team's own local,
 self-hosted, and (controlled) frontier models**, with a built-from-scratch
@@ -12,7 +12,7 @@ approvals, receipts), and traceable (SDLC graph, immutable audit).
 > runtime is **capability-complete** (self-hosted · memory · outcomes ·
 > multi-agent) and has executed real runs against a local model end-to-end.
 > **1,296 backend + 126 frontend + 39 SDK tests green**, zero dead code, on
-> `Exargen-AI/lumey`.
+> `saipreethamvudutha/lumey`.
 
 ---
 
@@ -59,7 +59,7 @@ board, the same review gate, and the same audit trail.
 | **Real GitHub PRs + App-token auth** | ✅ built | push + create PR via REST; short-lived tokens |
 | **Background execution + cancel** | ✅ built | request returns immediately; adapter-aware cancel |
 | **Typed SDK (TypeScript + Python)** | ✅ built | one schema → two clients; verified live |
-| **Live trace UI on the task card** | ✅ built | verified in-browser (reference adapter) |
+| **Live trace UI on the task card** | ✅ built | verified in-browser |
 | **Reliable tool use on small local models** | ⚠️ model-bound | 7B reliable; 3B narrates — a model-quality limit, not a runtime one |
 | **Parallel multi-agent fan-out** | ⏳ next | delegation is sequential today |
 | **Per-project repo provisioning UI** | ⏳ next | wired via config; UI to follow |
@@ -70,8 +70,7 @@ board, the same review gate, and the same audit trail.
 
 ### 3.1 The agent runtime (the core — built in-house)
 
-The engine that *executes* a run, behind a stable `RuntimeAdapter` seam (a
-`reference` simulator for demos + the real `native` runtime). The `native`
+The engine that *executes* a run, behind a stable `RuntimeAdapter` seam. The `native`
 runtime composes five from-scratch components in an agentic loop:
 
 - **ModelClient** — model-agnostic inference over raw HTTP (OpenAI-compatible,
@@ -129,7 +128,6 @@ writes, a resilient transport, a resumable `runs.events` stream, and
 
 ```
 Kanban task ──► start-run API ──► RuntimeAdapter seam (firewall)
-                                   ├─ reference (simulator, default)
                                    └─ native (in-house runtime)
                                         LoopController
                                         ├─ ContextEngine (+ semantic memory)
@@ -195,7 +193,7 @@ Illustrated deep-dives:
   Vitest. **Frontend:** React + Vite + Tailwind (cobalt light + navy dark theme).
 - **SDK:** TypeScript core (zod) + generated Python (`urllib`, dependency-free).
 - **Models:** local via Ollama (`qwen2.5-coder:7b`, `nomic-embed-text`, …).
-- **Repo:** `Exargen-AI/lumey` (private), `~/LUMEY/lumey`.
+- **Repo:** `saipreethamvudutha/lumey`.
 
 ## 8. Roadmap (next)
 

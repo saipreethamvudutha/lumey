@@ -37,25 +37,28 @@ export async function clearSeedData() {
   await prisma.user.deleteMany({ where: { isSeedData: true, role: { not: UserRole.SUPER_ADMIN } } });
 }
 
-export async function getSystemStats() {
+export async function getSystemStats(organizationId: string) {
+  const project = { organizationId };
   const [users, projects, tasks, activities] = await Promise.all([
-    prisma.user.count({ where: { isActive: true } }),
-    prisma.project.count(),
-    prisma.task.count(),
+    prisma.user.count({ where: { isActive: true, organizationId } }),
+    prisma.project.count({ where: project }),
+    prisma.task.count({ where: { project } }),
     prisma.activity.count(),
   ]);
 
   return { users, projects, tasks, activities };
 }
 
-export async function exportData() {
+/** Everything of one organization. Never another's: a super admin is only super in their own. */
+export async function exportData(organizationId: string) {
+  const where = { project: { organizationId } };
   const [users, projects, tasks, milestones, decisions, comments] = await Promise.all([
-    prisma.user.findMany({ select: { id: true, name: true, email: true, role: true, isActive: true } }),
-    prisma.project.findMany(),
-    prisma.task.findMany(),
-    prisma.milestone.findMany(),
-    prisma.decision.findMany(),
-    prisma.comment.findMany(),
+    prisma.user.findMany({ where: { organizationId }, select: { id: true, name: true, email: true, role: true, isActive: true } }),
+    prisma.project.findMany({ where: { organizationId } }),
+    prisma.task.findMany({ where }),
+    prisma.milestone.findMany({ where }),
+    prisma.decision.findMany({ where }),
+    prisma.comment.findMany({ where }),
   ]);
 
   return { users, projects, tasks, milestones, decisions, comments };

@@ -19,7 +19,7 @@ interface UseKanbanDndArgs {
  */
 export function useKanbanDnd({ canMove, tasks, moveTask }: UseKanbanDndArgs) {
   const [activeTask, setActiveTask] = useState<any>(null);
-  // 2026-05-23 Pankaj report: silent rollback on move failure was making the
+  // 2026-05-23 product owner report: silent rollback on move failure was making the
   // board feel "broken" — drag a Review card to Done, nothing happens, no
   // feedback. Surface the actual server error so the user knows whether
   // it's a permission, an acceptance-criteria gate, an illegal transition,

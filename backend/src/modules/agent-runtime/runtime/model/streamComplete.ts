@@ -18,7 +18,8 @@
  *     token ceiling keeps functioning instead of silently counting zero.
  */
 import { estimateMessagesTokens, estimateTokens } from '../context/tokens';
-import type { CompletionRequest, FinishReason, ModelClient, ModelResponse, ModelToolCall, TokenUsage } from './types';
+import { ModelBudgetError, ModelContextOverflowError, ModelTimeoutError } from './errors';
+import type { CompletionRequest, FinishReason, ModelClient, ModelReasoning, ModelResponse, ModelToolCall, TokenUsage } from './types';
 
 /** Mutable assembly state for one streamed tool call. */
 interface CallAssembly {
@@ -45,6 +46,7 @@ export async function streamComplete(
   // reviewer saw half-finished work labelled done.
   let finishReason: FinishReason | undefined;
   let usage: TokenUsage | undefined;
+  let reasoning: ModelReasoning | undefined;
 
   try {
     for await (const chunk of model.stream(req)) {
@@ -66,13 +68,23 @@ export async function streamComplete(
         if (d.providerExtra !== undefined) existing.providerExtra = d.providerExtra;
         calls.set(d.index, existing);
       }
+      if (chunk.reasoningDelta) {
+        reasoning = { ...chunk.reasoningDelta, text: (reasoning?.text ?? '') + chunk.reasoningDelta.text };
+      }
       if (chunk.finishReason) finishReason = chunk.finishReason;
       if (chunk.usage) usage = chunk.usage;
     }
   } catch (err) {
     // Nothing arrived → the backend likely can't stream (or rejected
     // stream_options). The buffered path is the source of truth; use it.
-    if (!yieldedAnything) return model.complete(req);
+    // Asking again without streaming only repeats some failures: the prompt does not
+    // fit, the budget is spent, the run was cancelled, or our own server is too slow.
+    const pointless =
+      err instanceof ModelContextOverflowError ||
+      err instanceof ModelBudgetError ||
+      (err instanceof ModelTimeoutError && model.providerKind !== 'FRONTIER') ||
+      req.signal?.aborted;
+    if (!yieldedAnything && !pointless) return model.complete(req);
     throw err; // mid-stream failure: surface, don't double-spend
   }
   if (!yieldedAnything) return model.complete(req); // empty stream = unsupported
@@ -102,5 +114,5 @@ export async function streamComplete(
   // `unknown` is not a failure and does not block: the content and any complete
   // tool calls are still returned and still dispatched. It only stops the record
   // claiming a terminal reason nobody sent.
-  return { content, toolCalls, finishReason: finishReason ?? 'unknown', usage, model: model.model };
+  return { content, toolCalls, finishReason: finishReason ?? 'unknown', usage, model: model.model, ...(reasoning ? { reasoning } : {}) };
 }

@@ -7,6 +7,8 @@ interface CreateNotificationInput {
   title: string;
   body?: string;
   link?: string;
+  /** The run it is about. Alerts outside Lumey use it to see whether it was answered meanwhile. */
+  runId?: string | null;
   /**
    * Escape hatch for admin-driven / operationally-critical
    * notifications that MUST fire regardless of user preference

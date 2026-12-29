@@ -195,6 +195,10 @@ A refused/broken admission surfaces to the loop like any model error — the run
 records it and ends/pauses, rather than dragging the whole fleet down. That's the
 graceful-degradation contract.
 
+The limits and the breaker are kept per server, so one unreachable server does
+not block another organization's. An Ollama server gets a limit even when none is
+set: `OLLAMA_NUM_PARALLEL`, or 1. A cancelled run leaves the queue at once.
+
 **Config:** `LUMEY_<KIND>_MAX_CONCURRENT` (per kind) or
 `LUMEY_PROVIDER_MAX_CONCURRENT` (global). A per-org value set from the Gateway UI
 (`model_provider_configs.maxConcurrentRequests`) overlays onto the per-kind key.
@@ -234,6 +238,7 @@ the API snapshot instead):
 | Per-project run cap | `PATCH /api/v1/projects/:id` → `maxConcurrentRuns` |
 | Org run cap | `PATCH /api/v1/organizations/:id` → `maxConcurrentRuns` |
 | Provider concurrency cap | `PUT /api/v1/gateway/providers/:kind` → `maxConcurrentRequests` |
+| Requests and tokens a minute, for a project, team, person or agent | `PUT /api/v1/gateway/limits`, see [limits](MODEL-ROUTING.md#limits-and-usage) |
 | Strict / no-fallback routing | route policy `fallbackRules.strict` |
 | Fallback (opt-in) | `fallbackRules.onUnreachable`, `LUMEY_MODEL_FALLBACK` |
 
@@ -264,5 +269,5 @@ the API snapshot instead):
 
 Each of these is designed, scoped, and effort-estimated (with the condition that
 should *trigger* its build) in the
-[Scale & isolation roadmap](../planning/SCALE_AND_ISOLATION_ROADMAP.md) — planned
+Scale & isolation roadmap — planned
 work, not an open-ended wish list.

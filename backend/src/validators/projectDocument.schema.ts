@@ -9,7 +9,7 @@ import { DocCategory } from '@prisma/client';
  */
 
 export const presignUploadSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
   body: z.object({
     title:       z.string().min(1).max(200),
     description: z.string().max(2000).nullable().optional(),
@@ -25,33 +25,33 @@ export const presignUploadSchema = z.object({
 
 export const confirmUploadSchema = z.object({
   params: z.object({
-    id:    z.string().uuid(),
-    docId: z.string().uuid(),
+    id:    z.guid(),
+    docId: z.guid(),
   }),
   body: z.object({}).optional().default({}),
 });
 
 export const listDocumentsSchema = z.object({
-  params: z.object({ id: z.string().uuid() }),
+  params: z.object({ id: z.guid() }),
 });
 
 export const getDocumentDownloadSchema = z.object({
   params: z.object({
-    id:    z.string().uuid(),
-    docId: z.string().uuid(),
+    id:    z.guid(),
+    docId: z.guid(),
   }),
 });
 
 export const deleteDocumentSchema = z.object({
   params: z.object({
-    id:    z.string().uuid(),
-    docId: z.string().uuid(),
+    id:    z.guid(),
+    docId: z.guid(),
   }),
 });
 
 export const agentDocumentDownloadSchema = z.object({
   params: z.object({
     projectSlug: z.string().min(1).max(200),
-    docId:       z.string().uuid(),
+    docId:       z.guid(),
   }),
 });

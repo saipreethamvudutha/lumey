@@ -22,6 +22,12 @@ api.interceptors.request.use((config) => {
 // fires; the rest queue on its promise and retry with the new token.
 let refreshPromise: Promise<string | null> | null = null;
 
+/** Did the server refuse this session, as opposed to being busy or out of reach? */
+export function sessionRefused(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } } | null)?.response?.status;
+  return status === 401 || status === 403;
+}
+
 async function refreshOnce(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
@@ -34,9 +40,10 @@ async function refreshOnce(): Promise<string | null> {
       const newToken = data.data.accessToken as string;
       useAuthStore.getState().setAccessToken(newToken);
       return newToken;
-    } catch {
-      // Refresh failed — clear local session so the UI redirects to /login.
-      useAuthStore.getState().clearAuth();
+    } catch (err) {
+      // Only a clear "no" ends the session. A request limit, an outage or a dropped
+      // connection says nothing about who is signed in, so the next request tries again.
+      if (sessionRefused(err)) useAuthStore.getState().clearAuth();
       return null;
     } finally {
       refreshPromise = null;

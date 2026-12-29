@@ -30,15 +30,15 @@
 services:
   test-postgres:
     image: postgres:15-alpine
-    container_name: exargen-test-postgres
+    container_name: lumey-test-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: exargen_cc_test
+      POSTGRES_DB: lumey_test
     ports:
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d exargen_cc_test"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lumey_test"]
       interval: 5s
       timeout: 3s
       retries: 10

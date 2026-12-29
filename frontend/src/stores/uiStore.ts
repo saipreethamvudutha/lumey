@@ -1,6 +1,16 @@
 import { create } from 'zustand';
 
+/** How agents are drawn: moving, standing still, or as plain initials. */
+export type AgentDisplay = 'animated' | 'still' | 'minimal';
+
+const getAgentDisplay = (): AgentDisplay => {
+  const stored = localStorage.getItem('agentDisplay');
+  return stored === 'still' || stored === 'minimal' ? stored : 'animated';
+};
+
 interface UIState {
+  agentDisplay: AgentDisplay;
+  setAgentDisplay: (display: AgentDisplay) => void;
   sidebarOpen: boolean;
   darkMode: boolean;
   activeModal: string | null;
@@ -20,6 +30,11 @@ const getInitialDarkMode = () => {
 };
 
 export const useUIStore = create<UIState>((set) => ({
+  agentDisplay: getAgentDisplay(),
+  setAgentDisplay: (agentDisplay) => {
+    localStorage.setItem('agentDisplay', agentDisplay);
+    set({ agentDisplay });
+  },
   sidebarOpen: true,
   darkMode: getInitialDarkMode(),
   activeModal: null,

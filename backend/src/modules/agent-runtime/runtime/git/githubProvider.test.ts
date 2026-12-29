@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createGitHubProvider, type GitHubExecResult } from './githubProvider';
+import { createGitHubProvider } from './githubProvider';
+import type { PushInput } from './hostGit';
 
-const okExec = vi.fn(async (): Promise<GitHubExecResult> => ({ stdout: '', stderr: '', exitCode: 0 }));
+const BASIC = Buffer.from('x-access-token:ghtok').toString('base64');
+
+const okPush = vi.fn(async (_input: PushInput) => ({ stdout: '', stderr: '', exitCode: 0 }));
 
 function fakeFetch(status: number, body: unknown) {
   const calls: Array<{ url: string; init: RequestInit }> = [];
@@ -21,15 +24,19 @@ const INPUT = { branch: 'lumey/run-1', base: 'main', title: 'Add feature', body:
 
 describe('createGitHubProvider', () => {
   it('pushes the branch and opens a PR, mapping the response to a neutral ref', async () => {
-    const exec = vi.fn(async (): Promise<GitHubExecResult> => ({ stdout: '', stderr: '', exitCode: 0 }));
+    const push = vi.fn(async (_input: PushInput) => ({ stdout: '', stderr: '', exitCode: 0 }));
     const f = fakeFetch(201, { number: 42, html_url: 'https://github.com/o/r/pull/42' });
-    const provider = createGitHubProvider({ exec, token: 'ghtok', owner: 'o', repo: 'r', fetchImpl: f });
+    const provider = createGitHubProvider({ push, token: 'ghtok', owner: 'o', repo: 'r', fetchImpl: f });
 
     const ref = await provider.openPullRequest(INPUT);
 
     expect(ref).toEqual({ externalId: 'o/r#42', url: 'https://github.com/o/r/pull/42', number: 42, branch: 'lumey/run-1' });
-    // pushed the branch with an authenticated remote
-    expect(exec).toHaveBeenCalledWith('git', ['push', expect.stringContaining('x-access-token:ghtok@github.com/o/r.git'), 'lumey/run-1:lumey/run-1']);
+    // the credential travels as a header, never inside the URL
+    expect(push).toHaveBeenCalledWith({
+      branch: 'lumey/run-1',
+      remoteUrl: 'https://github.com/o/r.git',
+      authHeader: `Authorization: Basic ${BASIC}`,
+    });
     // called the pulls API with the right body
     expect(f.calls[0].url).toBe('https://api.github.com/repos/o/r/pulls');
     const sent = JSON.parse(f.calls[0].init.body as string);
@@ -38,8 +45,8 @@ describe('createGitHubProvider', () => {
   });
 
   it('throws (with the token redacted) when the push fails', async () => {
-    const exec = vi.fn(async (): Promise<GitHubExecResult> => ({ stdout: '', stderr: 'fatal: https://x-access-token:ghtok@github.com/o/r.git denied', exitCode: 128 }));
-    const provider = createGitHubProvider({ exec, token: 'ghtok', owner: 'o', repo: 'r', fetchImpl: fakeFetch(201, {}) });
+    const push = vi.fn(async (_input: PushInput) => ({ stdout: '', stderr: `fatal: ghtok / ${BASIC} denied`, exitCode: 128 }));
+    const provider = createGitHubProvider({ push, token: 'ghtok', owner: 'o', repo: 'r', fetchImpl: fakeFetch(201, {}) });
     const err = await provider.openPullRequest(INPUT).then(
       () => null,
       (e: Error) => e,
@@ -47,15 +54,16 @@ describe('createGitHubProvider', () => {
     expect(err).toBeInstanceOf(Error);
     expect(err!.message).toMatch(/git push failed/);
     expect(err!.message).not.toContain('ghtok'); // token redacted
+    expect(err!.message).not.toContain(BASIC); // and its encoded form
   });
 
   it('surfaces a GitHub API error (e.g. PR already exists)', async () => {
-    const provider = createGitHubProvider({ exec: okExec, token: 't', owner: 'o', repo: 'r', fetchImpl: fakeFetch(422, 'A pull request already exists') });
+    const provider = createGitHubProvider({ push: okPush, token: 't', owner: 'o', repo: 'r', fetchImpl: fakeFetch(422, 'A pull request already exists') });
     await expect(provider.openPullRequest(INPUT)).rejects.toThrow(/GitHub PR create failed \(422\)/);
   });
 
   it('requires a token, owner, and repo', () => {
-    expect(() => createGitHubProvider({ exec: okExec, token: '', owner: 'o', repo: 'r' })).toThrow(/token/);
-    expect(() => createGitHubProvider({ exec: okExec, token: 't', owner: '', repo: 'r' })).toThrow(/owner and repo/);
+    expect(() => createGitHubProvider({ push: okPush, token: '', owner: 'o', repo: 'r' })).toThrow(/token/);
+    expect(() => createGitHubProvider({ push: okPush, token: 't', owner: '', repo: 'r' })).toThrow(/owner and repo/);
   });
 });

@@ -21,7 +21,7 @@ import { useAuthStore } from '@/stores/authStore';
  *     /logout to revoke the refresh token row server-side).
  *
  * Cross-tab: if the user is active in tab A, tab B's timer should also
- * reset. We use the same BroadcastChannel as authStore (`exargen-auth`) and
+ * reset. We use the same BroadcastChannel as authStore (`lumey-auth`) and
  * post `{ type: 'activity' }` on every meaningful local activity — debounced
  * to once per 5s so we don't spam the channel.
  *
@@ -154,7 +154,7 @@ export function useInactivityLogout(onLogout: () => void) {
     // multiple instances on the same tab still share the wire.
     const channel: BroadcastChannel | null =
       typeof window !== 'undefined' && 'BroadcastChannel' in window
-        ? new BroadcastChannel('exargen-auth')
+        ? new BroadcastChannel('lumey-auth')
         : null;
     channelRef.current = channel;
 

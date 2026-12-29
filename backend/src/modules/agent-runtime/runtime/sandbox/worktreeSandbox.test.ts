@@ -267,8 +267,10 @@ describe('symlink escape containment (M1)', () => {
     const sandbox = new WorktreeSandbox(dir, { owned: true });
     try {
       // An agent plants a symlink inside the worktree pointing at a host file.
-      await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link'));
-      await expect(sandbox.readFile('link')).rejects.toThrow(SandboxPathError);
+      // Windows only lets administrators link files, but anyone can link a folder.
+      if (process.platform === 'win32') await fs.symlink(outside, path.join(dir, 'link'), 'junction');
+      else await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link'));
+      await expect(sandbox.readFile(process.platform === 'win32' ? 'link/secret.txt' : 'link')).rejects.toThrow(SandboxPathError);
     } finally {
       await sandbox.dispose();
       await fs.rm(outside, { recursive: true, force: true });
@@ -286,6 +288,23 @@ describe('exec kills the whole process tree (grandchildren cannot hang the run)'
       const result = await sandbox.exec('bash', ['-c', 'sleep 300 & echo started'], { timeoutMs: 5_000 });
       expect(result.stdout).toContain('started');
       expect(result.timedOut).toBe(false);
+    } finally {
+      await sandbox.dispose();
+    }
+  }, 15_000);
+
+  it('ends the grandchildren too, so nothing keeps running after a cancel', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-tree3-'));
+    const sandbox = WorktreeSandbox.forDir(dir, { owned: true });
+    try {
+      const beat = "setInterval(() => require('fs').appendFileSync('beat', '.'), 50)";
+      const child = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(beat)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
+      await sandbox.exec(process.execPath, ['-e', child], { timeoutMs: 1_500 });
+      await new Promise((r) => setTimeout(r, 700));
+      const size = (await fs.stat(path.join(dir, 'beat'))).size;
+      expect(size).toBeGreaterThan(0);
+      await new Promise((r) => setTimeout(r, 400));
+      expect((await fs.stat(path.join(dir, 'beat'))).size).toBe(size);
     } finally {
       await sandbox.dispose();
     }
@@ -319,3 +338,23 @@ describe('bounded readFile', () => {
     }
   }, 20_000);
 });
+
+it('git works in a repository whose folder is very deep', async () => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'lumey-deep-'));
+  // Deep, but short enough for Windows to start a program in it.
+  const repo = path.join(base, 'a'.repeat(60), 'b'.repeat(200 - 62 - base.length));
+  await fs.mkdir(repo, { recursive: true });
+  await git(repo, ['init', '-q']);
+  await fs.writeFile(path.join(repo, 'a.txt'), 'a');
+  await git(repo, ['add', '.']);
+  await git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'first']);
+  const sandbox = await WorktreeSandbox.create({ repoPath: repo });
+  try {
+    const made = await sandbox.exec('git', ['checkout', '-B', `lumey/run-${'x'.repeat(60)}`]);
+    expect(made.stderr).not.toContain('fatal');
+    expect(made.exitCode).toBe(0);
+  } finally {
+    await sandbox.dispose();
+    await fs.rm(base, { recursive: true, force: true });
+  }
+}, 30_000);

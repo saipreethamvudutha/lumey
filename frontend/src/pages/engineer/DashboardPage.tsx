@@ -14,6 +14,7 @@ import { formatRelative } from '@/lib/formatters';
 import { cn } from '@/lib/cn';
 import { Button, Badge } from '@/components/ui';
 import { StreakHeatmap } from '@/components/engineer/StreakHeatmap';
+import { AwayBanner } from '@/components/oversight/AwayBanner';
 import { EncouragementBanner } from '@/components/engineer/EncouragementBanner';
 
 export function EngDashboardPage() {
@@ -118,6 +119,8 @@ export function EngDashboardPage() {
           )}
         </div>
       </div>
+
+      <AwayBanner />
 
       {/* ─── Encouraging banner ─── */}
       <EncouragementBanner
@@ -323,7 +326,7 @@ function DroppableZone({ id, title, count, accent, children }: {
   return (
     <div ref={setNodeRef} className={cn(
       'rounded-2xl border p-4 min-h-[300px] transition-all duration-200',
-      'bg-white/70 border-line dark:border-line',
+      'bg-surface border-line',
       'shadow-soft dark:shadow-soft-dark',
       isOver && overRing,
     )}>

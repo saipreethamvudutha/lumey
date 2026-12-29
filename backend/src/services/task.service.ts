@@ -3,6 +3,7 @@ import prisma from '../config/database';
 import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '../utils/errors';
 import { logActivity } from './activity.service';
 import { recordAutonomyGrant } from './autonomyGrant.service';
+import { recordCardMove } from './cardMoves';
 import {
   notifyTaskAssigned,
   notifyTaskBlocked,
@@ -30,6 +31,7 @@ import {
   enforceAgentDoneGate,
 } from './task.gates';
 import {
+  commentsVisibleTo,
   viewerCanSeeAgents,
   EXCLUDE_AGENT_ASSIGNED_TASKS,
   maskAgentActor,
@@ -86,6 +88,10 @@ export async function createTask(
   creatorId: string,
   creatorRole: UserRole,
 ) {
+  if (data.status === TaskStatus.DONE) {
+    const creator = await prisma.user.findUnique({ where: { id: creatorId }, select: { userType: true } });
+    if (creator?.userType === 'AGENT') throw new ForbiddenError('Agents may not create a card that is already Done.');
+  }
   // Client-request constraints (PR A — client kanban quick-add). When the
   // actor is a CLIENT, every shape the request could take is rewritten
   // to the safe shape before we touch the DB:
@@ -212,9 +218,9 @@ export async function createTask(
         sortOrder: (maxOrder._max.sortOrder || 0) + 1,
       },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true, role: true } },
@@ -453,14 +459,7 @@ export async function updateTask(
         );
       }
       if (statusChanged) {
-        await tx.taskStatusHistory.create({
-          data: {
-            taskId,
-            fromStatus: existing.status,
-            toStatus: data.status as TaskStatus,
-            changedBy: userId,
-          },
-        });
+        await recordCardMove(tx, { taskId, from: existing.status, to: data.status as TaskStatus, actorId: userId, source: 'FORM' });
       }
       const inner = await tx.task.findUnique({
         where: { id: taskId },
@@ -485,14 +484,7 @@ export async function updateTask(
         },
       });
       if (statusChanged) {
-        await tx.taskStatusHistory.create({
-          data: {
-            taskId,
-            fromStatus: existing.status,
-            toStatus: data.status as TaskStatus,
-            changedBy: userId,
-          },
-        });
+        await recordCardMove(tx, { taskId, from: existing.status, to: data.status as TaskStatus, actorId: userId, source: 'FORM' });
       }
       return inner;
     });
@@ -719,32 +711,6 @@ async function fireCompletionEncouragement(
   });
 }
 
-/**
- * Move a task's board column to reflect its agent run — the human↔agent "claim
- * lock". A RUNNING run pulls a BACKLOG/TODO task into IN_PROGRESS (so a human
- * sees it's taken); an AWAITING_REVIEW run pushes it to IN_REVIEW. Anything
- * already DONE, or a human-driven column, is left alone. Best-effort and
- * idempotent — a no-op if the task is already where it should be. Never throws
- * into the run lifecycle (the caller swallows).
- */
-export async function advanceTaskForRun(taskId: string, runTo: RunStatus): Promise<void> {
-  let target: TaskStatus | null = null;
-  if (runTo === RunStatus.RUNNING) target = TaskStatus.IN_PROGRESS;
-  else if (runTo === RunStatus.AWAITING_REVIEW) target = TaskStatus.IN_REVIEW;
-  if (!target) return;
-
-  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { status: true, projectId: true } });
-  if (!task || task.status === TaskStatus.DONE || task.status === target) return;
-  // Don't drag a task BACKWARD: an already-IN_REVIEW task shouldn't fall back to
-  // IN_PROGRESS if a resumed run re-enters RUNNING.
-  const order: Record<TaskStatus, number> = {
-    [TaskStatus.BACKLOG]: 0, [TaskStatus.TODO]: 1, [TaskStatus.IN_PROGRESS]: 2, [TaskStatus.IN_REVIEW]: 3, [TaskStatus.DONE]: 4,
-  };
-  if (order[target] <= order[task.status]) return;
-
-  await prisma.task.update({ where: { id: taskId }, data: { status: target } });
-}
-
 export async function deleteTask(taskId: string, userId: string) {
   // Fetch the fields we need for both the audit log AND the
   // post-delete notification. Pre-2026-05-15 this only grabbed the
@@ -841,9 +807,9 @@ export async function nudgeTask(
       projectId: true,
       title: true,
       assigneeId: true,
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
       project: { select: { name: true } },
@@ -964,6 +930,8 @@ export async function moveTask(
   // the cache the drag started against); the move is refused if someone
   // else moved it in between. OPT-IN, mirrors updateTask.
   expectedUpdatedAt?: string,
+  /** Why, in the mover's words. Kept with the move. */
+  reason?: string,
 ) {
   const task = await prisma.task.findUnique({ where: { id: taskId } });
   if (!task) throw new NotFoundError('Task');
@@ -1019,9 +987,9 @@ export async function moveTask(
       enforceDoneGate({ acceptanceCriteria: fresh?.acceptanceCriteria }, newStatus);
     }
 
-    // 2026-05-22 Pankaj policy: include userType so the FE can mask agent
+    // 2026-05-22 product owner policy: include userType so the FE can mask agent
     // identities for CLIENT viewers (show "Internal team" instead of e.g.
-    // Manjari). Backwards-compat — additive field.
+    // Byte). Backwards-compat — additive field.
     const moveInclude = {
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
@@ -1058,9 +1026,7 @@ export async function moveTask(
     }
 
     if (oldStatus !== newStatus) {
-      await tx.taskStatusHistory.create({
-        data: { taskId, fromStatus: oldStatus, toStatus: newStatus, changedBy: userId },
-      });
+      await recordCardMove(tx, { taskId, from: oldStatus, to: newStatus, actorId: userId, source: 'BOARD', reason });
     }
 
     await logActivity({
@@ -1217,9 +1183,9 @@ export async function requestReview(
         ...(nextSortOrder !== undefined && { sortOrder: nextSortOrder }),
       },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
@@ -1230,9 +1196,7 @@ export async function requestReview(
     });
 
     if (oldStatus !== targetStatus) {
-      await tx.taskStatusHistory.create({
-        data: { taskId, fromStatus: oldStatus, toStatus: targetStatus, changedBy: actor.id },
-      });
+      await recordCardMove(tx, { taskId, from: oldStatus, to: targetStatus, actorId: actor.id, source: 'REVIEW', reason: 'Sent for review.' });
     }
 
     // Optional note → posted as a comment so it lives next to the task
@@ -1355,9 +1319,9 @@ export async function decideReview(
         reviewRequestedById: null,
       },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
@@ -1366,14 +1330,7 @@ export async function decideReview(
       },
     });
 
-    await tx.taskStatusHistory.create({
-      data: {
-        taskId,
-        fromStatus: task.status,
-        toStatus: targetStatus,
-        changedBy: actor.id,
-      },
-    });
+    await recordCardMove(tx, { taskId, from: task.status, to: targetStatus, actorId: actor.id, source: 'REVIEW', reason: trimmedComment || (decision === 'APPROVE' ? 'Approved.' : 'Changes requested.') });
 
     if (trimmedComment.length > 0) {
       await tx.comment.create({
@@ -1471,9 +1428,9 @@ async function updateChecklistField(
       where: { id: taskId },
       data: { [field]: items },
       include: {
-        // 2026-05-22 Pankaj policy: include userType so the FE can mask
+        // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
         creator: { select: { id: true, name: true } },
@@ -1518,6 +1475,7 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
   // tasks in projects they're a current member of.
   const canViewAllProjects = await checkPermission(userRole, 'project.view_all');
 
+  const viewer = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, canViewAgents: true } });
   const where: any = { assigneeId: userId };
   if (!canViewAllProjects) {
     const memberships = await prisma.projectMember.findMany({
@@ -1542,15 +1500,15 @@ export async function getMyTasks(userId: string, userRole: UserRole) {
     where,
     include: {
       project: { select: { id: true, name: true, slug: true } },
-      // 2026-05-22 Pankaj policy: include userType so the FE can mask
+      // 2026-05-22 product owner policy: include userType so the FE can mask
       // agent identities for CLIENT viewers (show "Internal team"
-      // instead of e.g. Manjari). Backwards-compat — additive field.
+      // instead of e.g. Byte). Backwards-compat — additive field.
       assignee: { select: { id: true, name: true, userType: true } },
       driver: { select: { id: true, name: true, userType: true } },
       creator: { select: { id: true, name: true } },
       sprint: { select: { id: true, name: true, number: true } },
       epic: { select: { id: true, title: true, color: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: commentsVisibleTo(viewer) } } },
     },
     orderBy: [{ priority: 'asc' }, { dueDate: 'asc' }],
     // Hard cap so even with the 60-day filter someone can't blow up the

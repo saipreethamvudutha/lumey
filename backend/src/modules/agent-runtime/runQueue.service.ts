@@ -16,10 +16,10 @@
  *     so a long run is never mistaken for a dead one.
  *   - **release** — when the run leaves the worker (terminal, or parked awaiting a
  *     human), the lease is cleared.
- *   - **recover** — at boot, runs a dead process abandoned are made honest:
- *     RUNNING runs whose lease has EXPIRED are failed (mid-execution, no clean
- *     checkpoint) and their open questions cancelled — a live lease means
- *     another replica owns the run, so it is left alone. PAUSED and
+ *   - **recover** — at boot and on a timer, runs a dead process abandoned are
+ *     picked up: RUNNING runs whose lease has EXPIRED go back on the queue and
+ *     continue from their saved transcript (or fail, if there is none) — a live
+ *     lease means another replica owns the run, so it is left alone. PAUSED and
  *     AWAITING_INPUT survive (durable transcript; a human action re-enqueues
  *     them); QUEUED runs have any *expired* lease cleared and are left for a
  *     worker to pick up. **That last part is the durability win: a submitted
@@ -29,7 +29,9 @@ import { Prisma, RunStatus } from '@prisma/client';
 import { withSpan } from '../../observability/tracing';
 import prisma from '../../config/database';
 import { logger } from '../../lib/logger';
+import { isTerminal } from '../../lib/runLifecycle';
 import { transitionRun } from '../../services/agentRun.service';
+import { closeInterruptedTranscript } from '../../services/runTranscript.service';
 import { cancelOpenClarificationsForRun } from '../../services/runClarification.service';
 import { cancelOpenApprovalsForRun } from '../../services/runApproval.service';
 
@@ -234,7 +236,42 @@ export async function releaseRun(runId: string, workerId: string): Promise<void>
 }
 
 /**
- * Boot recovery — make runs a dead process abandoned honest. What survives:
+ * Why a worker should stop a run it holds, or null to carry on. Checked on every
+ * heartbeat, so it works across servers and however the change was made: a cancel
+ * on another replica, the policy kill switch, or the account being deactivated.
+ */
+export async function runStopReason(runId: string): Promise<'ended' | 'agent-disabled' | null> {
+  const run = await prisma.agentRun.findUnique({
+    where: { id: runId },
+    select: {
+      status: true,
+      agent: { select: { isActive: true, agentActive: true, agentPolicy: { select: { enabled: true } } } },
+    },
+  });
+  if (!run || isTerminal(run.status)) return 'ended';
+  const { agent } = run;
+  if (!agent.isActive || !agent.agentActive || agent.agentPolicy?.enabled === false) return 'agent-disabled';
+  return null;
+}
+
+/**
+ * Put a run this process is walking away from back on the queue. The caller still
+ * holds the lease, so nobody can claim it until {@link releaseRun}. Only a RUNNING
+ * run moves: a QUEUED one is already there, and a parked one waits for its human.
+ */
+export async function requeueInterruptedRun(runId: string): Promise<void> {
+  const run = await prisma.agentRun.findUnique({ where: { id: runId }, select: { status: true } });
+  if (run?.status !== RunStatus.RUNNING) return;
+  await closeInterruptedTranscript(runId);
+  await transitionRun(runId, RunStatus.QUEUED, { summary: 'Server shutting down — re-queued to continue from its saved transcript.' });
+  // A planned restart is not the run's fault, so it does not count towards the
+  // crash-loop limit.
+  await prisma.agentRun.update({ where: { id: runId }, data: { attempts: 0 } });
+}
+
+/**
+ * Recovery — pick up runs a dead process abandoned. Runs at boot and then on a
+ * timer, so a surviving replica takes over without waiting for a restart. What survives:
  *   - **PAUSED** — a human resume re-enqueues it (durable transcript).
  *   - **AWAITING_INPUT** with a PENDING question/approval — the human action
  *     re-enqueues it. One with NO pending row is an invisible dead end (the
@@ -242,19 +279,22 @@ export async function releaseRun(runId: string, workerId: string): Promise<void>
  *   - **QUEUED** — an *expired* lease is dropped so a worker re-claims it; a
  *     live lease belongs to another replica. A run that keeps crash-looping
  *     the claim/setup phase (attempts >= MAX_RUN_ATTEMPTS) is dead-lettered.
- * What's failed: **RUNNING with an expired (or absent) lease** — mid-execution,
- * no clean checkpoint; its open questions are cancelled. RUNNING with a live
- * lease is healthy on another replica and left alone. Call once at startup,
- * before the pool starts. Returns the counts.
+ *   - **RUNNING with an expired (or absent) lease** — its process died. It is
+ *     re-queued to continue from its transcript; with no transcript, or after
+ *     MAX_RUN_ATTEMPTS crashes, it is failed.
+ * RUNNING with a live lease is healthy on another replica and left alone, and so
+ * is anything else under a live lease. Returns the counts.
  */
-/** A run crash-looping the claim/setup phase is dead-lettered at this count. */
+/** A run that keeps crashing its worker is dead-lettered at this many claims. */
 export const MAX_RUN_ATTEMPTS = 5;
 
 export async function recoverInterruptedRuns(now: Date = new Date()): Promise<{ failed: number; requeued: number }> {
+  const leaseFree = { OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }] };
+
   // QUEUED survivors: drop only EXPIRED leases — a live lease means another
   // replica claimed the run moments ago and is setting it up; wiping that
   // lease would hand the same run to two workers.
-  const { count: requeued } = await prisma.agentRun.updateMany({
+  let { count: requeued } = await prisma.agentRun.updateMany({
     where: { status: RunStatus.QUEUED, NOT: { claimedBy: null }, leaseExpiresAt: { lt: now } },
     data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
   });
@@ -265,7 +305,7 @@ export async function recoverInterruptedRuns(now: Date = new Date()): Promise<{ 
   // never reaches RUNNING (e.g. its transcript rehydrate OOMs the process)
   // would otherwise be re-claimed forever.
   const crashLooping = await prisma.agentRun.findMany({
-    where: { status: RunStatus.QUEUED, attempts: { gte: MAX_RUN_ATTEMPTS } },
+    where: { status: RunStatus.QUEUED, attempts: { gte: MAX_RUN_ATTEMPTS }, ...leaseFree },
     select: { id: true, attempts: true },
   });
   for (const run of crashLooping) {
@@ -273,18 +313,34 @@ export async function recoverInterruptedRuns(now: Date = new Date()): Promise<{ 
     failed += 1;
   }
 
-  // RUNNING runs: fail only those whose lease has EXPIRED (their process is
+  // RUNNING runs: take only those whose lease has EXPIRED (their process is
   // gone). A RUNNING run with a live lease is healthy on another replica —
-  // failing it out from under a heartbeating owner kills good work. A RUNNING
-  // run with NO lease at all can only be pre-lease legacy data — treat as dead.
+  // taking it out from under a heartbeating owner kills good work.
   const stale = await prisma.agentRun.findMany({
     where: {
       status: RunStatus.RUNNING,
-      OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }],
+      ...leaseFree,
     },
-    select: { id: true },
+    select: { id: true, attempts: true },
   });
   for (const run of stale) {
+    // Take the lease away first. If the owner is alive after all (a long database
+    // stall), its next heartbeat fails and it stops, rather than two loops running.
+    const { count } = await prisma.agentRun.updateMany({
+      where: { id: run.id, status: RunStatus.RUNNING, ...leaseFree },
+      data: { claimedBy: null, claimedAt: null, leaseExpiresAt: null },
+    });
+    if (count === 0) continue; // renewed or picked up since we looked
+    try {
+      if (run.attempts < MAX_RUN_ATTEMPTS && (await closeInterruptedTranscript(run.id))) {
+        await transitionRun(run.id, RunStatus.QUEUED, { summary: 'Its server stopped — re-queued to continue from its saved transcript.' });
+        requeued += 1;
+        continue;
+      }
+    } catch (err) {
+      logger.warn({ err, runId: run.id }, '[run-queue] could not re-queue an interrupted run; the next sweep retries');
+      continue;
+    }
     await transitionRun(run.id, RunStatus.FAILED, { error: 'Run interrupted by a server restart.' }).catch(() => undefined);
     await cancelOpenClarificationsForRun(run.id).catch(() => undefined);
     await cancelOpenApprovalsForRun(run.id).catch(() => undefined);
@@ -296,7 +352,9 @@ export async function recoverInterruptedRuns(now: Date = new Date()): Promise<{ 
   // (the park crashed between the transition and the row creation, or an
   // answer crashed mid-way). Fail it honestly instead of leaving it stuck.
   const parked = await prisma.agentRun.findMany({
-    where: { status: RunStatus.AWAITING_INPUT },
+    // A live lease means the park may still be in progress: the status is written
+    // just before the question is.
+    where: { status: RunStatus.AWAITING_INPUT, ...leaseFree },
     select: { id: true },
   });
   for (const run of parked) {
@@ -310,7 +368,7 @@ export async function recoverInterruptedRuns(now: Date = new Date()): Promise<{ 
   }
 
   if (failed > 0 || requeued > 0) {
-    logger.warn({ failed, requeued }, '[run-queue] recovered interrupted runs at startup');
+    logger.warn({ failed, requeued }, '[run-queue] recovered interrupted runs');
   }
   return { failed, requeued };
 }

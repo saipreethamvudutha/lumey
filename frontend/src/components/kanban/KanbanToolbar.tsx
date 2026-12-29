@@ -95,7 +95,7 @@ export function KanbanToolbar({
               Dense   — single-line rows (~32px each), status dot ·
                         title · priority · avatar. Designed for boards
                         with 25+ tasks per column where you want every
-                        item visible without scrolling. Pankaj
+                        item visible without scrolling. product owner
                         2026-05-22 ask.
             Choice persists per project via localStorage. */}
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-surface-muted">

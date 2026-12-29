@@ -71,7 +71,7 @@ export const logger = pino({
   // Silence logs entirely during unit tests to keep CI output clean —
   // tests assert behaviour, not log lines.
   enabled: !isTest,
-  base: { service: 'command-center-api', env: env.NODE_ENV },
+  base: { service: 'lumey-api', env: env.NODE_ENV },
   redact: { paths: REDACT_PATHS, censor: '[Redacted]' },
   // Pretty output in dev; raw JSON in prod. `pino-pretty` is a devDep.
   transport: isProd

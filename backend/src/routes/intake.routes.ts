@@ -41,7 +41,7 @@ function requireIntakeToken(req: Request, res: Response, next: NextFunction) {
 
 const intakeSchema = z.object({
   body: z.object({
-    projectId: z.string().uuid().optional(),
+    projectId: z.guid().optional(),
     projectSlug: z.string().min(1).max(100).optional(),
     title: z.string().min(1).max(200),
     description: z.string().max(10_000).optional(),

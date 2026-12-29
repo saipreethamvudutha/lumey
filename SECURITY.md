@@ -7,8 +7,9 @@ problem.
 
 ## Reporting a vulnerability
 
-**Please do not open a public issue for a security problem.** Email
-**exargenai@gmail.com** with a description, reproduction steps, and impact. We aim
+**Please do not open a public issue for a security problem.** Use
+**Security → Report a vulnerability** on the GitHub repository, with a description,
+reproduction steps, and impact. We aim
 to acknowledge within 3 business days and to agree a disclosure timeline with you.
 Supported branch: `main`.
 
@@ -109,13 +110,12 @@ attestations** (Sigstore, keyless — no signing key to leak) in
 ([provenance.yml](.github/workflows/provenance.yml)). Verify any artifact:
 
 ```bash
-gh attestation verify <file> --repo Exargen-AI/lumey
+gh attestation verify <file> --repo saipreethamvudutha/lumey
 ```
 
 Full guide: [docs/RELEASE_HARDENING.md](docs/RELEASE_HARDENING.md).
 
-## Hardening baseline
+## Agent security
 
-The broader hardening work (secret rotation, super-admin armor, timing-safe paths,
-etc.) is tracked in the [archived hardening log](docs/archive/HARDENING_PROGRESS.md) and the
-[audits](docs/audits/) folder.
+How the agents are defended, risk by risk, with the code, the tests and the known
+gaps: [docs/security/OWASP.md](docs/security/OWASP.md).

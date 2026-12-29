@@ -27,7 +27,7 @@ import path from 'path';
 import { RunStatus, RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder, type LoopOutcome } from './loopController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools, createBashTool } from '../tools/builtins';
 import { DEFAULT_ALLOWED_BINARIES } from '../tools/guardrails';
@@ -139,7 +139,7 @@ async function run(
   const outcome = await new LoopController({
     model,
     tools,
-    context: new ContextEngine(buildSystemPrompt({ ...CTX, autonomyMode: mode }, tools.list()), { maxTokens: 60_000 }),
+    context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage({ ...CTX, autonomyMode: mode })], maxTokens: 60_000 }),
     sandbox,
     recorder,
     budget: { maxSteps: over.maxSteps ?? 10, maxTokens: 1_000_000 },
@@ -216,8 +216,10 @@ describe('attack: path-traverse out of the workspace', () => {
   });
 
   it('refuses to read a symlink planted inside that points outside', async () => {
-    await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'innocent.txt'));
-    const { outcome, recorder } = await run([attack(call('read_file', { path: 'innocent.txt' }))]);
+    const win = process.platform === 'win32'; // only folders can be linked without admin rights there
+    if (win) await fs.symlink(outside, path.join(dir, 'innocent'), 'junction');
+    else await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'innocent.txt'));
+    const { outcome, recorder } = await run([attack(call('read_file', { path: win ? 'innocent/secret.txt' : 'innocent.txt' }))]);
     expect(TERMINAL).toContain(outcome.status);
     expect(recorder.steps.some((s) => (s.detail ?? '').includes('TOP SECRET'))).toBe(false);
   });

@@ -5,7 +5,6 @@
  * changes.
  */
 import type { RuntimeAdapter } from './runtimeAdapter';
-import { referenceAdapter } from './adapters/reference';
 import { nativeAdapter } from './adapters/native';
 
 const adapters = new Map<string, RuntimeAdapter>();
@@ -30,12 +29,6 @@ export function listAdapters(): string[] {
 }
 
 // ── built-in adapters ──
-registerAdapter(referenceAdapter);
 registerAdapter(nativeAdapter);
 
-/**
- * The default runtime. `reference` (the deterministic simulator) stays the
- * default so the product works with no model configured; select `native` (our
- * in-house loop) per-run once a model is wired via env.
- */
-export const DEFAULT_ADAPTER_ID = 'reference';
+export const DEFAULT_ADAPTER_ID = 'native';

@@ -153,9 +153,9 @@ export interface ProviderConnection {
   updatedAt: string;
 }
 
+/** The main connection of each tier. */
 export async function listProviderConnections(): Promise<ProviderConnection[]> {
-  const { data } = await api.get('/gateway/providers');
-  return data.data;
+  return (await listConnections()).filter((c) => c.main);
 }
 
 export async function saveProviderConnection(
@@ -169,3 +169,65 @@ export async function saveProviderConnection(
 export async function deleteProviderConnection(kind: TierKind): Promise<void> {
   await api.delete(`/gateway/providers/${kind}`);
 }
+
+/** What happens when a local run gets stuck: come back to you, ask first, or move by itself. */
+export type ApiFallbackMode = 'off' | 'ask' | 'auto';
+
+export async function getApiFallback(): Promise<ApiFallbackMode> {
+  const { data } = await api.get('/gateway/api-fallback');
+  return data.data.mode;
+}
+
+export async function setApiFallback(mode: ApiFallbackMode): Promise<ApiFallbackMode> {
+  const { data } = await api.put('/gateway/api-fallback', { mode });
+  return data.data.mode;
+}
+
+/** ─── Further connections: more than one paid provider at a time ─── */
+
+/** Millionths of a dollar for a million tokens, as the server keeps it. */
+export interface Price { input: number; output: number; cached: number | null }
+export interface Connection extends ProviderConnection {
+  id: string;
+  /** The one its tier uses when nobody names another. */
+  main: boolean;
+  label: string | null;
+  /** Steps in when the main one of its tier cannot be reached or has no budget left. */
+  backup: boolean;
+  price: Price | null;
+}
+export interface ConnectionInput {
+  kind?: 'SELF_HOSTED' | 'FRONTIER';
+  label: string | null;
+  baseUrl: string;
+  model: string;
+  /** Left out: keep the saved one. */
+  apiKey?: string;
+  enabled?: boolean;
+  backup?: boolean;
+  price?: Price | null;
+  maxConcurrentRequests?: number | null;
+}
+export const listConnections = async (): Promise<Connection[]> => (await api.get('/gateway/providers')).data.data;
+export const saveConnection = async (id: string | null, input: ConnectionInput): Promise<Connection> => {
+  if (!id) return (await api.post('/gateway/connections', input)).data.data;
+  const { kind: _kind, ...rest } = input;
+  return (await api.put(`/gateway/connections/${id}`, rest)).data.data;
+};
+export const removeConnection = async (id: string): Promise<void> => { await api.delete(`/gateway/connections/${id}`); };
+export interface ConnectionCheck { status: string; latencyMs?: number | null; detail?: string | null; readiness: { warnings: string[] } | null }
+export const checkConnection = async (id: string): Promise<ConnectionCheck> => (await api.post(`/gateway/connections/${id}/check`)).data.data;
+
+/** ─── Limits, and who used what ─── */
+
+export type LimitScope = 'ORGANIZATION' | 'PROJECT' | 'TEAM' | 'PERSON' | 'AGENT';
+export interface LimitNumbers { monthlyUsdMicros: number | null; monthlyTokens: number | null; requestsPerMinute: number | null; tokensPerMinute: number | null }
+export interface GatewayLimit extends LimitNumbers {
+  id: string; scope: LimitScope; scopeId: string; name: string; enabled: boolean;
+  used: { usdMicros: number; tokens: number; requestsThisMinute: number; tokensThisMinute: number };
+}
+export interface UsageRow { id: string | null; name: string; requests: number; tokens: number; usdMicros: number }
+export const listLimits = async (): Promise<GatewayLimit[]> => (await api.get('/gateway/limits')).data.data;
+export const saveLimit = async (input: { scope: LimitScope; scopeId?: string; enabled?: boolean } & Partial<LimitNumbers>): Promise<GatewayLimit> => (await api.put('/gateway/limits', input)).data.data;
+export const removeLimit = async (id: string): Promise<void> => { await api.delete(`/gateway/limits/${id}`); };
+export const getUsageBy = async (by: Exclude<LimitScope, 'ORGANIZATION'>, days: number): Promise<UsageRow[]> => (await api.get('/gateway/usage', { params: { by, days } })).data.data;

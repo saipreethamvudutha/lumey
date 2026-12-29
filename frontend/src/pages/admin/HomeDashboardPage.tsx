@@ -110,8 +110,8 @@ export function HomeDashboardPage() {
           </div>
           <p className="mt-1.5 text-[13px] leading-relaxed text-content">{digest.narrative}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px]">
-            <span className="rounded bg-emerald-500/12 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">{digest.runsSucceeded} runs done</span>
-            {digest.runsFailed > 0 && <span className="rounded bg-rose-500/12 px-1.5 py-0.5 font-semibold text-rose-700 dark:text-rose-300">{digest.runsFailed} failed</span>}
+            <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">{digest.runsSucceeded} runs done</span>
+            {digest.runsFailed > 0 && <span className="rounded bg-rose-500/10 px-1.5 py-0.5 font-semibold text-rose-700 dark:text-rose-300">{digest.runsFailed} failed</span>}
             <span className="rounded bg-surface-muted px-1.5 py-0.5 font-semibold text-content-secondary">{digest.tasksCompleted} tasks completed</span>
             {(digest.pendingQuestions + digest.pendingApprovals + digest.awaitingReview) > 0 && (
               <Link to="/agent-inbox" className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-700 hover:underline dark:text-amber-300">
@@ -297,13 +297,13 @@ export function HomeDashboardPage() {
 
       {/* ── Footer strip ── */}
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[10.5px] text-content-muted">
-        <span>© {new Date().getFullYear()} Exargen Inc.</span>
+        <span>Lumey · Created by Sai Preetham Vudutha</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           All systems operational
         </span>
         <span className="flex items-center gap-3">
-          <a className="hover:text-content" href="https://github.com/Exargen-AI/lumey#readme" target="_blank" rel="noopener noreferrer">Documentation</a>
+          <a className="hover:text-content" href="https://github.com/saipreethamvudutha/lumey#readme" target="_blank" rel="noopener noreferrer">Documentation</a>
           <Link className="hover:text-content" to="/settings">Settings</Link>
           <span className="inline-flex items-center gap-1"><ShieldCheck size={11} /> Sovereign by design</span>
         </span>

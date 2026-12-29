@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { ModelRepeatingError } from '../model/errors';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -7,12 +8,12 @@ import { RunStatus, RunStepType } from '@prisma/client';
 import { LoopController, type RunRecorder, type LoopSnapshot } from './loopController';
 import { PauseController } from './pauseController';
 import { ContextEngine } from '../context/contextEngine';
-import { buildSystemPrompt } from '../context/systemPrompt';
+import { buildSystemPrompt, buildTaskMessage } from '../context/systemPrompt';
 import { ToolRunner } from '../tools/toolRunner';
 import { defaultTools } from '../tools/builtins';
 import { askHumanTool } from '../tools/askHuman';
 import { createRunTestsTool, createGitCommitTool, createOpenPrTool } from '../tools/finalize';
-import { referenceGitProvider } from '../git/referenceProvider';
+import { fakeGitProvider } from '../../../../test/fakeGitProvider';
 import { WorktreeSandbox } from '../sandbox/worktreeSandbox';
 import type { ModelClient, ModelResponse, CompletionRequest, ModelToolCall } from '../model/types';
 import type { RunContext } from '../../runtimeAdapter';
@@ -95,7 +96,7 @@ afterEach(async () => {
 });
 
 function engine(over = {}) {
-  return new ContextEngine(buildSystemPrompt(CTX, tools.list()), over);
+  return new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)], ...over });
 }
 
 // ── the end-to-end test ──────────────────────────────────────────────────────
@@ -496,7 +497,7 @@ describe('LoopController — full agent flow over a real git worktree', () => {
         createRunTestsTool({ command: `${process.execPath} -e "process.exit(0)"` }),
         createGitCommitTool({ branch: 'lumey/run-e2e', author: { name: 'Lumey Agent', email: 'agent@lumey.local' } }),
         createOpenPrTool({
-          provider: referenceGitProvider,
+          provider: fakeGitProvider,
           branch: 'lumey/run-e2e',
           onOpened: async (ref, input) => {
             linkedPrs.push({ externalId: ref.externalId, title: input.title });
@@ -511,7 +512,7 @@ describe('LoopController — full agent flow over a real git worktree', () => {
         say('Implemented, committed, and opened a PR; please review.'),
       ]);
       const recorder = new FakeRecorder();
-      const ctxEngine = new ContextEngine(buildSystemPrompt(CTX, runTools.list()));
+      const ctxEngine = new ContextEngine(buildSystemPrompt(runTools.list()), { preamble: [buildTaskMessage(CTX)] });
 
       const outcome = await new LoopController({ model, tools: runTools, context: ctxEngine, sandbox: sb, recorder }).run();
 
@@ -615,7 +616,7 @@ describe('LoopController clarification (ask_human)', () => {
     };
 
     const outcome = await new LoopController({
-      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(CTX, askTools.list())),
+      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
       sandbox, recorder, clarify,
     }).run();
 
@@ -633,6 +634,69 @@ describe('LoopController clarification (ask_human)', () => {
     expect(recorder.steps.some((s) => s.title === 'Human answered')).toBe(true);
   });
 
+  it('sends back a question asked before the work was started, then lets one through', async () => {
+    const asked: string[] = [];
+    const run = async (turns: ConstructorParameters<typeof ScriptedModel>[0]) => {
+      const askTools = new ToolRunner([...defaultTools(), askHumanTool]);
+      return new LoopController({
+        model: new ScriptedModel(turns), tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
+        sandbox, recorder: new FakeRecorder(), tryBeforeAsking: true, clarify: async (q) => { asked.push(q); return 'Yes.'; },
+      }).run();
+    };
+    await run([callTool('q1', 'ask_human', '{"question":"Should I start?"}'), callTool('l1', 'list_dir', '{"path":"."}'), callTool('q1b', 'ask_human', '{"question":"What next?"}'), callTool('w1', 'write_file', '{"path":"w.txt","content":"x"}'), callTool('q2', 'ask_human', '{"question":"Tabs or spaces?"}'), say('Done.')]);
+    expect(asked).toEqual(['Tabs or spaces?']);
+    // An agent that only ever asks still reaches a person: it is not refused forever.
+    asked.length = 0;
+    await run([callTool('q1', 'ask_human', '{"question":"One?"}'), callTool('q2', 'ask_human', '{"question":"Two?"}'), callTool('q3', 'ask_human', '{"question":"Three?"}'), say('Done.')]);
+    expect(asked).toEqual(['Three?']);
+  });
+
+  it.each([[1, 'AWAITING_REVIEW', 2], [9, 'FAILED', 3]])('goes on differently when the model gets stuck repeating itself (%i times)', async (times, status, calls) => {
+    const asked: CompletionRequest[] = [];
+    const model: ModelClient = {
+      model: 'mock',
+      async complete(q) { asked.push({ ...q, messages: [...q.messages] }); if (asked.length <= times) throw new ModelRepeatingError(500); return say('Done.'); },
+      // eslint-disable-next-line require-yield
+      async *stream() { throw new Error('not used'); },
+    };
+    const tools = new ToolRunner(defaultTools());
+    const out = await new LoopController({ model, tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }), sandbox, recorder: new FakeRecorder() }).run();
+    expect([out.status, asked.length]).toEqual([status, calls]);
+    expect(asked[0].temperature).toBeUndefined();
+    expect(asked[1].temperature).toBe(0.7);
+    expect(asked[1].messages.at(-1)!.content).toContain('repeated the same text');
+  });
+
+  it('repeats an earlier answer instead of asking a person the same thing twice', async () => {
+    const asked: string[] = [];
+    const tools = new ToolRunner([...defaultTools(), askHumanTool]);
+    await new LoopController({
+      model: new ScriptedModel([callTool('q1', 'ask_human', '{"question":"Tabs or spaces?"}'), callTool('q2', 'ask_human', '{"question":"tabs, or spaces"}'), callTool('q3', 'ask_human', '{"question":"Which port?"}'), say('Done.')]),
+      tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }),
+      sandbox, recorder: new FakeRecorder(), clarify: async (q) => { asked.push(q); return 'Spaces.'; },
+    }).run();
+    expect(asked).toEqual(['Tabs or spaces?', 'Which port?']);
+  });
+
+  it('takes a file the agent only showed, through write_file and its rules', async () => {
+    const shown = say('Here is the fix:\n```js\nexport const a = 2;\n```');
+    const start = (allowed: boolean) => {
+      const tools = new ToolRunner(defaultTools());
+      const recorder = new FakeRecorder();
+      const model = new ScriptedModel([shown, shown, say(JSON.stringify({ path: 'fix.js', content: 'export const a = 2;\n' })), say('Done.')]);
+      return new LoopController({
+        model, tools, context: new ContextEngine(buildSystemPrompt(tools.list()), { preamble: [buildTaskMessage(CTX)] }), sandbox, recorder, takeShownFile: true,
+        isToolAllowed: (t) => allowed || t !== 'write_file',
+        grader: async () => { const passed = await sandbox.readFile('fix.js').then(() => true, () => false); return { passed, feedback: passed ? 'ok' : 'Still failing.' }; },
+        maxRevisions: 1,
+      }).run();
+    };
+    await start(false);
+    await expect(sandbox.readFile('fix.js')).rejects.toThrow();
+    await start(true);
+    expect(await sandbox.readFile('fix.js')).toBe('export const a = 2;\n');
+  });
+
   it('finishes CANCELLED if the run is cancelled while awaiting input', async () => {
     const model = new ScriptedModel([
       callTool('q1', 'ask_human', '{"question":"Proceed?"}'),
@@ -643,7 +707,7 @@ describe('LoopController clarification (ask_human)', () => {
     const clarify = async (): Promise<string | null> => null; // simulates abort-while-waiting
 
     const outcome = await new LoopController({
-      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(CTX, askTools.list())),
+      model, tools: askTools, context: new ContextEngine(buildSystemPrompt(askTools.list()), { preamble: [buildTaskMessage(CTX)] }),
       sandbox, recorder, clarify,
     }).run();
 
@@ -889,7 +953,7 @@ describe('parallel delegation', () => {
     const loop = new LoopController({
       model,
       tools: toolsWithDelegate,
-      context: new ContextEngine(buildSystemPrompt(CTX, toolsWithDelegate.list())),
+      context: new ContextEngine(buildSystemPrompt(toolsWithDelegate.list()), { preamble: [buildTaskMessage(CTX)] }),
       sandbox,
       recorder,
     });
@@ -900,5 +964,89 @@ describe('parallel delegation', () => {
     // the delegation ledger is on the trace
     expect(recorder.steps.some((s) => s.title.includes('Delegating 2 sub-agents in parallel'))).toBe(true);
     expect(recorder.steps.filter((s) => s.title.startsWith('Sub-agent:')).length).toBe(2);
+  });
+});
+
+describe('people writing to a running agent', () => {
+  /** Hands out each batch once it is due; what was read stays read. */
+  function inbox(batches: { id: string; from: string; text: string }[][], summary: string | null = null) {
+    const answers: string[] = [];
+    const read: string[] = [];
+    let asked = 0;
+    return {
+      answers, read,
+      conversation: { summary: async () => summary, next: async () => batches.slice(0, ++asked).flat().filter((m) => !read.includes(m.id)), read: async (ids: readonly string[]) => void read.push(...ids), answer: async (t: string) => void answers.push(t), ask: async () => undefined },
+    };
+  }
+  const msg = (id: string, text = 'use blue') => ({ id, from: 'Kim', text });
+  const seen: CompletionRequest[] = [];
+  class Watching extends ScriptedModel {
+    override async complete(req: CompletionRequest) { seen.push({ ...req, messages: [...req.messages] }); return super.complete(req); }
+  }
+  beforeEach(() => { seen.length = 0; });
+  const run = (script: ModelResponse[], box: ReturnType<typeof inbox>, resume?: LoopSnapshot, over = {}) => {
+    const recorder = new FakeRecorder();
+    const loop = new LoopController({ context: engine(), model: new Watching(script), tools, sandbox, recorder, conversation: box.conversation, resume, ...over });
+    return loop.run().then((result) => ({ result, recorder }));
+  };
+
+  it('never splits a tool call from its result', async () => {
+    await sandbox.writeFile('a.txt', 'a');
+    const box = inbox([[], [msg('m1')]]);
+    await run([callTool('c1', 'read_file', '{"path":"a.txt"}'), say('Blue it is.'), say('Done.')], box);
+    const roles = seen[1].messages.map((m) => m.role);
+    expect(roles.indexOf('tool')).toBe(roles.indexOf('assistant') + 1);
+    expect(roles.at(-1)).toBe('user');
+    expect(box.answers).toEqual(['Blue it is.']);
+    expect(box.read).toEqual(['m1']);
+  });
+
+  it('reads one that arrives with the last answer before it finishes', async () => {
+    const box = inbox([[], [msg('late')]]);
+    const { recorder } = await run([say('Done.'), say('Sure, blue.'), say('Finished.')], box);
+    expect(box.answers).toEqual(['Sure, blue.']);
+    expect(recorder.transitions.filter((t) => t.to === RunStatus.AWAITING_REVIEW)).toHaveLength(1);
+  });
+
+  it('does not say the same message twice after a crash between saving and marking it read', async () => {
+    const messages = [{ role: 'user' as const, content: '[Message from a person] Kim wrote on the card (m1):\nuse blue' }];
+    const box = inbox([[msg('m1')]]);
+    await run([say('Done.')], box, { messages, turns: 1, revisions: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } });
+    expect(seen[0].messages.map((m) => m.content).join('\n').split('(m1)')).toHaveLength(2);
+    expect(box.read).toEqual(['m1']);
+  });
+
+  it('still stops at its step limit however much people write', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => [msg(`n${i}`)]);
+    const box = inbox(many);
+    await run([say('Yes.')], box, undefined, { budget: { maxSteps: 4 } });
+    expect(seen.length).toBeLessThanOrEqual(4);
+  });
+
+  it('does not take its word for a change: asks for the file, and it is written', async () => {
+    const box = inbox([[msg('m1')]]);
+    const { recorder } = await run([say('I will.'), say('I renamed it.'), say('{"path":"p.js","content":"blue"}'), say('Renamed.')], box, undefined, { takeShownFile: true });
+    expect(await sandbox.readFile('p.js')).toBe('blue');
+    expect(recorder.transitions.at(-1)?.summary).not.toContain('NOT DONE');
+    expect(box.answers).toEqual(['I will.']);
+  });
+
+  it('says so when the change was never made', async () => {
+    const box = inbox([[msg('m1')]]);
+    const { recorder } = await run([say('I renamed it.')], box);
+    expect(recorder.transitions.at(-1)?.summary).toMatch(/^NOT DONE/);
+    expect(box.answers.at(-1)).toMatch(/No file was changed/);
+  });
+
+  it('believes an agent that says nothing had to change', async () => {
+    const box = inbox([[msg('m1', 'why blue?')]]);
+    const { recorder } = await run([say('Because you like it.'), say('Nothing had to be changed.')], box);
+    expect(box.answers).toEqual(['Because you like it.']);
+    expect(recorder.transitions.at(-1)?.summary).toBe('Nothing had to be changed.');
+  });
+
+  it('goes on when the inbox cannot be reached', async () => {
+    const { recorder } = await run([say('Done.')], inbox([]), undefined, { conversation: { summary: async () => null, next: async () => { throw new Error('db'); }, read: async () => undefined, answer: async () => undefined, ask: async () => undefined } });
+    expect(recorder.transitions.at(-1)?.to).toBe(RunStatus.AWAITING_REVIEW);
   });
 });

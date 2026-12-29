@@ -17,7 +17,7 @@ import { KNOWN_NOTIFICATION_TYPES } from '../constants/notificationTypes';
 
 const knownType = z.string().refine(
   (t) => KNOWN_NOTIFICATION_TYPES.has(t),
-  (t) => ({ message: `Unknown notification type: ${t}` }),
+  { error: (issue) => `Unknown notification type: ${String(issue.input)}` },
 );
 
 export const setPreferenceSchema = z.object({

@@ -40,7 +40,7 @@ function normalizeDomains(domains: string[] | undefined): string[] | undefined {
   if (domains === undefined) return undefined;
   const cleaned = [...new Set(domains.map((d) => d.trim().toLowerCase()).filter(Boolean))];
   if (cleaned.some((d) => d.includes('@') || d.includes('/'))) {
-    throw new ValidationError('Domains must be bare hostnames (e.g. exargen.in)');
+    throw new ValidationError('Domains must be bare hostnames (e.g. example.com)');
   }
   return cleaned;
 }

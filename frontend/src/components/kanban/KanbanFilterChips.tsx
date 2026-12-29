@@ -17,16 +17,16 @@ export interface KanbanFilters {
    * and the chips clear this when toggled. Stored as a userId (not a
    * name) so a rename doesn't drift the filter.
    *
-   * 2026-05-21 Pankaj feedback: scrolling 20 tasks across columns to
+   * 2026-05-21 product owner feedback: scrolling 20 tasks across columns to
    * find someone's queue is painful. This picker turns it into one
    * click.
    */
   assigneeId?: string | null;
   /**
-   * Show only tasks assigned to AGENT users (e.g. Manjari). Useful
+   * Show only tasks assigned to AGENT users (e.g. Byte). Useful
    * for "what's the agent runtime doing right now?" queries. Hidden
    * from the chip row when the viewer is a CLIENT (clients don't see
-   * agent activity by design — Pankaj 2026-05-22 policy).
+   * agent activity by design — product owner 2026-05-22 policy).
    */
   agentsOnly?: boolean;
   /**
@@ -85,7 +85,7 @@ export function isAgentFiled(task: { labels?: unknown } | null | undefined): boo
  * when set — the UX clears those when the picker fires, but defensive
  * here so a stale combination still resolves to "scoped to that user".
  *
- * DONE-exclusion rule (Pankaj 2026-05-22 bug report): when ANY
+ * DONE-exclusion rule (product owner 2026-05-22 bug report): when ANY
  * assignee-axis filter is active (mine / unassigned / assigneeId), we
  * hide DONE tasks. Rationale: those filters express "what is this
  * person / this queue working on next?" — a closed-out done task isn't
@@ -102,12 +102,12 @@ export function isAgentFiled(task: { labels?: unknown } | null | undefined): boo
 export function applyKanbanFilters(task: any, filters: KanbanFilters, currentUserId: string | null): boolean {
   const assigneeFilterActive = !!filters.assigneeId || filters.mine || filters.unassigned || !!filters.agentsOnly;
 
-  // Hide DONE when scoped by user. Bug Pankaj reported 2026-05-22:
+  // Hide DONE when scoped by user. Bug product owner reported 2026-05-22:
   // filtering Unassigned was showing completed tasks, which is noise
   // for a triage queue.
   if (assigneeFilterActive && task.status === 'DONE') return false;
 
-  // Agents-only filter (Pankaj 2026-05-22): show tasks assigned to
+  // Agents-only filter (product owner 2026-05-22): show tasks assigned to
   // any AGENT user. Requires the task payload to include
   // `assignee.userType` — backend was extended in the same commit
   // to surface it. Tasks without an assignee or with a HUMAN
@@ -189,7 +189,7 @@ interface KanbanFilterChipsProps {
  * trailing X. Designed to be cheap and reversible — never destructive.
  *
  * 2026-05-21 additions:
- *   - Assignee picker chip (the Pankaj ask). Member dropdown with a
+ *   - Assignee picker chip (the product owner ask). Member dropdown with a
  *     quick filter input; selecting a user pins the board to their
  *     queue. Mutually exclusive with mine/unassigned at the UX level.
  */
@@ -246,7 +246,7 @@ export function KanbanFilterChips({ filters, onChange, counts, projectId, client
         />
       )}
       {/* "Agents only" chip — hidden for CLIENT users by policy.
-          Shows tasks assigned to any AGENT (e.g. Manjari). Useful
+          Shows tasks assigned to any AGENT (e.g. Byte). Useful
           for triaging "what is the agent runtime working on?". */}
       {canSeeAgents && (
         <Chip
@@ -423,7 +423,7 @@ function AssigneeChip({
 
   const selectedMember = members?.find((m: any) => m.userId === selected);
   const active = !!selected;
-  // Pankaj 2026-05-22 feedback: "Assignee" was too easy to miss next to
+  // product owner 2026-05-22 feedback: "Assignee" was too easy to miss next to
   // the existing boolean chips. Clearer label + the ▾ chevron makes the
   // affordance read as "click me, I open a list."
   const label = selectedMember
@@ -432,7 +432,7 @@ function AssigneeChip({
 
   const filtered = (members ?? [])
     .filter((m: any) => {
-      // Hide agents from clients (Pankaj 2026-05-22 policy). The
+      // Hide agents from clients (product owner 2026-05-22 policy). The
       // member API doesn't always surface `userType` (it's a select
       // that varies by endpoint); we err on the side of caution —
       // if a member is missing userType AND hideAgents is true,
@@ -461,7 +461,7 @@ function AssigneeChip({
                 // Dashed border on the idle picker chip — visually distinct
                 // from the boolean chips (My issues / Unassigned / P0 / P1 /
                 // Blocked) so users discover "this one's different — it
-                // opens a menu". Pankaj 2026-05-22 feedback: the picker was
+                // opens a menu". product owner 2026-05-22 feedback: the picker was
                 // too easy to miss next to the existing chips.
                 'border-dashed border-line-strong',
                 'text-content-secondary hover:border-brand-400 dark:hover:border-brand-500/50 hover:text-brand-700 dark:hover:text-brand-300 hover:bg-brand-50/40 dark:hover:bg-brand-500/[0.04]',

@@ -94,7 +94,7 @@ if applicable.
 
 ## The plan
 
-`.gstack/qa-reports/BASELINE_HARDENING_PLAN.md` — Phase X of 10.
+The full checks: `docs/TESTING.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
@@ -169,7 +169,7 @@ When PR B is stacked on PR A (`B`'s base branch is `A`'s feature branch):
 
 ## After a commit lands
 
-1. Record notable results in the [`CHANGELOG.md`](../CHANGELOG.md) (the hardening tracker is archived under `docs/archive/`).
+1. Record notable results in the [`CHANGELOG.md`](../CHANGELOG.md).
 2. Cross off the corresponding row in the plan's "Definition of done" table.
 3. Open the next phase's tracking PR (or pause for review).
 

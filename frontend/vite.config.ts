@@ -1,9 +1,12 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
-export default defineConfig({
+// The backend the pages talk to. The dev server forwards to the same one.
+const api = (mode: string) => loadEnv(mode, __dirname, 'VITE_').VITE_API_URL || 'http://127.0.0.1:3000';
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     // ─── PWA (Tier 1: install + offline shell) ─────────────────────────
@@ -28,10 +31,9 @@ export default defineConfig({
       includeAssets: [
         'favicon.svg',
         'apple-touch-icon.png',
-        'logo.jpeg',
       ],
       manifest: {
-        name: 'Lumey by Exargen',
+        name: 'Lumey',
         short_name: 'Lumey',
         description: 'AI operations. Autonomous delivery. Sovereign by design.',
         // Match the iOS / Android theme-color metas in index.html so the
@@ -82,10 +84,12 @@ export default defineConfig({
         // default behaviour).
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            // What agents are doing is never served from cache: an old answer
+            // would show work that is not happening.
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !/^\/api\/v1\/(crew|missions|mcp|models|oversight|card-moves|observability|agent-skills)\b/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'exargen-api-cache',
+              cacheName: 'lumey-api-cache',
               networkTimeoutSeconds: 5,
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
               cacheableResponse: { statuses: [0, 200] },
@@ -99,7 +103,7 @@ export default defineConfig({
             urlPattern: /^https:\/\/.*\.amazonaws\.com\//,
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'exargen-s3-cache',
+              cacheName: 'lumey-s3-cache',
               expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 7 },
               cacheableResponse: { statuses: [0, 200] },
             },
@@ -130,11 +134,15 @@ export default defineConfig({
     port: 5174,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: api(mode),
+        changeOrigin: true,
+      },
+      '/mcp': {
+        target: api(mode),
         changeOrigin: true,
       },
       '/uploads': {
-        target: 'http://localhost:3000',
+        target: api(mode),
         changeOrigin: true,
       },
     },
@@ -158,4 +166,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

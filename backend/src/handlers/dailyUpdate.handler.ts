@@ -4,7 +4,7 @@ import { toDateOnlyString } from '../utils/date';
 
 export async function submitHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await dailyUpdateService.submitDailyUpdate(req.user!.id, req.body);
+    const data = await dailyUpdateService.submitDailyUpdate(req.user!.id, req.body, req.user!);
     res.json({ success: true, data });
   } catch (err) { next(err); }
 }

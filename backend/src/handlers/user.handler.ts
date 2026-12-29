@@ -5,6 +5,7 @@ export async function listUsersHandler(req: Request, res: Response, next: NextFu
   try {
     const users = await userService.listUsers(req.query, {
       role: req.user!.role,
+      organizationId: req.user!.organizationId,
       canViewAgents: req.user!.canViewAgents,
     });
     res.json({ success: true, data: users });

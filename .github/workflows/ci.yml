@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run build:shared
@@ -85,7 +85,7 @@ jobs:
   #   steps:
   #     - uses: actions/checkout@v7
   #     - uses: actions/setup-node@v7
-  #       with: { node-version: '20', cache: 'npm' }
+  #       with: { node-version: '24', cache: 'npm' }
   #     - run: npm ci
   #     - run: npm run format:check
 
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run audit:strict
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - name: Generate CycloneDX SBOM
@@ -143,7 +143,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run build:shared
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run build:shared
@@ -196,7 +196,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run build
@@ -257,7 +257,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: exargen_cc_test
+          POSTGRES_DB: lumey_test
         ports:
           - 55432:5432
         options: >-
@@ -274,8 +274,8 @@ jobs:
       # The DATABASE_URL value is identical to the TEST one so a stray
       # `prisma`-driven write in a service goes to the test DB, not a
       # phantom dev DB.
-      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:55432/exargen_cc_test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:55432/exargen_cc_test
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:55432/lumey_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:55432/lumey_test
       JWT_ACCESS_SECRET: ci-access-secret-32-chars-min-not-used-in-prod-xxxxxxxxxxxxx
       JWT_REFRESH_SECRET: ci-refresh-secret-32-chars-min-not-used-in-prod-xxxxxxxxxxxxxx
       JWT_ACCESS_EXPIRY: 15m
@@ -286,7 +286,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run build:shared
@@ -317,11 +317,17 @@ jobs:
     name: Sandbox isolation (container boundary)
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      # The scripts load the backend's config, which refuses to start without
+      # these. Nothing connects to the database.
+      DATABASE_URL: postgresql://unused:unused@localhost:5432/unused
+      JWT_ACCESS_SECRET: ci-access-secret-32-chars-min-not-used-in-prod-xxxxxxxxxxxxx
+      JWT_REFRESH_SECRET: ci-refresh-secret-32-chars-min-not-used-in-prod-xxxxxxxxxxxx
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci
       - run: npm run build:shared
@@ -330,7 +336,7 @@ jobs:
         run: npx prisma generate
 
       - name: Build the sandbox image
-        run: docker build -t lumey-sandbox:node20 docker/sandbox
+        run: docker build -t lumey-sandbox:node24 docker/sandbox
 
       # Escapes the worktree sandbox permits must be refused by the container:
       # host filesystem, host home, SSH keys, RCE via node, and network egress.
@@ -338,7 +344,7 @@ jobs:
         working-directory: backend
         env:
           LUMEY_SANDBOX_MODE: container
-          LUMEY_SANDBOX_IMAGE: lumey-sandbox:node20
+          LUMEY_SANDBOX_IMAGE: lumey-sandbox:node24
         run: npx tsx scripts/isolation-check.ts
 
       # Isolation that breaks git would be "secure" and useless: the runtime
@@ -359,7 +365,7 @@ jobs:
         working-directory: backend
         env:
           LUMEY_SANDBOX_MODE: container
-          LUMEY_SANDBOX_IMAGE: lumey-sandbox:node20
+          LUMEY_SANDBOX_IMAGE: lumey-sandbox:node24
         run: npx tsx scripts/worktree-check.ts
 
       # The self-checks that need no Docker but guard the same doctrine: a

@@ -6,16 +6,17 @@ import {
   registerAdapter,
   DEFAULT_ADAPTER_ID,
 } from './adapterRegistry';
-import { referenceAdapter } from './adapters/reference';
+import { nativeAdapter } from './adapters/native';
 
 describe('adapterRegistry', () => {
-  it('resolves the built-in reference adapter and defaults to it', () => {
-    expect(getAdapter('reference')).toBe(referenceAdapter);
-    expect(DEFAULT_ADAPTER_ID).toBe('reference');
+  it('resolves the built-in adapter and defaults to it', () => {
+    expect(getAdapter('native')).toBe(nativeAdapter);
+    expect(DEFAULT_ADAPTER_ID).toBe('native');
   });
 
   it('lists registered adapters', () => {
-    expect(listAdapters()).toContain('reference');
+    // Nothing that only pretends to work may be reachable from the product.
+    expect(listAdapters()).toEqual(['native']);
   });
 
   it('throws on an unknown adapter id', () => {
@@ -23,6 +24,6 @@ describe('adapterRegistry', () => {
   });
 
   it('throws on a duplicate registration', () => {
-    expect(() => registerAdapter(referenceAdapter)).toThrow(/duplicate adapter id/);
+    expect(() => registerAdapter(nativeAdapter)).toThrow(/duplicate adapter id/);
   });
 });

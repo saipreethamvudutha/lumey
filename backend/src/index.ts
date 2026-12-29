@@ -5,6 +5,7 @@ import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import path from 'path';
+import os from 'node:os';
 
 import { env } from './config/env';
 import { logger } from './lib/logger';
@@ -15,7 +16,11 @@ import { requireOrigin } from './middleware/requireOrigin';
 import { stripDangerousKeys } from './middleware/stripDangerousKeys';
 import prisma from './config/database';
 import { syncPermissionDefinitions } from './services/permissionSync.service';
-import { seedAgentUsers } from './seed/agentUsers.seed';
+import { ensureLumeysEverywhere } from './modules/team/roster';
+import { missionEngine } from './modules/team/missionEngine';
+import { teamModule } from './modules/team';
+import { mcpModule } from './modules/mcp';
+import { mcpServerRouter } from './modules/mcp/server';
 
 import authRoutes from './routes/auth.routes';
 import rbacRoutes from './routes/rbac.routes';
@@ -61,6 +66,11 @@ import { notificationsModule } from './modules/notifications';
 import { agentRuntimeModule } from './modules/agent-runtime';
 import { recoverInterruptedRuns } from './modules/agent-runtime/runQueue.service';
 import { runWorkerPool } from './modules/agent-runtime/runWorker';
+import { messageSweep } from './modules/agent-runtime/agentMessages';
+import { learningSweep } from './modules/agent-runtime/agentLearning';
+import { slackButtons } from './modules/agent-runtime/slackButtons';
+import { alertSweep } from './services/alert.service';
+import alertRoutes from './routes/alert.routes';
 import { agentScheduler } from './modules/agent-runtime/agentScheduler';
 import { warmLocalModel } from './modules/agent-runtime/runtime/model/warmup';
 
@@ -80,6 +90,8 @@ const registry = new ModuleRegistry(entitlements);
 registry.register(commentsModule);
 registry.register(notificationsModule);
 registry.register(agentRuntimeModule);
+registry.register(teamModule);
+registry.register(mcpModule);
 
 // Middleware stack — Security hardened
 //
@@ -101,7 +113,7 @@ if (env.BACKEND_PUBLIC_URL) cspConnectSrc.push(env.BACKEND_PUBLIC_URL);
 app.use(helmet({
   crossOriginResourcePolicy: false,
   hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
-  contentSecurityPolicy: env.NODE_ENV === 'production' ? {
+  contentSecurityPolicy: env.NODE_ENV === 'production' || env.LUMEY_WEB_DIR ? {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
@@ -112,6 +124,8 @@ app.use(helmet({
       connectSrc: cspConnectSrc,
       frameAncestors: ["'none'"],
       formAction: ["'self'"],
+      // On this computer the pages come over plain http.
+      ...(env.LUMEY_WEB_DIR ? { upgradeInsecureRequests: null } : {}),
     },
   } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
@@ -170,6 +184,8 @@ app.use(cookieParser());
 // header are refused with 403. Sits after cookieParser so refresh-cookie
 // flows still work when Origin IS sent (the common case). See requireOrigin
 // for the carve-outs (public CMS, /uploads, GET/HEAD/OPTIONS).
+// Outside AI clients (MCP). They are programs, not browsers: no Origin, no cookie, their own token.
+app.use('/mcp', mcpServerRouter);
 app.use(requireOrigin);
 app.use(apiLimiter);
 app.use(
@@ -228,6 +244,7 @@ app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/organization', organizationRoutes);
 app.use('/api/v1/agent-skills', agentSkillRoutes);
+app.use('/api/v1', alertRoutes);
 app.use('/api/v1/digest', digestRoutes);
 // Public machine intake — token-gated inside the router (no user session).
 app.use('/api/v1/intake', intakeRoutes);
@@ -261,25 +278,48 @@ app.use('/api/v1', currentSprintRoutes);
 app.use('/api/v1', todayRoutes);
 app.use('/api/v1', auditRoutes);
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'No such address in the API' } });
+});
+
+// The web app itself, when this server is the whole product. Unknown pages get the app,
+// which has its own "not found".
+if (env.LUMEY_WEB_DIR) {
+  const web = path.resolve(env.LUMEY_WEB_DIR);
+  app.use('/assets', express.static(path.join(web, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => { res.sendStatus(404); });
+  app.use(express.static(web, { index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+  app.get(/^\/(?!api\/|mcp|uploads\/|scim\/|metrics)/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(web, 'index.html'));
+  });
+}
+
 // Error handler (must be last)
 app.use(errorHandler);
 
 let server: ReturnType<typeof app.listen>;
 
 let shuttingDown = false;
+let recoveryTimer: NodeJS.Timeout | undefined;
 const shutdown = async (signal?: string) => {
   // Guard against double-fire (SIGTERM then SIGINT, or a handler racing
   // an uncaught-exception exit).
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'shutting down gracefully');
-  // Stop the worker pool from claiming new runs and let in-flight ones drain,
-  // bounded to 5s so a long run can't block the deploy. Anything still executing
-  // when we exit is recovered (failed) on the next boot — no lie left behind.
+  // Stop claiming new runs and hand the ones in progress back to the queue, saved,
+  // so another server continues them. Bounded so a stuck run can't block the
+  // deploy; one that misses the deadline is picked up when its lease expires.
+  if (recoveryTimer) clearInterval(recoveryTimer);
   await agentScheduler.stop();
+  messageSweep.stop();
+  learningSweep.stop();
+  alertSweep.stop();
+  slackButtons.stop();
+  await missionEngine.stop();
   await Promise.race([
     runWorkerPool.stop(),
-    new Promise<void>((resolve) => { const t = setTimeout(resolve, 5_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
+    new Promise<void>((resolve) => { const t = setTimeout(resolve, 10_000); if (typeof (t as any).unref === 'function') (t as any).unref(); }),
   ]);
   // 2026-06-01 hardening — DRAIN in-flight requests before tearing down
   // the DB. Previously `server.close()` was fire-and-forget and
@@ -309,15 +349,11 @@ async function bootstrap() {
     logger.info({ inserted: permSync.inserted, total: permSync.total }, 'permission sync');
   }
 
-  // Idempotently provision Manjari (the v1 agent user) if MANJARI_PASSWORD
-  // is set in the environment. Skipped silently otherwise — the seed itself
-  // checks the env var and returns early without logging anything sensitive.
-  // Same non-fatal pattern as the onboarding seed: a failure is logged but
-  // does not block server startup.
+  // The built-in agent team, for every organization that does not have it yet.
   try {
-    await seedAgentUsers();
+    await ensureLumeysEverywhere();
   } catch (err) {
-    logger.warn({ err }, 'agent user seed failed (non-fatal)');
+    logger.warn({ err }, 'could not set up the built-in agent team (non-fatal)');
   }
 
   // OTLP tracing (PR3): registers the exporter only when configured; spans
@@ -341,9 +377,8 @@ async function bootstrap() {
   logger.info({ modules: registry.enabledModuleIds() }, 'kernel modules enabled');
 
   // Durable run queue recovery: a QUEUED run a previous process didn't get to is
-  // left for a worker to drain (it survives the restart); a run cut off mid-
-  // execution (RUNNING/PAUSED/AWAITING_INPUT — no persisted transcript) is failed
-  // so the trace never lies. Non-fatal.
+  // left for a worker to drain; a run cut off mid-execution continues from its
+  // saved transcript. Non-fatal.
   try {
     await recoverInterruptedRuns();
   } catch (err) {
@@ -356,12 +391,26 @@ async function bootstrap() {
   const workerConcurrency = Math.max(1, Number(process.env.LUMEY_RUN_WORKERS ?? 2) || 2);
   const leaseMs = Math.max(5_000, Number(process.env.LUMEY_RUN_LEASE_MS ?? 60_000) || 60_000);
   const pollIntervalMs = Math.max(100, Number(process.env.LUMEY_RUN_POLL_MS ?? 1_000) || 1_000);
-  runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs });
+  // Leases are matched on the worker id, so it must be unique across servers and
+  // restarts: two servers both calling themselves "worker-1" could renew each
+  // other's leases and run the same task twice.
+  const workerIdPrefix = `${os.hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
+  missionEngine.start();
+  runWorkerPool.start({ concurrency: workerConcurrency, leaseMs, pollIntervalMs, workerIdPrefix });
+  // Keep looking for runs whose server died, so a survivor takes over within
+  // about two leases instead of at the next restart.
+  recoveryTimer = setInterval(() => {
+    void recoverInterruptedRuns().catch((err) => logger.warn({ err }, 'interrupted-run recovery sweep failed (non-fatal)'));
+  }, leaseMs);
+  recoveryTimer.unref();
+  messageSweep.start();
+  learningSweep.start();
+  alertSweep.start();
+  slackButtons.start();
 
-  // Autonomous dispatch (opt-in): auto-start runs for ready, agent-assigned tasks.
-  // Off by default so enabling it is a deliberate choice; governance still gates
-  // each dispatch and the worker pool executes them.
-  if (process.env.LUMEY_SCHEDULER_ENABLED === 'true') {
+  // Autonomous pickup: start runs for ready cards assigned to agents that a person has
+  // allowed to work by themselves. No agent is by default, so this does nothing until then.
+  if (process.env.LUMEY_SCHEDULER_ENABLED !== 'false') {
     const schedulerIntervalMs = Math.max(1_000, Number(process.env.LUMEY_SCHEDULER_INTERVAL_MS ?? 15_000) || 15_000);
     const schedulerBatchSize = Math.max(1, Number(process.env.LUMEY_SCHEDULER_BATCH ?? 5) || 5);
     agentScheduler.start({ intervalMs: schedulerIntervalMs, batchSize: schedulerBatchSize });
@@ -373,8 +422,9 @@ async function bootstrap() {
     if (warmed) logger.info({ model: process.env.LUMEY_LOCAL_MODEL }, 'local model warmed');
   });
 
-  server = app.listen(env.PORT, () => {
-    logger.info({ port: env.PORT, env: env.NODE_ENV }, 'server listening');
+  const host = env.HOST ?? (env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
+  server = app.listen(env.PORT, host, () => {
+    logger.info({ host, port: env.PORT, env: env.NODE_ENV }, 'server listening');
   });
 
   process.on('SIGTERM', () => void shutdown('SIGTERM'));

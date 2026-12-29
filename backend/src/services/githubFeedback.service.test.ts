@@ -16,9 +16,9 @@ vi.mock('./agentRun.service', async (orig) => ({
 
 const REVIEW = {
   action: 'submitted',
-  review: { id: 501, state: 'changes_requested', body: 'Please rename the helper.', user: { login: 'suresh', type: 'User' } },
+  review: { id: 501, state: 'changes_requested', body: 'Please rename the helper.', user: { login: 'sam', type: 'User' }, author_association: 'MEMBER' },
   pull_request: { number: 42 },
-  repository: { full_name: 'exargen/bountipos' },
+  repository: { full_name: 'acme/cornerpos' },
 };
 
 beforeEach(() => {
@@ -34,7 +34,7 @@ describe('processFeedbackEvent', () => {
     const result = await processFeedbackEvent('pull_request_review', REVIEW as never);
     expect(result).toEqual({ runId: 'r1', requeued: true });
     expect(prismaMock.runPullRequest.findUnique).toHaveBeenCalledWith({
-      where: { externalId: 'exargen/bountipos#42' }, select: { runId: true, state: true },
+      where: { externalId: 'acme/cornerpos#42' }, select: { runId: true, state: true },
     });
     expect(appendSpy.mock.calls[0][1]).toContain('requested changes');
     expect(appendSpy.mock.calls[0][2]).toBe('[gh-review:501]');
@@ -44,9 +44,9 @@ describe('processFeedbackEvent', () => {
   it('@lumey PR comment re-engages; plain comments do not', async () => {
     const comment = {
       action: 'created',
-      comment: { id: 88, body: '@lumey also add a unit test please', user: { login: 'suresh', type: 'User' } },
+      comment: { id: 88, body: '@lumey also add a unit test please', user: { login: 'sam', type: 'User' }, author_association: 'MEMBER' },
       issue: { number: 42, pull_request: {} },
-      repository: { full_name: 'exargen/bountipos' },
+      repository: { full_name: 'acme/cornerpos' },
     };
     expect((await processFeedbackEvent('issue_comment', comment as never)).requeued).toBe(true);
 
@@ -54,8 +54,17 @@ describe('processFeedbackEvent', () => {
     expect((await processFeedbackEvent('issue_comment', plain as never)).ignored).toBeTruthy();
   });
 
+  it.each(['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', undefined])('ignores feedback from someone without write access (%s)', async (author_association) => {
+    // Anyone can comment on a public repository; an agent that can push code must
+    // not take instructions from them.
+    const outsider = { ...REVIEW, review: { ...REVIEW.review, author_association } };
+    expect((await processFeedbackEvent('pull_request_review', outsider as never)).ignored).toMatch(/not a repository/);
+    expect(appendSpy).not.toHaveBeenCalled();
+    expect(transitionSpy).not.toHaveBeenCalled();
+  });
+
   it('never loops on bot comments/reviews', async () => {
-    const bot = { ...REVIEW, review: { ...REVIEW.review, user: { login: 'lumey[bot]', type: 'Bot' } } };
+    const bot = { ...REVIEW, review: { ...REVIEW.review, user: { login: 'lumey[bot]', type: 'Bot' }, author_association: 'MEMBER' } };
     expect((await processFeedbackEvent('pull_request_review', bot as never)).ignored).toBeTruthy();
     expect(transitionSpy).not.toHaveBeenCalled();
   });
@@ -121,9 +130,9 @@ describe('processFeedbackEvent', () => {
   it('an inline review comment (pull_request_review_comment) re-engages with the comment text', async () => {
     const inline = {
       action: 'created',
-      comment: { id: 777, body: 'This helper leaks the handle.', user: { login: 'suresh', type: 'User' }, path: 'src/io.ts', line: 12 },
+      comment: { id: 777, body: 'This helper leaks the handle.', user: { login: 'sam', type: 'User' }, author_association: 'MEMBER', path: 'src/io.ts', line: 12 },
       pull_request: { number: 42 },
-      repository: { full_name: 'exargen/bountipos' },
+      repository: { full_name: 'acme/cornerpos' },
     };
     const result = await processFeedbackEvent('pull_request_review_comment', inline as never);
     expect(result.requeued).toBe(true);
