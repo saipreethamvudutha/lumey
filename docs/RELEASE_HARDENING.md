@@ -14,7 +14,7 @@
 | Dependencies | `npm audit` gate (high/critical prod vulns fail CI) + weekly grouped Dependabot (npm + Actions) | `ci.yml` → `audit`, `.github/dependabot.yml` |
 | Inventory | CycloneDX SBOM on every CI run **and** pinned per release | `ci.yml` → `sbom`, `release.yml` |
 | Build parity | The exact production Docker build runs on every PR | `ci.yml` → `docker-build` |
-| Install | `npm run setup` on Linux and macOS, and the release download on Linux, installed, started and signed in to on every PR | `.github/workflows/install.yml` |
+| Install | `npm run setup` and the release download, both on Linux, installed, started and signed in to on every PR; `npm run setup` on macOS once a week | `.github/workflows/install.yml` |
 | Signing + provenance | GitHub artifact attestations (Sigstore, keyless) over every release file | `.github/workflows/release.yml` |
 | Continuous verification | Every published release is re-verified by CI the way a customer would | `.github/workflows/provenance.yml` |
 

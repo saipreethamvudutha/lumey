@@ -287,7 +287,7 @@ Three workflows run on every PR:
 |---|---|---|
 | `.github/workflows/ci.yml` | typecheck + unit (with coverage) + build | |
 | `.github/workflows/e2e.yml` | Playwright smoke spec against fresh Postgres | |
-| `.github/workflows/install.yml` | `npm run setup` on Linux and macOS, and the release download, each started and signed in to | |
+| `.github/workflows/install.yml` | `npm run setup` on Linux (and on macOS once a week, not on pull requests), and the release download, each started and signed in to | |
 
 Each job is independent; failures in one don't cancel the others.
 

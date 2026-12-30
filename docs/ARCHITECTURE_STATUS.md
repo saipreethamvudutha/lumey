@@ -47,7 +47,7 @@ limiter lands (see ⚪ below).
 | **Skills learned from corrections** | 🟠 | A draft is as good as the model that writes it, and nothing counts before a person approves it. |
 | **Budgets and rate limits** ([limits](modules/MODEL-ROUTING.md#limits-and-usage)) | 🟢 | Counted in Postgres, correct across servers; tested under concurrent requests. Dollar budgets need a price for each hosted model. |
 | **MCP client and server** ([guide](MCP.md)) | 🟡 | Official SDK, tested against real servers and a real client. Sign-in by header only, no OAuth. An address is checked before connecting, so a hostile DNS server could still change it in between. |
-| **One-computer install** (`npm run setup`) | 🟠 | Tested on Windows 11 with Podman, and on Linux (Docker) and macOS (own PostgreSQL) in CI on every pull request. Not yet tried by hand on a Mac with containers. |
+| **One-computer install** (`npm run setup`) | 🟠 | Tested on Windows 11 with Podman, and on Linux (Docker) in CI on every pull request. A weekly CI run is set up for macOS (own PostgreSQL), but it has not passed yet, so macOS counts as untested. |
 | **Multi-agent delegation** | 🟠 | Hub-and-spoke `delegate`, depth-1, bounded fanout (concurrency + total caps). Deeper trees / cross-run agent graphs are not built. |
 | **Cluster-wide provider limiter** | ⚪ | The fix for the single-node caveat above (shared limiter in Postgres/Redis). |
 | **Reserved slots / weighted fair-share** | ⚪ | Today fairness is least-loaded-first (equal weight). Guaranteed per-project minimums / priority weights are deferred. |
