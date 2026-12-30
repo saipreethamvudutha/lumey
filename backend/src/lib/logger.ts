@@ -66,6 +66,10 @@ const REDACT_PATHS = [
   '*.*.secret',
 ];
 
+// A production install leaves `pino-pretty` out (it is a devDep), and may still run
+// without NODE_ENV=production. Plain JSON lines then, instead of a crash at start.
+const canPrettyPrint = (() => { try { require.resolve('pino-pretty'); return true; } catch { return false; } })();
+
 export const logger = pino({
   level: env.LOG_LEVEL ?? (isProd ? 'info' : 'debug'),
   // Silence logs entirely during unit tests to keep CI output clean —
@@ -74,7 +78,7 @@ export const logger = pino({
   base: { service: 'lumey-api', env: env.NODE_ENV },
   redact: { paths: REDACT_PATHS, censor: '[Redacted]' },
   // Pretty output in dev; raw JSON in prod. `pino-pretty` is a devDep.
-  transport: isProd
+  transport: isProd || !canPrettyPrint
     ? undefined
     : { target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:HH:MM:ss', ignore: 'pid,hostname,service,env' } },
 });

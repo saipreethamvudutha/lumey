@@ -1,5 +1,5 @@
 /* eslint-disable no-secrets/no-secrets -- same charset-pool false-positive as
-   bootstrap-super-admin.ts. These are deliberate character pools used by
+   src/cli/bootstrap-super-admin.ts. These are deliberate character pools used by
    `generatePassword()`, not credentials. */
 
 import crypto from 'crypto';

@@ -39,3 +39,4 @@ _docs/
 # Isolation-check bait dirs (removed on success; this catches a crashed run)
 .lumey-host-only-*/
 backend/.lumey-host-only-*/
+dist-release/

@@ -3,7 +3,7 @@
 -- WHY:
 --   The User.email column is `String @unique` and Postgres string compares
 --   are case-sensitive by default. Users who registered or were invited
---   with a mixed-case address (e.g. "John@Exargen.in") could not log in
+--   with a mixed-case address (e.g. "John@Example.com") could not log in
 --   when they typed the email in any other casing — `findUnique` missed
 --   their row. Application code now normalizes emails to lowercase at
 --   the Zod validator boundary and again at the service layer, so all
@@ -20,7 +20,7 @@
 --   rows).
 --
 -- Operationally:
---   - Expect zero collisions on Exargen's current dataset (every seeded
+--   - Expect zero collisions on the current dataset (every seeded
 --     account is already lowercase). The pre-check is for the unknown
 --     long-tail of user-self-created rows in prod.
 --   - If the EXCEPTION fires, the operator should run the diagnostic
