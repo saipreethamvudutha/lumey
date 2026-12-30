@@ -1,8 +1,9 @@
 # The demo video
 
 A tour, under four minutes long, of the running app, with a narrator, music and subtitles. The
-agents, the model, the tests and the numbers on screen are real. The only edits are camera
-moves and waiting that plays faster, and the film says on screen by how much.
+agents, the model, the tests and the numbers on screen are real. The whole
+screen always stays in view, and now and then one panel comes closer. Waiting plays faster, and
+the film says on screen by how much.
 
 ## Film the app
 
@@ -34,7 +35,7 @@ session.
 ## Make the film
 
 The story is in [`film.json`](film.json): what is said, which take is shown between which marks,
-and where the camera looks.
+and which panel comes closer.
 
 1. **Voice.** In any folder outside the repository, run `npm i kokoro-js` and download
    [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0) into
@@ -51,6 +52,9 @@ and where the camera looks.
    ```bash
    node docs/scripts/make-demo-film.mjs takes <folder>/voice lumey-demo.mp4
    ```
+
+   This also saves `lumey-demo-small.mp4`, under 10 MB, which is what GitHub accepts in a
+   README on a free account. It takes some minutes, and longer on battery.
 
    Add scene names, such as `talk,proof`, to make only those while you are still changing them.
 

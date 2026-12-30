@@ -4,14 +4,19 @@
  *   node docs/scripts/make-demo-film.mjs <takes> <voice> lumey-demo.mp4 [only,these,scenes]
  *
  * The story is docs/demo/film.json. A scene is a drawn card or a list of shots. A shot names a
- * take, the marks it runs `from` and `to` ("read+1.5" is a second and a half after the mark) and
- * the mark whose place the camera should `look` at, or that place itself as a `box` (`zoom` 0.6 shows six tenths of the width). A shot that has to play faster than life says
+ * take and the marks it runs `from` and `to` ("read+1.5" is a second and a half after the mark).
+ * The whole screen always stays in view. To bring one panel closer, name the mark it was filmed at
+ * (`look`) or its place (`box`, on its real edges): the complete panel lifts out of the screen. It
+ * may only be up while it stays where it is, so `rise` and `fall` are the marks for that, if they
+ * differ from the shot's own start and end. A shot that has to play faster than life says
  * so on screen. The voice folder comes from demo-voice.mjs. The music is computed here, note by
- * note, so there is no recording to license. LUMEY_BROWSER is msedge (default) or chrome.
+ * note, so there is no recording to license. It also saves lumey-demo-small.mp4, 1280 wide and
+ * under 10 MB, which is what GitHub accepts in a README. LUMEY_BROWSER is msedge (default) or chrome.
  */
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { mp4 } from './mp4.mjs';
 
 const root = new URL('../../', import.meta.url);
 const { chromium } = createRequire(new URL('frontend/package.json', root))('@playwright/test');
@@ -24,16 +29,24 @@ for (const [n, t] of Object.entries(takes)) t.frames.forEach((_, i) => { files[`
 for (const s of film) files[`voice/${s.id}`] = [join(VOICE, `${s.id}.wav`), 'audio/wav'];
 for (const [id] of cast) files[`art/${id}`] = [new URL(`docs/brand/lumeys/png/${id}.png`, root), 'image/png'];
 
-const browser = await chromium.launch({ channel: process.env.LUMEY_BROWSER ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] /* a failing graphics driver records black pictures */ });
-const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
-page.on('pageerror', (e) => console.error(e.message));
-await page.route('http://demo.localhost/**', (r) => {
-  const file = files[new URL(r.request().url()).pathname.slice(1)];
-  return file ? r.fulfill({ contentType: file[1], body: readFileSync(file[0]) }) : r.fulfill({ contentType: 'text/html', body: '<body style="margin:0"><canvas width="1920" height="1080"></canvas>' });
-});
-await page.goto('http://demo.localhost/');
+const start = () => chromium.launch({ channel: process.env.LUMEY_BROWSER ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] /* a failing graphics driver records black pictures */ });
+const browser = await start();
+const PARTS = 4; // the film is drawn in this many pieces at once, each in a browser of its own
+const browsers = [browser, ...await Promise.all(Array.from({ length: PARTS - 1 }, start))];
+const pages = await Promise.all(browsers.map(async (b) => {
+  const page = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  page.on('pageerror', (e) => console.error(e.message));
+  page.on('console', (m) => { if (m.type() === 'log') process.stdout.write(`${m.text()} `); });
+  await page.route('http://demo.localhost/**', (r) => {
+    const file = files[new URL(r.request().url()).pathname.slice(1)];
+    return file ? r.fulfill({ contentType: file[1], body: file[2] ?? readFileSync(file[0]) }) : r.fulfill({ contentType: 'text/html', body: '<body style="margin:0"><canvas width="1920" height="1080"></canvas>' });
+  });
+  await page.goto('http://demo.localhost/');
+  return page;
+}));
+const page = pages[0];
 
-const result = await page.evaluate(async ({ film, cast, takes }) => {
+const pieces = await Promise.all(pages.map((p, part) => p.evaluate(async ({ film, cast, takes, part, parts }) => {
   const get = async (p) => (await fetch(p)).blob();
 
   // 1. Lay out the scenes. Each lasts as long as its line, plus a short rest.
@@ -49,14 +62,21 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
   for (const s of film.filter((x) => !x.card)) {
     for (const x of s.shots) { x.a = Math.max(0, moment(x.take, x.from)); x.b = moment(x.take, x.to); x.real = (x.b - x.a) / 1000; if (x.real <= 0) throw new Error(`${s.id}: a shot ends before it starts.`); }
     const free = s.shots.filter((x) => !x.seconds); const left = s.long - s.shots.reduce((n, x) => n + (x.seconds ?? 0), 0); const real = free.reduce((n, x) => n + x.real, 0); let at = 0;
-    for (const x of s.shots) { x.long = x.seconds ?? left * x.real / real; x.speed = Math.max(1, x.real / x.long); x.start = at; at += x.long; x.box ??= x.look && takes[x.take].marks[x.look].box; }
-    s.shots.forEach((x, i) => { const last = s.shots[i - 1]; x.jump = !!last && (last.take !== x.take || Math.abs(x.a - last.b) > 50); }); // a jump in time dissolves; anything else is one camera move
+    for (const x of s.shots) { x.long = x.seconds ?? left * x.real / real; x.speed = Math.max(1, x.real / x.long); x.start = at; at += x.long; x.box ??= x.look && takes[x.take].marks[x.look].box; const during = (at) => (moment(x.take, at) - x.a) / 1000 / x.speed; x.rise = Math.max(0.4, x.rise ? during(x.rise) : 0); x.fall = Math.min(x.long - 0.15, x.fall ? during(x.fall) : Infinity); }
+    s.shots.forEach((x, i) => { const last = s.shots[i - 1]; x.jump = !!last && (last.take !== x.take || Math.abs(x.a - last.b) > 50); }); // a jump in time dissolves
   }
-  // Pictures are read a little ahead, so drawing never waits for the disk.
-  const cache = new Map();
-  const want = (take, i) => { const key = `${take}/${i}`; if (!cache.has(key)) { const c = { bitmap: null }; cache.set(key, c); void get(`take/${key}`).then(createImageBitmap).then((p) => { c.bitmap = p; }); if (cache.size > 40) { const [old, e] = cache.entries().next().value; cache.delete(old); if (!film.some((s) => s.shots?.some((x) => x.shown === e.bitmap))) e.bitmap?.close(); } } return cache.get(key).bitmap; };
+  // A picture of a shot: the whole screen (`fit`), and the panel that comes closer (`panel`), both scaled well. The last few are kept.
+  const [FW, FH] = [1504, 846]; const shots = film.flatMap((s) => s.shots ?? []); const kept = new Map();
+  const load = async (shot, i) => {
+    const key = `${shots.indexOf(shot)}/${i}`; if (kept.has(key)) return kept.get(key);
+    const whole = await createImageBitmap(await get(`take/${shot.take}/${i}`)); const { width } = takes[shot.take].size; const px = whole.width / width; const [l, u, r, d] = shot.box ?? [];
+    if (shot.box) { shot.panel = [(r - l) * FW / width, (d - u) * FW / width]; shot.grow = Math.min(1.7, (FW - 48) / shot.panel[0], (FH - 48) / shot.panel[1]); }
+    const picture = { fit: await createImageBitmap(whole, { resizeWidth: FW, resizeHeight: FH, resizeQuality: 'high' }), panel: shot.box && await createImageBitmap(whole, l * px, u * px, (r - l) * px, (d - u) * px, { resizeWidth: Math.round(shot.panel[0] * shot.grow), resizeHeight: Math.round(shot.panel[1] * shot.grow), resizeQuality: 'high' }) };
+    whole.close(); kept.set(key, picture);
+    if (kept.size > 4) { const [old, p] = kept.entries().next().value; kept.delete(old); p.fit.close(); p.panel?.close(); }
+    return picture;
+  };
   const pictureAt = (take, at) => { const f = takes[take].frames; let [lo, hi] = [0, f.length - 1]; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (f[mid] <= at) lo = mid; else hi = mid - 1; } return lo; };
-  for (const s of film) for (const x of s.shots ?? []) x.first = await createImageBitmap(await get(`take/${x.take}/${pictureAt(x.take, x.a)}`));
   const art = Object.fromEntries(await Promise.all(cast.map(async ([id]) => [id, await createImageBitmap(await get(`art/${id}`), { resizeWidth: 568, resizeQuality: 'high' })])));
 
   // 2. Write the music: a slow, soft piano over quiet strings. No drums and no fast patterns, so it stays behind the voice.
@@ -127,6 +147,7 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
 
   // 4. Draw.
   const canvas = document.querySelector('canvas'); const g = canvas.getContext('2d'); const [W, H] = [1920, 1080];
+  const slide = (x) => { const k = Math.min(1, Math.max(0, x)); return k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; };
   const ease = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
   const text = (words, x, y, size, { color = '#fff', weight = 600, align = 'center', alpha = 1 } = {}) => {
     const before = g.globalAlpha; g.globalAlpha = before * alpha; g.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(words, x, y); g.globalAlpha = before;
@@ -137,6 +158,10 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
   };
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0d1424'); sky.addColorStop(1, '#0a0f1c');
   const glow = g.createRadialGradient(W / 2, -200, 0, W / 2, -200, 1300); glow.addColorStop(0, 'rgba(70,105,200,.28)'); glow.addColorStop(1, 'rgba(70,105,200,0)');
+  // Soft shadows and big gradients are slow to draw, so they are made once.
+  const shade = new OffscreenCanvas(400, 400); { const c = shade.getContext('2d'); c.filter = 'blur(20px)'; c.fillStyle = '#000'; c.beginPath(); c.roundRect(60, 60, 280, 280, 16); c.fill(); }
+  const shadow = (x, y, w, h, drop, alpha, g) => { const before = g.globalAlpha; g.globalAlpha = before * alpha; const [c, m] = [120, 160]; const sx = [0, c, c + m]; const sw = [c, m, c]; const dx = [x - 60, x + 60, x + w - 60]; const dw = [c, w - 120, c]; const dy = [y - 60 + drop, y + 60 + drop, y + h - 60 + drop]; const dh = [c, h - 120, c]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g.drawImage(shade, sx[i], sx[j], sw[i], sw[j], dx[i], dy[j], dw[i], dh[j]); g.globalAlpha = before; };
+  const walls = [false, true].map((framed) => { const wall = new OffscreenCanvas(W, H); const c = wall.getContext('2d'); c.fillStyle = sky; c.fillRect(0, 0, W, H); c.fillStyle = glow; c.fillRect(0, 0, W, H); if (framed) shadow(208, 112, 1504, 846, 14, 0.55, c); return wall; });
   // The last picture before a cut, which fades away over the new one.
   const still = new OffscreenCanvas(W, H); const keep = still.getContext('2d'); let [shown, cutAt, fade] = [null, 0, 0];
   const chapters = film.filter((x, i) => x.part && x.part !== film[i - 1]?.part).map((x) => ({ name: x.part, start: x.start, end: film.findLast((y) => y.part === x.part).start + film.findLast((y) => y.part === x.part).long }));
@@ -159,28 +184,31 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
     },
     close: (t) => { cast.forEach(([id], i) => lumey(id, W / 2 + (i - 4.5) * 180, 640, 170, t, 0.1 + i * 0.07)); text('Lumey', W / 2, 260, 150, { weight: 700, alpha: ease(t / 0.5) }); text('Where people and AI agents build software together', W / 2, 390, 50, { weight: 400, color: '#b9c8ef', alpha: ease((t - 0.8) / 0.6) }); text('github.com/saipreethamvudutha/lumey', W / 2, 800, 40, { color: '#fff', alpha: ease((t - 2) / 0.6) }); text('Created by Sai Preetham Vudutha', W / 2, 866, 30, { weight: 400, color: '#93a4cc', alpha: ease((t - 2.4) / 0.6) }); },
   };
-  const draw = (now) => {
+  const draw = async (now) => {
     const s = film.findLast((x) => x.start <= now) ?? film[0]; const t = now - s.start;
     const cut = `${s.id}/${s.card ? 0 : s.shots.findLastIndex((x) => x.start <= t && x.jump)}`;
     if (cut !== shown) { if (shown) { keep.drawImage(canvas, 0, 0); cutAt = now; fade = shown.split('/')[0] === s.id ? 0.3 : 0.5; } shown = cut; }
-    g.globalAlpha = 1; g.fillStyle = sky; g.fillRect(0, 0, W, H); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1; g.drawImage(walls[s.card ? 0 : 1], 0, 0);
     g.globalAlpha = Math.min(1, now / 0.6, now > length - 1 ? length - now : 1);
     const total = s.captions.join('').length; const cue = (n, extra = 0) => lead + (s.captions.slice(0, n).join('').length + extra * (s.captions[n]?.length ?? 0)) / total * s.voice.duration;
     if (s.card) cards[s.card](t, cue);
     else {
       const n = Math.max(0, s.shots.findLastIndex((x) => x.start <= t)); const shot = s.shots[n]; const into = t - shot.start;
-      const at = Math.min(shot.b, shot.a + into * 1000 * shot.speed); const i = pictureAt(shot.take, at);
-      const ready = want(shot.take, i); if (ready) shot.shown = ready;
-      for (let k = 1; k <= 10; k++) want(shot.take, pictureAt(shot.take, Math.min(shot.b, at + k * 33 * shot.speed)));
-      const next = s.shots[n + 1] ?? film[film.indexOf(s) + 1]?.shots?.[0]; if (next) want(next.take, pictureAt(next.take, next.a));
-      // The camera: glides from where it was to the place this shot looks at.
-      const { width: sw, height: sh } = takes[shot.take].size; const whole = [0, 0, sw];
-      const aim = (box, zoom) => { if (!box) return whole; const [l, u, r2, d] = box; const top = Math.max(0, u); const bottom = Math.min(sh, d); const wide = Math.min(sw, Math.max((r2 - l) * 1.1, (bottom - top) * 1.1 * sw / sh, sw * (zoom ?? 0.55))); const tall = wide * sh / sw; return [Math.min(sw - wide, Math.max(0, (l + r2 - wide) / 2)), Math.min(sh - tall, Math.max(0, (top + bottom - tall) / 2)), wide]; };
-      const goal = aim(shot.box, shot.zoom); const from = shot.jump ? goal : n ? aim(s.shots[n - 1].box, s.shots[n - 1].zoom) : whole; const slide = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
-      const k = slide(Math.min(1, Math.max(0, (into - (n ? 0 : 0.5)) / 1.1))); const cam = goal.map((v, j) => from[j] + (v - from[j]) * k);
-      const picture = shot.shown ?? shot.first; const px = picture.width / sw; const [w, h, x, y] = [1504, 846, 208, 112];
-      g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 50; g.shadowOffsetY = 14; g.fillStyle = '#0b1220'; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); g.restore();
-      g.save(); g.beginPath(); g.roundRect(x, y, w, h, 18); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(picture, cam[0] * px, cam[1] * px, cam[2] * px, cam[2] * sh / sw * px, x, y, w, h); g.restore();
+      const picture = await load(shot, pictureAt(shot.take, Math.min(shot.b, shot.a + into * 1000 * shot.speed)));
+      const { width: sw } = takes[shot.take].size; const [w, h, x, y] = [FW, FH, 208, 112]; const size = w / sw;
+      g.save(); g.beginPath(); g.roundRect(x, y, w, h, 18); g.clip(); g.drawImage(picture.fit, x, y);
+      // One panel comes closer, complete, and the screen behind it dims. Nothing is ever cut off.
+      const up = shot.box ? slide((into - shot.rise) / 0.6) * slide((shot.fall - into) / 0.45) : 0;
+      if (up > 0) {
+        const [l, u, r2, d] = shot.box; const grow = 1 + (shot.grow - 1) * up; const [bw, bh] = shot.panel.map((v) => v * grow);
+        const inside = (v, low, high) => Math.min(high, Math.max(low, v)); const edge = 24 * up; // stays on the screen it came from
+        const bx = inside(x + (l + r2) / 2 * size - bw / 2, x + edge, x + w - edge - bw); const by = inside(y + (u + d) / 2 * size - bh / 2, y + edge, y + h - edge - bh);
+        g.fillStyle = `rgba(6,10,20,${0.62 * up})`; g.fillRect(x, y, w, h);
+        shadow(bx, by, bw, bh, 18, 0.8 * up, g);
+        g.save(); g.beginPath(); g.roundRect(bx, by, bw, bh, 12 * grow); g.clip(); g.imageSmoothingQuality = 'low'; g.drawImage(picture.panel, bx, by, bw, bh); g.restore();
+        g.strokeStyle = `rgba(127,155,234,${0.65 * up})`; g.lineWidth = 2; g.beginPath(); g.roundRect(bx, by, bw, bh, 12 * grow); g.stroke();
+      }
+      g.restore();
       g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 18); g.stroke();
       // Above the picture: which part this is, what it shows, and honestly when it plays faster than life.
       const show = ease((t - 0.1) / 0.5); text((s.part ?? '').toUpperCase(), x, 38, 20, { align: 'left', color: '#7f9bea', weight: 700 }); text(s.title ?? '', x, 76, 38, { align: 'left', alpha: show });
@@ -197,37 +225,52 @@ const result = await page.evaluate(async ({ film, cast, takes }) => {
     const gone = (now - cutAt) / fade; if (fade && gone < 1) { g.globalAlpha = 1 - ease(gone); g.drawImage(still, 0, 0); }
   };
 
-  // 5. Play it once and record.
-  const live = new AudioContext({ sampleRate: rate }); const send = live.createMediaStreamDestination();
-  const play = live.createBufferSource(); play.buffer = mixed; play.connect(send);
-  const mimeType = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2'].find((t) => MediaRecorder.isTypeSupported(t));
-  if (!mimeType) throw new Error('This browser cannot write MP4. Update it, or set LUMEY_BROWSER.');
-  const recorder = new MediaRecorder(new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...send.stream.getAudioTracks()]), { mimeType, videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 128_000 /* under 30 MB, so it can be sent to a phone */ });
-  const parts = []; recorder.ondataavailable = (e) => parts.push(e.data);
-  const stopped = new Promise((ok) => { recorder.onstop = ok; });
-  draw(0); recorder.start(); const zero = live.currentTime + 0.1; play.start(zero);
-  let [pictures, drawn] = [0, 0];
-  for (let now = 0; now < length; now = live.currentTime - zero) {
-    if (now * 30 >= pictures) { draw(Math.max(0, now)); pictures = Math.floor(now * 30) + 1; drawn++; } // no more pictures than the film keeps
-    await new Promise(requestAnimationFrame);
+  // 5. Encode it picture by picture, so the film is the same on a slow computer: it only takes longer. Once large, once small.
+  const pack = (list) => { const all = new Uint8Array(list.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of list) { all.set(x, at); at += x.length; } let coded = ''; for (let i = 0; i < all.length; i += 32768) coded += String.fromCharCode(...all.subarray(i, i + 32768)); return btoa(coded); };
+  const bytes = (x) => { const b = new Uint8Array(x.byteLength); if (x.copyTo) x.copyTo(b); else b.set(new Uint8Array(x.buffer ?? x, x.byteOffset ?? 0, x.byteLength)); return b; };
+  const encoder = async (Kind, settings) => {
+    if (!(await Kind.isConfigSupported(settings)).supported) throw new Error(`This browser cannot write ${settings.codec}. Update it, or set LUMEY_BROWSER.`);
+    const [data, keys] = [[], []]; let setup; let wrong; const it = new Kind({ output: (c, about) => { data.push(bytes(c)); keys.push(c.type === 'key'); setup ??= about?.decoderConfig?.description && bytes(about.decoderConfig.description); }, error: (e) => { wrong = e; } });
+    it.configure(settings);
+    return { it, room: async () => { while (it.encodeQueueSize > 6 && !wrong) await new Promise((ok) => setTimeout(ok, 1)); if (wrong) throw wrong; }, done: async () => { await it.flush(); if (wrong) throw wrong; it.close(); return { data: pack(data), sizes: data.map((d) => d.length), keys, setup: pack([setup]) }; } };
+  };
+  const listen = async (bitrate) => {
+    const e = await encoder(AudioEncoder, { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: 2, bitrate });
+    for (let at = 0; at < mixed.length; at += rate) { const n = Math.min(rate, mixed.length - at); const both = new Float32Array(n * 2); for (let c = 0; c < 2; c++) both.set(mixed.getChannelData(c).subarray(at, at + n), c * n); const d = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfChannels: 2, numberOfFrames: n, timestamp: Math.round(at / rate * 1e6), data: both }); e.it.encode(d); d.close(); await e.room(); }
+    return { ...(await e.done()), rate, step: 1024, channels: 2, bitrate };
+  };
+  const sound = part ? [] : [await listen(128_000), await listen(96_000)]; // Windows encodes nothing lower than 96
+  const smaller = new OffscreenCanvas(1280, 720); const s2 = smaller.getContext('2d'); s2.imageSmoothingQuality = 'high';
+  const watch = (c, codec, bitrate) => encoder(VideoEncoder, { codec, width: c.width, height: c.height, bitrate, framerate: 30, latencyMode: 'quality', avc: { format: 'avc' } });
+  const eyes = [[canvas, await watch(canvas, 'avc1.640028', 5_000_000) /* for a video site; about 60 MB */], [smaller, await watch(smaller, 'avc1.64001f', Math.min(1_500_000, 9_200_000 * 8 / length - 96_000))]];
+  const count = Math.floor(length * 30); const edge = (n) => (n === parts ? count : Math.round(count * n / parts));
+  for (let n = Math.max(0, edge(part) - 30); n < edge(part); n++) await draw(n / 30); // so that a cut just before this piece still fades
+  for (let n = edge(part); n < edge(part + 1); n++) {
+    await draw(n / 30); s2.drawImage(canvas, 0, 0, 1280, 720);
+    for (const [c, e] of eyes) { const v = new VideoFrame(c, { timestamp: Math.round(n / 30 * 1e6), duration: 33333 }); e.it.encode(v, { keyFrame: n === edge(part) || n % 150 === 0 }); v.close(); await e.room(); }
+    if (part === 0 && n % 200 === 0) console.log(`${Math.round(n / edge(1) * 100)}%`);
   }
-  recorder.stop(); await stopped;
-  // Look at the finished film: the background is dark blue, so a picture without any light in it was not recorded.
-  const blob = new Blob(parts, { type: 'video/mp4' }); const video = document.createElement('video'); video.muted = true; video.src = URL.createObjectURL(blob);
-  await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error('The film cannot be played back.')); });
-  const small = new OffscreenCanvas(64, 36).getContext('2d'); const black = [];
-  for (let i = 1; i <= 12; i++) {
-    const at = (length * i) / 13;
-    await new Promise((ok) => { video.onseeked = ok; video.currentTime = at; });
-    small.drawImage(video, 0, 0, 64, 36);
-    if (!small.getImageData(0, 0, 64, 36).data.some((v, n) => n % 4 !== 3 && v > 24)) black.push(`${at.toFixed(0)} s`);
-  }
-  const bytes = new Uint8Array(await blob.arrayBuffer()); let coded = '';
-  for (let i = 0; i < bytes.length; i += 32768) coded += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { film: btoa(coded), length, black, fps: drawn / length, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.shots ? ` ${s.shots.map((x) => `${x.speed.toFixed(1)}x`).join(' ')}` : ''}`) };
-}, { film, cast, takes });
-if (result.black.length) { await browser.close(); throw new Error(`The picture is black at ${result.black.join(', ')}. Nothing was saved. Try again.`); }
-if (result.fps < 15) { await browser.close(); throw new Error(`Only ${result.fps.toFixed(0)} pictures a second were drawn, so the film would stutter. Nothing was saved. Close other programs and try again.`); }
-writeFileSync(OUT, Buffer.from(result.film, 'base64'));
-console.log(`Saved ${OUT}: ${result.length.toFixed(1)} s, drawn at ${result.fps.toFixed(0)} pictures a second.\n${result.scenes.join('\n')}`);
+  const pictures = await Promise.all(eyes.map(async ([c, e]) => ({ ...(await e.done()), rate: 30, step: 1, width: c.width, height: c.height })));
+  return { sound, pictures, scenes: film.map((s) => `${s.start.toFixed(1)} ${s.id}${s.shots ? ` ${s.shots.map((x) => `${x.speed.toFixed(1)}x`).join(' ')}` : ''}`) };
+}, { film, cast, takes, part, parts: PARTS })));
+await Promise.all(browsers.slice(1).map((b) => b.close()));
+const result = pieces[0];
+const decode = (t) => { const all = Buffer.from(t.data, 'base64'); let at = 0; return t.sizes.map((n, i) => ({ data: all.subarray(at, (at += n)), key: t.keys[i] })); };
+const [large, small] = [0, 1].map((n) => mp4([{ ...result.pictures[n], samples: pieces.flatMap((p) => decode(p.pictures[n])) }, { ...result.sound[n], samples: decode(result.sound[n]) }].map((t) => ({ ...t, setup: Buffer.from(t.setup, 'base64') }))));
+
+// Look at the finished films: the background is dark blue, so a picture without any light in it was not recorded.
+for (const [name, bytes] of [[OUT, large], [OUT.replace(/(\.mp4)?$/, '-small.mp4'), small]]) {
+  files.film = [null, 'video/mp4', bytes];
+  const seen = await page.evaluate(async () => {
+    const video = document.createElement('video'); video.muted = true; video.src = URL.createObjectURL(await (await fetch('film')).blob());
+    await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error(`The film cannot be played back: ${video.error?.message}`)); });
+    const c = new OffscreenCanvas(64, 36).getContext('2d'); const black = [];
+    for (let i = 1; i <= 12; i++) { video.currentTime = video.duration * i / 13; await new Promise((ok) => { video.onseeked = ok; }); c.drawImage(video, 0, 0, 64, 36); if (!c.getImageData(0, 0, 64, 36).data.some((v, n) => n % 4 !== 3 && v > 24)) black.push(`${video.currentTime.toFixed(0)} s`); }
+    return { black, seconds: video.duration };
+  });
+  if (seen.black.length) { await browser.close(); throw new Error(`The picture is black at ${seen.black.join(', ')}. ${name} was not saved. Try again.`); }
+  writeFileSync(name, bytes); console.log(`Saved ${name}: ${seen.seconds.toFixed(1)} s, ${(bytes.length / 1e6).toFixed(1)} MB`);
+}
+if (small.length > 10e6) console.log('The small film is over 10 MB, too big for a README on GitHub.');
+console.log(result.scenes.join('\n'));
 await browser.close();
